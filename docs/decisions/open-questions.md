@@ -1,0 +1,102 @@
+---
+description: Every open question from the specification pass, the default chosen so work can go on, and where the product spec, the brief and this repo disagree.
+---
+
+# Open Questions
+
+Each question has a default, so work never waits on it. A question closes when
+the maintainer confirms or changes the default; record the answer and move
+the entry to "Closed".
+
+## Where the Sources Disagree
+
+The product spec (Claude doc "feature-complete: Product Spec", revision 24)
+is the source of truth for scope. The brief (`plan/spec-prompt.md`) was
+written from it. This repo differs from both in these places.
+
+| Topic | Product spec | Brief | This repo | Why |
+|---|---|---|---|---|
+| Languages | Python `fc`, TypeScript `fc-runner` | same | Go for both | Maintainer's decision during this pass ([0010](0010-go-for-both-binaries.md)) |
+| lgtmaybe reuse | import as a library | import, extend, port or copy | port and copy only | Go cannot import Python ([0002](0002-reuse-lgtmaybe-by-porting.md)) |
+| Durable runtime | Pi Durable | Pi Durable | DBOS Transact Go on SQLite | Pi Durable is TypeScript only ([0007](0007-durability.md)) |
+| Model layer | pi-ai | pi-ai | official Go SDKs behind `ModelClient` | [0011](0011-model-access.md) |
+| `chatgpt` provider | implied by "matching lgtmaybe" | same | dropped | no Go client for its OAuth flow |
+| Verdicts | four, plus "not applicable" for docs-only changes | four | five, with `not_applicable` | spec wins over brief ([0009](0009-verdict-rules.md)) |
+| Exit code for `partially_verified` | not stated | 0, 1 or 2 | 1 by default, `gate.partial` sets it | the spec lists only three outcomes |
+| Ports | adds `SupportsStickyComment` | names `SupportsEvidenceUpload` | both, plus `SupportsInlineFindings` | spec wins; the third serves inline comments on lines tied to failures |
+| Spike folder | "Pi Durable evidence spike" | `spikes/pi-durable-evidence/` | `spikes/durable-evidence/` | the spike tests DBOS, so the old name would mislead |
+| Distribution | PyPI and npm | PyPI and npm or a bundled binary | GitHub Releases (GoReleaser), GHCR, Homebrew, composite Action, GitLab template | Go binaries |
+| CLI reference source | Click command tree | Click command tree | `docs/cli-surface.yml`, later checked against Cobra | no code yet ([0010](0010-go-for-both-binaries.md)) |
+
+The product spec doc itself still says Python and TypeScript. Updating it is
+the maintainer's call.
+
+## Open
+
+1. **Fork pull requests.** GitHub gives a fork's `pull_request` run no secrets
+   and no OIDC token, so no model call is possible. **Default:** a fork run
+   ends `not_runnable` with reason `no_model_credentials`. A maintainer opts a
+   fork in with `/fc verify`, which dispatches a run with a read-only token
+   and a model credential, and needs gVisor or an ephemeral VM runner
+   ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
+2. **Does the criteria comment block the run?** **Default:** no. The run
+   goes on with the posted criteria. An author's `/fc criteria` edit reruns
+   only the criteria it changes.
+3. **Private GitHub repos and inline media.** **Default:** artifact only, no
+   inline media. Phase 2 tests `gh --attach` (GitHub CLI v2.99.0) with a
+   GitHub App installation token; the docs do not say whether it accepts one.
+   If it does, it becomes the default. Who pays for a bucket store: the user,
+   in their own cloud account ([0008](0008-evidence-stores.md)).
+4. **Gate for `partially_verified`.** **Default:** fail (exit 1, check
+   `failure`), because an unverified criterion should not merge unseen.
+   `gate.partial: pass` turns it into exit 0 and check `neutral`.
+5. **Do assumed criteria count toward the verdict?** **Default:** yes, like
+   stated ones, and the report marks them.
+6. **Hosted runner pool** (Cloudflare Containers, Fly, Modal). **Default:**
+   not in v1; the user's own CI runs everything.
+7. **Next surface after web.** **Default:** CLIs first (the manifest already
+   has `surfaces.cli`), then background workers, then mobile.
+8. **Name.** **Default:** keep `feature-complete`. The spec floats `wfmaybe`
+   to pair with lgtmaybe. With Go, PyPI and npm names no longer matter; the
+   names to check are the GitHub repo, the Homebrew formula, the GHCR image,
+   the bot name and the docs subdomain.
+9. **GoatCounter site.** Sharing `colescodes` with lgtmaybe mixes both sites'
+   page paths in one dashboard (both have `/how-to/...`). **Default:** a
+   separate site, `feature-complete.goatcounter.com`, which the maintainer
+   creates. `docs/javascripts/goatcounter.js` points at it.
+10. **Local browser on macOS and Windows.** Docker Desktop hosts cannot reach a
+    container on an `--internal` network. **Default:** on those hosts `fc
+    verify` runs `fc-runner` inside the release image, next to the Playwright
+    server container. On Linux it may run on the host
+    ([0012](0012-browser-automation.md)).
+11. **Playwright version lag.** playwright-go v0.6401.0 pins driver 1.64.1;
+    Playwright's latest is 1.66.0. **Default:** follow playwright-go; do not
+    patch the driver version.
+12. **R2 keyless auth.** No OIDC federation for R2 was confirmed. **Default:**
+    R2 uses an API token held by the post job only.
+13. **Azure keyless in Actions.** Whether `azure/login` leaves credentials
+    that `DefaultAzureCredential` can use is unconfirmed. **Default:** the
+    composite Action writes a federated token file and sets
+    `AZURE_FEDERATED_TOKEN_FILE`, as lgtmaybe's federation port does for
+    Forgejo.
+14. **Check runs created from `workflow_run`.** Which check suite a check run
+    created with `GITHUB_TOKEN` in a `workflow_run` job lands in is not
+    documented. **Default:** create it with `head_sha` set to the pull
+    request head; the Phase 2 end-to-end test confirms it shows on the pull
+    request.
+15. **Base screenshots cache.** **Default:** cached per main commit, keyed by
+    page, viewport and manifest hash, in the CI cache. Never shared across
+    repos.
+16. **The GitHub App for `feature-complete[bot]`.** **Default:** a separate
+    App and broker audience (`https://feature-complete.coles.codes/github-app-identity`),
+    modelled on lgtmaybe's, in Phase 2.
+
+## Closed
+
+- **Verdict by rules, model, or both?** Both, with the rules holding a veto
+  that can only move a result away from `verified`
+  ([0006](0006-verdict-from-rules-over-evidence.md)).
+- **Import lgtmaybe now or extract a shared package first?** Neither: port
+  ([0002](0002-reuse-lgtmaybe-by-porting.md)).
+- **Which lgtmaybe modules are a stable public surface?** None needs to be;
+  nothing is imported.
