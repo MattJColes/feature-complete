@@ -1,0 +1,312 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://feature-complete.coles.codes/schemas/v1/evidence.schema.json",
+  "title": "feature-complete evidence index",
+  "description": "`evidence/evidence.json`: every file the run recorded, with its hash, size and what it proves. The verdict rules read only items listed here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_key",
+    "created_at",
+    "items"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "run_key": {
+      "$ref": "run-request.schema.json#/$defs/run_key"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "dropped": {
+      "description": "Files left out because they were over a size cap.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "size",
+          "cap"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/relpath"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cap": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "default": []
+    }
+  },
+  "$defs": {
+    "evidence_id": {
+      "type": "string",
+      "pattern": "^ev-[0-9]{4,}$"
+    },
+    "relpath": {
+      "description": "Path relative to `evidence/`. No `..` segment, no leading slash, no backslash. Patterns avoid lookahead so RE2-based validators accept them.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._/-]*$",
+      "not": {
+        "pattern": "(^|/)\\.\\.(/|$)"
+      }
+    },
+    "viewport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 3840
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 3840
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "path",
+        "media_type",
+        "sha256",
+        "size",
+        "stage",
+        "captured_at",
+        "source",
+        "redaction",
+        "alt"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/evidence_id"
+        },
+        "kind": {
+          "description": "video (MP4), preview (GIF or WebP of a video), photo (PNG), trace (Playwright trace.zip), network (HAR or request JSON), log, test_result (JUnit or JSON), metric (CSV or JSON), check (a tool's pass or fail assertion).",
+          "enum": [
+            "video",
+            "preview",
+            "photo",
+            "trace",
+            "network",
+            "log",
+            "test_result",
+            "metric",
+            "check"
+          ]
+        },
+        "subkind": {
+          "description": "Finer type, such as `transcript`, `console`, `server`, `har`, `axe`, `visual_diff`, `junit`, `timings`.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "path": {
+          "$ref": "#/$defs/relpath"
+        },
+        "media_type": {
+          "enum": [
+            "video/mp4",
+            "image/gif",
+            "image/webp",
+            "image/png",
+            "application/zip",
+            "application/json",
+            "application/x-ndjson",
+            "application/xml",
+            "text/plain",
+            "text/csv"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "criterion_id": {
+          "description": "The criterion this proves. Absent for sweep, test audit and probe items that serve the whole run.",
+          "type": "string",
+          "pattern": "^ac-[1-9][0-9]*$"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stage": {
+          "enum": [
+            "intent",
+            "boot",
+            "exercise",
+            "sweep",
+            "test_audit",
+            "probe"
+          ]
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "description": "tool: written by a tool. model: written by the model, such as a note. Only tool items can verify a criterion.",
+          "enum": [
+            "tool",
+            "model"
+          ]
+        },
+        "tool": {
+          "description": "The tool that wrote it, such as `browser.screenshot`.",
+          "type": "string"
+        },
+        "redaction": {
+          "description": "applied: secrets were scrubbed. not_needed: the format cannot hold text secrets, such as a PNG from a seeded page. failed: never verifies anything.",
+          "enum": [
+            "applied",
+            "not_needed",
+            "failed"
+          ]
+        },
+        "alt": {
+          "description": "Alt text shown wherever the item is shown.",
+          "type": "string",
+          "minLength": 1
+        },
+        "viewport": {
+          "$ref": "#/$defs/viewport"
+        },
+        "variant": {
+          "description": "For visual comparison: which side of the change.",
+          "enum": [
+            "base",
+            "head",
+            "diff"
+          ]
+        },
+        "actions": {
+          "description": "User actions recorded in a video or trace.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "after_last_action": {
+          "description": "For a photo: taken after the attempt's last action.",
+          "type": "boolean"
+        },
+        "requests_completed": {
+          "description": "For a network item: completed requests to the sandbox origin.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcome": {
+          "description": "For a check item.",
+          "enum": [
+            "pass",
+            "fail"
+          ]
+        },
+        "preview_of": {
+          "description": "For a preview: the video it shows.",
+          "$ref": "#/$defs/evidence_id"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "check"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "outcome"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "preview"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "preview_of"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "video",
+                  "trace"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "actions"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "network"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "requests_completed"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

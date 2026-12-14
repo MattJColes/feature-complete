@@ -22,10 +22,12 @@ written from it. This repo differs from both in these places.
 | Model layer | pi-ai | pi-ai | official Go SDKs behind `ModelClient` | [0011](0011-model-access.md) |
 | `chatgpt` provider | implied by "matching lgtmaybe" | same | dropped | no Go client for its OAuth flow |
 | Verdicts | four, plus "not applicable" for docs-only changes | four | five, with `not_applicable` | spec wins over brief ([0009](0009-verdict-rules.md)) |
+| Report example | heads a run with a failed criterion and a high security finding "partially verified" | not shown | that run is `failed` (rule V4); `examples/report/` shows it so | a failed criterion or confirmed high finding must block a merge |
 | Exit code for `partially_verified` | not stated | 0, 1 or 2 | 1 by default, `gate.partial` sets it | the spec lists only three outcomes |
 | Ports | adds `SupportsStickyComment` | names `SupportsEvidenceUpload` | both, plus `SupportsInlineFindings` | spec wins; the third serves inline comments on lines tied to failures |
 | Spike folder | "Pi Durable evidence spike" | `spikes/pi-durable-evidence/` | `spikes/durable-evidence/` | the spike tests DBOS, so the old name would mislead |
 | Distribution | PyPI and npm | PyPI and npm or a bundled binary | GitHub Releases (GoReleaser), GHCR, Homebrew, composite Action, GitLab template | Go binaries |
+| Manifest model keys | `model.provider`, `model.model` | not stated | spec's keys, plus optional `model.triage_model` | ADR 0011 first used `model.main` and `model.triage`; aligned to the spec |
 | CLI reference source | Click command tree | Click command tree | `docs/cli-surface.yml`, later checked against Cobra | no code yet ([0010](0010-go-for-both-binaries.md)) |
 
 The product spec doc itself still says Python and TypeScript. Updating it is

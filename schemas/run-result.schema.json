@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://feature-complete.coles.codes/schemas/v1/run-result.schema.json",
+  "title": "feature-complete run result",
+  "description": "`run-result.json`: the outcome of one run. The post job re-runs the verdict rules over it and `evidence/evidence.json`, and refuses it if they disagree.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "rules_version",
+    "run_key",
+    "runner_version",
+    "started_at",
+    "finished_at",
+    "verdict",
+    "verdict_rule",
+    "gate",
+    "criteria",
+    "findings",
+    "evidence_index"
+  ],
+  "properties": {
+    "contract_version": { "$ref": "run-request.schema.json#/$defs/contract_version" },
+    "rules_version": { "const": 1 },
+    "run_key": { "$ref": "run-request.schema.json#/$defs/run_key" },
+    "runner_version": { "type": "string" },
+    "started_at": { "type": "string", "format": "date-time" },
+    "finished_at": { "type": "string", "format": "date-time" },
+    "resumed": {
+      "description": "How many times the run was recovered after a crash.",
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "verdict": { "$ref": "#/$defs/verdict" },
+    "verdict_rule": {
+      "description": "The run rule that decided the verdict.",
+      "enum": ["V1", "V2", "V3", "V4", "V5", "V6"]
+    },
+    "reason": {
+      "description": "Why the run is not_runnable or not_applicable.",
+      "enum": [
+        "no_manifest",
+        "manifest_invalid",
+        "boot_failed",
+        "no_model_credentials",
+        "sandbox_unavailable",
+        "no_criteria_attempted",
+        "docs_only",
+        "library_internal"
+      ]
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exit_code", "check_conclusion", "commit_status"],
+      "properties": {
+        "exit_code": { "enum": [0, 1, 2] },
+        "check_conclusion": { "enum": ["success", "neutral", "failure", "action_required"] },
+        "commit_status": { "enum": ["success", "failure", "error"] }
+      }
+    },
+    "model": {
+      "description": "The models that answered. Shown in the report. Cost is never posted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "model"],
+      "properties": {
+        "provider": { "$ref": "manifest.schema.json#/$defs/provider" },
+        "model": { "type": "string" },
+        "triage_model": { "type": "string" }
+      }
+    },
+    "criteria": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/criterion_result" }
+    },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "finding.schema.json" }
+    },
+    "tests": { "$ref": "#/$defs/tests" },
+    "sweep": { "$ref": "#/$defs/sweep" },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level"],
+      "properties": {
+        "level": { "enum": ["off", "baseline", "standard"] },
+        "routes_probed": { "type": "integer", "minimum": 0 },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "version"],
+            "properties": {
+              "name": { "enum": ["baseline", "zap", "nuclei"] },
+              "version": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "usage": {
+      "description": "Spend for budgets and the operator. Never posted.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "minutes": { "type": "number", "minimum": 0 },
+        "model_calls": { "type": "integer", "minimum": 0 },
+        "input_tokens": { "type": "integer", "minimum": 0 },
+        "output_tokens": { "type": "integer", "minimum": 0 },
+        "estimated_usd": { "type": "number", "minimum": 0 }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/warning" },
+      "default": []
+    },
+    "evidence_index": {
+      "description": "Path of the evidence index, relative to the run directory.",
+      "const": "evidence/evidence.json"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "verdict": { "enum": ["not_runnable", "not_applicable"] } } },
+      "then": { "required": ["reason"] }
+    }
+  ],
+  "$defs": {
+    "verdict": {
+      "enum": ["verified", "partially_verified", "failed", "not_runnable", "not_applicable"]
+    },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "enum": [
+            "config_changed",
+            "feature_map_missing",
+            "budget_exhausted",
+            "evidence_dropped",
+            "interrupted_tool",
+            "redaction_failed",
+            "probe_tool_missing",
+            "base_photos_missing"
+          ]
+        },
+        "message": { "type": "string" }
+      }
+    },
+    "criterion_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["criterion", "status", "rule", "reason_code", "attempts", "evidence_ids"],
+      "properties": {
+        "criterion": { "$ref": "criterion.schema.json" },
+        "proposed_status": {
+          "description": "What the model said. Absent when the criterion was never attempted.",
+          "enum": ["verified", "failed", "unverified"]
+        },
+        "status": {
+          "description": "What the rules decided.",
+          "enum": ["verified", "failed", "unverified"]
+        },
+        "rule": { "enum": ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"] },
+        "reason_code": {
+          "enum": [
+            "not_attempted",
+            "check_failed",
+            "model_failed",
+            "no_evidence",
+            "runtime_errors",
+            "ok",
+            "model_unverified"
+          ]
+        },
+        "reasoning": {
+          "description": "The model's short explanation. Untrusted when shown.",
+          "type": "string"
+        },
+        "attempts": { "type": "integer", "minimum": 0 },
+        "evidence_ids": {
+          "type": "array",
+          "items": { "$ref": "evidence.schema.json#/$defs/evidence_id" },
+          "uniqueItems": true
+        }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "outcome"],
+      "properties": {
+        "command": { "type": "string" },
+        "outcome": { "enum": ["passed", "failed", "error", "skipped"] },
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0 },
+        "revert_check": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ran"],
+          "properties": {
+            "ran": { "type": "boolean" },
+            "new_tests": { "type": "integer", "minimum": 0 },
+            "pass_without_change": {
+              "description": "New tests that still pass with the source change reverted, so they do not test it.",
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "skipped_reason": { "type": "string" }
+          }
+        }
+      }
+    },
+    "sweep": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pages": { "type": "integer", "minimum": 0 },
+        "console_errors": { "type": "integer", "minimum": 0 },
+        "failed_requests": { "type": "integer", "minimum": 0 },
+        "server_log_errors": { "type": "integer", "minimum": 0 },
+        "axe_violations": { "type": "integer", "minimum": 0 },
+        "visual_changes": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
