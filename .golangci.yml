@@ -1,0 +1,49 @@
+# golangci-lint v2, pinned to v2.16.0 in ci.yml; bump both together.
+# Each linter beyond the standard set enforces a rule in AGENTS.md.
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - errorlint         # errors are wrapped with %w and compared with errors.Is/As
+    - gochecknoglobals  # no package-level mutable state
+    - noctx             # context first in every signature that does I/O
+    - contextcheck
+    - bodyclose
+    - gosec
+    - misspell
+    - nolintlint        # a nolint names its linter and says why
+    - unconvert
+    - revive
+  settings:
+    misspell:
+      locale: UK        # closest to Australian spelling
+      ignore-rules:
+        - artifact      # the forge and Actions API term, kept in code names
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: context-as-argument
+        - name: error-return
+        - name: error-strings
+        - name: exported
+        - name: package-comments
+  exclusions:
+    presets:
+      - std-error-handling  # unchecked Fprint* to stdout and stderr, Close in defer
+    rules:
+      # Tests read fixtures and run `go list` with paths they choose themselves.
+      - path: _test\.go
+        linters: [gosec]
+        text: "G(204|304):"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/MattJColes/feature-complete
