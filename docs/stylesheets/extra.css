@@ -1,0 +1,33 @@
+/* Slate #2f3b45 comes from lgtmaybe. The viewfinder uses blue-violet #7160df
+   on white and lavender #a99aff on slate. */
+
+[data-md-color-scheme="default"],
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #2f3b45;
+  --md-primary-fg-color--light: #3c4a56;
+  --md-primary-fg-color--dark: #232c34;
+  --md-primary-bg-color: #ffffff;
+  --md-primary-bg-color--light: rgba(255, 255, 255, 0.7);
+}
+
+[data-md-color-scheme="default"] {
+  --md-accent-fg-color: #7160df;
+  --md-accent-fg-color--transparent: rgba(113, 96, 223, 0.1);
+  /* Deepen the viewfinder colour for body links on white. */
+  --md-typeset-a-color: #5141b8;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-accent-fg-color: #a99aff;
+  --md-accent-fg-color--transparent: rgba(169, 154, 255, 0.1);
+  --md-typeset-a-color: #a99aff;
+}
+
+/* The homepage banner includes the wordmark and tagline. */
+.md-typeset h1.hero {
+  margin: 0 0 1.25rem;
+}
+
+.md-typeset .hero img {
+  display: block;
+}
