@@ -1,5 +1,10 @@
 module.exports = {
   extends: ["@commitlint/config-conventional"],
+  // Merging the base into a branch is how conflicts are resolved here (never a
+  // rebase), and git's own "Merge branch ..." wording is often edited to say
+  // what the merge kept. commitlint's default ignores cover only git's wording,
+  // so skip any merge commit subject. release-please ignores merges anyway.
+  ignores: [(message) => /^Merge /.test(message)],
   rules: {
     // Dependabot bodies and pasted changelog or compare URLs routinely pass 100
     // characters a line. release-please reads only the subject and footers, so
