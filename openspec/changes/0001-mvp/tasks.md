@@ -19,9 +19,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** `tests/boundary_test.go` runs `go list -deps` on both commands and fails if `cmd/fc` reaches `internal/runner/...` or `cmd/fc-runner` reaches `internal/host/...`. Red: add a deliberate bad import, see it fail, remove it.
 - **Docs:** `docs/how-to/install-the-cli.md` (build from source section).
 
-- [ ] 1.1 Red: boundary test fails on a planted import
-- [ ] 1.2 Green: module, commands and layout; CI runs `go vet`, `go test ./...`, golangci-lint
-- [ ] 1.3 Docs: build from source
+- [x] 1.1 Red: boundary test fails on a planted import
+- [x] 1.2 Green: module, commands and layout; CI runs `go vet`, `go test ./...`, golangci-lint
+- [x] 1.3 Docs: build from source
 
 ## 2. Contract Types and Schema Validation
 
