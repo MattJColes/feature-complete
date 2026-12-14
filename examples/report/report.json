@@ -1,0 +1,263 @@
+{
+  "contract_version": "1.0",
+  "rules_version": 1,
+  "run_key": "fc/1/github/github.com/acme/ledgerly/482/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253",
+  "runner_version": "0.1.0",
+  "started_at": "2026-12-14T09:00:04Z",
+  "finished_at": "2026-12-14T09:12:44Z",
+  "resumed": 0,
+  "verdict": "failed",
+  "verdict_rule": "V4",
+  "gate": {
+    "exit_code": 1,
+    "check_conclusion": "failure",
+    "commit_status": "failure"
+  },
+  "model": {
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "triage_model": "claude-haiku-5-5"
+  },
+  "criteria": [
+    {
+      "criterion": {
+        "id": "ac-1",
+        "number": 1,
+        "given": "a member of Acme on the Invoices page",
+        "when": "they choose Export CSV",
+        "then": "a CSV of every invoice they can see downloads",
+        "surface": "ui",
+        "risk": "medium",
+        "source": "stated",
+        "quote": "Members can export their invoices as CSV.",
+        "route": "/invoices",
+        "role": "member"
+      },
+      "proposed_status": "verified",
+      "status": "verified",
+      "rule": "C7",
+      "reason_code": "ok",
+      "reasoning": "The export ran and the status confirmed 24 rows, matching the visible list.",
+      "attempts": 1,
+      "evidence_ids": [
+        "ev-0001",
+        "ev-0002",
+        "ev-0003",
+        "ev-0004",
+        "ev-0005"
+      ]
+    },
+    {
+      "criterion": {
+        "id": "ac-2",
+        "number": 2,
+        "given": "a member has filtered Invoices to March 2026",
+        "when": "they choose Export CSV",
+        "then": "the CSV holds only March 2026 invoices",
+        "surface": "ui",
+        "risk": "medium",
+        "source": "stated",
+        "quote": "The export respects the date filter.",
+        "route": "/invoices",
+        "role": "member"
+      },
+      "proposed_status": "failed",
+      "status": "failed",
+      "rule": "C2",
+      "reason_code": "check_failed",
+      "reasoning": "With a March filter applied the export still held all 24 invoices.",
+      "attempts": 1,
+      "evidence_ids": [
+        "ev-0006",
+        "ev-0007",
+        "ev-0008",
+        "ev-0009",
+        "ev-0010"
+      ]
+    },
+    {
+      "criterion": {
+        "id": "ac-3",
+        "number": 3,
+        "given": "an admin",
+        "when": "they list invoices for all accounts",
+        "then": "invoices from every account are returned",
+        "surface": "api",
+        "risk": "low",
+        "source": "stated",
+        "quote": "Admins see all accounts' invoices.",
+        "route": "GET /api/invoices",
+        "role": "admin"
+      },
+      "proposed_status": "verified",
+      "status": "verified",
+      "rule": "C7",
+      "reason_code": "ok",
+      "reasoning": "The admin request returned invoices for Acme and Globex.",
+      "attempts": 1,
+      "evidence_ids": [
+        "ev-0011"
+      ]
+    },
+    {
+      "criterion": {
+        "id": "ac-4",
+        "number": 4,
+        "given": "a signed-in user who belongs to no account",
+        "when": "they call the export endpoint",
+        "then": "the response is 403",
+        "surface": "api",
+        "risk": "high",
+        "source": "stated",
+        "quote": "Non-members get a 403 from the export endpoint.",
+        "route": "GET /api/invoices/export"
+      },
+      "proposed_status": "verified",
+      "status": "verified",
+      "rule": "C7",
+      "reason_code": "ok",
+      "reasoning": "The outsider's request was refused with 403.",
+      "attempts": 1,
+      "evidence_ids": [
+        "ev-0012"
+      ]
+    },
+    {
+      "criterion": {
+        "id": "ac-5",
+        "number": 5,
+        "given": "a member whose filter matches no invoices",
+        "when": "they view Invoices",
+        "then": "an empty state reads 'No invoices yet'",
+        "surface": "ui",
+        "risk": "low",
+        "source": "assumed",
+        "route": "/invoices",
+        "role": "member"
+      },
+      "proposed_status": "verified",
+      "status": "unverified",
+      "rule": "C5",
+      "reason_code": "no_evidence",
+      "reasoning": "The empty state showed for a 2030 filter.",
+      "attempts": 1,
+      "evidence_ids": [
+        "ev-0013"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "f-1",
+      "path": "src/app/api/invoices/export/route.ts",
+      "line": 14,
+      "anchor": "const accountId = searchParams.get(\"account_id\") ?? session.accountId;",
+      "severity": "high",
+      "title": "Export returns another account's invoices",
+      "body": "The export endpoint trusts the account_id query parameter. A member of Acme exported Globex's invoices by changing it, and a replay gave the same result.",
+      "failure_scenario": "A member sends GET /api/invoices/export?account_id=globex and receives Globex's invoices.",
+      "suggestion": "Ignore account_id for non-admins and use the session's account.",
+      "category": "security",
+      "route": {
+        "method": "GET",
+        "path": "/api/invoices/export"
+      },
+      "source": "probe",
+      "rule": "idor",
+      "confirmed": true,
+      "evidence_ids": [
+        "ev-0023"
+      ]
+    },
+    {
+      "id": "f-2",
+      "path": "src/app/invoices/ExportButton.tsx",
+      "line": 22,
+      "anchor": "fetch(`/api/invoices/export`)",
+      "severity": "medium",
+      "title": "Export ignores the active date filter",
+      "body": "The button calls the export endpoint without the from and to parameters, so the CSV always holds every invoice.",
+      "category": "runtime",
+      "criterion_id": "ac-2",
+      "source": "exercise",
+      "rule": "check_failed",
+      "confirmed": true,
+      "evidence_ids": [
+        "ev-0006"
+      ]
+    },
+    {
+      "id": "f-3",
+      "path": "tests/export.test.ts",
+      "line": 31,
+      "severity": "medium",
+      "title": "test_export_headers does not test this change",
+      "body": "It still passes with the source change reverted, so it would not catch a regression in the export.",
+      "category": "tests",
+      "source": "test_audit",
+      "rule": "revert-check-pass",
+      "confirmed": true,
+      "evidence_ids": [
+        "ev-0022"
+      ]
+    },
+    {
+      "id": "f-4",
+      "severity": "low",
+      "title": "'More' button has no accessible name",
+      "body": "The ⋯ button above the invoices table has only a title attribute. Screen readers announce it as 'button'.",
+      "suggestion": "Add aria-label=\"More actions\".",
+      "category": "accessibility",
+      "route": {
+        "method": "GET",
+        "path": "/invoices"
+      },
+      "source": "sweep",
+      "rule": "axe:button-name",
+      "confirmed": true,
+      "evidence_ids": [
+        "ev-0018"
+      ]
+    }
+  ],
+  "tests": {
+    "command": "npm test --",
+    "outcome": "passed",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "revert_check": {
+      "ran": true,
+      "new_tests": 3,
+      "pass_without_change": [
+        "test_export_headers"
+      ]
+    }
+  },
+  "sweep": {
+    "pages": 1,
+    "console_errors": 0,
+    "failed_requests": 0,
+    "server_log_errors": 0,
+    "axe_violations": 1,
+    "visual_changes": 1
+  },
+  "security": {
+    "level": "baseline",
+    "routes_probed": 2,
+    "tools": [
+      {
+        "name": "baseline",
+        "version": "0.1.0"
+      }
+    ]
+  },
+  "usage": {
+    "minutes": 12.7,
+    "model_calls": 38,
+    "input_tokens": 412000,
+    "output_tokens": 18300
+  },
+  "warnings": [],
+  "evidence_index": "evidence/evidence.json"
+}

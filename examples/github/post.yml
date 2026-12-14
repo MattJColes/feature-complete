@@ -1,0 +1,48 @@
+# feature-complete, post job. Copy to .github/workflows/fc-post.yml.
+#
+# Runs after fc-verify finishes, from the default branch's copy of this
+# file. It holds the write token but never checks out or runs pull request
+# code. It downloads the verify artifact, validates it, re-runs the verdict
+# rules, re-renders the report and posts.
+name: fc-post
+
+on:
+  workflow_run:
+    workflows: [fc-verify]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # download the artifact from the verify run
+      contents: read
+      pull-requests: write # sticky summary and inline findings
+      checks: write # the feature-complete check run
+      issues: write # summary comment on the conversation
+    steps:
+      # No checkout. Nothing from the pull request is run here.
+      - name: Download result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fc-result
+          path: fc-in
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Validate and post
+        uses: MattJColes/feature-complete@v1 # pin to a commit SHA in production
+        with:
+          command: post
+          input: fc-in
+          # The pull request is identified from the workflow_run event, not
+          # from anything inside the artifact.
+          run-id: ${{ github.event.workflow_run.id }}
+          head-sha: ${{ github.event.workflow_run.head_sha }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

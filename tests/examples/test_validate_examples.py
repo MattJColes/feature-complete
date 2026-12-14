@@ -1,0 +1,77 @@
+"""The example validator passes on the committed examples and catches drift."""
+
+import copy
+import importlib.util
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("validate_examples", ROOT / "scripts" / "validate_examples.py")
+ve = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ve)
+
+REPORT = json.loads((ROOT / "examples/report/report.json").read_text(encoding="utf-8"))
+INDEX = json.loads((ROOT / "examples/report/evidence/evidence.json").read_text(encoding="utf-8"))
+ITEMS = {i["id"]: i for i in INDEX["items"]}
+
+
+def test_committed_examples_pass():
+    assert ve.main() == 0
+
+
+def test_manifest_without_app_is_rejected():
+    checker = ve.Checker()
+    checker.validate("manifest.schema.json", {"version": 1}, "m")
+    assert any("'app' is a required property" in p for p in checker.problems)
+
+
+def test_unknown_manifest_key_is_rejected():
+    checker = ve.Checker()
+    manifest = {"version": 1, "app": {"start": "x", "health": "http://app/h", "base_url": "http://app"}, "secrets": {}}
+    checker.validate("manifest.schema.json", manifest, "m")
+    assert checker.problems
+
+
+def test_evidence_path_cannot_escape():
+    checker = ve.Checker()
+    index = copy.deepcopy(INDEX)
+    index["items"][0]["path"] = "../report.json"
+    checker.validate("evidence.schema.json", index, "e")
+    assert checker.problems
+
+
+def test_ui_photo_alone_is_not_enough():
+    cr = next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-5")
+    assert ve.criterion_rule(cr, ITEMS) == ("unverified", "C5")
+
+
+def test_failed_check_beats_model_claim():
+    cr = copy.deepcopy(next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-2"))
+    cr["proposed_status"] = "verified"
+    assert ve.criterion_rule(cr, ITEMS) == ("failed", "C2")
+
+
+def test_model_evidence_does_not_count():
+    items = copy.deepcopy(ITEMS)
+    for item in items.values():
+        if item.get("criterion_id") == "ac-3":
+            item["source"] = "model"
+    cr = next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-3")
+    assert ve.criterion_rule(cr, items) == ("unverified", "C5")
+
+
+def test_confirmed_high_finding_fails_the_run():
+    result = copy.deepcopy(REPORT)
+    statuses = ["verified"] * len(result["criteria"])
+    assert ve.run_rule(result, statuses, "high") == ("failed", "V4")
+    for f in result["findings"]:
+        f["confirmed"] = False
+    assert ve.run_rule(result, statuses, "high") == ("verified", "V5")
+
+
+def test_tampered_file_is_caught(tmp_path):
+    (tmp_path / "a.png").write_bytes(b"not the original")
+    item = dict(ITEMS["ev-0003"], path="a.png")
+    checker = ve.Checker()
+    checker.check_files(tmp_path, [item])
+    assert any("sha256" in p for p in checker.problems)

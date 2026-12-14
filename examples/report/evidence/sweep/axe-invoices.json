@@ -1,0 +1,19 @@
+{
+  "url": "http://app:3000/invoices",
+  "axe_version": "4.14.1",
+  "violations": [
+    {
+      "id": "button-name",
+      "impact": "critical",
+      "help": "Buttons must have discernible text",
+      "nodes": [
+        {
+          "target": [
+            "button.icon"
+          ],
+          "html": "<button type=\"button\" class=\"icon\" title=\"More\">\u22ef</button>"
+        }
+      ]
+    }
+  ]
+}
