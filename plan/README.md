@@ -13,7 +13,7 @@ it into specs, schemas, docs and an MVP task plan in this repo.
 - [x] Create the repository, MIT licence
 - [x] Starter files: README, `.gitignore`, `.gitattributes`, `.editorconfig`,
       `SECURITY.md`, `CONTRIBUTING.md`, stub `AGENTS.md`
-- [x] Repo description, homepage and topics
+- [ ] Repo description, homepage and topics (Settings, About)
 - [ ] Turn on private vulnerability reporting (Settings, Security)
 - [ ] Branch protection on `main`: PRs only, required checks once CI exists
 - [ ] Run the specification pass in [`spec-prompt.md`](spec-prompt.md):
