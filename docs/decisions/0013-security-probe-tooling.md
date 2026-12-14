@@ -41,7 +41,7 @@ network:
   on DAST mode, so only fuzzing templates load and they mutate only the
   supplied requests. Flags: `-duc` (no update check or template download),
   `-ni` (no interactsh callbacks, so out-of-band templates are skipped),
-  `-rl` and `-timeout` from the manifest, `-jsonl` output. Never `-pd`,
+  `-rl` and `-timeout` as fixed defaults to tune (no manifest keys yet), `-jsonl` output. Never `-pd`,
   `-ai` or `-uc`.
 
 Plain `-l` URL lists are not used with ordinary templates, because those
@@ -50,8 +50,8 @@ leaves the changed-route scope.
 
 **Proof.** A finding is `confirmed` only with a recorded request and response
 that shows the issue, replayed once by the native client. Anything else is
-`unconfirmed` at `info` severity, never a vulnerability
-([verdict rules](0009-verdict-rules.md)).
+`unconfirmed` at `info` severity, never a vulnerability, and cannot move the
+[verdict](../reference/glossary.md#verdict) ([0009](0009-verdict-rules.md)).
 
 ## Consequences
 

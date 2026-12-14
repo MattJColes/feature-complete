@@ -1,0 +1,97 @@
+---
+description: The shape of report.md, report.html, the agent and SARIF outputs, the size caps on evidence, and how long evidence is kept.
+---
+
+# Report Format
+
+A run produces the same result in several forms. All of them are rendered by
+`fc` from the validated `run-result.json` and the
+[evidence index](evidence-index.md). In CI only the post job renders what is
+published, so nothing the verify job built reaches a reader. The
+[sample report](https://github.com/MattJColes/feature-complete/tree/main/examples/report)
+shows every form. [Read a report](../how-to/read-a-report.md) walks through
+one.
+
+| Output | Where | Who reads it |
+|---|---|---|
+| `report.md` | The run folder, and the sticky comment on the pull request | Reviewers on the [forge](glossary.md#forge) |
+| `report.html` | The run folder and the CI artifact | Anyone who wants the full evidence offline |
+| `--format human` | The terminal | A developer running `fc verify` |
+| `--format json` | stdout | Scripts. It is `run-result.json` |
+| `--format agent` | stdout | Coding agents |
+| `--sarif <path>` | A file | GitHub code scanning |
+
+## report.md
+
+The summary has a fixed shape, in this order:
+
+1. A heading: `## feature-complete: <verdict> (<n> of <m> criteria verified)`.
+2. A table of [criteria](glossary.md#criterion): number, criterion, result and the evidence kinds behind it. An [assumed criterion](glossary.md#assumed-criterion) is marked `(assumed)`.
+3. One line for tests, from the test audit and [revert check](glossary.md#revert-check).
+4. One line for security, naming the probe level and the worst confirmed hit.
+5. One line for runtime, from the [baseline sweep](glossary.md#baseline-sweep): console errors, 5xx responses, accessibility violations and visual changes.
+6. Findings in a collapsed `<details>` block.
+7. A line naming the model, the rules version and the rule that decided the [verdict](glossary.md#verdict).
+8. A hidden `fc-run` marker holding the [run key](glossary.md#run-key), so later runs update the same comment.
+
+It never shows a cost. It must fit the host's comment limit. When it would
+not, the findings block is cut first and ends with a link to the full report.
+The post job defangs Markdown from the result, so text from the pull request
+or the app cannot inject links, images or mentions.
+
+Where the [evidence store](glossary.md#evidence-store) allows, the comment
+shows photos and preview loops inline. Every image has alt text that names
+the criterion and the shot. The table is plain text, so the verdict reads
+correctly with no media at all. The comment always ends with a link to the
+full bundle.
+
+## report.html
+
+One self-contained HTML file with inline CSS and script. It loads nothing
+from the network. Its Content-Security-Policy allows media only from
+`'self'`, and every link into `evidence/` is relative. Unzip the artifact,
+open the file from disk, and every photo, video, trace and HAR link works.
+
+Every string from the result is escaped. A criterion's reasoning that holds
+`<script>` shows as text.
+
+## Agent Format
+
+`--format agent` prints one line per criterion and one per finding, with
+evidence paths and no colour codes. It is built for a coding agent to read
+and act on, as lgtmaybe's agent format is.
+
+## SARIF
+
+`--sarif <path>` writes findings as SARIF 2.1.0. Findings anchored to a file
+and line show in GitHub code scanning. Each result keeps a versioned
+`partialFingerprints` key, as lgtmaybe's does, so the same finding is matched
+across runs. See [Upload findings as SARIF](../how-to/upload-findings-as-sarif.md).
+
+## Size Caps
+
+Caps keep a bundle small enough to upload and open. These are defaults to
+tune, not measured limits.
+
+| Item | Cap |
+|---|---|
+| MP4, per criterion | 50 MB |
+| GIF or WebP preview | 5 MB |
+| PNG | 5 MB |
+| `trace.zip` | 50 MB |
+| HAR | 25 MB |
+| One log file | 5 MB, trimmed to the run window |
+| Whole bundle | 500 MB |
+| Inline media in one GitHub comment | 10 MB per file, the host's image limit |
+
+An item over its cap stays in the bundle when the bundle cap allows. It is
+left out of the comment with a note. An item that does not fit is listed
+under `dropped` in the evidence index. A run never fails because of a cap.
+
+## Retention
+
+Bucket stores keep evidence for 30 days by default
+(`evidence.store.ttl_days`), set as a lifecycle rule on the bucket. CI
+artifacts keep it for 14 days by default (`retention-days` in the workflow),
+within what the host allows. Both are defaults to tune. The reasons are in
+[ADR 0008](../decisions/0008-evidence-stores.md).

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">feature-complete placeholder logo: code brackets around a play triangle</title>
+  <g fill="none" stroke="#2f3b45" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M46 84 14 128 46 172"/>
+    <path d="m210 84 32 44-32 44"/>
+  </g>
+  <path d="M96 84v88l72-44z" fill="none" stroke="#1f9e9a" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

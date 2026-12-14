@@ -59,8 +59,8 @@ them to `fc-runner` as environment variables
 OAuth flow, and lgtmaybe already limits it to local use.
 
 **Model tiers.** The manifest's `model.model` does the main work (intent,
-exercise, verdict proposals). An optional `model.triage_model` does the cheap
-work (intake classification, baseline sweep summaries). Both use
+exercise, [verdict](../reference/glossary.md#verdict) proposals). An optional `model.triage_model` does the cheap
+work (intake classification, [baseline sweep](../reference/glossary.md#baseline-sweep) summaries). Both use
 `model.provider` and one credential set, as lgtmaybe's triage model does.
 These keys follow the product spec's manifest example.
 

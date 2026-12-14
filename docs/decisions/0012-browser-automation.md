@@ -37,7 +37,7 @@ server container and `Connect` path is still untested. Chromium always gets
 `--no-proxy-server`, and the HTTP tool uses a client with no proxy, so
 sandbox traffic never goes through a host's `HTTPS_PROXY`.
 
-**Recording.** Per criterion attempt, one browser context with:
+**Recording.** Per [criterion](../reference/glossary.md#criterion) attempt, one browser context with:
 
 - `RecordVideo{Dir, Size}`: WebM with VP9, saved when the context closes.
   Over a remote connection `Video.Path()` throws, so the runner uses
@@ -73,9 +73,9 @@ written, so nothing unindexed ships in the bundle.
 
 ## Consequences
 
-- The runner image carries the driver and Node (135 MB measured by the spike,
-  not the "about 50 MB" first assumed) and Chromium 1248 (403 MB, plus 273 MB
-  for the headless shell that headless launches use). The release image pins
+- The runner image carries the driver and Node: 135 MB measured by the spike,
+  not the "about 50 MB" first assumed. It also carries Chromium 1248 (403 MB),
+  plus 273 MB for the headless shell that headless launches use. The release image pins
   the revision; `install --only-shell` may save space and is untested.
 - playwright-go downloads its driver from `registry.npmjs.org`, Node from
   `nodejs.org`, and Chromium and its ffmpeg from `cdn.playwright.dev` on first

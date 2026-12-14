@@ -44,14 +44,17 @@ network. Every other request is refused before it leaves the tool:
 - Neither tool uses a proxy. Chromium gets `--no-proxy-server` and the HTTP
   client has no proxy function, because CI hosts often set `HTTPS_PROXY` and
   sandbox traffic must never leave through it (found by the spike).
-- Shell tool: runs inside the app container, which has no route out.
+- Shell tool: runs inside a sandbox container (the app container, or
+  `surfaces.cli.container`), none of which has a route out.
 
 The lock is enforced in code, not in the prompt. Nothing the model reads can
 change it.
 
 **Container hardening.** Non-root users, `--cap-drop=ALL`, `no-new-privileges`,
-read-only root filesystems where the app allows it, and CPU, memory, PID,
-disk and wall-clock limits from the manifest with fixed ceilings. gVisor
+and a read-only root filesystem with tmpfs for scratch paths. Memory, CPU and
+PID limits are fixed defaults to tune: 4 GB, 2 CPUs and 512 PIDs, per the
+sandbox-hardening spec. Manifest keys to raise them, under fixed ceilings,
+can come later. gVisor
 (`--runtime=runsc`) is an option for every container and a requirement for
 fork runs ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 

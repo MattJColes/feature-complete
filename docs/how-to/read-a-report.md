@@ -1,0 +1,88 @@
+---
+description: Read a feature-complete report line by line, from the verdict and criteria table to the evidence, findings, test audit, security and runtime lines.
+---
+
+# Read a Report
+
+!!! note "Outline"
+    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
+
+**Goal:** you are reviewing a pull request and feature-complete has posted a
+report. At the end you will know what each part says, which proof backs it,
+and what to open before you approve. This page walks through the sample
+report:
+[`report.md`](https://github.com/MattJColes/feature-complete/blob/main/examples/report/report.md)
+(the posted summary) and
+[`report.html`](https://github.com/MattJColes/feature-complete/blob/main/examples/report/report.html)
+(the full offline report). Its data is fake.
+
+## Before You Start
+
+- A report: a posted comment, or a run folder from `fc verify` or a CI
+  artifact. The folder holds `report.md`, `report.html` and `evidence/`.
+- To view the sample HTML, download it with its `evidence/` folder and open
+  it from disk. It loads nothing from the network.
+
+## Steps
+
+1. **Read the heading.** The heading
+   `feature-complete: failed (3 of 5 criteria verified)` gives the run's
+   [verdict](../reference/glossary.md#verdict) and how many
+   [criteria](../reference/glossary.md#criterion) passed. The five
+   verdicts are `verified`, `partially_verified`, `failed`, `not_runnable`
+   and `not_applicable`. A `not_runnable` report always names its reason.
+2. **Scan the criteria table.** Each row is one Given/When/Then criterion,
+   its result and the kinds of evidence behind it. Row 2 is
+   `failed - check failed`: a tool check found the date filter ignored.
+   Row 5 is `unverified (assumed)`. An
+   [assumed criterion](../reference/glossary.md#assumed-criterion) is one
+   the pull request did not state; it counts like a stated one.
+3. **Open the evidence for a criterion.** In `report.html`, each criterion
+   card shows the quote it came from, what the model proposed, and the rule
+   that decided. Card 5 says the model proposed `verified`, but rule C5 made
+   it `unverified`: a `ui` criterion needs a photo and a video or trace.
+   Photos and videos play inline; traces and network logs are linked files.
+   See [Open a trace](open-a-trace.md).
+4. **Read the findings.** The collapsed block lists each
+   [finding](../reference/glossary.md#finding) with its severity, category,
+   location and the evidence it cites. Here a `high` security finding and a
+   failed criterion both make the run `failed`.
+5. **Read the tests line.** It reports the
+   [test audit](../reference/glossary.md#test-audit). The
+   [revert check](../reference/glossary.md#revert-check) runs each new test
+   without the change. `test_export_headers` passes without it, so it does
+   not test the change.
+6. **Read the security line.** `Security (baseline): 1 high` names the
+   [security probe](../reference/glossary.md#security-probe) level and what
+   it confirmed on the changed routes. TODO(phase-3): describe the line when
+   the probe is off or at `standard`.
+7. **Read the runtime line.** It sums the
+   [baseline sweep](../reference/glossary.md#baseline-sweep) of every touched
+   page: console errors, 5xx responses, axe violations and visual changes.
+   `report.html` shows base and head photos side by side. TODO(task-16):
+   explain each count and the visual diff threshold.
+8. **Read the footer.** It names the model and the rule that set the
+   verdict (`Rules v1, rule V4`). It never shows a cost. A hidden `fc-run`
+   marker holds the [run key](../reference/glossary.md#run-key). Markers let
+   feature-complete find and update its own comment, never lgtmaybe's.
+9. **Check the evidence is genuine.** The evidence index in `report.html`
+   lists each file's size, SHA-256 and
+   [redaction](../reference/glossary.md#redaction) status.
+   TODO(task-19): show how to match a file's hash with `sha256sum`.
+
+## Check It Worked
+
+- You can say which rule set the verdict and which criterion or finding
+  triggered it.
+- For each `verified` criterion, you have opened at least one photo, video or
+  request log that shows it.
+- You know which tests the revert check flagged.
+
+## Related
+
+- [Verdict rules](../reference/verdict-rules.md)
+- [Report format](../reference/report-format.md)
+- [Evidence index](../reference/evidence-index.md)
+- [Exit codes](../reference/exit-codes.md)
+- [Evidence and verdicts](../explanation/evidence-and-verdicts.md)
+- [Open a trace](open-a-trace.md)

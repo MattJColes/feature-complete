@@ -40,7 +40,7 @@ pipeline (GitLab).
 pipeline, because GitLab has no `workflow_run` equivalent.
 
 - Has the write token (`pull-requests: write`, `checks: write`) and any
-  evidence store credentials.
+  [evidence store](../reference/glossary.md#evidence-store) credentials.
 - Never checks out pull request code. It downloads the artifact by run ID.
 - Treats the artifact as untrusted input:
   1. Refuses an artifact over the run cap (see

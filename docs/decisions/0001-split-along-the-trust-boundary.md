@@ -42,9 +42,13 @@ They talk through a versioned JSON contract, described in the
 2. `fc-runner` streams NDJSON progress events on stdout.
 3. `fc-runner` writes `run-result.json` and an `evidence/` folder.
 
-`fc` starts `fc-runner` with an allowlisted environment. Only model
-credentials, the runtime's own settings and the container runtime socket pass
-through. Every `*_TOKEN` variable, every forge variable and every store
+`fc` starts `fc-runner` with an allowlisted environment. Only the
+credentials for the configured `model.provider`, the runtime's own settings
+and the container runtime socket pass through. For a keyless cloud model that
+means the cloud's own credential chain: the `AWS_*` variables for Bedrock
+(including `AWS_SESSION_TOKEN`), Application Default Credentials for Vertex,
+and the `AZURE_*` variables for Azure. Those pass only when that cloud is the
+model provider. Every `*_TOKEN` variable, every [forge](../reference/glossary.md#forge) variable and every store
 credential is dropped.
 
 The import rule is enforced by a test: `go list -deps ./cmd/fc` must not

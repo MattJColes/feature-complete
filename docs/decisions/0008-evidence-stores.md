@@ -28,7 +28,7 @@ differ:
 
 Two ports on the host side:
 
-- `SupportsEvidenceUpload` on a gateway, for forge-native storage. GitLab
+- `SupportsEvidenceUpload` on a gateway, for [forge](../reference/glossary.md#forge)-native storage. GitLab
   implements it with project uploads.
 - `EvidenceStore`, for everything else, with adapters below.
 
@@ -64,9 +64,9 @@ It is refused on private repos, because a raw file URL there needs a token.
 The post job prunes folders older than the retention TTL in the same push.
 
 **What renders when a viewer cannot reach the store.** Every image carries alt
-text that names the criterion and the shot ("Criterion 2, after submit,
+text that names the [criterion](../reference/glossary.md#criterion) and the shot ("Criterion 2, after submit,
 desktop"). Every comment ends with a text link to the full bundle (the
-workflow or job artifact). The summary table is plain text, so the verdict
+workflow or job artifact). The summary table is plain text, so the [verdict](../reference/glossary.md#verdict)
 reads correctly with no media at all.
 
 **Size caps** (defaults to tune, not measured):
@@ -91,7 +91,7 @@ days by default (`retention-days`), within the host's limits (GitHub allows 1
 to 90 days on public repos and 1 to 400 on private ones).
 
 **Hygiene.** HAR files, logs, transcripts and response bodies pass through the
-redaction port before they leave `fc-runner`
+[redaction](../reference/glossary.md#redaction) port before they leave `fc-runner`
 ([0002](0002-reuse-lgtmaybe-by-porting.md)). The post job runs redaction
 again before upload. Both binaries share one fixture test.
 

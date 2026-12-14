@@ -58,7 +58,7 @@ new file is a new run (`git diff HEAD` alone misses new files; the spike
 found this). A fresh start of the same key after a version change appends
 `/r/<n>` (see Application version).
 
-**Criterion attempts.** The sandbox is not durable: a new CI machine has no
+**[Criterion](../reference/glossary.md#criterion) attempts.** The sandbox is not durable: a new CI machine has no
 containers. Each boot gets an `epoch` ID. Each criterion runs as a child
 workflow `<run key>/c/<n>/a/<attempt>` that records the epoch it started in.
 After a resume on a new epoch, an unfinished attempt ends `interrupted`, and
@@ -91,8 +91,9 @@ because the workflow must call the same steps in the same order on replay.
 
 **State location.** One SQLite database per run under `.fc/state/`: the `.db`
 file and its `-wal` and `-shm` files. After a crash the state lives in the
-`-wal` file, so CI caches the whole directory, never `*.db` alone, keyed by
-the run key.
+`-wal` file, so CI caches the whole directory, never `*.db` alone. The cache
+key is the pull request number and head SHA, the parts of the run key a
+cache key can hold.
 
 **Swap point.** `Runtime` exposes `Start`, `Step`, `ChildRun`, `Usage` and
 `Close`. Nothing outside `internal/runner/runtime/dbos` imports DBOS. A plain

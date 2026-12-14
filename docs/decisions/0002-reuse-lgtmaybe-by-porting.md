@@ -9,10 +9,13 @@ description: Which lgtmaybe modules feature-complete reuses, how each is reused 
 
 ## Context
 
-lgtmaybe already solves the hard, boring host work: forge URL parsing, four
-code host gateways, idempotent comments with hidden markers, check runs, slash
-commands with a permission gate, keyless OIDC and WIF, a GitHub App identity,
-layered config, four output formats, an MCP server and a release pipeline.
+lgtmaybe already solves the hard, boring host work:
+
+- [forge](../reference/glossary.md#forge) URL parsing and four code host gateways;
+- idempotent comments with hidden markers, and check runs;
+- slash commands with a permission gate;
+- keyless OIDC and WIF, and a GitHub App identity;
+- layered config, four output formats, an MCP server and a release pipeline.
 
 The product spec planned to import lgtmaybe as a Python library.
 [0010](0010-go-for-both-binaries.md) makes both binaries Go, so nothing in
@@ -22,8 +25,8 @@ patterns, with tests that prove the port matches.
 ## Decision
 
 Reuse lgtmaybe by porting. Each port keeps lgtmaybe's names where they still
-fit, and carries lgtmaybe's test cases as shared fixtures (JSON or text
-files under `testdata/lgtmaybe/`) so a behaviour change in either project
+fit. It also carries lgtmaybe's test cases as shared fixtures, JSON or text
+files under `testdata/lgtmaybe/`, so a behaviour change in either project
 shows up as a fixture diff.
 
 The table names every module read for this decision, at lgtmaybe commit
@@ -58,7 +61,7 @@ names swapped. "Extend" means a port that adds something lgtmaybe lacks.
 
 Two ports need care:
 
-- **Redaction.** `redact.py` uses atomic groups (`(?>...)`) to keep the PEM
+- **[Redaction](../reference/glossary.md#redaction).** `redact.py` uses atomic groups (`(?>...)`) to keep the PEM
   pattern linear on attacker input. Go's RE2 engine has no atomic groups,
   but it never backtracks, so every pattern is linear by construction. The
   port rewrites the PEM matcher as a small scanner where RE2 cannot express

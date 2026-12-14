@@ -16,9 +16,9 @@ security probe level, budgets and which paths are excluded. The
 (`.feature-complete/feature-map.md`) tells the agent where features live and
 which traps to avoid.
 
-If a pull request could edit either file and have the edit take effect, it
-could switch off the probe, exclude its own routes, raise the budget, add an
-egress host, or tell the agent a broken page is "expected".
+Suppose a pull request could edit either file and have the edit take effect.
+It could switch off the probe, exclude its own routes or raise the budget. It
+could add an egress host, or tell the agent a broken page is "expected".
 
 lgtmaybe has the same rule for its config: on `pull_request_target`, config
 comes from the base checkout and never from the head

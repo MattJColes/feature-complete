@@ -41,7 +41,7 @@ the maintainer's call.
    fork in with `/fc verify`, which dispatches a run with a read-only token
    and a model credential, and needs gVisor or an ephemeral VM runner
    ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
-2. **Does the criteria comment block the run?** **Default:** no. The run
+2. **Does the [criteria](../reference/glossary.md#criterion) comment block the run?** **Default:** no. The run
    goes on with the posted criteria. An author's `/fc criteria` edit reruns
    only the criteria it changes.
 3. **Private GitHub repos and inline media.** **Default:** artifact only, no
@@ -52,7 +52,7 @@ the maintainer's call.
 4. **Gate for `partially_verified`.** **Default:** fail (exit 1, check
    `failure`), because an unverified criterion should not merge unseen.
    `gate.partial: pass` turns it into exit 0 and check `neutral`.
-5. **Do assumed criteria count toward the verdict?** **Default:** yes, like
+5. **Do [assumed criteria](../reference/glossary.md#assumed-criterion) count toward the [verdict](../reference/glossary.md#verdict)?** **Default:** yes, like
    stated ones, and the report marks them.
 6. **Hosted runner pool** (Cloudflare Containers, Fly, Modal). **Default:**
    not in v1; the user's own CI runs everything.
@@ -103,6 +103,15 @@ the maintainer's call.
 19. **DBOS reuse policy.** `GetWorkflowStatus` before start is the chosen
     check for a version change. `WorkflowIDReusePolicyReject` might do the
     same in one call and is untested. **Default:** status lookup.
+20. **Do exercise photos go to the model?** The agent reads pages through
+    their ARIA snapshot and text, which are
+    [redacted](../reference/glossary.md#redaction). **Default:** photos go
+    to the model only for visual comparison and for a criterion about how a
+    page looks, so less page content leaves the machine.
+21. **Where does a local ollama server live on macOS?** There `fc-runner`
+    runs inside the release image, so `localhost` is the container.
+    **Default:** `host.docker.internal`, set through `model.api_base`.
+    Untested until task 13.
 
 ## Closed
 
