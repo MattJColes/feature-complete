@@ -1,0 +1,13 @@
+# Normalise text to LF in the repo; CI on Windows must not rely on CRLF.
+* text=auto eol=lf
+
+# Evidence fixtures and docs assets are binary.
+*.png binary
+*.jpg binary
+*.gif binary
+*.webp binary
+*.mp4 binary
+*.webm binary
+*.zip binary
+*.ico binary
+*.db binary

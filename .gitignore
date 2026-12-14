@@ -1,0 +1,83 @@
+# --- Run output: evidence, reports and durable state -------------------------
+# Never commit run output. It can hold screenshots, videos, HAR files and logs
+# from a sandboxed app, and the durable state holds model transcripts.
+.fc/
+.feature-complete/runs/
+evidence/
+fc-report/
+report.html
+*.har
+trace.zip
+test-results/
+playwright-report/
+blob-report/
+# Example evidence under examples/ is fake and deliberately committed.
+!examples/**/evidence/
+!examples/**/report.html
+
+# --- Secrets ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+.envrc
+*.pem
+*.key
+.pypirc
+.npmrc
+
+# --- Python (fc) -------------------------------------------------------------
+__pycache__/
+*.py[codz]
+*$py.class
+*.so
+.Python
+build/
+dist/
+wheels/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.hypothesis/
+.tox/
+.nox/
+
+# --- Node / TypeScript (fc-runner) -----------------------------------------
+node_modules/
+.pnpm-store/
+*.tsbuildinfo
+.turbo/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+coverage/
+.nyc_output/
+
+# --- Docs (mkdocs) -----------------------------------------------------------
+/site
+
+# --- Spikes ------------------------------------------------------------------
+spikes/**/output/
+spikes/**/*.db
+spikes/**/*.db-*
+
+# --- Editors and OS ----------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Agents ------------------------------------------------------------------
+# Transient worktrees created under a tracked directory; without this a
+# `git add .` stages nested copies of the repo.
+.claude/worktrees/
