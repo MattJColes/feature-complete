@@ -41,6 +41,9 @@ network. Every other request is refused before it leaves the tool:
   same check.
 - HTTP tool: the URL is parsed and resolved, and the request is refused
   unless the origin matches. Redirects are followed only to allowed origins.
+- Neither tool uses a proxy. Chromium gets `--no-proxy-server` and the HTTP
+  client has no proxy function, because CI hosts often set `HTTPS_PROXY` and
+  sandbox traffic must never leave through it (found by the spike).
 - Shell tool: runs inside the app container, which has no route out.
 
 The lock is enforced in code, not in the prompt. Nothing the model reads can

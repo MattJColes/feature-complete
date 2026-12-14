@@ -44,8 +44,8 @@ interface in `internal/runner/runtime`.
 | Stage checkpoint | `defineTask` phase | one DBOS step that returns the stage's output |
 | Model turn | committed entry | one step; its recorded response is returned on replay, so it is never billed twice |
 | Read-only tool | `replay: "safe"` | step re-run when interrupted |
-| Side-effecting tool | not replay-safe | intent row written first; an interrupted call returns `interrupted` to the model and is never re-run |
-| Resume | `harness.resume()` | `dbos.Launch(ctx)` recovers pending workflows for this executor and version |
+| Side-effecting tool | not replay-safe | two steps: an intent step records the process epoch, then an execute step whose body returns `interrupted` when that epoch is not the current one |
+| Resume | `harness.resume()` | `dbos.Launch(ctx)` re-queues this executor's PENDING workflows of the same version, parents and children, before it returns |
 | Crash loop cap | `settings.restartLimit` | `dbos.WithMaxRecoveryAttempts(n)`, default 5 here (DBOS default 100) |
 | Runaway cap | `maxTurns` | `budget.max_turns` checked by the agent loop |
 | Spend | `harness.usage()` | a usage ledger summed from recorded model steps |
@@ -53,7 +53,10 @@ interface in `internal/runner/runtime`.
 **Run key.** `fc/1/<forge>/<host>/<repo>/<number>/<head_sha>` for a pull
 request, and `fc/1/local/<repo_id>/<head_sha>/<worktree_digest>` for a local
 diff. `repo_id` is a hash of the repo's root commit. `worktree_digest` hashes
-the uncommitted diff, so a new edit is a new run.
+the uncommitted diff and every untracked, non-ignored file, so a new edit or a
+new file is a new run (`git diff HEAD` alone misses new files; the spike
+found this). A fresh start of the same key after a version change appends
+`/r/<n>` (see Application version).
 
 **Criterion attempts.** The sandbox is not durable: a new CI machine has no
 containers. Each boot gets an `epoch` ID. Each criterion runs as a child
@@ -65,11 +68,31 @@ their results and evidence.
 **Application version.** DBOS recovers only workflows of the same application
 version, which it computes from the binary by default. `fc-runner` sets
 `ApplicationVersion` to `<fc-runner version>+contract.<major>`, so a CI retry
-on the same release resumes. A different version starts a fresh run under the
-same key with `attempt` incremented.
+on the same release resumes.
 
-**State location.** One SQLite file per run under `.fc/state/`, cached between
-CI attempts with the run key as the cache key.
+A different version does not start fresh on its own. The spike found that
+`RunWorkflow` with the same ID returns the old PENDING workflow's handle, and
+waiting on it blocks for ever, because no executor of the old version will
+run it. So `fc-runner` looks the run key up before it starts
+(`GetWorkflowStatus`):
+
+- `SUCCESS` or `ERROR`: return the recorded result.
+- `PENDING` under this version: `Launch` has already re-queued it; wait on it.
+- `PENDING` under another version: cancel it and start `<run key>/r/<n>`,
+  where `n` counts fresh starts. The report notes the restart.
+
+**Side-effecting tools.** Each call is two steps. The intent step records the
+arguments and the process epoch, a random ID made per process boot outside
+DBOS. The execute step's body first compares the recorded epoch with the
+current one; if they differ, the call began in a process that died, so it
+returns `interrupted` without acting. A finished execute step is never re-run,
+because DBOS returns its recorded output. The check sits inside the step body
+because the workflow must call the same steps in the same order on replay.
+
+**State location.** One SQLite database per run under `.fc/state/`: the `.db`
+file and its `-wal` and `-shm` files. After a crash the state lives in the
+`-wal` file, so CI caches the whole directory, never `*.db` alone, keyed by
+the run key.
 
 **Swap point.** `Runtime` exposes `Start`, `Step`, `ChildRun`, `Usage` and
 `Close`. Nothing outside `internal/runner/runtime/dbos` imports DBOS. A plain
@@ -99,3 +122,8 @@ in-memory implementation backs unit tests.
   `WithMaxRecoveryAttempts`, `_DEFAULT_MAX_RECOVERY_ATTEMPTS = 100`),
   `dbos/recovery.go`, `dbos/driver/sqlite`.
 - Product spec, "Durability" (Claude doc, revision 24).
+- Spike: [`spikes/durable-evidence/FINDINGS.md`](https://github.com/MattJColes/feature-complete/blob/main/spikes/durable-evidence/FINDINGS.md),
+  run 2026-12-14 with go1.26.0, DBOS v1.10.0 and `modernc.org/sqlite`
+  v1.62.0. Two SIGKILLs, one resume under the same ID, the side-effecting
+  tool run once. Not tested: the recovery cap being hit,
+  `WorkflowIDReusePolicyReject` and `ForkWorkflow`.

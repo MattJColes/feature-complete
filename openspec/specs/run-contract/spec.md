@@ -1,0 +1,76 @@
+# run-contract Specification
+
+## Purpose
+
+The versioned JSON contract between `fc` and `fc-runner`: one request file
+in, an NDJSON event stream out, one result file and an evidence folder at the
+end. The schemas in `schemas/` are the source of truth; this spec states the
+rules around them. Decision: ADR 0001.
+
+## Requirements
+
+### Requirement: fc writes one request and starts the runner
+
+`fc` SHALL write `run-request.json` valid against
+`schemas/run-request.schema.json` into the run directory and start
+`fc-runner run --request <path>`. The request MUST NOT contain a code host
+token or store credential; model credentials travel only as environment.
+
+#### Scenario: a request is written
+- **WHEN** `fc verify` starts a run
+- **THEN** the run directory holds a schema-valid `run-request.json` with `rules_version` 1
+
+#### Scenario: a token in the environment
+- **WHEN** `GITHUB_TOKEN` is set in `fc`'s environment
+- **THEN** `fc-runner`'s environment does not contain it
+
+### Requirement: The runner streams NDJSON events on stdout
+
+`fc-runner` SHALL write one JSON object per line on stdout, each valid against
+`schemas/run-event.schema.json`, with a `seq` that increases by one. Logs MUST
+go to stderr, never stdout. Events are progress only; `fc` SHALL NOT derive
+the verdict from them.
+
+#### Scenario: a stray log line
+- **WHEN** a dependency prints to stdout
+- **THEN** the runner's stdout writer has already redirected it to stderr and the stream stays parseable
+
+#### Scenario: criteria arrive early
+- **WHEN** the intent stage finishes
+- **THEN** a `criteria_proposed` event is written before any exercise event
+
+### Requirement: The runner writes one result and an evidence index
+
+On every exit path except a crash, `fc-runner` SHALL write
+`run-result.json` (valid against `run-result.schema.json`) and
+`evidence/evidence.json` (valid against `evidence.schema.json`), then exit
+0. A non-zero runner exit SHALL mean the runner itself failed, and `fc`
+reports `not_runnable` with reason `sandbox_unavailable` when no result exists.
+
+#### Scenario: the app never boots
+- **WHEN** the health check times out
+- **THEN** the runner writes a result with verdict `not_runnable`, reason `boot_failed`, and exits 0
+
+### Requirement: Contract versions are checked on both sides
+
+`contract_version` SHALL be `MAJOR.MINOR`. A new optional field bumps MINOR;
+any other change bumps MAJOR. Each side MUST refuse input with a different
+MAJOR and MUST ignore unknown fields only within the same MAJOR.
+
+#### Scenario: an older fc reads a newer minor
+- **WHEN** `fc` 1.2 reads a result with `contract_version` 1.4
+- **THEN** it accepts the result
+
+#### Scenario: a major mismatch
+- **WHEN** `fc` reads a result with `contract_version` 2.0
+- **THEN** it refuses it and names both versions
+
+### Requirement: Paths in the contract stay inside the run directory
+
+Every path in a result or evidence index SHALL be relative and resolve
+inside the run directory's `evidence/` folder. `fc` MUST refuse a result
+with an absolute path, a `..` segment or a symlink that leaves `evidence/`.
+
+#### Scenario: a hostile path
+- **WHEN** an evidence item's path is `../../.git/config`
+- **THEN** the schema rejects it and `fc` refuses the result

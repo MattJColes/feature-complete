@@ -1,0 +1,82 @@
+# verdict-and-gating Specification
+
+## Purpose
+
+How proposed results and recorded evidence become criterion statuses, a run
+verdict, an exit code, a check run and a commit status. Rules v1 are in
+ADR 0009; this spec states what the code in `internal/core/verdict` must do.
+
+## Requirements
+
+### Requirement: Only valid evidence counts
+
+The rules SHALL count an evidence item for a criterion only when its
+`criterion_id` matches, it is listed in the index with a matching SHA-256 and
+size, its `redaction` is not `failed`, its `captured_at` is inside the
+attempt window, and its `source` is `tool`.
+
+#### Scenario: a photo from before the attempt
+- **WHEN** a photo for criterion 1 was captured before attempt 1 started
+- **THEN** it does not count toward criterion 1
+
+### Requirement: Each surface needs its own kinds of evidence
+
+A `ui` criterion SHALL need a photo after the last action and a video or
+trace with at least one action. An `api` criterion SHALL need a network item
+with at least one completed request to the sandbox origin. A `cli` criterion
+SHALL need a `log` transcript.
+
+#### Scenario: a UI claim with only a photo
+- **WHEN** the model proposes `verified` for a `ui` criterion with a photo and no recording
+- **THEN** the status is `unverified` by rule C5
+
+### Requirement: Criterion rules C1 to C8 apply in order
+
+The rules SHALL apply C1 (not attempted), C2 (a failed check), C3 and C4
+(proposed failed with or without evidence), C5 (verified without sufficient
+evidence), C6 (runtime errors in the window), C7 (verified) and C8
+(anything else) in that order, and record the rule and reason code on each
+criterion. No rule MAY turn `unverified` into `verified`.
+
+#### Scenario: a failed check beats the model
+- **WHEN** the model proposes `verified` and a valid check item has `outcome: fail`
+- **THEN** the status is `failed` by rule C2
+
+#### Scenario: a 5xx during a passing attempt
+- **WHEN** the model proposes `verified` with sufficient evidence and the attempt's HAR has a 500 from the app
+- **THEN** the status is `unverified` by rule C6
+
+### Requirement: Run rules V1 to V6 decide the verdict
+
+The rules SHALL decide `not_runnable` (V1: no manifest, boot failed, no model
+credentials or no sandbox), `not_applicable` (V2), `not_runnable` (V3: nothing
+attempted), `failed` (V4: a failed criterion or a confirmed finding at or
+above `gate.fail_on`), `verified` (V5: every criterion verified) or
+`partially_verified` (V6), in that order. Assumed criteria SHALL count like
+stated ones.
+
+#### Scenario: all verified but a confirmed high finding
+- **WHEN** every criterion is verified and a confirmed `high` IDOR finding exists with `fail_on: high`
+- **THEN** the verdict is `failed` by V4
+
+### Requirement: The gate maps the verdict to exit codes and statuses
+
+The verdict SHALL map to exit code, check conclusion and commit status as
+ADR 0009's gate table says, with `gate.partial` choosing `failure` or a
+neutral pass for `partially_verified`. The check run SHALL be named
+`feature-complete` so branch protection can require it.
+
+#### Scenario: not runnable on GitHub
+- **WHEN** the verdict is `not_runnable`
+- **THEN** the check conclusion is `action_required` and the CLI exits 2
+
+### Requirement: The post job re-runs the rules
+
+The post job SHALL re-run the rules over the downloaded result and evidence
+index and MUST refuse a result whose statuses or verdict differ, posting a
+short failure notice instead. It SHALL refuse a `rules_version` it does not
+know.
+
+#### Scenario: a tampered verdict
+- **WHEN** an artifact says `verified` but its evidence gives `partially_verified`
+- **THEN** nothing is posted except a notice that the result failed validation

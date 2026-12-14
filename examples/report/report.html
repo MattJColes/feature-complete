@@ -45,7 +45,7 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 <figure><img loading="lazy" src="evidence/ac-1/a1/after-export.png" alt="Invoices page after Export CSV, showing &#x27;Exported 24 invoices to invoices.csv&#x27;."><figcaption>ev-0003 · photo · desktop</figcaption></figure>
 </div><table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
 <tr><td>ev-0004</td><td>trace</td><td>Playwright trace of the export attempt. (open in trace.playwright.dev or <code>npx playwright show-trace</code>)</td><td><a href="evidence/ac-1/a1/trace.zip">ac-1/a1/trace.zip</a></td></tr>
-<tr><td>ev-0005</td><td>network</td><td>Network log: GET /invoices 200, GET /api/invoices/export 200 text/csv.</td><td><a href="evidence/ac-1/a1/network.har">ac-1/a1/network.har</a></td></tr>
+<tr><td>ev-0005</td><td>network</td><td>Network log: GET /invoices 200, GET /api/invoices/export 200 text/csv.</td><td><a href="evidence/ac-1/a1/network.har.zip">ac-1/a1/network.har.zip</a></td></tr>
 </tbody></table></div>
 <div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-2" data-target="d-ac-2"><div class="num">2</div><div class="gwt"><div><b>Given</b>a member has filtered Invoices to March 2026</div><div><b>When</b>they choose Export CSV</div><div><b>Then</b>the CSV holds only March 2026 invoices</div><div style="margin-top:4px"><span class="tag">ui</span><span class="tag">risk medium</span><span class="tag">stated</span></div></div><div><span class="badge failed">failed</span><div class="rule">C2 · check_failed</div></div></div>
 <div class="detail" id="d-ac-2">
@@ -104,7 +104,7 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 <tr><td><a href="evidence/ac-1/a1/preview.gif">ev-0002</a></td><td>preview</td><td>exercise</td><td>ac-1</td><td>186,549</td><td><code>651aed6cafe09dcd…</code></td><td>not_needed</td></tr>
 <tr><td><a href="evidence/ac-1/a1/after-export.png">ev-0003</a></td><td>photo</td><td>exercise</td><td>ac-1</td><td>123,144</td><td><code>b8fad16f37ebee0c…</code></td><td>not_needed</td></tr>
 <tr><td><a href="evidence/ac-1/a1/trace.zip">ev-0004</a></td><td>trace</td><td>exercise</td><td>ac-1</td><td>303,812</td><td><code>c2da6fa30a6940de…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/ac-1/a1/network.har">ev-0005</a></td><td>network/har</td><td>exercise</td><td>ac-1</td><td>2,596</td><td><code>4fcac7d20e0ad548…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/ac-1/a1/network.har.zip">ev-0005</a></td><td>network/har</td><td>exercise</td><td>ac-1</td><td>1,051</td><td><code>d3a04af1289e6e7b…</code></td><td>applied</td></tr>
 <tr><td><a href="evidence/ac-2/a1/check-export-filter.json">ev-0006</a></td><td>check</td><td>exercise</td><td>ac-2</td><td>422</td><td><code>2411a93750b51363…</code></td><td>applied</td></tr>
 <tr><td><a href="evidence/ac-2/a1/video.mp4">ev-0007</a></td><td>video</td><td>exercise</td><td>ac-2</td><td>52,991</td><td><code>1fc02acef7b67c2c…</code></td><td>not_needed</td></tr>
 <tr><td><a href="evidence/ac-2/a1/preview.gif">ev-0008</a></td><td>preview</td><td>exercise</td><td>ac-2</td><td>179,526</td><td><code>52acb3bbee352611…</code></td><td>not_needed</td></tr>

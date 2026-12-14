@@ -1,0 +1,66 @@
+# sandbox-hardening Specification
+
+## Purpose
+
+How the sandbox keeps pull request code away from secrets and the internet,
+and how the post job handles the verify job's output as hostile data.
+Decisions: ADR 0003 and ADR 0005.
+
+## Requirements
+
+### Requirement: The runner and sandbox hold no forge secrets
+
+`fc` SHALL start `fc-runner` with an allowlisted environment: model
+credentials, the runtime's own settings and the container runtime socket.
+Every `*_TOKEN`, forge variable and store credential MUST be dropped. No
+credential of any kind SHALL be passed into a sandbox container.
+
+#### Scenario: a build script dumps its environment
+- **WHEN** the app's build step prints `env`
+- **THEN** the output holds no token, key or password from the host
+
+### Requirement: Egress is limited to the build allowlist, then closed
+
+The build phase SHALL reach only the hosts in `egress.build`, through an
+allowlisting proxy that `fc-runner` starts. The run phase SHALL put the app,
+its services, the browser and the probes on a Docker network created with
+`--internal`, and stop the proxy.
+
+#### Scenario: the app phones home at runtime
+- **WHEN** the running app requests `https://telemetry.example.com`
+- **THEN** the connection fails and a sweep finding records the failed request
+
+### Requirement: Containers run with least privilege
+
+Every sandbox container SHALL run as a non-root user with `--cap-drop ALL`,
+`--security-opt no-new-privileges`, a read-only root filesystem with tmpfs
+for scratch paths, and memory, CPU and PID limits (defaults to tune: 4 GB,
+2 CPUs, 512 PIDs). It MUST NOT mount the Docker socket or any host path but
+its own workspace.
+
+#### Scenario: a fork bomb
+- **WHEN** a test spawns processes without limit
+- **THEN** the PID limit stops it and the test audit records the failure
+
+### Requirement: gVisor is used when available and required for forks
+
+When `runsc` is installed, `fc-runner` SHALL use it as the container runtime.
+A maintainer opt-in run of a fork pull request MUST use `runsc` or an
+ephemeral VM runner and SHALL end `not_runnable` without one.
+
+#### Scenario: an opted-in fork without gVisor
+- **WHEN** `/fc verify` on a fork dispatches to a runner without `runsc`
+- **THEN** the run ends `not_runnable` with a message naming the requirement
+
+### Requirement: The post job treats the artifact as hostile
+
+The post job SHALL refuse an artifact over the bundle cap, validate the
+result and index against their schemas, check every file's SHA-256, size and
+sniffed content type against the index, refuse paths outside `evidence/` and
+symlinks, re-run the verdict rules, and re-render the reports itself. It MUST
+NOT check out or run pull request code, and MUST NOT publish HTML from the
+artifact.
+
+#### Scenario: a PNG that is really HTML
+- **WHEN** an item says `image/png` but its bytes start with `<html`
+- **THEN** the post job refuses the item and posts a validation notice

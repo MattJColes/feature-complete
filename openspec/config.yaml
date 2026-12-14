@@ -1,0 +1,28 @@
+schema: spec-driven
+
+# Project context, shown to AI when creating artifacts.
+context: |
+  feature-complete proves a pull request works by running it. One Go module,
+  two binaries: fc (host: forge tokens, posting) and fc-runner (sandbox side:
+  agent loop, DBOS durable runtime on SQLite, Docker sandbox, playwright-go,
+  evidence capture). They talk through the JSON contract in schemas/.
+  Read AGENTS.md first: it records decisions that are made, not options.
+  ADRs live in docs/decisions/. TDD is non-negotiable: acceptance test first,
+  red, green, refactor. Conventional commits (feat, fix, docs, spec, chore).
+
+  Living specs: openspec/specs/<capability>/spec.md. No code exists yet, so
+  there are no ast-grep anchors. The first task that adds code for a
+  capability adds its anchors.yml (ast-grep Go grammar, kind plus name regex,
+  never `pattern:`) and the anchor hygiene test.
+
+# Per-artifact rules.
+rules:
+  specs:
+    - Lead each requirement with a line containing SHALL or MUST
+    - Give every requirement at least one WHEN/THEN scenario
+    - Keep each requirement section under 40 lines; split instead of appending
+    - Until code lands a spec describes the target; once it lands, current behaviour
+    - Write each requirement so one function or type could be anchored to it later
+    - Name the binary (fc or fc-runner) when a requirement lives on one side
+  proposal:
+    - Proposals are disposable; durable knowledge folds back into openspec/specs/

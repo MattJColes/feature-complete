@@ -93,6 +93,17 @@ the maintainer's call.
     App and broker audience (`https://feature-complete.coles.codes/github-app-identity`),
     modelled on lgtmaybe's, in Phase 2.
 
+17. **Playwright server container.** The spike proved the Linux host
+    shortcut, not `BrowserType.Connect` to a `run-server` container on the
+    internal network. **Default:** keep the container path for CI and the
+    release image, and make it the first thing the browser task proves.
+18. **Headless shell only.** `install --only-shell chromium` might cut 403 MB
+    from the image. **Default:** ship both until the browser task measures
+    whether recording and traces work on the shell alone.
+19. **DBOS reuse policy.** `GetWorkflowStatus` before start is the chosen
+    check for a version change. `WorkflowIDReusePolicyReject` might do the
+    same in one call and is untested. **Default:** status lookup.
+
 ## Closed
 
 - **Verdict by rules, model, or both?** Both, with the rules holding a veto

@@ -13,6 +13,7 @@ playwright-report/
 blob-report/
 # Example evidence under examples/ is fake and deliberately committed.
 !examples/**/evidence/
+!examples/**/evidence/**
 !examples/**/report.html
 
 # --- Secrets ---------------------------------------------------------------
@@ -25,7 +26,7 @@ blob-report/
 .pypirc
 .npmrc
 
-# --- Python (fc) -------------------------------------------------------------
+# --- Python (docs and repo checks) -------------------------------------------------------------
 __pycache__/
 *.py[codz]
 *$py.class
@@ -50,7 +51,17 @@ htmlcov/
 .tox/
 .nox/
 
-# --- Node / TypeScript (fc-runner) -----------------------------------------
+# --- Go (fc and fc-runner) -------------------------------------------------
+/fc
+/fc-runner
+/dist/
+/bin/
+*.test
+*.out
+coverage.html
+go.work.sum
+
+# --- Node (spike and docs helpers) -------------------------------------------
 node_modules/
 .pnpm-store/
 *.tsbuildinfo
