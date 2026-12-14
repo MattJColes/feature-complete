@@ -16,7 +16,8 @@ that repo and open a pull request with the files below.
 feature-complete proves a pull request works by running it. It boots the app
 in a sandbox, drives the UI and API against each acceptance criterion, and
 posts a verdict with photos, videos and data as proof. Verdicts are
-`verified`, `partially verified`, `failed` and `not runnable`.
+`verified`, `partially verified`, `failed`, `not runnable` and `not
+applicable`.
 
 It is the runtime sibling of **lgtmaybe**, an AI code reviewer by the same
 author. lgtmaybe reads the diff; feature-complete runs it. The two should look
