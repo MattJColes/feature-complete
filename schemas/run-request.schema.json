@@ -19,50 +19,107 @@
     "rules_version"
   ],
   "properties": {
-    "contract_version": { "$ref": "#/$defs/contract_version" },
+    "contract_version": {
+      "$ref": "#/$defs/contract_version"
+    },
     "rules_version": {
       "description": "Verdict rules version the runner must apply.",
       "const": 1
     },
-    "run_key": { "$ref": "#/$defs/run_key" },
-    "created_at": { "type": "string", "format": "date-time" },
+    "run_key": {
+      "$ref": "#/$defs/run_key"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
     "mode": {
       "description": "local: a worktree on a developer machine. ci: a pull request in CI.",
-      "enum": ["local", "ci"]
+      "enum": [
+        "local",
+        "ci"
+      ]
     },
     "forge": {
       "description": "Where the pull request lives. Absent in local mode.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "host", "repo", "number"],
+      "required": [
+        "kind",
+        "host",
+        "repo",
+        "number"
+      ],
       "properties": {
-        "kind": { "enum": ["github", "gitlab", "gitea", "azure-devops"] },
-        "host": { "type": "string", "pattern": "^[a-z0-9.-]+(:[0-9]+)?$" },
-        "repo": { "type": "string", "minLength": 1 },
-        "number": { "type": "integer", "minimum": 1 },
-        "url": { "type": "string", "format": "uri" },
-        "from_fork": { "type": "boolean", "default": false }
+        "kind": {
+          "enum": [
+            "github",
+            "gitlab",
+            "gitea",
+            "azure-devops"
+          ]
+        },
+        "host": {
+          "type": "string",
+          "pattern": "^[a-z0-9.-]+(:[0-9]+)?$"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "from_fork": {
+          "type": "boolean",
+          "default": false
+        }
       }
     },
-    "base": { "$ref": "#/$defs/revision" },
-    "head": { "$ref": "#/$defs/revision" },
+    "base": {
+      "$ref": "#/$defs/revision"
+    },
+    "head": {
+      "$ref": "#/$defs/revision"
+    },
     "change": {
       "description": "The pull request as text. All of it is untrusted.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["title", "body", "files", "diff_path"],
+      "required": [
+        "title",
+        "body",
+        "files",
+        "diff_path"
+      ],
       "properties": {
-        "title": { "type": "string" },
-        "body": { "type": "string" },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
         "commits": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["sha", "message"],
+            "required": [
+              "sha",
+              "message"
+            ],
             "properties": {
-              "sha": { "$ref": "#/$defs/sha" },
-              "message": { "type": "string" }
+              "sha": {
+                "$ref": "#/$defs/sha"
+              },
+              "message": {
+                "type": "string"
+              }
             }
           },
           "default": []
@@ -72,13 +129,33 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["path", "status"],
+            "required": [
+              "path",
+              "status"
+            ],
             "properties": {
-              "path": { "type": "string" },
-              "previous_path": { "type": "string" },
-              "status": { "enum": ["added", "modified", "removed", "renamed"] },
-              "additions": { "type": "integer", "minimum": 0 },
-              "deletions": { "type": "integer", "minimum": 0 }
+              "path": {
+                "type": "string"
+              },
+              "previous_path": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "added",
+                  "modified",
+                  "removed",
+                  "renamed"
+                ]
+              },
+              "additions": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "deletions": {
+                "type": "integer",
+                "minimum": 0
+              }
             }
           }
         },
@@ -91,19 +168,44 @@
     "workspace": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["dir", "head_dir", "evidence_dir", "state_dir"],
+      "required": [
+        "dir",
+        "head_dir",
+        "evidence_dir",
+        "state_dir"
+      ],
       "properties": {
-        "dir": { "description": "Absolute run directory.", "type": "string", "pattern": "^/" },
-        "head_dir": { "description": "Head checkout, built only inside the sandbox.", "type": "string" },
-        "base_dir": { "description": "Base checkout, for the revert check and base photos.", "type": "string" },
-        "evidence_dir": { "type": "string" },
-        "state_dir": { "description": "Durable state, such as `.fc/state/`.", "type": "string" }
+        "dir": {
+          "description": "Absolute run directory.",
+          "type": "string",
+          "pattern": "^/"
+        },
+        "head_dir": {
+          "description": "Head checkout, built only inside the sandbox.",
+          "type": "string"
+        },
+        "base_dir": {
+          "description": "Base checkout, for the revert check and base photos.",
+          "type": "string"
+        },
+        "evidence_dir": {
+          "type": "string"
+        },
+        "state_dir": {
+          "description": "Durable state, such as `.fc/state/`.",
+          "type": "string"
+        }
       }
     },
-    "manifest": { "$ref": "manifest.schema.json" },
+    "manifest": {
+      "$ref": "manifest.schema.json"
+    },
     "manifest_source": {
       "description": "base in CI, always. head only with `fc verify --use-head-manifest` locally.",
-      "enum": ["base", "head"]
+      "enum": [
+        "base",
+        "head"
+      ]
     },
     "config_changed": {
       "description": "The pull request edits the manifest or Feature Map. The run uses the base copy and warns.",
@@ -117,40 +219,72 @@
     "criteria": {
       "description": "Criteria to use instead of generating them, from `/fc criteria` or an earlier run.",
       "type": "array",
-      "items": { "$ref": "criterion.schema.json" }
+      "items": {
+        "$ref": "criterion.schema.json"
+      }
     },
     "rerun": {
       "description": "Rerun only these criterion numbers, keeping earlier results for the rest.",
       "type": "array",
-      "items": { "type": "integer", "minimum": 1 },
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
       "uniqueItems": true
     },
     "leads": {
       "description": "lgtmaybe findings (`--format agent`) to check at runtime. Untrusted hints.",
       "type": "array",
-      "items": { "$ref": "finding.schema.json" },
+      "items": {
+        "$ref": "finding.schema.json"
+      },
       "default": []
     },
     "model": {
       "description": "Effective model choice after flags. Credentials arrive as environment, never here.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["provider", "model"],
+      "required": [
+        "provider",
+        "model"
+      ],
       "properties": {
-        "provider": { "$ref": "manifest.schema.json#/$defs/provider" },
-        "model": { "type": "string" },
-        "triage_model": { "type": "string" },
-        "api_base": { "type": "string", "format": "uri" }
+        "provider": {
+          "$ref": "manifest.schema.json#/$defs/provider"
+        },
+        "model": {
+          "type": "string"
+        },
+        "triage_model": {
+          "type": "string"
+        },
+        "api_base": {
+          "type": "string",
+          "format": "uri"
+        }
       }
     },
     "budget": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["max_minutes", "max_usd", "max_turns"],
+      "required": [
+        "max_minutes",
+        "max_usd",
+        "max_turns"
+      ],
       "properties": {
-        "max_minutes": { "type": "integer", "minimum": 1 },
-        "max_usd": { "type": "number", "exclusiveMinimum": 0 },
-        "max_turns": { "type": "integer", "minimum": 1 }
+        "max_minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_usd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_turns": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "sandbox": {
@@ -159,7 +293,10 @@
       "properties": {
         "runtime": {
           "description": "OCI runtime. runsc (gVisor) is required for an opted-in fork.",
-          "enum": ["runc", "runsc"],
+          "enum": [
+            "runc",
+            "runsc"
+          ],
           "default": "runc"
         }
       }
@@ -167,10 +304,22 @@
   },
   "allOf": [
     {
-      "if": { "properties": { "mode": { "const": "ci" } } },
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "ci"
+          }
+        }
+      },
       "then": {
-        "required": ["forge"],
-        "properties": { "manifest_source": { "const": "base" } }
+        "required": [
+          "forge"
+        ],
+        "properties": {
+          "manifest_source": {
+            "const": "base"
+          }
+        }
       }
     }
   ],
@@ -181,18 +330,27 @@
       "pattern": "^1\\.[0-9]+$"
     },
     "run_key": {
-      "description": "Durable workflow ID. `fc/1/<forge>/<host>/<repo>/<number>/<head_sha>` or `fc/1/local/<repo_id>/<head_sha>/<worktree_digest>`.",
+      "description": "Durable workflow ID. `fc/1/<forge>/<host>/<repo>/<number>/<head_sha>` or `fc/1/local/<repo_id>/<head_sha>/<worktree_digest>`, with `/r/<n>` appended when a runner version change restarts the run.",
       "type": "string",
-      "pattern": "^fc/1/(local/[0-9a-f]{12,64}/[0-9a-f]{40,64}/[0-9a-f]{12,64}|(github|gitlab|gitea|azure-devops)/[a-z0-9.:-]+/[^ ]+/[1-9][0-9]*/[0-9a-f]{40,64})$"
+      "pattern": "^fc/1/(local/[0-9a-f]{12,64}/[0-9a-f]{40,64}/[0-9a-f]{12,64}|(github|gitlab|gitea|azure-devops)/[a-z0-9.:-]+/[^ ]+/[1-9][0-9]*/[0-9a-f]{40,64})(/r/[1-9][0-9]*)?$"
     },
-    "sha": { "type": "string", "pattern": "^[0-9a-f]{40,64}$" },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40,64}$"
+    },
     "revision": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["sha"],
+      "required": [
+        "sha"
+      ],
       "properties": {
-        "ref": { "type": "string" },
-        "sha": { "$ref": "#/$defs/sha" }
+        "ref": {
+          "type": "string"
+        },
+        "sha": {
+          "$ref": "#/$defs/sha"
+        }
       }
     }
   }

@@ -14,8 +14,8 @@ conventional commits, as lgtmaybe is. Decision: ADR 0010.
 `release-please` SHALL keep a release pull request from conventional commits
 on `main`, and merging it SHALL tag `vX.Y.Z`, create the GitHub release and
 run the publish jobs in the same workflow. `commitlint` MUST gate pull request
-titles and commits, with types `feat`, `fix`, `docs`, `spec`, `chore`, `ci`,
-`deps`, `refactor`, `test` and `perf`.
+titles and commits, with the types listed in `commitlint.config.cjs`
+(the conventional set plus `spec`, `deps` and `spike`).
 
 #### Scenario: a feat commit lands
 - **WHEN** a `feat:` commit merges to `main`

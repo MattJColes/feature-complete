@@ -107,7 +107,7 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Spec:** run-contract, "fc writes one request and starts the runner", "The runner streams NDJSON events on stdout", "Contract versions are checked on both sides"; sandbox-hardening, "The runner and sandbox hold no forge secrets"
 - **Inputs:** a fake `fc-runner` built in the test that echoes its environment and replays `examples/contract/run-events.ndjson`.
 - **Outputs:** `Launch(ctx, request) (Result, error)`: writes the request, starts the runner with the allowlisted environment, reads events, validates each line, reads the result.
-- **Acceptance test:** with `GITHUB_TOKEN`, `AWS_SECRET_ACCESS_KEY` and `ANTHROPIC_API_KEY` set, the fake runner sees only `ANTHROPIC_API_KEY`; a non-JSON stdout line fails the run with a clear error; a runner that exits non-zero with no result gives `not_runnable`, reason `sandbox_unavailable`.
+- **Acceptance test:** with `model.provider: anthropic` and `GITHUB_TOKEN`, `AWS_SECRET_ACCESS_KEY` and `ANTHROPIC_API_KEY` set, the fake runner sees only `ANTHROPIC_API_KEY`; with `model.provider: bedrock` it sees the `AWS_*` variables, `AWS_SESSION_TOKEN` included, and still no `GITHUB_TOKEN`; a non-JSON stdout line fails the run with a clear error; a runner that exits non-zero with no result gives `not_runnable`, reason `sandbox_unavailable`.
 - **Docs:** `docs/explanation/how-a-run-works.md` (process diagram).
 
 - [ ] 8.1 Red: allowlist, stream and exit tests
