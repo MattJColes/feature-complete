@@ -1,6 +1,6 @@
-# feature-complete
-
-**Proves a pull request works by running it.**
+<h1 align="center">
+  <img src="docs/assets/readme-header.png" alt="feature-complete. Proves a pull request works by running it." width="100%">
+</h1>
 
 feature-complete reads what a pull request says it does, boots the app in an
 isolated sandbox, and drives the UI and API until it can show each promise
