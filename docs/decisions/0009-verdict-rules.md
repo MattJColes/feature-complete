@@ -73,7 +73,7 @@ Apply in order:
 | # | Condition | Verdict |
 |---|---|---|
 | V1 | No manifest, boot failed, no model credentials, or the sandbox could not start | `not_runnable` |
-| V2 | Intake classified the change as docs-only, config-only or library-internal, and the runtime stages were skipped | `not_applicable` |
+| V2 | Intake classified the change as docs-only, config-only, infrastructure-only or library-internal, and the runtime stages were skipped | `not_applicable` |
 | V3 | No criterion was attempted | `not_runnable` |
 | V4 | Any criterion is `failed`, or any confirmed finding has severity at or above `gate.fail_on` | `failed` |
 | V5 | Every criterion is `verified` | `verified` |

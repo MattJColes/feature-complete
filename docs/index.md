@@ -86,4 +86,4 @@ the base branch with the pull request, then watch the Save button in action.
 | `partially_verified` | Nothing failed, but some criteria are unproven | 1 by default |
 | `failed` | A criterion failed, or a confirmed finding is at or above the gate | 1 |
 | `not_runnable` | The app could not be booted or driven. The reason is named | 2 |
-| `not_applicable` | A docs-only, config-only or library-internal change. Nothing to run | 0 |
+| `not_applicable` | A docs-only, config-only, infrastructure-only or library-internal change. Nothing to run | 0 |

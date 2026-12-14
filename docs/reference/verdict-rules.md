@@ -61,7 +61,7 @@ The first rule that matches decides.
 | Rule | Condition | Verdict |
 |---|---|---|
 | V1 | No manifest, boot failed, no model credentials, or the sandbox could not start | `not_runnable` |
-| V2 | Intake found a docs-only, config-only or library-internal change and skipped the runtime stages | `not_applicable` |
+| V2 | Intake found a docs-only, config-only, infrastructure-only or library-internal change and skipped the runtime stages | `not_applicable` |
 | V3 | No criterion was attempted | `not_runnable` |
 | V4 | Any criterion is `failed`, or a confirmed finding is at or above `gate.fail_on` | `failed` |
 | V5 | Every criterion is `verified` | `verified` |

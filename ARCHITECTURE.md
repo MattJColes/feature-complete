@@ -125,8 +125,8 @@ never pass by testing nothing.
 1. **Resolve.** `fc verify` or a CI entrypoint builds a `PRLocator`, fetches
    the pull request context through the forge, and reads the manifest and
    Feature Map from the base branch. No manifest means `not_runnable`.
-2. **Triage.** Docs-only or library-internal changes end as `not_applicable`
-   without booting anything.
+2. **Triage.** Docs-only, config-only, infrastructure-only or
+   library-internal changes end as `not_applicable` without booting anything.
 3. **Request.** `fc` writes `run-request.json` (criteria seed, manifest,
    budgets, model choice, the [run key](docs/reference/glossary.md#run-key))
    and starts `fc-runner` with an allowlisted environment.

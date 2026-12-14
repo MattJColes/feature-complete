@@ -119,8 +119,8 @@ So a stranger on a public repo cannot start a paid run by commenting.
 ## Triage Skips What Has Nothing to Run
 
 Once triggered, intake still checks whether there is anything to run. A
-docs-only, config-only or library-internal change ends `not_applicable`
-without booting a container. Path rules decide first, and the triage model
+docs-only, config-only, infrastructure-only or library-internal change ends
+`not_applicable` without booting a container. Path rules decide first, and the triage model
 decides only when the rules cannot. A maintainer can force a run with
 `/fc verify`. [Why run the code](why-run-the-code.md) covers when running is
 not worth it.

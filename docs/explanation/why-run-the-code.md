@@ -120,6 +120,8 @@ anything boots:
 
 - **Docs-only changes**, such as a README or a `docs/` folder.
 - **Config-only changes** that do not alter what the app does at runtime.
+- **Infrastructure-only changes**, such as a CDK stack or Terraform module.
+  The sandbox cannot deploy them.
 - **Library-internal changes** with no user-facing or API surface.
 
 Each of these ends `not_applicable` with its reason, and no container starts.
@@ -130,6 +132,8 @@ run.
 Some repos are not worth it at all yet. If the app has no way to boot in a
 container, or every feature depends on a live third-party service, there is
 nothing to drive. Such a run ends `not_runnable` and names its reason.
+[What it works with](what-it-works-with.md) lists which kinds of project fit
+today and which come later.
 
 Even for runtime changes, CI does not verify every push by default. A run
 starts on a label, a path match or a slash command from someone with write
