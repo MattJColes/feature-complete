@@ -13,9 +13,22 @@ import pytest
 SPECS = sorted((Path(__file__).resolve().parents[2] / "openspec" / "specs").glob("*/spec.md"))
 MAX_SECTION_LINES = 40
 EXPECTED = {
-    "cli-and-local", "run-contract", "manifest-and-boot", "feature-map", "intent-and-criteria",
-    "exercise-and-evidence", "evidence-delivery", "test-audit", "security-probe", "verdict-and-gating",
-    "forge-posting", "slash-commands", "durability", "sandbox-hardening", "cost-and-budget", "distribution",
+    "cli-and-local",
+    "run-contract",
+    "manifest-and-boot",
+    "feature-map",
+    "intent-and-criteria",
+    "exercise-and-evidence",
+    "evidence-delivery",
+    "test-audit",
+    "security-probe",
+    "verdict-and-gating",
+    "forge-posting",
+    "slash-commands",
+    "durability",
+    "sandbox-hardening",
+    "cost-and-budget",
+    "distribution",
 }
 
 

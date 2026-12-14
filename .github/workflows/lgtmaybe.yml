@@ -1,0 +1,59 @@
+# Dogfood: lgtmaybe reviews this repo's pull requests. lgtmaybe reads the
+# diff; feature-complete will run it. Once fc can verify itself, a second
+# workflow adds that.
+#
+# Needs an OPENROUTER_API_KEY repo secret. Reviews post with the workflow's
+# token as github-actions[bot]. To post as lgtmaybe[bot], install the lgtmaybe
+# GitHub App on the repo and add `github_identity: lgtmaybe` with `id-token:
+# write` (see lgtmaybe's docs, "Post as lgtmaybe[bot]").
+#
+# pull_request_target runs the workflow from the base branch with secrets in
+# scope. The action reads the diff through the API and never checks out or
+# runs pull request code, so a fork cannot reach the key.
+name: lgtmaybe
+
+on:
+  pull_request_target:
+    # `edited` catches a retarget onto a new base; other edits start no job.
+    types: [opened, synchronize, reopened, edited]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: lgtmaybe-${{ github.event.pull_request.number || github.event.issue.number }}-${{ github.event_name }}${{ github.event.action == 'edited' && !github.event.changes.base && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Trusted authors only, automatically on their pull requests or on demand
+    # with a slash command. A maintainer opts an outside pull request in by
+    # commenting /review on it.
+    if: >-
+      (github.event_name == 'pull_request_target' &&
+       (github.event.action != 'edited' || github.event.changes.base) &&
+       contains(fromJson('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association)) ||
+      (github.event.issue.pull_request &&
+       contains(fromJson('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
+       (contains(github.event.comment.body, '/review') ||
+        contains(github.event.comment.body, '/improve') ||
+        contains(github.event.comment.body, '/ask') ||
+        contains(github.event.comment.body, '/describe') ||
+        contains(github.event.comment.body, '/diagram')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      # Base repo only, for .lgtmaybe.yml. Pull request code is never checked out.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: MattJColes/lgtmaybe@700e63cbb6bd678ff40c816fdfe06440ab16c357 # v3.2.0
+        with:
+          provider: openrouter
+          # The model lgtmaybe dogfoods on itself, chosen there from its
+          # benchmark. Change it here only with a reason.
+          model: "deepseek/deepseek-v4.1-flash-1017"
+          api_key: ${{ secrets.OPENROUTER_API_KEY }}

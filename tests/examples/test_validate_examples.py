@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("validate_examples", ROOT / "scripts" / "validate_examples.py")
+spec = importlib.util.spec_from_file_location(
+    "validate_examples", ROOT / "scripts" / "validate_examples.py"
+)
 ve = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ve)
 
@@ -27,7 +29,11 @@ def test_manifest_without_app_is_rejected():
 
 def test_unknown_manifest_key_is_rejected():
     checker = ve.Checker()
-    manifest = {"version": 1, "app": {"start": "x", "health": "http://app/h", "base_url": "http://app"}, "secrets": {}}
+    manifest = {
+        "version": 1,
+        "app": {"start": "x", "health": "http://app/h", "base_url": "http://app"},
+        "secrets": {},
+    }
     checker.validate("manifest.schema.json", manifest, "m")
     assert checker.problems
 

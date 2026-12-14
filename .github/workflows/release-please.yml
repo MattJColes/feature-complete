@@ -1,0 +1,30 @@
+name: release-please
+
+# Reads conventional commits on main and keeps a Release pull request open that
+# bumps the version and writes CHANGELOG.md. Merging it creates the vX.Y.Z tag
+# and the GitHub release. Only feat, fix and perf commits (or a breaking change)
+# open one, so docs, spec and chore commits never cut a release.
+#
+# MVP task 24 adds the publish job here: GoReleaser builds fc and fc-runner
+# for Linux, macOS and Windows, attests the checksums and pushes the runner images. Until then
+# a release is a tag and notes only.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5
+        id: rp
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

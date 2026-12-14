@@ -180,7 +180,9 @@ class Checker:
                     if not uses or uses.startswith(OWN_ACTION):
                         continue
                     if not SHA_PIN.match(uses):
-                        self.fail(f"{path.relative_to(ROOT)} {job_name}", f"not pinned by SHA: {uses}")
+                        self.fail(
+                            f"{path.relative_to(ROOT)} {job_name}", f"not pinned by SHA: {uses}"
+                        )
         gitlab = EXAMPLES / "gitlab" / ".gitlab-ci.yml"
         yaml.safe_load(gitlab.read_text(encoding="utf-8"))
 
@@ -188,9 +190,17 @@ class Checker:
 GATE = {
     "verified": {"exit_code": 0, "check_conclusion": "success", "commit_status": "success"},
     "not_applicable": {"exit_code": 0, "check_conclusion": "neutral", "commit_status": "success"},
-    "partially_verified": {"exit_code": 1, "check_conclusion": "failure", "commit_status": "failure"},
+    "partially_verified": {
+        "exit_code": 1,
+        "check_conclusion": "failure",
+        "commit_status": "failure",
+    },
     "failed": {"exit_code": 1, "check_conclusion": "failure", "commit_status": "failure"},
-    "not_runnable": {"exit_code": 2, "check_conclusion": "action_required", "commit_status": "error"},
+    "not_runnable": {
+        "exit_code": 2,
+        "check_conclusion": "action_required",
+        "commit_status": "error",
+    },
 }
 
 
@@ -243,7 +253,13 @@ def criterion_rule(cr: dict, items: dict[str, dict]) -> tuple[str, str]:
 def run_rule(result: dict, statuses: list[str], fail_on: str) -> tuple[str, str]:
     """Step 4 of rules v1."""
     reason = result.get("reason")
-    if reason in {"no_manifest", "manifest_invalid", "boot_failed", "no_model_credentials", "sandbox_unavailable"}:
+    if reason in {
+        "no_manifest",
+        "manifest_invalid",
+        "boot_failed",
+        "no_model_credentials",
+        "sandbox_unavailable",
+    }:
         return "not_runnable", "V1"
     if reason in {"docs_only", "config_only", "library_internal"}:
         return "not_applicable", "V2"

@@ -166,7 +166,12 @@ us, and what we probe for in the app.
 ## Conventions
 
 - **Conventional commits** (`feat:`, `fix:`, `docs:`, `spec:`, `chore:`,
-  `ci:`, `deps:`), checked by `commitlint.yml` so release-please can version.
+  `ci:`, `deps:`, `spike:`), checked by `commitlint.yml` so release-please can
+  version. The allowed types live in `commitlint.config.cjs`.
+- **Workflows** pin every action by full commit SHA with a version comment,
+  set top-level `permissions`, and check out with `persist-credentials:
+  false`. `tests/test_workflows.py` checks all three; Dependabot moves the
+  pins.
 - **Go:** `gofmt`, `go vet` and `golangci-lint` clean. Errors are wrapped with
   `%w`. No package-level mutable state. Context first in every signature that
   does I/O.
