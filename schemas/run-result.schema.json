@@ -71,6 +71,7 @@
         "no_criteria_attempted",
         "docs_only",
         "config_only",
+        "infra_only",
         "library_internal"
       ]
     },
@@ -276,6 +277,7 @@
             "base_photos_missing",
             "feature_map_invalid",
             "criterion_dropped",
+            "infra_not_verified",
             "store_fallback"
           ]
         },
