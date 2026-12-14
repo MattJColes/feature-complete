@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://feature-complete.coles.codes/schemas/v1/criterion.schema.json",
+  "title": "feature-complete criterion",
+  "description": "One acceptance criterion restated from the pull request, in Given/When/Then form.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "number", "given", "when", "then", "surface", "risk", "source"],
+  "properties": {
+    "id": {
+      "description": "Stable ID within the run, `ac-<number>`.",
+      "type": "string",
+      "pattern": "^ac-[1-9][0-9]*$"
+    },
+    "number": {
+      "description": "The number people use, as in `/fc rerun 2`.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "given": { "type": "string", "minLength": 1 },
+    "when": { "type": "string", "minLength": 1 },
+    "then": { "type": "string", "minLength": 1 },
+    "surface": {
+      "description": "Where the criterion is checked. Decides which evidence kinds are required.",
+      "enum": ["ui", "api", "cli"]
+    },
+    "risk": {
+      "description": "How much harm a failure here would do. Orders the work and the report.",
+      "enum": ["low", "medium", "high"]
+    },
+    "source": {
+      "description": "stated: the pull request says it. assumed: inferred from the diff, shown so the author can correct it.",
+      "enum": ["stated", "assumed"]
+    },
+    "quote": {
+      "description": "The words in the pull request this criterion comes from, when stated.",
+      "type": "string"
+    },
+    "route": {
+      "description": "Where to start, such as `/settings/profile` or `POST /api/invites`.",
+      "type": "string"
+    },
+    "role": {
+      "description": "Which manifest test user to act as.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$"
+    },
+    "edited_by_author": {
+      "description": "True when the author changed this criterion with `/fc criteria`.",
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "source": { "const": "stated" } } },
+      "then": { "required": ["quote"] }
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://feature-complete.coles.codes/schemas/v1/finding.schema.json",
+  "title": "feature-complete finding",
+  "description": "A problem found while running the change. Field names match lgtmaybe's ReviewFinding, so a finding with `path` and `line` converts to one by dropping the fields lgtmaybe does not have. A runtime finding may anchor to a route or a criterion instead of a line.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "severity", "title", "body", "category", "source", "confirmed"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^f-[1-9][0-9]*$"
+    },
+    "path": {
+      "description": "File in the change, as in lgtmaybe.",
+      "type": "string"
+    },
+    "line": {
+      "description": "1-based line on `side`, as in lgtmaybe.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "side": {
+      "enum": ["LEFT", "RIGHT"],
+      "default": "RIGHT"
+    },
+    "anchor": {
+      "description": "Verbatim text of the changed line, used to re-anchor `line`, as in lgtmaybe.",
+      "type": "string"
+    },
+    "anchored": {
+      "description": "False when `line` is a guess; the finding is then shown in the summary, not inline.",
+      "type": "boolean",
+      "default": true
+    },
+    "severity": { "$ref": "#/$defs/severity" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "body": { "type": "string", "minLength": 1 },
+    "failure_scenario": {
+      "description": "Trigger, changed behaviour and observable impact.",
+      "type": "string"
+    },
+    "suggestion": { "type": "string" },
+    "confidence": {
+      "description": "0 to 10, as in lgtmaybe.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "category": {
+      "description": "What kind of problem, such as `security`, `runtime`, `accessibility`, `visual`, `tests`.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9:_-]*$"
+    },
+    "route": {
+      "description": "Where a runtime finding happens.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "method": {
+          "enum": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        },
+        "path": { "type": "string", "pattern": "^/" }
+      }
+    },
+    "criterion_id": {
+      "type": "string",
+      "pattern": "^ac-[1-9][0-9]*$"
+    },
+    "source": {
+      "description": "Which stage found it.",
+      "enum": ["exercise", "sweep", "test_audit", "probe"]
+    },
+    "rule": {
+      "description": "The check that fired, such as `missing-auth`, `idor`, `revert-check-pass`, `console-error`.",
+      "type": "string"
+    },
+    "confirmed": {
+      "description": "True only when a tool replayed the request and saw the problem again. Unconfirmed findings never fail the gate.",
+      "type": "boolean"
+    },
+    "evidence_ids": {
+      "type": "array",
+      "items": { "$ref": "evidence.schema.json#/$defs/evidence_id" },
+      "uniqueItems": true,
+      "default": []
+    }
+  },
+  "anyOf": [
+    { "required": ["path", "line"] },
+    { "required": ["route"] },
+    { "required": ["criterion_id"] }
+  ],
+  "allOf": [
+    {
+      "if": { "properties": { "confirmed": { "const": true } } },
+      "then": { "required": ["evidence_ids"], "properties": { "evidence_ids": { "minItems": 1 } } }
+    },
+    {
+      "if": { "properties": { "confirmed": { "const": false }, "source": { "const": "probe" } } },
+      "then": { "properties": { "severity": { "const": "info" } } }
+    }
+  ],
+  "$defs": {
+    "severity": {
+      "description": "Same scale and order as lgtmaybe.",
+      "enum": ["info", "low", "medium", "high", "critical"]
+    }
+  }
+}

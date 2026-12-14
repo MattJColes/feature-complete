@@ -1,0 +1,274 @@
+# The planned `fc` command surface. docs/generate_reference.py renders it into
+# docs/reference/cli.md. Once the Cobra tree exists (MVP task 20), the
+# reference is generated from Cobra instead and this file is deleted.
+#
+# Every entry names the MVP task that builds it, or "later" for a command
+# planned after the MVP. Flags and defaults here are the planned surface, not
+# shipped behaviour.
+
+global_flags:
+  - name: --config
+    type: path
+    default: ~/.config/feature-complete/config.yml
+    description: User config file. Settings resolve as defaults, then this file, then the manifest, then flags.
+  - name: --quiet
+    type: bool
+    default: "false"
+    description: Print only the result. Progress lines on stderr are dropped.
+  - name: --no-color
+    type: bool
+    default: "false"
+    description: Turn off colour in human output. Also off when stdout is not a terminal.
+
+commands:
+  - name: fc verify
+    task: 20
+    summary: Verify a local change or a remote pull request, end to end.
+    usage: fc verify [flags]
+    description: >-
+      Builds a run request for the change, starts fc-runner, streams progress
+      to stderr and writes run-result.json, report.md, report.html and
+      evidence/ under the output folder. Exits with the gate's code.
+    flags:
+      - name: --base
+        type: ref
+        default: origin/HEAD
+        description: Base to compare against. Falls back to origin/main, origin/master, main, then master.
+      - name: --working
+        type: bool
+        default: "false"
+        description: Include uncommitted edits. The worktree digest then joins the run key.
+      - name: --pr
+        type: url or number
+        default: ""
+        description: Verify a remote pull request instead of the worktree, with your own forge token.
+      - name: --post
+        type: bool
+        default: "false"
+        description: With --pr, post the result to the pull request. Off by default.
+      - name: --output
+        type: path
+        default: .fc/runs/<run id>/
+        description: Folder for the result, the reports and the evidence.
+      - name: --format
+        type: human | json | markdown | agent
+        default: human
+        description: What to print on stdout. The HTML report is always written.
+      - name: --sarif
+        type: path
+        default: ""
+        description: Also write findings as SARIF 2.1.0 to this path.
+      - name: --model
+        type: string
+        default: ""
+        description: Override model.model for this run.
+      - name: --leads
+        type: path
+        default: ""
+        description: lgtmaybe findings from `lgtmaybe review --format agent`. Untrusted hints the intent stage may turn into assumed criteria.
+      - name: --use-head-manifest
+        type: bool
+        default: "false"
+        description: Local only. Read the manifest and Feature Map from the head instead of the base, to test an edit to them. CI always reads the base.
+
+  - name: fc criteria
+    task: 23
+    summary: Print the acceptance criteria for a change without running it.
+    usage: fc criteria [flags]
+    description: >-
+      Runs only the intent stage. Useful for checking what feature-complete
+      thinks a change does before paying for a full run.
+    flags:
+      - name: --base
+        type: ref
+        default: origin/HEAD
+        description: Base to compare against.
+      - name: --working
+        type: bool
+        default: "false"
+        description: Include uncommitted edits.
+      - name: --pr
+        type: url or number
+        default: ""
+        description: Read a remote pull request instead of the worktree.
+      - name: --format
+        type: human | json | markdown
+        default: human
+        description: Output format.
+
+  - name: fc init
+    task: 21
+    summary: Draft a .feature-complete.yml for this repo.
+    usage: fc init [flags]
+    description: >-
+      Reads the repo's compose files, package manifests and CI config and
+      writes a draft manifest for you to check. It never runs the app.
+    flags:
+      - name: --force
+        type: bool
+        default: "false"
+        description: Overwrite an existing manifest.
+
+  - name: fc doctor
+    task: 21
+    summary: Boot the app and log in as each test user, without verifying anything.
+    usage: fc doctor [flags]
+    description: >-
+      Proves the manifest works. Reports each phase (build, start, health,
+      setup, login per role) as passed or failed, with logs.
+    flags:
+      - name: --output
+        type: path
+        default: .fc/doctor/
+        description: Folder for logs and screenshots.
+
+  - name: fc drive
+    task: 23
+    summary: Boot the app in the sandbox and hand you an interactive browser.
+    usage: fc drive [flags]
+    description: >-
+      For debugging a manifest or a failed criterion. The browser keeps the
+      same origin lock as a run.
+    flags:
+      - name: --role
+        type: string
+        default: ""
+        description: Log in as this manifest role first.
+
+  - name: fc map init
+    task: 22
+    summary: Draft a Feature Map from the running app and the code.
+    usage: fc map init [flags]
+    description: >-
+      Boots the app, crawls it as each role and writes a draft Feature Map
+      for you to edit.
+    flags:
+      - name: --output
+        type: path
+        default: .feature-complete/feature-map.md
+        description: Where to write the draft.
+
+  - name: fc map refresh
+    task: later
+    summary: Propose Feature Map updates for routes the map does not cover.
+    usage: fc map refresh
+    description: >-
+      Prints a patch. It never edits the map in place.
+    flags: []
+
+  - name: fc report
+    task: 23
+    summary: Re-render the reports from a result folder.
+    usage: fc report <result folder> [flags]
+    description: >-
+      Validates run-result.json and the evidence index, re-runs the verdict
+      rules and rebuilds report.md and report.html.
+    flags:
+      - name: --format
+        type: human | json | markdown | agent
+        default: human
+        description: What to print on stdout.
+
+  - name: fc mcp
+    task: later
+    summary: Serve verify_changes over MCP stdio for coding agents.
+    usage: fc mcp
+    description: >-
+      The same pipeline as fc verify, exposed as one MCP tool.
+    flags: []
+
+  - name: fc config set
+    task: 20
+    summary: Set a value in the user config file.
+    usage: fc config set <key> <value>
+    description: >-
+      Refuses any key that holds an API key or token and exits 3. Secrets
+      come from the environment or the credential chain only.
+    flags: []
+
+  - name: fc config get
+    task: 20
+    summary: Print the resolved value of a setting and where it came from.
+    usage: fc config get <key>
+    description: Shows the layer (default, user file, manifest or flag) that set it.
+    flags: []
+
+  - name: fc github verify
+    task: later
+    summary: The GitHub Action's verify job.
+    usage: fc github verify [flags]
+    description: >-
+      Runs on pull_request with a read-only token and posts nothing. Reads
+      the manifest from the base checkout.
+    flags:
+      - name: --base-path
+        type: path
+        default: base
+        description: Checkout of the base branch.
+      - name: --head-path
+        type: path
+        default: head
+        description: Checkout of the pull request head. Never executed on the runner.
+      - name: --output
+        type: path
+        default: fc-out
+        description: Folder uploaded as the artifact.
+
+  - name: fc github post
+    task: later
+    summary: The GitHub Action's post job.
+    usage: fc github post [flags]
+    description: >-
+      Runs on workflow_run. Validates the artifact, re-runs the verdict
+      rules, re-renders the report and posts it.
+    flags:
+      - name: --input
+        type: path
+        default: fc-in
+        description: The downloaded artifact.
+      - name: --run-id
+        type: number
+        default: ""
+        description: The verify workflow run, taken from the event, never from the artifact.
+      - name: --head-sha
+        type: sha
+        default: ""
+        description: The head the result must match.
+
+  - name: fc github comment
+    task: later
+    summary: Handle a /fc slash command from an issue_comment event.
+    usage: fc github comment
+    description: >-
+      Acts only on created events from users with write access, checked
+      fail-closed.
+    flags: []
+
+  - name: fc gitlab-ci verify
+    task: later
+    summary: The GitLab verify job.
+    usage: fc gitlab-ci verify [flags]
+    description: Reads the manifest from the target branch with git show.
+    flags:
+      - name: --output
+        type: path
+        default: fc-out
+        description: Folder kept as the job artifact.
+
+  - name: fc gitlab-ci post
+    task: later
+    summary: The GitLab post job.
+    usage: fc gitlab-ci post [flags]
+    description: Validates the verify job's artifact and posts the result to the merge request.
+    flags:
+      - name: --input
+        type: path
+        default: fc-out
+        description: The verify job's artifact.
+
+  - name: fc version
+    task: 1
+    summary: Print the version and the run contract version.
+    usage: fc version
+    description: fc-runner has the same command, so a mismatch is easy to spot.
+    flags: []

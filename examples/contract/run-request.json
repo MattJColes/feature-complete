@@ -1,0 +1,155 @@
+{
+  "contract_version": "1.0",
+  "rules_version": 1,
+  "run_key": "fc/1/github/github.com/acme/ledgerly/482/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253",
+  "created_at": "2026-12-14T09:00:01Z",
+  "mode": "ci",
+  "forge": {
+    "kind": "github",
+    "host": "github.com",
+    "repo": "acme/ledgerly",
+    "number": 482,
+    "url": "https://github.com/acme/ledgerly/pull/482",
+    "from_fork": false
+  },
+  "base": {
+    "ref": "main",
+    "sha": "4b1d7e2c9a0f8e6d5c4b3a291807f6e5d4c3b2a1"
+  },
+  "head": {
+    "ref": "feat/export-csv",
+    "sha": "9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253"
+  },
+  "change": {
+    "title": "Export invoices as CSV",
+    "body": "Members can export their invoices as CSV. The export respects the date filter.\n\nAdmins see all accounts' invoices. Non-members get a 403 from the export endpoint.",
+    "commits": [
+      {
+        "sha": "9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253",
+        "message": "feat: export invoices as CSV"
+      }
+    ],
+    "files": [
+      {
+        "path": "src/app/api/invoices/export/route.ts",
+        "status": "added",
+        "additions": 41,
+        "deletions": 0
+      },
+      {
+        "path": "src/app/invoices/ExportButton.tsx",
+        "status": "added",
+        "additions": 28,
+        "deletions": 0
+      },
+      {
+        "path": "src/app/invoices/page.tsx",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 1
+      },
+      {
+        "path": "tests/export.test.ts",
+        "status": "added",
+        "additions": 52,
+        "deletions": 0
+      }
+    ],
+    "diff_path": "change.diff"
+  },
+  "workspace": {
+    "dir": "/home/runner/work/_fc/run",
+    "head_dir": "head",
+    "base_dir": "base",
+    "evidence_dir": "evidence",
+    "state_dir": ".fc/state"
+  },
+  "manifest": {
+    "version": 1,
+    "app": {
+      "build": "docker compose -f compose.fc.yml build",
+      "start": "docker compose -f compose.fc.yml up -d",
+      "health": "http://app:3000/api/healthz",
+      "base_url": "http://app:3000",
+      "boot_timeout": "180s"
+    },
+    "setup": [
+      "docker compose -f compose.fc.yml exec -T app npx prisma migrate deploy",
+      "docker compose -f compose.fc.yml exec -T app npm run db:seed:fc"
+    ],
+    "auth": {
+      "login": "ui",
+      "login_path": "/login",
+      "users": [
+        {
+          "role": "admin",
+          "email": "admin@fc.test",
+          "password_env": "FC_ADMIN_PW"
+        },
+        {
+          "role": "member",
+          "email": "member@fc.test",
+          "password_env": "FC_MEMBER_PW"
+        }
+      ]
+    },
+    "surfaces": {
+      "ui": true,
+      "api": {
+        "openapi": "./openapi.yaml"
+      },
+      "cli": false
+    },
+    "tests": {
+      "command": "npm test --",
+      "revert_check": true
+    },
+    "security": {
+      "level": "baseline",
+      "exclude_paths": [
+        "/admin/billing/*"
+      ]
+    },
+    "budget": {
+      "max_minutes": 25,
+      "max_usd": 5
+    },
+    "model": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "triage_model": "claude-haiku-5-5"
+    },
+    "triggers": {
+      "labels": [
+        "verify"
+      ],
+      "paths": [
+        "src/**",
+        "app/**"
+      ]
+    },
+    "egress": {
+      "build": [
+        "registry.npmjs.org",
+        "binaries.prisma.sh"
+      ]
+    }
+  },
+  "manifest_source": "base",
+  "config_changed": false,
+  "feature_map_path": "feature-map.md",
+  "leads": [],
+  "model": {
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "triage_model": "claude-haiku-5-5"
+  },
+  "budget": {
+    "max_minutes": 25,
+    "max_usd": 5,
+    "max_turns": 40
+  },
+  "sandbox": {
+    "runtime": "runc"
+  }
+}

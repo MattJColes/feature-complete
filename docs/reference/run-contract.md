@@ -1,0 +1,161 @@
+---
+description: The versioned JSON contract between fc and fc-runner - the run request, the NDJSON event stream, the run result, criteria and findings.
+---
+
+# Run Contract
+
+`fc` and `fc-runner` are separate programs on either side of the trust
+boundary ([ADR 0001](../decisions/0001-split-along-the-trust-boundary.md)).
+They talk only through the files and stream on this page. The JSON schemas in
+[`schemas/`](https://github.com/MattJColes/feature-complete/tree/main/schemas)
+are the source of truth. This page explains them.
+
+| Piece | Direction | Schema |
+|---|---|---|
+| `run-request.json` | `fc` to `fc-runner` | `run-request.schema.json` |
+| Event stream on stdout | `fc-runner` to `fc` | `run-event.schema.json` |
+| `run-result.json` | `fc-runner` to `fc` | `run-result.schema.json` |
+| `evidence/evidence.json` | `fc-runner` to `fc` | `evidence.schema.json` |
+| A criterion, inside the request and result | both | `criterion.schema.json` |
+| A finding, inside the result | `fc-runner` to `fc` | `finding.schema.json` |
+
+Worked examples live in
+[`examples/contract/`](https://github.com/MattJColes/feature-complete/tree/main/examples/contract)
+and [`examples/report/`](https://github.com/MattJColes/feature-complete/tree/main/examples/report).
+CI validates every example against its schema.
+
+## Launch
+
+`fc` writes `run-request.json` into the run directory, then starts:
+
+```bash
+fc-runner run --request <run dir>/run-request.json
+```
+
+The runner gets an allowlisted environment. Model credentials, the durable
+runtime's settings and the container runtime socket pass through. Every
+`*_TOKEN` variable, every [forge](glossary.md#forge) variable and every store
+credential is dropped. The request itself never holds a secret.
+
+## Run Request
+
+One JSON object. The main fields:
+
+| Field | What it holds |
+|---|---|
+| `contract_version` | `MAJOR.MINOR`, currently `1.0` |
+| `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `1` |
+| `run_key` | The [run key](glossary.md#run-key) that names this run |
+| `mode` | `local` for a worktree, `ci` for a pull request |
+| `forge` | Where the pull request lives. Absent in local mode |
+| `base`, `head` | The two revisions, each with a commit SHA |
+| `change` | The pull request title, body and diff. All of it is untrusted |
+| `workspace` | Where the base and head checkouts are |
+| `manifest`, `manifest_source` | The parsed [manifest](glossary.md#manifest), and whether it came from `base` (always in CI) or `head` |
+| `config_changed` | True when the pull request edits the manifest or [Feature Map](glossary.md#feature-map). The run uses the base copy and warns |
+| `feature_map_path` | The base Feature Map copied into the workspace |
+| `criteria` | Criteria to use instead of generating them, from `/fc criteria` or an earlier run |
+| `rerun` | Criterion numbers to run again, keeping earlier results for the rest |
+| `leads` | lgtmaybe findings to check at runtime. Untrusted hints |
+| `model` | The model choice after flags. Never credentials |
+| `budget`, `sandbox` | Limits and sandbox settings for this run |
+
+## Event Stream
+
+`fc-runner` writes one JSON object per line on stdout, as NDJSON. Logs go to
+stderr, never stdout. Each event has an envelope:
+
+```json
+{"contract_version": "1.0", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+```
+
+`seq` goes up by one per event. After a resume it carries on from the last
+recorded event, and earlier events may be sent again with the same `seq`.
+The event types are:
+
+| Type | When |
+|---|---|
+| `run_started`, `run_resumed` | At the start, or after recovering from a crash |
+| `stage_started`, `stage_finished` | Around each stage: intent, boot, exercise, sweep, test audit, probe, verdict |
+| `criteria_proposed` | When the intent stage has the criteria, before any exercise event |
+| `attempt_started`, `attempt_finished` | Around each attempt at one criterion |
+| `evidence_recorded`, `finding_recorded` | As each item lands |
+| `budget` | When spend crosses a threshold |
+| `warning` | Something the result will also list, such as `config_changed` |
+| `run_finished` | Last, with the verdict |
+
+Events are progress only. `fc` shows them, but never decides anything from
+them. The result file is the record.
+
+## Run Result
+
+`fc-runner` writes `run-result.json` and `evidence/evidence.json` on every
+exit path except a crash, then exits 0. A runner that fails to start the app
+still writes a result: `not_runnable` with reason `boot_failed`. A non-zero
+runner exit means the runner itself failed. If no result exists, `fc` reports
+`not_runnable` with reason `sandbox_unavailable`.
+
+The main fields:
+
+| Field | What it holds |
+|---|---|
+| `verdict`, `verdict_rule` | The run verdict and the rule (`V1` to `V6`) that chose it |
+| `reason` | Why a run is `not_runnable` or `not_applicable` |
+| `gate` | Exit code, check conclusion and commit status |
+| `criteria` | One result per [criterion](glossary.md#criterion): the criterion, the model's `proposed_status`, the final `status`, the `rule` (`C1` to `C8`), a `reason_code`, attempts and evidence IDs |
+| `findings` | Every [finding](#finding) |
+| `tests`, `sweep`, `security` | The test audit, baseline sweep and security probe summaries |
+| `model` | The provider and models that answered. Shown in the report |
+| `usage` | Minutes, calls, tokens and estimated spend. For budgets and the operator only. Never posted |
+| `warnings` | Coded warnings, such as `config_changed`, `budget_exhausted` or `redaction_failed` |
+| `resumed` | How many times the run recovered after a crash |
+| `evidence_index` | Always `evidence/evidence.json`, described in [Evidence index](evidence-index.md) |
+
+The post job does not trust the result. It validates it against the schema,
+checks every evidence file, runs the [verdict rules](verdict-rules.md) again
+and refuses the result if they disagree.
+
+## Criterion
+
+A criterion has an `id` (`ac-1`, `ac-2`), a `number`, `given`, `when` and
+`then` text, a [surface](glossary.md#surface) (`ui`, `api` or `cli`) and a
+`risk` (`low`, `medium` or `high`). Its `source` is `stated` when the pull
+request says it, or `assumed` when the model inferred it. A stated criterion
+keeps the `quote` it came from. `route` and `role` say where to start and
+which test user to act as.
+
+## Finding
+
+A finding is a problem found outside the criteria. Its fields match
+lgtmaybe's review finding, so a finding with a `path` and `line` converts to
+one by dropping the extra fields.
+
+| Field | Meaning |
+|---|---|
+| `id`, `title`, `body` | Identity and description |
+| `severity` | `info`, `low`, `medium`, `high` or `critical` |
+| `category` | Such as `security`, `runtime`, `accessibility`, `visual` or `tests` |
+| `source` | The stage that found it: `exercise`, `sweep`, `test_audit` or `probe` |
+| `rule` | The check that fired, such as `idor` or `revert-check-pass` |
+| `confirmed` | True only when a tool replayed the problem and saw it again |
+| `evidence_ids` | The evidence that shows it |
+| `path`, `line`, `side`, `anchor` | Where in the diff, as in lgtmaybe |
+| `route`, `criterion_id` | Where in the running app, for a runtime finding |
+| `failure_scenario`, `suggestion`, `confidence` | As in lgtmaybe |
+
+A finding anchors to a line, a route or a criterion. An unconfirmed finding
+never fails the [gate](glossary.md#gate). A probe finding that is not
+confirmed is reported at `info`.
+
+## Versioning
+
+`contract_version` is `MAJOR.MINOR`. A new optional field bumps the minor
+version. Any other change bumps the major version. Each side refuses input
+with a different major, naming both versions. Within one major, unknown fields
+are ignored, so `fc` 1.2 accepts a result written as 1.4.
+
+## Paths
+
+Every path in a result or evidence index is relative and resolves inside the
+run directory's `evidence/` folder. `fc` refuses a result with an absolute
+path, a `..` segment, or a symlink that leaves `evidence/`.

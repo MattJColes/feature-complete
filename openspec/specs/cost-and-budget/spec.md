@@ -1,0 +1,62 @@
+# cost-and-budget Specification
+
+## Purpose
+
+Runtime verification costs real minutes and tokens, so it runs where being
+wrong is expensive and stops cleanly when the budget runs out. Covers
+triggers, triage, budgets, model tiers and caching.
+
+## Requirements
+
+### Requirement: CI runs only on a trigger
+
+A CI entrypoint SHALL start a verify run only when the pull request has a
+label in `triggers.labels` (default `verify`), a writer comments `/fc
+verify`, or the change touches a path in `triggers.paths`. It MUST NOT run on
+every push by default. Without a trigger it SHALL exit 0 and post nothing.
+
+#### Scenario: a push with no label
+- **WHEN** a commit is pushed to a pull request without the `verify` label and no path matches
+- **THEN** the job exits 0 in seconds and no run starts
+
+### Requirement: Budgets stop the run cleanly
+
+`fc-runner` SHALL track elapsed minutes and estimated model spend, emit
+`budget` events, and stop starting new work when either `budget.max_minutes`
+or `budget.max_usd` is reached. A stopped run SHALL finish the verdict with
+the evidence it has, mark unstarted criteria `not_attempted`, and warn
+`budget_exhausted`.
+
+#### Scenario: the money runs out mid-run
+- **WHEN** spend reaches `max_usd` after criterion 3 of 5
+- **THEN** criteria 4 and 5 are `unverified` by rule C1 and the report says the budget ran out
+
+### Requirement: Model tiers send cheap work to a cheap model
+
+Intake classification and sweep summaries SHALL use `model.triage_model` when
+set; intent, exercise and verdict proposals SHALL use `model.model`. Both
+SHALL use one provider and one credential set.
+
+#### Scenario: no triage model
+- **WHEN** `triage_model` is unset
+- **THEN** every call uses `model.model`
+
+### Requirement: Builds and base photos are cached
+
+The runner SHALL tag built images with a hash of the lockfiles, Dockerfiles
+and compose files, and reuse an image with a matching tag. Base-branch photos
+for visual comparison SHALL be cached per base commit, page, viewport and
+manifest hash, never shared across repos.
+
+#### Scenario: a second run on the same base
+- **WHEN** two pull requests share a base commit
+- **THEN** the second reuses the base photos and does not build base again
+
+### Requirement: Spend is never posted
+
+The run result SHALL record usage for budgets and the operator, and no posted
+comment, check run or report SHALL show a cost.
+
+#### Scenario: a finished run
+- **WHEN** the summary is posted
+- **THEN** it names the model and shows no money figure

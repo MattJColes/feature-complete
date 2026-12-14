@@ -1,0 +1,32 @@
+# Python is only used for the docs site and repo checks. The product is Go
+# (see go.mod once code lands). This project is not a package.
+[project]
+name = "feature-complete-tooling"
+version = "0.0.0"
+description = "Docs and spec tooling for feature-complete"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+docs = ["mkdocs-material>=9.6"]
+dev = [
+    "jsonschema[format-nongpl]>=4.23",
+    "pyyaml>=6.0",
+    "pytest>=8.3",
+    "ruff>=0.14",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["spikes"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

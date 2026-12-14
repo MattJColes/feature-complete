@@ -1,0 +1,79 @@
+# durability Specification
+
+## Purpose
+
+How a run survives the CI machine dying: one DBOS workflow per run key on
+SQLite, stages as steps, criterion attempts as child workflows, replay
+classes per tool, and resume on retry. Decision: ADR 0007. Proven by
+`spikes/durable-evidence/`.
+
+## Requirements
+
+### Requirement: A run is one durable workflow keyed by the run key
+
+`fc-runner` SHALL start the run as a DBOS workflow whose ID is the run key,
+with state in `workspace.state_dir` on SQLite, `ApplicationVersion` set
+explicitly to `<runner version>+contract.<major>`, and at most 5 recovery
+attempts. Nothing outside `internal/runner/runtime/dbos` SHALL import DBOS.
+
+#### Scenario: two runs of the same head
+- **WHEN** `fc-runner` is started twice with the same run key and the first finished
+- **THEN** the second returns the recorded result without running any stage
+
+### Requirement: A version change starts a fresh run, never waits on the old one
+
+Before starting, `fc-runner` SHALL look the run key up. A `SUCCESS` or
+`ERROR` workflow SHALL return its recorded result; a `PENDING` workflow of
+this version SHALL be waited on; a `PENDING` workflow of another version
+SHALL be cancelled and the run started as `<run key>/r/<n>`. It MUST NOT wait
+on a workflow no executor of its version will run.
+
+#### Scenario: a new runner release after a crash
+- **WHEN** the run crashed under runner 0.3.0 and is retried under 0.4.0
+- **THEN** the old workflow is cancelled and `<run key>/r/1` starts, and the report notes the restart
+
+### Requirement: Stages are steps and attempts are child workflows
+
+Each stage SHALL run as a durable step whose output is recorded. Each
+criterion attempt SHALL run as a child workflow with ID
+`<run key>/c/<n>/a/<attempt>` and a sandbox epoch.
+
+#### Scenario: a crash after intent
+- **WHEN** the runner is killed during boot and restarted with the same request
+- **THEN** intent returns its recorded criteria and boot starts again
+
+### Requirement: Tools declare a replay class
+
+Every tool SHALL be `safe` (may run again on resume, such as a screenshot) or
+`unsafe` (changes app state, such as submitting a form). An unsafe call SHALL
+be two steps: an intent step that records the process epoch, then an execute
+step whose body returns `interrupted`, without acting, when the recorded epoch
+is not the current one. An interrupted call MUST NOT run again, and the agent
+SHALL see `interrupted` and a warning.
+
+#### Scenario: killed mid-submit
+- **WHEN** the runner is killed after `submit_form` recorded its intent and before its result
+- **THEN** on resume the form is not submitted again and the agent sees `interrupted`
+
+### Requirement: A stale sandbox restarts the attempt
+
+An attempt SHALL be abandoned on resume when its sandbox epoch is older than
+the current sandbox, and started again as the next attempt number after a
+fresh boot, because sandbox state is not durable. Its partial evidence SHALL
+be kept, outside the new attempt's window.
+
+#### Scenario: a new CI machine
+- **WHEN** a retried CI job resumes a run whose sandbox died with the old machine
+- **THEN** the app boots again and the interrupted criterion's attempt 2 starts
+
+### Requirement: CI retries resume through cached state
+
+The CI integrations SHALL cache the whole `.fc/state/` directory, including
+SQLite's `-wal` and `-shm` files, keyed by pull request and head SHA, so a
+retried job resumes the run. A run past its recovery limit SHALL
+end `not_runnable` with reason `sandbox_unavailable` and a warning naming the
+limit.
+
+#### Scenario: a crash loop
+- **WHEN** the runner crashes on the same step six times
+- **THEN** the sixth start ends the run `not_runnable` instead of trying again

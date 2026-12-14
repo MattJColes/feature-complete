@@ -1,0 +1,87 @@
+# manifest-and-boot Specification
+
+## Purpose
+
+How a repo tells feature-complete to build, start, seed and log in to its
+app (`.feature-complete.yml`), where that file is read from, and what happens
+when boot fails. Decisions: ADR 0004 (base branch) and ADR 0005 (sandbox).
+Fields: `schemas/manifest.schema.json`.
+
+## Requirements
+
+### Requirement: The manifest is read from the base branch in CI
+
+`fc` SHALL read the manifest with `git show <base_sha>:.feature-complete.yml`
+in every CI entrypoint, and SHALL set `config_changed` with a warning when
+the pull request changes it. `--use-head-manifest` MUST be refused in CI and
+allowed only for a local run.
+
+#### Scenario: a pull request edits the manifest
+- **WHEN** a pull request changes `app.start`
+- **THEN** the run boots with the base branch's `app.start` and the report warns `config_changed`
+
+#### Scenario: the flag in CI
+- **WHEN** the `action` entrypoint receives `--use-head-manifest`
+- **THEN** it exits 3 naming the flag as local-only
+
+### Requirement: A missing or invalid manifest is not runnable
+
+A run with no manifest on the base branch SHALL end `not_runnable` with
+reason `no_manifest` and a suggested manifest from `fc init` detection. A
+manifest that fails the schema SHALL end `not_runnable` with reason
+`manifest_invalid` and each schema error.
+
+#### Scenario: first use
+- **WHEN** a repo with a `compose.yml` and no manifest is verified
+- **THEN** the report says not runnable and includes a drafted manifest that names the compose file
+
+### Requirement: Boot runs build, start, health and setup in order
+
+`fc-runner` SHALL run `app.build` in the build phase, then `app.start` on the
+internal network, then poll `app.health` until it returns 2xx or
+`app.boot_timeout` passes, then run each `setup` command in order. Any step
+that fails SHALL end the run `not_runnable` with reason `boot_failed`, the
+failing step's name, its exit code and the last 200 lines of its output.
+
+#### Scenario: a migration fails
+- **WHEN** the second setup command exits 1
+- **THEN** the run ends `not_runnable`, reason `boot_failed`, naming `setup[1]` and its output
+
+#### Scenario: a slow health check
+- **WHEN** the app answers 503 for 60 seconds and then 200, with `boot_timeout` 180s
+- **THEN** boot succeeds
+
+### Requirement: Test users log in with seeded fake passwords
+
+For each `auth.users` entry, `fc-runner` SHALL read `password_env` from the
+app container's environment, log in through the UI (`auth.login: ui`) or the
+API (`api`), and keep one browser storage state per role. A password MUST
+NOT be written to any log, event or evidence file, and redaction SHALL treat
+each value as a secret.
+
+#### Scenario: a role cannot log in
+- **WHEN** the `admin` login fails at boot
+- **THEN** the run ends `not_runnable`, reason `boot_failed`, naming the role, and the password does not appear in the output
+
+### Requirement: fc init drafts a manifest from what the repo has
+
+`fc init` SHALL detect a compose file, a Dockerfile, or package scripts
+(`package.json`, `pyproject.toml`, `Gemfile`, `go.mod`) and write a draft
+`.feature-complete.yml` with `TODO` comments where it guessed. It MUST NOT
+overwrite an existing manifest without `--force`.
+
+#### Scenario: a Next.js repo with compose
+- **WHEN** `fc init` runs in a repo with `compose.yml` and `package.json`
+- **THEN** the draft uses `docker compose` for build and start and `npm test --` for tests
+
+### Requirement: fc doctor proves the manifest works
+
+`fc doctor` SHALL validate the manifest, boot the app in the sandbox, hit the
+health check, log in as every role and take one photo per role of
+`app.base_url`, then stop. It SHALL also check the container runtime,
+ffmpeg, the browser image, and the evidence store's lifecycle rule when one
+is configured. Each check SHALL print pass or fail with a fix.
+
+#### Scenario: Docker is not running
+- **WHEN** `fc doctor` runs and the Docker socket is unreachable
+- **THEN** the container runtime check fails with the fix "start Docker" and the command exits 2

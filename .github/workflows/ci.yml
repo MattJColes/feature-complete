@@ -1,0 +1,103 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The living specs must stay valid: every requirement leads with SHALL or
+  # MUST and has a WHEN/THEN scenario.
+  specs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Validate OpenSpec specs
+        # Pinned so a new OpenSpec release cannot fail an unrelated pull request.
+        run: npx -y @fission-ai/openspec@2.4.1 validate --specs
+
+  # Schemas, examples, docs gates and spec shape, all in Python.
+  repo-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Lockfile is in sync with pyproject
+        run: uv lock --check
+      - name: Lint and format (ruff)
+        run: |
+          uv run --group dev ruff check .
+          uv run --group dev ruff format --check .
+      - name: Examples match their schemas
+        run: uv run --group dev python scripts/validate_examples.py
+      - name: Tests (docs gates, generated pages, spec shape, examples)
+        run: uv run --group dev pytest -q
+
+  # Go build, vet, lint and test on Linux and macOS. Skips itself until go.mod
+  # exists; MVP task 1 adds the module and this job starts gating.
+  go:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Skip until there is Go code
+        id: gate
+        shell: bash
+        run: |
+          if [ -f go.mod ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "No go.mod yet; nothing to build."; fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.gate.outputs.go == 'true'
+        with:
+          go-version-file: go.mod
+      - name: Modules are tidy
+        if: steps.gate.outputs.go == 'true'
+        run: go mod tidy -diff
+      - name: Vet
+        if: steps.gate.outputs.go == 'true'
+        run: go vet ./...
+      - name: Lint
+        if: steps.gate.outputs.go == 'true'
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+      - name: Test
+        if: steps.gate.outputs.go == 'true'
+        run: go test -race ./...
+
+  # One stable status for branch protection to require. Green only when every
+  # job above passed, so the required check never dangles as "Expected" when a
+  # job or matrix changes.
+  check:
+    needs: [specs, repo-checks, go]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: A job failed, was cancelled or was skipped
+        if: >-
+          contains(needs.*.result, 'failure') ||
+          contains(needs.*.result, 'cancelled') ||
+          contains(needs.*.result, 'skipped')
+        run: |
+          echo "Results: ${{ join(needs.*.result, ', ') }}"
+          exit 1

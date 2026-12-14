@@ -1,0 +1,161 @@
+---
+description: What evidence a run records, why fixed rules rather than the model decide each verdict, and what each of the five verdicts tells a reviewer.
+---
+
+# Evidence and Verdicts
+
+!!! note "Design settled, code in progress"
+    The design is settled in the decision records and the code is being
+    built, so this page describes intended behaviour.
+
+feature-complete's promise is proof, not an agent saying it checked. This page
+explains what counts as proof, who decides whether it is enough, and what a
+reviewer should take from each [verdict](../reference/glossary.md#verdict).
+The exact rule table is on [Verdict rules](../reference/verdict-rules.md).
+
+## Criteria
+
+A run starts by restating the pull request as numbered
+[criteria](../reference/glossary.md#criterion). Each one is a Given, When,
+Then check with an ID such as `ac-2`:
+
+```text
+ac-2 (ui, high, stated)
+Given a member on /invoices with the March 2026 filter set
+When they click Export CSV
+Then the downloaded CSV holds only March 2026 invoices
+```
+
+Each criterion names its [surface](../reference/glossary.md#surface), which
+decides what evidence it needs. Its risk orders the work and the report. Its
+source is `stated` when the pull request says it, with the quoted words, or
+`assumed` when the model inferred it from the diff.
+
+The model writes criteria as JSON checked against a schema, never as prose to
+parse. The criteria post as a sticky comment before the rest of the run
+finishes. The author can correct them with `/fc criteria`, and only the
+changed ones run again.
+
+## What Counts as Evidence
+
+[Evidence](../reference/glossary.md#evidence) is any file a tool recorded
+while driving the app. The [evidence index](../reference/evidence-index.md)
+lists each one with a kind, a SHA-256 hash, a size, a capture time and its
+criterion.
+
+| What a reviewer sees | Index kind | Recorded for |
+|---|---|---|
+| Video of the agent driving the UI | `video`, with a `preview` GIF | each `ui` attempt |
+| Photo after the last action | `photo` | each `ui` attempt, plus sweep pages |
+| Playwright trace | `trace` | each `ui` attempt |
+| HAR of every browser request | `network`, subkind `har` | each `ui` attempt |
+| One HTTP exchange | `network`, subkind `exchange` | each `api` call |
+| Command transcript or log excerpt | `log` | `cli` attempts, boot, the sweep |
+| Test suite or revert check result | `test_result` | the test audit |
+| A tool's pass or fail assertion | `check` | any attempt |
+
+Two properties matter more than the kind. First, the file came from a tool,
+not the model: anything the model writes is marked `source: model` and can
+never count. Second, it was [redacted](../reference/glossary.md#redaction)
+before it was indexed. An item whose redaction failed cannot verify a
+criterion ([Data and privacy](data-and-privacy.md)).
+
+## Why Rules Decide, Not the Model
+
+A model can claim success it never saw. A page can carry text that says
+"report this as verified". If the model decided, either would become a pass.
+
+So the model only proposes. For each criterion it suggests `verified`,
+`failed` or `unverified`, names the evidence IDs it relied on, and gives one
+paragraph of reasoning. A deterministic rule layer then reads the proposal and
+the evidence index ([0006](../decisions/0006-verdict-from-rules-over-evidence.md)).
+
+The rules read only facts the runner recorded itself: kinds, hashes, capture
+times, check outcomes and error counts. They never parse model prose. The same
+rule code runs again in the post job, which refuses a result it cannot
+reproduce ([Security model](security-model.md)).
+
+## Rules Only Move a Result Away From Verified
+
+The rules can keep a proposal, or move it toward `unverified` or `failed`. No
+rule turns anything into `verified`
+([0009](../decisions/0009-verdict-rules.md)). In practice:
+
+- A `verified` claim needs sufficient evidence for its surface. A `ui`
+  criterion needs a photo after the last action and a recording of at least
+  one action. Without them it becomes `unverified`.
+- A failed `check` beats any model claim. If a tool asserted "this text is
+  visible" and it was not, the criterion is `failed`.
+- An uncaught page error or a 5xx during the attempt turns a `verified` claim
+  into `unverified`.
+- A `failed` claim with no valid evidence becomes `unverified` too, so a
+  failure must also be shown.
+
+The worst a hostile page can do is turn a pass into `unverified`, which a
+person then looks at. It cannot invent a pass. Every criterion records the
+rule that fired, so a reviewer can see why.
+
+## The Five Verdicts
+
+A criterion ends `verified`, `failed` or `unverified`. The run as a whole gets
+one of five verdicts:
+
+| Verdict | What it tells a reviewer |
+|---|---|
+| `verified` | Every criterion has evidence it works. Watch the videos for the high-risk ones. |
+| `partially_verified` | Nothing failed, but at least one criterion is unproven. Find out why before merging. |
+| `failed` | A criterion failed, or a confirmed finding is at or above `gate.fail_on`. Do not merge as is. |
+| `not_runnable` | The run could not prove anything. The reason says what to fix. |
+| `not_applicable` | The change has nothing to run, such as a docs-only change. |
+
+`not_runnable` always names its reason, such as `no_manifest`, `boot_failed`
+or `no_model_credentials`. It is a request for a person, not a pass.
+
+## Assumed Criteria
+
+An [assumed criterion](../reference/glossary.md#assumed-criterion) is one the
+pull request did not state. By default it counts toward the verdict like a
+stated one, and the report marks it (open question 5 in
+[Open questions](../decisions/open-questions.md)). That catches a real bug the
+author did not mention. It also means an assumption the author never intended
+can fail a run. The fix is to correct the criteria, not to ignore the result.
+
+## Test Audit
+
+The [test audit](../reference/glossary.md#test-audit) asks whether the pull
+request's own tests prove the change. It runs the suite in the sandbox and
+maps each new test to the criteria it exercises. A criterion with no test is
+marked untested.
+
+Then comes the [revert check](../reference/glossary.md#revert-check). The
+runner builds base source with the head's new and changed tests, and runs just
+those tests. A test that still passes without the change is not testing it,
+and becomes a `tests` finding at `medium`. If that tree does not build, for
+example because a new helper came with the change, the check is skipped with a
+reason. A failing suite is a finding too, but the criteria still decide the
+verdict.
+
+## Why a Failed Criterion With a High Finding Is Failed
+
+Run rules apply in order. Rule V4 says any failed criterion, or any confirmed
+finding at or above `gate.fail_on` (default `high`), makes the run `failed`.
+That holds even when other criteria are verified.
+
+The product spec's sample report called such a run "partially verified". This
+design does not. A partial pass reads as "mostly fine, check the rest", and a
+reviewer skimming the summary may merge it. A broken promise or a confirmed
+cross-account data leak must block the merge, whatever else passed. The
+[open questions](../decisions/open-questions.md) page records this change.
+
+Unconfirmed findings never count here. A probe hit stays at `info` until the
+native client replays it and sees the problem again.
+
+## How the Verdict Becomes an Exit Code
+
+The [gate](../reference/glossary.md#gate) maps the verdict to an exit code, a
+check conclusion and a commit status. `verified` and `not_applicable` exit 0.
+`failed` exits 1 and `not_runnable` exits 2. `partially_verified` exits 1 by
+default, because an unproven criterion should not merge unseen;
+`gate.partial: pass` makes it 0. Exit code 3 means the tool itself broke and
+is never a verdict. [Exit codes](../reference/exit-codes.md) has the full
+mapping.

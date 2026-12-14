@@ -1,0 +1,2 @@
+2026-12-14T09:02:58Z app  | ready on :3000
+2026-12-14T09:08:22Z app  | GET /invoices 200 12ms

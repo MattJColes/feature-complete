@@ -1,0 +1,48 @@
+# Next.js app with a Postgres database, started with Docker Compose.
+# Copy to .feature-complete.yml at the repo root. In CI this file is read
+# from the base branch, so a pull request cannot change how it is verified.
+version: 1
+app:
+  build: docker compose -f compose.fc.yml build
+  start: docker compose -f compose.fc.yml up -d
+  health: http://app:3000/api/healthz
+  base_url: http://app:3000
+  boot_timeout: 180s
+setup:
+  - docker compose -f compose.fc.yml exec -T app npx prisma migrate deploy
+  - docker compose -f compose.fc.yml exec -T app npm run db:seed:fc
+auth:
+  login: ui
+  login_path: /login
+  users:
+    # Seeded fakes. compose.fc.yml sets FC_ADMIN_PW and FC_MEMBER_PW inside
+    # the app container; the values never leave the sandbox.
+    - role: admin
+      email: admin@fc.test
+      password_env: FC_ADMIN_PW
+    - role: member
+      email: member@fc.test
+      password_env: FC_MEMBER_PW
+surfaces:
+  ui: true
+  api:
+    openapi: ./openapi.yaml
+  cli: false
+tests:
+  command: npm test --
+  revert_check: true
+security:
+  level: baseline
+  exclude_paths: [/admin/billing/*]
+budget:
+  max_minutes: 25
+  max_usd: 5
+model:
+  provider: anthropic
+  model: claude-sonnet-5-5
+  triage_model: claude-haiku-5-5
+triggers:
+  labels: [verify]
+  paths: [src/**, app/**]
+egress:
+  build: [registry.npmjs.org, binaries.prisma.sh]

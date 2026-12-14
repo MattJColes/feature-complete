@@ -1,0 +1,58 @@
+# FastAPI service with Postgres and Redis, and a small server-rendered UI.
+# Copy to .feature-complete.yml at the repo root.
+version: 1
+app:
+  build: docker compose -f compose.fc.yml build
+  start: docker compose -f compose.fc.yml up -d api worker db redis
+  health: http://api:8000/health
+  base_url: http://api:8000
+  boot_timeout: 120s
+setup:
+  - docker compose -f compose.fc.yml exec -T api alembic upgrade head
+  - docker compose -f compose.fc.yml exec -T api python -m app.seed --profile fc
+auth:
+  login: api
+  login_path: /auth/token
+  users:
+    - role: owner
+      email: owner@fc.test
+      password_env: FC_OWNER_PW
+    - role: viewer
+      email: viewer@fc.test
+      password_env: FC_VIEWER_PW
+surfaces:
+  ui: true
+  api:
+    # FastAPI serves its schema; a committed copy keeps the probe's seeds
+    # stable between runs.
+    openapi: ./openapi.json
+tests:
+  command: docker compose -f compose.fc.yml exec -T api pytest -q
+  revert_check: true
+  timeout: 15m
+security:
+  level: standard
+budget:
+  max_minutes: 30
+  max_usd: 6
+model:
+  provider: bedrock
+  # Use the inference profile ID Bedrock lists for your region.
+  model: us.anthropic.claude-sonnet-5-5-v1:0
+triggers:
+  labels: [verify]
+  paths: [app/**, migrations/**]
+egress:
+  build: [pypi.org, files.pythonhosted.org]
+gate:
+  fail_on: high
+  partial: fail
+evidence:
+  store:
+    kind: s3
+    bucket: acme-fc-evidence
+    region: ap-southeast-2
+    prefix: fc
+    public_base_url: https://evidence.example.com
+    ttl_days: 30
+    private_repo_ack: capability_urls

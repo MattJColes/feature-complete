@@ -1,0 +1,23 @@
+{
+  "reverted": [
+    "src/app/api/invoices/export/route.ts",
+    "src/app/invoices/ExportButton.tsx"
+  ],
+  "kept_tests": [
+    "tests/export.test.ts"
+  ],
+  "results": [
+    {
+      "name": "exports every visible invoice",
+      "outcome": "fail"
+    },
+    {
+      "name": "sets the csv content type",
+      "outcome": "fail"
+    },
+    {
+      "name": "test_export_headers",
+      "outcome": "pass"
+    }
+  ]
+}

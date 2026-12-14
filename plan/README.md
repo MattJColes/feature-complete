@@ -15,19 +15,27 @@ it into specs, schemas, docs and an MVP task plan in this repo.
       `SECURITY.md`, `CONTRIBUTING.md`, stub `AGENTS.md`
 - [ ] Repo description, homepage and topics (Settings, About)
 - [ ] Turn on private vulnerability reporting (Settings, Security)
-- [ ] Branch protection on `main`: PRs only, required checks once CI exists
-- [ ] Run the specification pass in [`spec-prompt.md`](spec-prompt.md):
+- [ ] Branch protection on `main`: PRs only, require the `check` status
+      (from `ci.yml`) and `commitlint`
+- [x] Run the specification pass in [`spec-prompt.md`](spec-prompt.md):
       `AGENTS.md`, `ARCHITECTURE.md`, ADRs, OpenSpec capability specs, JSON
       schemas, examples, MVP `tasks.md`
-- [ ] Docs site scaffold: MkDocs Material, Diátaxis pages, generated
+- [x] Docs site scaffold: MkDocs Material, Diátaxis pages, generated
       reference pages, readability and freshness gates, `docs.yml` deploy
-- [ ] Docs domain: `CNAME` record for `feature-complete` on `coles.codes`,
+- [ ] Docs domain ([steps](../docs/how-to/set-up-the-docs-domain.md)):
+      `CNAME` record for `feature-complete` on `coles.codes`,
       custom domain and Enforce HTTPS in Pages settings, domain verified on
       the GitHub account
-- [ ] Pi Durable evidence spike: crash, resume, video and HAR capture
-- [ ] Repo tooling: CI for specs and docs, commitlint, release-please,
-      Dependabot (uv, npm, GitHub Actions), lgtmaybe dogfood review
-- [ ] Decide the open questions in the spec, including the final name
+- [x] Durable evidence spike, in Go after the language change: DBOS
+      crash and resume, playwright-go video, trace and HAR capture
+      ([`spikes/durable-evidence/FINDINGS.md`](../spikes/durable-evidence/FINDINGS.md))
+- [x] Repo tooling: CI for specs, docs and Go, commitlint, release-please,
+      Dependabot (Go modules, uv, GitHub Actions, Docker), CodeQL,
+      dependency review, Scorecard, govulncheck, lgtmaybe dogfood review
+- [ ] Decide the open questions in the spec, including the final name. Each
+      has a default in
+      [`docs/decisions/open-questions.md`](../docs/decisions/open-questions.md);
+      work proceeds on the defaults
 
 **Gate:** specs validate, `mkdocs build --strict` passes, the spike's
 findings are folded into the specs.

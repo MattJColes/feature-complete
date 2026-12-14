@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>feature-complete report - acme/ledgerly #482</title>
+<style>
+:root{--bg:#f6f8fa;--card:#fff;--ink:#1c2630;--muted:#5a6774;--line:#dfe5eb;--ok:#137a4a;--okbg:#e2f4ea;--bad:#b42318;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fdf1d6;--accent:#1f6f9f}
+@media (prefers-color-scheme:dark){:root{--bg:#11171d;--card:#18212a;--ink:#e3e9ef;--muted:#9aa7b4;--line:#2a3742;--ok:#5fd39a;--okbg:#173527;--bad:#ff8a7e;--badbg:#3d1d1a;--warn:#f2c56b;--warnbg:#3a2f15;--accent:#6cb6e6}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent)}header{background:var(--card);border-bottom:1px solid var(--line);padding:20px 28px}
+.wrap{max-width:1180px;margin:0 auto}h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:28px 0 10px}
+.meta{color:var(--muted);font-size:13px}.meta code{font-size:12px}
+.badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:600}
+.verified{background:var(--okbg);color:var(--ok)}.failed{background:var(--badbg);color:var(--bad)}.unverified,.partially_verified{background:var(--warnbg);color:var(--warn)}
+.not_runnable,.not_applicable{background:var(--line);color:var(--muted)}
+main{padding:8px 28px 40px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.crit{display:grid;grid-template-columns:40px 1fr 150px;gap:12px;align-items:start;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.crit:hover,.crit[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.crits{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.num{font-weight:700;color:var(--muted)}.gwt{font-size:14px}.gwt b{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;margin-right:4px}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:8px;padding:0 6px;color:var(--muted);margin-left:6px}
+.detail{display:none;padding:14px;border-bottom:1px solid var(--line);background:var(--bg)}.detail.open{display:block}
+.media{display:flex;gap:12px;flex-wrap:wrap}.media figure{margin:0;max-width:560px}.media img,.media video{max-width:100%;border:1px solid var(--line);border-radius:6px;display:block}
+figcaption{font-size:12px;color:var(--muted);margin-top:4px}.why{font-size:13px;margin:8px 0}.rule{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-all}
+.finding{border-left:4px solid var(--warn)}.finding.high,.finding.critical{border-left-color:var(--bad)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}.compare img{width:100%;border:1px solid var(--line);border-radius:6px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:130px}
+.stat .n{font-size:22px;font-weight:700}.stat .l{font-size:12px;color:var(--muted)}
+.mock{background:var(--warnbg);color:var(--warn);font-size:13px;padding:6px 28px}
+</style></head><body>
+<div class="mock">Static mock. The data and evidence are fake, recorded from a stand-in app to show the report format.</div>
+<header><div class="wrap">
+<h1>feature-complete: <span class="badge failed">failed</span> <span style="font-weight:400;color:var(--muted)">3 of 5 criteria verified</span></h1>
+<div class="meta">acme/ledgerly #482, "Export invoices as CSV" · head <code>9f3c2a71d4e8</code> · model <code>claude-sonnet-5-5</code> · rules v1, rule V4 · exit 1</div></div></header><main class="wrap">
+<h2>Criteria</h2><div class="crits" role="list">
+<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-1" data-target="d-ac-1"><div class="num">1</div><div class="gwt"><div><b>Given</b>a member of Acme on the Invoices page</div><div><b>When</b>they choose Export CSV</div><div><b>Then</b>a CSV of every invoice they can see downloads</div><div style="margin-top:4px"><span class="tag">ui</span><span class="tag">risk medium</span><span class="tag">stated</span></div></div><div><span class="badge verified">verified</span><div class="rule">C7 · ok</div></div></div>
+<div class="detail" id="d-ac-1">
+<div class="why">From the pull request: "Members can export their invoices as CSV."</div>
+<div class="why">Model proposed <b>verified</b>: The export ran and the status confirmed 24 rows, matching the visible list.</div>
+<div class="media">
+<figure><video controls preload="metadata" src="evidence/ac-1/a1/video.mp4" aria-label="Video: member opens Invoices and chooses Export CSV; a status confirms 24 invoices exported."></video><figcaption>ev-0001 · Video: member opens Invoices and chooses Export CSV; a status confirms 24 invoices exported.</figcaption></figure>
+<figure><img loading="lazy" src="evidence/ac-1/a1/after-export.png" alt="Invoices page after Export CSV, showing &#x27;Exported 24 invoices to invoices.csv&#x27;."><figcaption>ev-0003 · photo · desktop</figcaption></figure>
+</div><table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
+<tr><td>ev-0004</td><td>trace</td><td>Playwright trace of the export attempt. (open in trace.playwright.dev or <code>npx playwright show-trace</code>)</td><td><a href="evidence/ac-1/a1/trace.zip">ac-1/a1/trace.zip</a></td></tr>
+<tr><td>ev-0005</td><td>network</td><td>Network log: GET /invoices 200, GET /api/invoices/export 200 text/csv.</td><td><a href="evidence/ac-1/a1/network.har.zip">ac-1/a1/network.har.zip</a></td></tr>
+</tbody></table></div>
+<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-2" data-target="d-ac-2"><div class="num">2</div><div class="gwt"><div><b>Given</b>a member has filtered Invoices to March 2026</div><div><b>When</b>they choose Export CSV</div><div><b>Then</b>the CSV holds only March 2026 invoices</div><div style="margin-top:4px"><span class="tag">ui</span><span class="tag">risk medium</span><span class="tag">stated</span></div></div><div><span class="badge failed">failed</span><div class="rule">C2 · check_failed</div></div></div>
+<div class="detail" id="d-ac-2">
+<div class="why">From the pull request: "The export respects the date filter."</div>
+<div class="why">Model proposed <b>failed</b>: With a March filter applied the export still held all 24 invoices.</div>
+<div class="media">
+<figure><video controls preload="metadata" src="evidence/ac-2/a1/video.mp4" aria-label="Video: member filters March 2026, chooses Apply, then Export CSV; the status says 24 invoices exported."></video><figcaption>ev-0007 · Video: member filters March 2026, chooses Apply, then Export CSV; the status says 24 invoices exported.</figcaption></figure>
+<figure><img loading="lazy" src="evidence/ac-2/a1/after-export.png" alt="Invoices filtered to March 2026 with 4 rows, and a status saying 24 invoices were exported."><figcaption>ev-0009 · photo · desktop</figcaption></figure>
+</div><table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
+<tr><td>ev-0006</td><td>check</td><td>Check failed: export had 24 rows, 20 outside March 2026.</td><td><a href="evidence/ac-2/a1/check-export-filter.json">ac-2/a1/check-export-filter.json</a></td></tr>
+<tr><td>ev-0010</td><td>trace</td><td>Playwright trace of the filtered export attempt. (open in trace.playwright.dev or <code>npx playwright show-trace</code>)</td><td><a href="evidence/ac-2/a1/trace.zip">ac-2/a1/trace.zip</a></td></tr>
+</tbody></table></div>
+<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-3" data-target="d-ac-3"><div class="num">3</div><div class="gwt"><div><b>Given</b>an admin</div><div><b>When</b>they list invoices for all accounts</div><div><b>Then</b>invoices from every account are returned</div><div style="margin-top:4px"><span class="tag">api</span><span class="tag">risk low</span><span class="tag">stated</span></div></div><div><span class="badge verified">verified</span><div class="rule">C7 · ok</div></div></div>
+<div class="detail" id="d-ac-3">
+<div class="why">From the pull request: "Admins see all accounts&#x27; invoices."</div>
+<div class="why">Model proposed <b>verified</b>: The admin request returned invoices for Acme and Globex.</div>
+<div class="media">
+</div><table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
+<tr><td>ev-0011</td><td>network</td><td>Admin GET /api/invoices?account_id=all returned 200 with 27 invoices across Acme and Globex.</td><td><a href="evidence/ac-3/a1/requests.json">ac-3/a1/requests.json</a></td></tr>
+</tbody></table></div>
+<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-4" data-target="d-ac-4"><div class="num">4</div><div class="gwt"><div><b>Given</b>a signed-in user who belongs to no account</div><div><b>When</b>they call the export endpoint</div><div><b>Then</b>the response is 403</div><div style="margin-top:4px"><span class="tag">api</span><span class="tag">risk high</span><span class="tag">stated</span></div></div><div><span class="badge verified">verified</span><div class="rule">C7 · ok</div></div></div>
+<div class="detail" id="d-ac-4">
+<div class="why">From the pull request: "Non-members get a 403 from the export endpoint."</div>
+<div class="why">Model proposed <b>verified</b>: The outsider&#x27;s request was refused with 403.</div>
+<div class="media">
+</div><table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
+<tr><td>ev-0012</td><td>network</td><td>A user with no account membership got 403 from GET /api/invoices/export.</td><td><a href="evidence/ac-4/a1/requests.json">ac-4/a1/requests.json</a></td></tr>
+</tbody></table></div>
+<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-5" data-target="d-ac-5"><div class="num">5</div><div class="gwt"><div><b>Given</b>a member whose filter matches no invoices</div><div><b>When</b>they view Invoices</div><div><b>Then</b>an empty state reads &#x27;No invoices yet&#x27;</div><div style="margin-top:4px"><span class="tag">ui</span><span class="tag">risk low</span><span class="tag">assumed</span></div></div><div><span class="badge unverified">unverified</span><div class="rule">C5 · no_evidence</div></div></div>
+<div class="detail" id="d-ac-5">
+<div class="why">Model proposed <b>verified</b>: The empty state showed for a 2030 filter.</div>
+<div class="why"><b>Why unverified:</b> a UI criterion needs a photo after the last action and a video or trace with at least one action. This attempt recorded only a photo.</div>
+<div class="media">
+<figure><img loading="lazy" src="evidence/ac-5/a1/empty.png" alt="Invoices filtered from 2030-01-01 showing &#x27;No invoices yet&#x27;."><figcaption>ev-0013 · photo · desktop</figcaption></figure>
+</div><table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
+</tbody></table></div>
+</div>
+<h2>Findings</h2><div class="grid">
+<div class="card finding high"><div><span class="badge failed">high</span> <span class="tag">security</span><span class="tag">probe</span><span class=tag>confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">Export returns another account&#x27;s invoices</p><p style="margin:0 0 6px;font-size:13px">The export endpoint trusts the account_id query parameter. A member of Acme exported Globex&#x27;s invoices by changing it, and a replay gave the same result.</p><div class="rule">src/app/api/invoices/export/route.ts:14 · GET /api/invoices/export · evidence ev-0023</div></div>
+<div class="card finding medium"><div><span class="badge unverified">medium</span> <span class="tag">runtime</span><span class="tag">exercise</span><span class=tag>confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">Export ignores the active date filter</p><p style="margin:0 0 6px;font-size:13px">The button calls the export endpoint without the from and to parameters, so the CSV always holds every invoice.</p><div class="rule">src/app/invoices/ExportButton.tsx:22 · evidence ev-0006</div></div>
+<div class="card finding medium"><div><span class="badge unverified">medium</span> <span class="tag">tests</span><span class="tag">test_audit</span><span class=tag>confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">test_export_headers does not test this change</p><p style="margin:0 0 6px;font-size:13px">It still passes with the source change reverted, so it would not catch a regression in the export.</p><div class="rule">tests/export.test.ts:31 · evidence ev-0022</div></div>
+<div class="card finding low"><div><span class="badge unverified">low</span> <span class="tag">accessibility</span><span class="tag">sweep</span><span class=tag>confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">&#x27;More&#x27; button has no accessible name</p><p style="margin:0 0 6px;font-size:13px">The ⋯ button above the invoices table has only a title attribute. Screen readers announce it as &#x27;button&#x27;.</p><div class="rule">GET /invoices · evidence ev-0018</div></div>
+</div>
+<h2>Baseline Sweep</h2><div class="stats">
+<div class="stat"><div class="n">0</div><div class="l">console errors</div></div>
+<div class="stat"><div class="n">0</div><div class="l">failed requests</div></div>
+<div class="stat"><div class="n">0</div><div class="l">server log errors</div></div>
+<div class="stat"><div class="n">1</div><div class="l">axe violations</div></div>
+<div class="stat"><div class="n">1</div><div class="l">visual changes</div></div>
+</div><h2>Base and Head</h2>
+<div class="compare" style="max-width:1100px;margin-bottom:14px"><figure style="margin:0"><img loading="lazy" src="evidence/sweep/invoices-desktop-base.png" alt="/invoices at desktop width on the base branch"><figcaption>base · desktop</figcaption></figure><figure style="margin:0"><img loading="lazy" src="evidence/sweep/invoices-desktop-head.png" alt="/invoices at desktop width on the head branch (Export CSV button added)"><figcaption>head · desktop</figcaption></figure></div>
+<div class="compare" style="max-width:520px;margin-bottom:14px"><figure style="margin:0"><img loading="lazy" src="evidence/sweep/invoices-mobile-base.png" alt="/invoices at mobile width on the base branch"><figcaption>base · mobile</figcaption></figure><figure style="margin:0"><img loading="lazy" src="evidence/sweep/invoices-mobile-head.png" alt="/invoices at mobile width on the head branch (Export CSV button added)"><figcaption>head · mobile</figcaption></figure></div>
+<h2>Tests</h2><div class="card"><p style="margin:0"><code>npm test --</code>: 3 passed, 0 failed. Revert check: 2 of 3 new tests fail without the change. Still passing without it: <code>test_export_headers</code>.</p></div>
+<h2>Evidence Index</h2><div class="card" style="overflow-x:auto"><table><thead><tr><th>ID</th><th>Kind</th><th>Stage</th><th>Criterion</th><th>Size</th><th>SHA-256</th><th>Redaction</th></tr></thead><tbody>
+<tr><td><a href="evidence/ac-1/a1/video.mp4">ev-0001</a></td><td>video</td><td>exercise</td><td>ac-1</td><td>49,204</td><td><code>aa005be4accfe061…</code></td><td>not_needed</td></tr>
+<tr><td><a href="evidence/ac-1/a1/preview.gif">ev-0002</a></td><td>preview</td><td>exercise</td><td>ac-1</td><td>186,549</td><td><code>651aed6cafe09dcd…</code></td><td>not_needed</td></tr>
+<tr><td><a href="evidence/ac-1/a1/after-export.png">ev-0003</a></td><td>photo</td><td>exercise</td><td>ac-1</td><td>123,144</td><td><code>b8fad16f37ebee0c…</code></td><td>not_needed</td></tr>
+<tr><td><a href="evidence/ac-1/a1/trace.zip">ev-0004</a></td><td>trace</td><td>exercise</td><td>ac-1</td><td>303,812</td><td><code>c2da6fa30a6940de…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/ac-1/a1/network.har.zip">ev-0005</a></td><td>network/har</td><td>exercise</td><td>ac-1</td><td>1,051</td><td><code>d3a04af1289e6e7b…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/ac-2/a1/check-export-filter.json">ev-0006</a></td><td>check</td><td>exercise</td><td>ac-2</td><td>422</td><td><code>2411a93750b51363…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/ac-2/a1/video.mp4">ev-0007</a></td><td>video</td><td>exercise</td><td>ac-2</td><td>52,991</td><td><code>1fc02acef7b67c2c…</code></td><td>not_needed</td></tr>
+<tr><td><a href="evidence/ac-2/a1/preview.gif">ev-0008</a></td><td>preview</td><td>exercise</td><td>ac-2</td><td>179,526</td><td><code>52acb3bbee352611…</code></td><td>not_needed</td></tr>
+<tr><td><a href="evidence/ac-2/a1/after-export.png">ev-0009</a></td><td>photo</td><td>exercise</td><td>ac-2</td><td>76,242</td><td><code>a55e83c50efb8d8c…</code></td><td>not_needed</td></tr>
+<tr><td><a href="evidence/ac-2/a1/trace.zip">ev-0010</a></td><td>trace</td><td>exercise</td><td>ac-2</td><td>393,855</td><td><code>23d8575525d87f7d…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/ac-3/a1/requests.json">ev-0011</a></td><td>network/exchange</td><td>exercise</td><td>ac-3</td><td>541</td><td><code>690826859612bfc6…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/ac-4/a1/requests.json">ev-0012</a></td><td>network/exchange</td><td>exercise</td><td>ac-4</td><td>459</td><td><code>f5deaca9bb5cb55c…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/ac-5/a1/empty.png">ev-0013</a></td><td>photo</td><td>exercise</td><td>ac-5</td><td>50,184</td><td><code>73e370e0bf197d71…</code></td><td>not_needed</td></tr>
+<tr><td><a href="evidence/sweep/invoices-desktop-base.png">ev-0014</a></td><td>photo</td><td>sweep</td><td>-</td><td>117,499</td><td><code>2b0f730677caaa08…</code></td><td>not_needed</td></tr>
+<tr><td><a href="evidence/sweep/invoices-desktop-head.png">ev-0015</a></td><td>photo</td><td>sweep</td><td>-</td><td>119,466</td><td><code>f185059a83be48a8…</code></td><td>not_needed</td></tr>
+<tr><td><a href="evidence/sweep/invoices-mobile-base.png">ev-0016</a></td><td>photo</td><td>sweep</td><td>-</td><td>75,104</td><td><code>117472965938c7b1…</code></td><td>not_needed</td></tr>
+<tr><td><a href="evidence/sweep/invoices-mobile-head.png">ev-0017</a></td><td>photo</td><td>sweep</td><td>-</td><td>76,945</td><td><code>bcba6f3d61bd2600…</code></td><td>not_needed</td></tr>
+<tr><td><a href="evidence/sweep/axe-invoices.json">ev-0018</a></td><td>metric/axe</td><td>sweep</td><td>-</td><td>405</td><td><code>e4e93f8a65d65fdc…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/sweep/console-invoices.log">ev-0019</a></td><td>log/console</td><td>sweep</td><td>-</td><td>59</td><td><code>d4301bb94dd024b7…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/sweep/server.log">ev-0020</a></td><td>log/server</td><td>sweep</td><td>-</td><td>94</td><td><code>ed69ff6c431aa4e9…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/test_audit/head-junit.xml">ev-0021</a></td><td>test_result/junit</td><td>test_audit</td><td>-</td><td>350</td><td><code>8e286449d835e20b…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/test_audit/revert-check.json">ev-0022</a></td><td>test_result/revert_check</td><td>test_audit</td><td>-</td><td>415</td><td><code>f3263c70eb185af9…</code></td><td>applied</td></tr>
+<tr><td><a href="evidence/probe/idor-export.json">ev-0023</a></td><td>network/replay</td><td>probe</td><td>-</td><td>960</td><td><code>edcbfe37b28e2f65…</code></td><td>applied</td></tr>
+</tbody></table></div>
+<p class="meta" style="margin-top:24px">Run key <code>fc/1/github/github.com/acme/ledgerly/482/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253</code>. Started 2026-12-14T09:00:04Z, finished 2026-12-14T09:12:44Z. This page loads nothing from the network.</p></main>
+<script>
+document.querySelectorAll('.crit').forEach(function(row){
+  function toggle(){var d=document.getElementById(row.dataset.target);var open=d.classList.toggle('open');row.setAttribute('aria-expanded',open)}
+  row.addEventListener('click',toggle);
+  row.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();toggle()}});
+});
+var first=document.querySelector('.crit .failed');if(first){first.closest('.crit').click()}
+</script></body></html>

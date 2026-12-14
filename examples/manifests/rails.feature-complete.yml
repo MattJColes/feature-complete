@@ -1,0 +1,52 @@
+# Rails app with Postgres, built from the repo's Dockerfile.
+# Copy to .feature-complete.yml at the repo root.
+version: 1
+app:
+  build: docker compose -f compose.fc.yml build
+  start: docker compose -f compose.fc.yml up -d web db
+  health: http://web:3000/up
+  base_url: http://web:3000
+  boot_timeout: 240s
+setup:
+  - docker compose -f compose.fc.yml exec -T web bin/rails db:prepare
+  - docker compose -f compose.fc.yml exec -T web bin/rails db:seed FC=1
+auth:
+  login: ui
+  login_path: /session/new
+  users:
+    - role: admin
+      email: admin@fc.test
+      password_env: FC_ADMIN_PW
+    - role: customer
+      email: customer@fc.test
+      password_env: FC_CUSTOMER_PW
+surfaces:
+  ui: true
+  api: true
+  cli:
+    container: web
+tests:
+  command: docker compose -f compose.fc.yml exec -T web bin/rails test
+  revert_check: true
+security:
+  level: baseline
+  exclude_paths: [/rails/*, /admin/jobs/*]
+budget:
+  max_minutes: 20
+  max_usd: 4
+model:
+  provider: openrouter
+  # Use the model slug OpenRouter lists.
+  model: anthropic/claude-sonnet-5.5
+triggers:
+  labels: [verify]
+  paths: [app/**, config/routes.rb, db/migrate/**]
+egress:
+  build: [rubygems.org, index.rubygems.org, registry.npmjs.org]
+viewports:
+  - name: desktop
+    width: 1440
+    height: 900
+  - name: mobile
+    width: 390
+    height: 844

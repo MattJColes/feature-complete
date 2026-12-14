@@ -1,0 +1,65 @@
+# distribution Specification
+
+## Purpose
+
+How feature-complete is built, versioned and shipped: GoReleaser binaries, a
+container image with the browser and tools, a composite GitHub Action, a
+GitLab CI template and a Homebrew formula, versioned by release-please from
+conventional commits, as lgtmaybe is. Decision: ADR 0010.
+
+## Requirements
+
+### Requirement: Releases come from conventional commits
+
+`release-please` SHALL keep a release pull request from conventional commits
+on `main`, and merging it SHALL tag `vX.Y.Z`, create the GitHub release and
+run the publish jobs in the same workflow. `commitlint` MUST gate pull request
+titles and commits, with the types listed in `commitlint.config.cjs`
+(the conventional set plus `spec`, `deps` and `spike`).
+
+#### Scenario: a feat commit lands
+- **WHEN** a `feat:` commit merges to `main`
+- **THEN** the release pull request proposes a minor version bump
+
+### Requirement: GoReleaser builds both binaries for every platform
+
+Each release SHALL publish `fc` and `fc-runner` for Linux, macOS and Windows
+on amd64 and arm64 as archives with SHA-256 checksums and build provenance
+attestations, built with `CGO_ENABLED=0`.
+
+#### Scenario: a release asset is checked
+- **WHEN** a user runs `gh attestation verify` on a downloaded archive
+- **THEN** it verifies against the release workflow
+
+### Requirement: The image carries everything a run needs
+
+`ghcr.io/mattjcoles/feature-complete` SHALL contain both binaries, ffmpeg,
+the pinned Playwright driver and Node, axe-core, and at the `standard` probe
+level's pinned scanner image references, for linux/amd64 and linux/arm64,
+tagged `X.Y.Z`, `X` and `latest`. The browser itself SHALL run from the
+Playwright server image pinned by digest.
+
+#### Scenario: a CI job pulls the image
+- **WHEN** the Action runs `fc verify`
+- **THEN** no download from npm or nodejs.org happens at run time
+
+### Requirement: CI integrations wrap the same CLI
+
+The composite Action (`uses: MattJColes/feature-complete@v1`) SHALL take a
+`command` input (`verify` or `post`), do the OIDC exchange for keyless
+models, and run the image. The GitLab template SHALL define the verify and
+post jobs. Both SHALL call `fc` and add no logic of their own.
+
+#### Scenario: the major tag moves
+- **WHEN** v1.4.0 is released
+- **THEN** the `v1` tag of the Action points at it
+
+### Requirement: Homebrew installs both binaries
+
+`homebrew.yml` SHALL update the formula in `MattJColes/homebrew-tap` from the
+release archives, and install it as a gate before committing, as lgtmaybe's
+does.
+
+#### Scenario: a broken formula
+- **WHEN** the generated formula fails `brew install`
+- **THEN** the tap is not updated and the workflow fails

@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://feature-complete.coles.codes/schemas/v1/run-event.schema.json",
+  "title": "feature-complete run event",
+  "description": "One line of the NDJSON stream `fc-runner` writes on stdout. Events are progress only: the result file, not the stream, is the record. After a resume, `seq` continues from the last recorded event and earlier events may be sent again with the same `seq`.",
+  "type": "object",
+  "required": ["contract_version", "run_key", "seq", "ts", "type"],
+  "properties": {
+    "contract_version": { "$ref": "run-request.schema.json#/$defs/contract_version" },
+    "run_key": { "$ref": "run-request.schema.json#/$defs/run_key" },
+    "seq": { "type": "integer", "minimum": 0 },
+    "ts": { "type": "string", "format": "date-time" },
+    "type": {
+      "enum": [
+        "run_started",
+        "run_resumed",
+        "stage_started",
+        "stage_finished",
+        "criteria_proposed",
+        "attempt_started",
+        "attempt_finished",
+        "evidence_recorded",
+        "finding_recorded",
+        "budget",
+        "warning",
+        "run_finished"
+      ]
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/run_started" },
+    { "$ref": "#/$defs/run_resumed" },
+    { "$ref": "#/$defs/stage_started" },
+    { "$ref": "#/$defs/stage_finished" },
+    { "$ref": "#/$defs/criteria_proposed" },
+    { "$ref": "#/$defs/attempt_started" },
+    { "$ref": "#/$defs/attempt_finished" },
+    { "$ref": "#/$defs/evidence_recorded" },
+    { "$ref": "#/$defs/finding_recorded" },
+    { "$ref": "#/$defs/budget" },
+    { "$ref": "#/$defs/warning" },
+    { "$ref": "#/$defs/run_finished" }
+  ],
+  "$defs": {
+    "envelope": {
+      "properties": {
+        "contract_version": true,
+        "run_key": true,
+        "seq": true,
+        "ts": true,
+        "type": true,
+        "data": true
+      },
+      "additionalProperties": false
+    },
+    "stage": {
+      "enum": ["intent", "boot", "exercise", "sweep", "test_audit", "probe", "verdict"]
+    },
+    "run_started": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "run_started" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["runner_version"],
+          "properties": {
+            "runner_version": { "type": "string" },
+            "model": { "type": "string" }
+          }
+        }
+      }
+    },
+    "run_resumed": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "run_resumed" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["recovery_attempt"],
+          "properties": {
+            "recovery_attempt": { "type": "integer", "minimum": 1 },
+            "completed_stages": { "type": "array", "items": { "$ref": "#/$defs/stage" } }
+          }
+        }
+      }
+    },
+    "stage_started": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "stage_started" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stage"],
+          "properties": { "stage": { "$ref": "#/$defs/stage" } }
+        }
+      }
+    },
+    "stage_finished": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "stage_finished" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stage", "outcome"],
+          "properties": {
+            "stage": { "$ref": "#/$defs/stage" },
+            "outcome": { "enum": ["ok", "failed", "skipped"] },
+            "reason": { "type": "string" },
+            "duration_ms": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "criteria_proposed": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "criteria_proposed" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["criteria"],
+          "properties": {
+            "criteria": { "type": "array", "items": { "$ref": "criterion.schema.json" } }
+          }
+        }
+      }
+    },
+    "attempt_started": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "attempt_started" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["criterion_id", "attempt", "sandbox_epoch"],
+          "properties": {
+            "criterion_id": { "type": "string", "pattern": "^ac-[1-9][0-9]*$" },
+            "attempt": { "type": "integer", "minimum": 1 },
+            "sandbox_epoch": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "attempt_finished": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "attempt_finished" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["criterion_id", "attempt", "proposed_status"],
+          "properties": {
+            "criterion_id": { "type": "string", "pattern": "^ac-[1-9][0-9]*$" },
+            "attempt": { "type": "integer", "minimum": 1 },
+            "proposed_status": { "enum": ["verified", "failed", "unverified"] },
+            "interrupted_tools": {
+              "description": "Non-replay-safe tool calls that were cut off by a crash and not repeated.",
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "evidence_recorded": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "evidence_recorded" },
+        "data": { "$ref": "evidence.schema.json#/$defs/item" }
+      }
+    },
+    "finding_recorded": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "finding_recorded" },
+        "data": { "$ref": "finding.schema.json" }
+      }
+    },
+    "budget": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "budget" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["minutes_used", "usd_used"],
+          "properties": {
+            "minutes_used": { "type": "number", "minimum": 0 },
+            "usd_used": { "type": "number", "minimum": 0 },
+            "exhausted": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "warning": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "warning" },
+        "data": { "$ref": "run-result.schema.json#/$defs/warning" }
+      }
+    },
+    "run_finished": {
+      "$ref": "#/$defs/envelope",
+      "required": ["data"],
+      "properties": {
+        "type": { "const": "run_finished" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["verdict", "result_path"],
+          "properties": {
+            "verdict": { "$ref": "run-result.schema.json#/$defs/verdict" },
+            "result_path": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,81 @@
+# feature-complete, verify job. Copy to .github/workflows/fc-verify.yml.
+#
+# This job runs pull request code, so it has no write token and no secrets
+# beyond a model credential. It posts nothing. The post job
+# (fc-post.yml) picks up its artifact once it finishes.
+#
+# Fork pull requests get no secrets and no OIDC token from GitHub, so they
+# end "not runnable" with reason no_model_credentials. A maintainer can opt
+# one in with the comment `/fc verify`.
+name: fc-verify
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fc-verify-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    # Runs on the `verify` label. To also run on path triggers
+    # (`triggers.paths`), drop this `if:` so every pull request starts the
+    # job; fc then reads the base branch's .feature-complete.yml, and with no
+    # matching label, path or slash command it exits 0 and posts nothing.
+    if: contains(github.event.pull_request.labels.*.name, 'verify')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      # Only needed for keyless Bedrock, Vertex or Azure models.
+      id-token: write
+    steps:
+      # The base branch supplies the manifest and Feature Map. Never the head.
+      - name: Check out base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      # The head is the code under test. It is only ever built and run
+      # inside the sandbox that fc-runner starts.
+      - name: Check out head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+
+      # Cache the durable state so a re-run of a crashed job resumes.
+      - name: Restore run state
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .fc/state
+          key: fc-state-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+
+      - name: Verify
+        uses: MattJColes/feature-complete@v1 # pin to a commit SHA in production
+        with:
+          command: verify
+          base-path: base
+          head-path: head
+          output: fc-out
+          # The model credential is the only secret this job sees.
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+      # One artifact: run-result.json, report.*, evidence/. The post job
+      # treats every byte of it as hostile.
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fc-result
+          path: fc-out/
+          retention-days: 14
+          if-no-files-found: error

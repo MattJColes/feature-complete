@@ -5,7 +5,7 @@
 feature-complete reads what a pull request says it does, boots the app in an
 isolated sandbox, and drives the UI and API until it can show each promise
 holds. It checks that the PR's tests actually cover the change, runs a scoped
-security probe against what changed, and posts a verdict with photos, videos
+security probe against what changed, and posts a [verdict](docs/reference/glossary.md#verdict) with photos, videos
 and data as proof to GitHub, GitLab or your terminal.
 
 It is the runtime companion to [lgtmaybe](https://github.com/MattJColes/lgtmaybe).
@@ -31,7 +31,7 @@ the expensive layers.
 
 ## How a Run Works
 
-1. **Intent.** Restate the PR as numbered acceptance criteria, posted first so
+1. **Intent.** Restate the PR as numbered acceptance [criteria](docs/reference/glossary.md#criterion), posted first so
    the author can correct them.
 2. **Boot.** Build the PR head from a repo manifest (`.feature-complete.yml`)
    and start it with its services in a sandbox with no secrets and no way out.
@@ -44,7 +44,8 @@ the expensive layers.
 5. **Security probe.** Check new and changed routes for missing auth,
    cross-user access, injection and unsafe headers, only against the sandbox.
 6. **Verdict.** `verified`, `partially verified`, `failed` or `not runnable`,
-   decided by rules over the recorded evidence, not by the model's say-so.
+   decided by rules over the recorded evidence, not by the model's say-so. A
+   docs-only change is `not applicable` and skips the run.
 
 ## Evidence
 
@@ -58,14 +59,20 @@ Every result links to proof you can open:
 
 ## Planned Shape
 
-- `fc`: a Python CLI and CI entrypoint built on lgtmaybe's code host
-  adapters. It holds the tokens and posts results. It never runs PR code.
-- `fc-runner`: a TypeScript runner on
-  [Pi Durable](https://github.com/earendil-works/pi/tree/main/packages/durable).
-  It drives the sandbox, survives a CI runner dying mid-run, and holds no code
-  host tokens.
+- One Go module, two binaries, split along the trust boundary.
+- `fc`: the CLI and CI entrypoint. It reads the pull request, holds the code
+  host tokens and posts results. It never runs pull request code.
+- `fc-runner`: the runner. It boots the app in containers, drives it with
+  Playwright, HTTP and a shell, and records evidence. It survives a CI runner
+  dying mid-run (DBOS on SQLite) and holds no code host tokens.
 - Posts to GitHub, GitLab, Gitea and Azure DevOps, or prints locally.
-- Any model provider, with keyless cloud auth where the cloud supports it.
+- Any model provider, with keyless cloud auth for Bedrock, Vertex and Azure.
+- Ships as release binaries, a container image, a Homebrew formula, a GitHub
+  Action and a GitLab CI template.
+
+The design lives in [`ARCHITECTURE.md`](ARCHITECTURE.md) and the decision
+records in [`docs/decisions/`](docs/decisions/). Agents should start with
+[`AGENTS.md`](AGENTS.md).
 
 ## Licence
 

@@ -1,0 +1,61 @@
+# Background dependency updates. Dependabot opens grouped pull requests each
+# week and, when security alerts are on for the repo, security-update pull
+# requests for vulnerable dependencies. Commit prefixes match commitlint:
+# `deps` for code dependencies, `ci` for workflow actions.
+version: 2
+updates:
+  # Go modules for fc and fc-runner. go.mod lands with MVP task 1; until then
+  # this entry finds no manifest and opens nothing.
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      go-dependencies:
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps"
+
+  # Python tooling for the docs site and repo checks (pyproject.toml, uv.lock).
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      python-dependencies:
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps"
+
+  # Actions in our workflows and in the example workflows users copy. Every
+  # action is pinned by commit SHA; Dependabot moves the SHA and the comment.
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/examples/github"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ["*"]
+    ignore:
+      # Our own action in the examples is pinned by release, not by Dependabot.
+      - dependency-name: "MattJColes/feature-complete"
+    commit-message:
+      prefix: "ci"
+
+  # Base images for the fc-runner and Playwright server images. The Dockerfile
+  # lands with MVP task 24; until then this entry finds nothing.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    groups:
+      docker-images:
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps"

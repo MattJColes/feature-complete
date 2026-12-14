@@ -1,0 +1,84 @@
+# feature-complete
+
+> feature-complete proves a pull request works by running it. It restates what the pull request says it does as Given/When/Then acceptance criteria, boots the app from the pull request head in a sandbox with no secrets, drives each criterion through a real browser, HTTP and a shell, audits the tests with a revert check and runs a scoped security probe. It posts an evidence-backed verdict to GitHub, GitLab, Gitea, Azure DevOps or the terminal.
+
+## Tutorial
+
+- [Verify your first change](https://feature-complete.coles.codes/tutorial/verify-your-first-change/): Run fc verify on a small sample app, from install to report, and learn to read the verdict and the evidence behind it.
+
+## How-to
+
+- [Install the CLI](https://feature-complete.coles.codes/how-to/install-the-cli/): Install the fc and fc-runner binaries from a release, Homebrew, the container image or source, and check that their versions match.
+- [Write a manifest](https://feature-complete.coles.codes/how-to/write-a-manifest/): Write .feature-complete.yml so feature-complete can build, start, seed and log in to your app, then prove it boots.
+- [Write a Feature Map](https://feature-complete.coles.codes/how-to/write-a-feature-map/): Write and maintain the Feature Map that tells the feature-complete agent where each feature lives, how to drive it and what traps to avoid.
+- [Check your setup with fc doctor](https://feature-complete.coles.codes/how-to/check-your-setup-with-fc-doctor/): Run fc doctor to prove your manifest boots the app and logs in as every role, and fix each check that fails.
+- [Verify before you push](https://feature-complete.coles.codes/how-to/verify-before-you-push/): Run fc verify on your local branch or uncommitted edits before you push, and read the result without posting anything.
+- [Use as a GitHub Action](https://feature-complete.coles.codes/how-to/use-as-github-action/): Add feature-complete to a GitHub repo as two workflows, a verify job with no write token and a post job that trusts nothing it receives.
+- [Post as a GitHub App](https://feature-complete.coles.codes/how-to/post-as-a-github-app/): Post feature-complete results as feature-complete[bot] through a GitHub App, so the post job never needs a stored App key.
+- [Verify on GitLab](https://feature-complete.coles.codes/how-to/verify-on-gitlab/): Verify GitLab merge requests with a verify stage that holds no write token and a post stage that never runs merge request code.
+- [Verify on Gitea](https://feature-complete.coles.codes/how-to/verify-on-gitea/): Verify Gitea pull requests and post a sticky comment and commit status, with the verify and post work kept apart.
+- [Verify on Azure DevOps](https://feature-complete.coles.codes/how-to/verify-on-azure-devops/): Verify Azure DevOps Repos pull requests from Azure Pipelines and post a sticky comment and status, with verify and post kept apart.
+- [Choose a model](https://feature-complete.coles.codes/how-to/choose-a-model/): Pick the provider and model that drive fc-runner's browser agent, decide on a triage model, and try candidates before you set a team default.
+- [Verify with Claude (Anthropic)](https://feature-complete.coles.codes/how-to/verify-with-anthropic/): Run feature-complete with Claude through the Anthropic API, with the key held by fc-runner only, locally and in CI.
+- [Verify with OpenAI](https://feature-complete.coles.codes/how-to/verify-with-openai/): Run feature-complete with an OpenAI model through the OpenAI API, with the key held by fc-runner only, locally and in CI.
+- [Verify with OpenRouter](https://feature-complete.coles.codes/how-to/verify-with-openrouter/): Run feature-complete through OpenRouter, so one key reaches models from many providers, with the key held by fc-runner only.
+- [Verify with z.ai (GLM)](https://feature-complete.coles.codes/how-to/verify-with-zai/): Run feature-complete with a Z.ai GLM model through the zai provider, with the key held by fc-runner only, locally and in CI.
+- [Verify with Bedrock OIDC](https://feature-complete.coles.codes/how-to/verify-with-bedrock-oidc/): Run feature-complete with Claude on AWS Bedrock with no stored AWS keys, using GitHub or GitLab OIDC in CI and your own AWS sign-in locally.
+- [Verify with Vertex WIF](https://feature-complete.coles.codes/how-to/verify-with-vertex-wif/): Run feature-complete with Claude or Gemini on Google Vertex AI with no service account key, using Workload Identity Federation in CI.
+- [Verify with Azure OpenAI](https://feature-complete.coles.codes/how-to/verify-with-azure/): Run feature-complete with a model deployed on Azure, keyless through Entra workload identity in CI, or with an API key.
+- [Run models locally](https://feature-complete.coles.codes/how-to/run-models-locally/): Drive feature-complete with a model on your own hardware through ollama or another local server, so no request leaves your machine.
+- [Other OpenAI-compatible servers](https://feature-complete.coles.codes/how-to/use-a-custom-openai-compatible-endpoint/): Point feature-complete at any server that speaks the OpenAI API, such as vLLM, llama.cpp, a gateway or a hosted API, with an optional key.
+- [Store evidence in S3 or R2](https://feature-complete.coles.codes/how-to/store-evidence-in-s3-or-r2/): Host a run's photos and videos in an S3 or R2 bucket behind capability URLs, so they show inline on the pull request.
+- [Store evidence in GCS](https://feature-complete.coles.codes/how-to/store-evidence-in-gcs/): Host a run's photos and videos in a Google Cloud Storage bucket behind capability URLs, written keyless from the post job through WIF.
+- [Store evidence in Azure Blob](https://feature-complete.coles.codes/how-to/store-evidence-in-azure-blob/): Host a run's photos and videos in Azure Blob Storage behind capability URLs, written keyless from the post job through Entra workload identity.
+- [Store evidence on a branch](https://feature-complete.coles.codes/how-to/store-evidence-on-a-branch/): Host a public GitHub repo's evidence on an orphan fc-evidence branch, so photos and previews show inline with no cloud bucket.
+- [Read a report](https://feature-complete.coles.codes/how-to/read-a-report/): Read a feature-complete report line by line, from the verdict and criteria table to the evidence, findings, test audit, security and runtime lines.
+- [Open a trace](https://feature-complete.coles.codes/how-to/open-a-trace/): Open the Playwright trace and zipped HAR behind a criterion, to replay each browser action and inspect every request the attempt made.
+- [Tune the security probe](https://feature-complete.coles.codes/how-to/tune-the-security-probe/): Choose the security probe level, give it what it needs to test cross-user access, and keep it off routes it must not touch.
+- [Set budgets and triggers](https://feature-complete.coles.codes/how-to/set-budgets-and-triggers/): Limit how long and how much a run may spend, and choose which pull requests CI verifies at all.
+- [Run alongside lgtmaybe](https://feature-complete.coles.codes/how-to/run-alongside-lgtmaybe/): Run feature-complete and lgtmaybe on the same pull requests, keep their workflows and comments apart, and feed lgtmaybe findings in as leads.
+- [Harden runners for public repos](https://feature-complete.coles.codes/how-to/harden-runners-for-public-repos/): Run feature-complete safely on a public repo, with fork pull requests kept out by default and opted in only on gVisor or a throwaway VM.
+- [Use from a coding agent (MCP)](https://feature-complete.coles.codes/how-to/use-from-a-coding-agent-over-mcp/): Let a coding agent such as Claude Code verify its own changes by calling feature-complete as an MCP tool, or through fc verify --format agent.
+- [Upload findings as SARIF](https://feature-complete.coles.codes/how-to/upload-findings-as-sarif/): Write feature-complete findings as a SARIF 2.1.0 log and upload them to GitHub code scanning from a job that runs no pull request code.
+- [Releasing](https://feature-complete.coles.codes/how-to/releasing/): Maintainer guide to releasing feature-complete with conventional commits, release-please, GoReleaser, GHCR, the Action tag and Homebrew.
+- [Write the docs](https://feature-complete.coles.codes/how-to/write-docs/): How to write feature-complete's docs so an engineer new to the project can follow them, and the checks that keep them that way.
+- [Set up the docs domain](https://feature-complete.coles.codes/how-to/set-up-the-docs-domain/): Point feature-complete.coles.codes at the GitHub Pages site, turn on HTTPS, verify the domain, and set up the GoatCounter analytics site.
+
+## Reference
+
+- [Manifest](https://feature-complete.coles.codes/reference/manifest/): Every key in .feature-complete.yml, with its type, default and meaning, generated from the manifest schema.
+- [CLI](https://feature-complete.coles.codes/reference/cli/): Every planned fc command and flag, generated from docs/cli-surface.yml until the Cobra tree exists.
+- [Run contract](https://feature-complete.coles.codes/reference/run-contract/): The versioned JSON contract between fc and fc-runner - the run request, the NDJSON event stream, the run result, criteria and findings.
+- [Evidence index](https://feature-complete.coles.codes/reference/evidence-index/): The evidence/evidence.json index - every recorded file with its kind, hash, size, redaction status and the criterion it proves.
+- [Report format](https://feature-complete.coles.codes/reference/report-format/): The shape of report.md, report.html, the agent and SARIF outputs, the size caps on evidence, and how long evidence is kept.
+- [Verdict rules](https://feature-complete.coles.codes/reference/verdict-rules/): The rules, version 1, that turn the model's proposals and the recorded evidence into each criterion's status and the run's verdict.
+- [Exit codes](https://feature-complete.coles.codes/reference/exit-codes/): What each fc exit code means, how the verdict maps to it, and how CI should treat code 3.
+- [Glossary](https://feature-complete.coles.codes/reference/glossary/): Plain definitions of the terms feature-complete uses, from acceptance criterion to verdict, with links to where each is explained in full.
+- [Changelog](https://feature-complete.coles.codes/changelog/): Every feature-complete release, newest first, with what changed in each.
+
+## Explanation
+
+- [Why run the code](https://feature-complete.coles.codes/explanation/why-run-the-code/): Why feature-complete runs a pull request instead of reading it, what running it adds, what it cannot prove, and when a run is not worth it.
+- [How a run works](https://feature-complete.coles.codes/explanation/how-a-run-works/): One feature-complete run from pull request to posted verdict, stage by stage, and how it survives a CI runner dying halfway through.
+- [Evidence and verdicts](https://feature-complete.coles.codes/explanation/evidence-and-verdicts/): What evidence a run records, why fixed rules rather than the model decide each verdict, and what each of the five verdicts tells a reviewer.
+- [Security model](https://feature-complete.coles.codes/explanation/security-model/): How feature-complete runs hostile pull request code safely, from the trust boundary to fork safety, and what it probes for in your app.
+- [Data and privacy](https://feature-complete.coles.codes/explanation/data-and-privacy/): What feature-complete sends to model providers, forges and evidence stores, what never leaves, who can open evidence, and how long it is kept.
+- [Trust and cost](https://feature-complete.coles.codes/explanation/trust-and-cost/): When to trust a feature-complete verdict and when to look harder, and how triggers, triage and budgets keep runtime verification affordable.
+- [Relation to lgtmaybe](https://feature-complete.coles.codes/explanation/relation-to-lgtmaybe/): How feature-complete pairs with lgtmaybe - one reads the diff, the other runs it - what is ported from lgtmaybe and why, and how both share one pull request.
+
+## Decisions
+
+- [Open questions](https://feature-complete.coles.codes/decisions/open-questions/): Every open question from the specification pass, the default chosen so work can go on, and where the product spec, the brief and this repo disagree.
+- [0001 Split along the trust boundary](https://feature-complete.coles.codes/decisions/0001-split-along-the-trust-boundary/): Why feature-complete ships as two Go binaries, fc and fc-runner, split where trusted code meets pull request code.
+- [0002 Reuse lgtmaybe by porting](https://feature-complete.coles.codes/decisions/0002-reuse-lgtmaybe-by-porting/): Which lgtmaybe modules feature-complete reuses, how each is reused now that both binaries are Go, and how the two stay in step.
+- [0003 Fork safety inverts lgtmaybe's](https://feature-complete.coles.codes/decisions/0003-fork-safety-inverts-lgtmaybe/): Why feature-complete verifies on pull_request with no secrets and posts from a separate workflow_run job that treats the run's artifact as hostile.
+- [0004 Manifest and Feature Map from base](https://feature-complete.coles.codes/decisions/0004-manifest-and-feature-map-from-base/): Why the manifest and Feature Map are always read from the base branch, and what happens when a pull request changes them.
+- [0005 No secrets and closed egress](https://feature-complete.coles.codes/decisions/0005-sandbox-has-no-secrets-and-closed-egress/): Why the sandbox holds no secrets, why its network closes once the app is up, and how the tools refuse every host but the sandbox's.
+- [0006 Verdict from rules over evidence](https://feature-complete.coles.codes/decisions/0006-verdict-from-rules-over-evidence/): Why the model only proposes results, and a deterministic rule layer over the recorded evidence decides the verdict.
+- [0007 Durability](https://feature-complete.coles.codes/decisions/0007-durability/): How a run survives a dying CI runner - one durable workflow per run on DBOS with SQLite, keyed by the run key, behind an internal Runtime interface.
+- [0008 Evidence stores](https://feature-complete.coles.codes/decisions/0008-evidence-stores/): How photos, videos and the report reach a pull request on each code host, how long links live, who can open them, and what shows when they cannot.
+- [0009 Verdict rules, version 1](https://feature-complete.coles.codes/decisions/0009-verdict-rules/): The exact rules that turn proposed criterion results and recorded evidence into the final verdict, version 1.
+- [0010 Go for both binaries](https://feature-complete.coles.codes/decisions/0010-go-for-both-binaries/): Why fc and fc-runner are both written in Go, what that costs against the product spec's Python and TypeScript plan, and what it buys.
+- [0011 Model access](https://feature-complete.coles.codes/decisions/0011-model-access/): How fc-runner reaches every model provider lgtmaybe supports, keyless on Bedrock, Vertex and Azure, through official Go SDKs behind one port.
+- [0012 Browser automation](https://feature-complete.coles.codes/decisions/0012-browser-automation/): How fc-runner drives a browser from Go with playwright-go, where the browser runs, and how recordings become MP4, GIF, trace and HAR evidence.
+- [0013 Security probe tooling](https://feature-complete.coles.codes/decisions/0013-security-probe-tooling/): How the security probe stays scoped to changed routes and the sandbox host, using native Go checks for baseline and ZAP plus nuclei for standard.

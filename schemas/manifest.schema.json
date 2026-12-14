@@ -1,0 +1,481 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://feature-complete.coles.codes/schemas/v1/manifest.schema.json",
+  "title": "feature-complete manifest",
+  "description": "The repo manifest, `.feature-complete.yml`. It tells feature-complete how to build, start and log in to the app. In CI it is always read from the base branch.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "app"
+  ],
+  "properties": {
+    "version": {
+      "description": "Manifest format version. Only 1 exists.",
+      "const": 1
+    },
+    "app": {
+      "description": "How to build and start the app inside the sandbox.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "health",
+        "base_url"
+      ],
+      "properties": {
+        "build": {
+          "description": "Shell command that builds the app. Runs in the build phase, which may reach only the hosts in `egress.build`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "start": {
+          "description": "Shell command that starts the app and its services. Runs on the sandbox's internal network.",
+          "type": "string",
+          "minLength": 1
+        },
+        "stop": {
+          "description": "Shell command that stops the app. Defaults to removing every container the run started.",
+          "type": "string",
+          "minLength": 1
+        },
+        "health": {
+          "description": "URL polled until it returns 2xx. Must be on the sandbox network.",
+          "type": "string",
+          "format": "uri"
+        },
+        "base_url": {
+          "description": "The app's origin. The browser and HTTP tools may reach only this origin and `extra_origins`.",
+          "type": "string",
+          "format": "uri"
+        },
+        "extra_origins": {
+          "description": "Other origins on the sandbox network the tools may reach, such as a separate API service.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "uniqueItems": true,
+          "default": []
+        },
+        "boot_timeout": {
+          "description": "How long to wait for the health check. A default to tune.",
+          "$ref": "#/$defs/duration",
+          "default": "180s"
+        }
+      }
+    },
+    "setup": {
+      "description": "Shell commands run in the sandbox after boot and before exercise, such as migrations and seeding test users.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": []
+    },
+    "auth": {
+      "description": "How the agent logs in as each seeded test user.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "login",
+        "users"
+      ],
+      "properties": {
+        "login": {
+          "description": "Log in through the UI or through an API call.",
+          "enum": [
+            "ui",
+            "api"
+          ]
+        },
+        "login_path": {
+          "description": "Path of the login page or endpoint. Helps the agent find it; the Feature Map can say the same.",
+          "type": "string",
+          "pattern": "^/"
+        },
+        "users": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "email",
+              "password_env"
+            ],
+            "properties": {
+              "role": {
+                "description": "Name the criteria use for this user, such as admin or member.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]*$"
+              },
+              "email": {
+                "description": "Seeded fake login. Never a real account.",
+                "type": "string"
+              },
+              "password_env": {
+                "description": "Name of an environment variable inside the app container that holds this user's seeded fake password. The runner reads it from the sandbox, so the value never lives on the host or in the manifest.",
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              }
+            }
+          },
+          "description": "Seeded test users, one per role."
+        }
+      }
+    },
+    "surfaces": {
+      "description": "Which surfaces criteria may target.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ui": {
+          "type": "boolean",
+          "default": true,
+          "description": "Criteria may drive the app through a browser."
+        },
+        "api": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "openapi": {
+                  "description": "Path in the repo to an OpenAPI document. Seeds the API tool and the probe.",
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "default": true,
+          "description": "Criteria may call the app over HTTP. An object adds an OpenAPI document."
+        },
+        "cli": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "container"
+              ],
+              "properties": {
+                "container": {
+                  "description": "Service or container the CLI runs in.",
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "default": false,
+          "description": "Criteria may run the app's own command line. An object names the container it runs in."
+        }
+      }
+    },
+    "tests": {
+      "description": "How to run the repo's tests for the test audit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command"
+      ],
+      "properties": {
+        "command": {
+          "description": "Test command. Run inside the sandbox. Test file paths may be appended.",
+          "type": "string",
+          "minLength": 1
+        },
+        "revert_check": {
+          "description": "Revert the source change, keep the new tests and run them again.",
+          "type": "boolean",
+          "default": true
+        },
+        "timeout": {
+          "$ref": "#/$defs/duration",
+          "default": "600s",
+          "description": "How long the test command may run. A default to tune."
+        }
+      }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "description": "off: no probe. baseline: native checks only. standard: adds ZAP and nuclei.",
+          "enum": [
+            "off",
+            "baseline",
+            "standard"
+          ],
+          "default": "baseline"
+        },
+        "exclude_paths": {
+          "description": "Route globs the probe never touches.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "default": []
+        }
+      },
+      "description": "The scoped security probe. It runs against the sandbox only."
+    },
+    "budget": {
+      "description": "Hard limits for one run. Defaults to tune.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 25,
+          "description": "Wall-clock limit for the whole run."
+        },
+        "max_usd": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 5,
+          "description": "Model spend limit, estimated from token counts. Enforced, never posted."
+        },
+        "max_turns": {
+          "description": "Most agent turns per criterion attempt.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 40
+        }
+      }
+    },
+    "model": {
+      "description": "Which model drives the run. Credentials never go here.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model"
+      ],
+      "properties": {
+        "provider": {
+          "$ref": "#/$defs/provider",
+          "description": "Which model provider to call."
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Model name, spelt as the provider spells it."
+        },
+        "triage_model": {
+          "description": "Cheaper model for intake and sweep summaries. Defaults to `model`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "api_base": {
+          "description": "Endpoint for azure, ollama and openai-compatible.",
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "triggers": {
+      "description": "When CI runs a verify. A label, a slash command, or a change under one of the paths.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "verify"
+          ],
+          "description": "A pull request with one of these labels is verified."
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "A pull request that changes a file matching one of these globs is verified."
+        }
+      }
+    },
+    "egress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "description": "Hosts the build phase may reach through the allowlist proxy, such as registry.npmjs.org. The run phase has no egress.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9.-]+$"
+          },
+          "uniqueItems": true,
+          "default": []
+        }
+      },
+      "description": "Network access for the build phase."
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fail_on": {
+          "description": "Lowest confirmed finding severity that fails the run.",
+          "$ref": "finding.schema.json#/$defs/severity",
+          "default": "high"
+        },
+        "partial": {
+          "description": "Whether partially_verified fails the gate.",
+          "enum": [
+            "fail",
+            "pass"
+          ],
+          "default": "fail"
+        }
+      },
+      "description": "How the verdict and findings map to a pass or fail exit code."
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "store": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "artifact",
+                "branch",
+                "gitlab_uploads",
+                "s3",
+                "r2",
+                "gcs",
+                "azure_blob"
+              ],
+              "description": "Which store adapter to use. Bucket stores also need bucket and public_base_url."
+            },
+            "bucket": {
+              "type": "string",
+              "description": "Bucket or container name, for bucket stores."
+            },
+            "prefix": {
+              "type": "string",
+              "default": "fc",
+              "description": "Key prefix inside the bucket."
+            },
+            "region": {
+              "type": "string",
+              "description": "Bucket region, where the store needs one."
+            },
+            "endpoint": {
+              "type": "string",
+              "format": "uri",
+              "description": "S3-compatible endpoint, such as an R2 account endpoint."
+            },
+            "public_base_url": {
+              "description": "Base URL that serves the bucket, such as a CDN or R2 custom domain.",
+              "type": "string",
+              "format": "uri"
+            },
+            "ttl_days": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 30,
+              "description": "Days the store keeps a run's evidence before its lifecycle rule deletes it. A default to tune."
+            },
+            "private_repo_ack": {
+              "description": "Required for a bucket store on a private repo: accepts that anyone with a link can open that run's evidence.",
+              "const": "capability_urls"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "s3",
+                      "r2",
+                      "gcs",
+                      "azure_blob"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "bucket",
+                  "public_base_url"
+                ]
+              }
+            }
+          ],
+          "description": "The evidence store. Without one, evidence stays in the CI artifact."
+        }
+      },
+      "description": "Where the posted report's evidence lives."
+    },
+    "feature_map": {
+      "description": "Path of the Feature Map, read from the base branch.",
+      "type": "string",
+      "default": ".feature-complete/feature-map.md"
+    },
+    "viewports": {
+      "description": "Widths for photos and visual comparison.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "evidence.schema.json#/$defs/viewport"
+      },
+      "default": [
+        {
+          "name": "desktop",
+          "width": 1280,
+          "height": 800
+        },
+        {
+          "name": "mobile",
+          "width": 390,
+          "height": 844
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "duration": {
+      "description": "Seconds or minutes, such as 90s or 5m.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(s|m)$"
+    },
+    "provider": {
+      "enum": [
+        "anthropic",
+        "openai",
+        "openrouter",
+        "zai",
+        "bedrock",
+        "vertex",
+        "azure",
+        "ollama",
+        "openai-compatible"
+      ]
+    }
+  }
+}

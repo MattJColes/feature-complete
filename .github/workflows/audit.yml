@@ -1,0 +1,38 @@
+name: audit
+
+# Known-vulnerability scan for Go modules. Deliberately not a per-pull-request
+# gate: a CVE published upstream changes the result with no code change, so it
+# would break unrelated builds. It runs weekly, when the dependency set
+# changes, and on demand. It skips itself until go.mod exists (MVP task 1).
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  push:
+    branches: [main]
+    paths: ["go.mod", "go.sum"]
+  pull_request:
+    paths: ["go.mod", "go.sum"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Skip until there is Go code
+        id: gate
+        run: |
+          if [ -f go.mod ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "No go.mod yet; nothing to scan."; fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.gate.outputs.go == 'true'
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        if: steps.gate.outputs.go == 'true'
+        # Pinned version; Dependabot does not track `go run` targets, so bump by hand.
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
