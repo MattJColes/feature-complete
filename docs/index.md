@@ -3,7 +3,7 @@ description: feature-complete proves a pull request works by running it, and pos
 ---
 
 <h1 class="hero">
-  <img src="assets/readme-header.png" alt="feature-complete: proves a pull request works by running it." width="100%">
+  <img src="assets/readme-header.png" alt="feature-complete. Proves a pull request works by running it." width="100%">
 </h1>
 
 !!! warning "Specified, not built yet"
@@ -61,6 +61,18 @@ feature-complete runs it. See
 - **Explanation:** [Why run the code](explanation/why-run-the-code.md), [How a run works](explanation/how-a-run-works.md), [Evidence and verdicts](explanation/evidence-and-verdicts.md), [Security model](explanation/security-model.md).
 
 </div>
+
+## Sample Report
+
+This fictional example shows a change that lets walkers save a trail. Compare
+the base branch with the pull request, then watch the Save button in action.
+
+[![Sample report with three verified criteria, a recording and a comparison of the trail page before and after the change](assets/report-screenshot.png)](assets/report-screenshot.png)
+
+<details>
+  <summary>Watch the sample recording (4 seconds)</summary>
+  <img src="assets/report-preview.gif" alt="A walker selects Save on Sunset Ridge. The button changes to Saved." width="704">
+</details>
 
 ## What's New
 

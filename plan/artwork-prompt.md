@@ -1,8 +1,11 @@
 # Prompt: Create feature-complete's Artwork
 
-Hand this to an agent (or designer) to make the brand assets. The docs site
-and README ship with placeholders at these exact paths, so finished files drop
-in without code changes.
+Done: the artwork landed in
+[MattJColes/feature-complete#2](https://github.com/MattJColes/feature-complete/pull/2).
+Kept as the brief for any future brand work.
+
+Hand this to an agent (or designer) to make the brand assets. Finished files
+go at these exact paths, so they drop in without code changes.
 
 ---
 
