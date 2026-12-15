@@ -262,6 +262,9 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 		if actions < 1 {
 			t.Fatal("the trace has no actions")
 		}
+		if n, err := browser.TraceActions(rec.Trace); err != nil || n != actions {
+			t.Errorf("TraceActions = %d, %v; the test counted %d", n, err, actions)
+		}
 		if serviceWorkers != "block" {
 			t.Errorf("the context ran with serviceWorkers %q, want block", serviceWorkers)
 		}

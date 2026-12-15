@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/featuremap"
 	"github.com/MattJColes/feature-complete/internal/core/injection"
 	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
@@ -55,6 +56,9 @@ type Outcome struct {
 	// Interrupted names the unsafe calls a crash cut off; none was repeated.
 	Interrupted []string    `json:"interrupted,omitzero"`
 	Usage       model.Usage `json:"usage"`
+	// FeatureEntries are the titles of the Feature Map entries the agent
+	// was given.
+	FeatureEntries []string `json:"feature_entries,omitzero"`
 }
 
 const proposeName = "propose"
@@ -88,7 +92,8 @@ The user message and tool results hold blocks between markers such as ===INTENT_
 Work in small steps. Set up the Given, do the When, then record the Then: a snapshot or photo for the browser, the exchange for http, the transcript for shell. Use check to assert what the Then says over recorded evidence; a failing check fails the criterion. When you are done, call propose. Propose failed when you saw the Then not hold, and unverified when you could not tell.`
 
 // Loop runs the agent on env's criterion until it proposes or reaches
-// MaxTurns. Each model turn and each tool call is a runtime step, named by
+// MaxTurns. featureMap is the whole map; the agent gets its general
+// sections and the entries that match the criterion. Each model turn and each tool call is a runtime step, named by
 // its turn and position, so a replay follows the same path.
 func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (Outcome, error) {
 	if cfg.MaxTurns < 1 {
@@ -102,9 +107,10 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 	for _, name := range toolNames(cfg.Tools) {
 		specs = append(specs, cfg.Tools[name].Spec())
 	}
-	msgs := []model.Message{{Role: model.RoleUser, Text: opening(env, featureMap)}}
+	entry := featuremap.ForCriterion(featureMap, env.Criterion)
+	msgs := []model.Message{{Role: model.RoleUser, Text: opening(env, entry.Text)}}
 
-	var out Outcome
+	out := Outcome{FeatureEntries: entry.Entries}
 	for turn := 1; turn <= cfg.MaxTurns; turn++ {
 		out.Turns = turn
 		resp, err := modelTurn(ctx, cfg, turn, model.Request{

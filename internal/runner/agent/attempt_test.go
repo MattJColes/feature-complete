@@ -134,3 +134,47 @@ func TestTheLoopCommitsWhatItRecorded(t *testing.T) {
 		t.Errorf("a resumed writer holds the exchange a finished step recorded: %+v", items)
 	}
 }
+
+func TestAUIAttemptFromADeadProcessIsStaleOnTheSameSandbox(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, m, _ := setup(t, a.srv.URL)
+	env.Criterion.Surface = contract.SurfaceUI
+	// The browser context died with the process that began the attempt.
+	cfg.Runtime = &replayed{Runtime: cfg.Runtime, recorded: map[string]string{"sandbox": "box-1/0123456789abcdef"}}
+	res, err := agent.UIAttempt(t.Context(), cfg, env, "", "box-1", agent.UI{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Stale || len(m.sent) != 0 {
+		t.Errorf("result = %+v", res)
+	}
+}
+
+// recording runs each step's body, keeps what it returned, and hands back
+// "other" for the sandbox step, as a replay from another process would.
+type recording struct {
+	runtime.Runtime
+	sandbox string
+}
+
+func (r *recording) Step(ctx context.Context, name string, class runtime.Class, fn runtime.StepFunc) ([]byte, error) {
+	out, err := r.Runtime.Step(ctx, name, class, fn)
+	if name == "sandbox" {
+		r.sandbox = string(out)
+		return []byte("other"), err
+	}
+	return out, err
+}
+
+func TestAUIAttemptRecordsTheProcessWithTheSandbox(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, _, _ := setup(t, a.srv.URL)
+	rec := &recording{Runtime: cfg.Runtime}
+	cfg.Runtime = rec
+	if _, err := agent.UIAttempt(t.Context(), cfg, env, "", "box-1", agent.UI{}); err != nil {
+		t.Fatal(err)
+	}
+	if want := "box-1/" + rec.Epoch(); rec.sandbox != want || rec.Epoch() == "" {
+		t.Errorf("recorded %q, want %q", rec.sandbox, want)
+	}
+}

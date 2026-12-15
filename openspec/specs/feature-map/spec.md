@@ -39,6 +39,8 @@ exercise stage SHALL give the agent the matching feature entry for each
 criterion, chosen by route and sub-feature ID. With no map, the run SHALL
 carry on and warn `feature_map_missing`.
 
+<!-- anchor: feature-map.consume -->
+
 #### Scenario: a criterion on a mapped route
 - **WHEN** a criterion's route is `/invoices`
 - **THEN** the agent's context for that criterion holds the `Invoices List` entry and its gotchas

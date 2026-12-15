@@ -33,17 +33,27 @@ type AttemptResult struct {
 // the state the attempt built, and the attempt stops as stale. Its evidence
 // stays committed, outside the next attempt's window.
 func Attempt(ctx context.Context, cfg Config, env *tools.Env, featureMap, sandboxEpoch string) (AttemptResult, error) {
+	return attempt(ctx, cfg, env, sandboxEpoch, func(ctx context.Context) (Outcome, error) {
+		return Loop(ctx, cfg, env, featureMap)
+	})
+}
+
+// attempt records epoch as the attempt's first step and runs body only when
+// the recorded epoch is still the current one.
+func attempt(ctx context.Context, cfg Config, env *tools.Env, epoch string,
+	body func(context.Context) (Outcome, error),
+) (AttemptResult, error) {
 	recorded, err := cfg.Runtime.Step(ctx, sandboxStep, runtime.Safe,
 		func(context.Context) ([]byte, runtime.Usage, error) {
-			return []byte(sandboxEpoch), runtime.Usage{}, nil
+			return []byte(epoch), runtime.Usage{}, nil
 		})
 	if err != nil {
 		return AttemptResult{}, fmt.Errorf("agent: %w", err)
 	}
-	if string(recorded) != sandboxEpoch {
+	if string(recorded) != epoch {
 		return AttemptResult{Attempt: env.Attempt, Stale: true}, nil
 	}
-	out, err := Loop(ctx, cfg, env, featureMap)
+	out, err := body(ctx)
 	if err != nil {
 		return AttemptResult{}, err
 	}

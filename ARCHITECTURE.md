@@ -63,6 +63,7 @@ feature-complete/
 │   │   ├── redact/            #   secret redaction, ported from lgtmaybe
 │   │   ├── injection/         #   untrusted block wrapping, marker families
 │   │   ├── comment/           #   markers, watermarks, defang, code spans
+│   │   ├── featuremap/        #   Feature Map parsing; the entries for a criterion
 │   │   └── render/            #   report.md, report.json, report.html, SARIF, terminal
 │   ├── host/                  # fc only
 │   │   ├── cli/               #   Cobra commands: verify, doctor, criteria, post, mcp
@@ -83,9 +84,9 @@ feature-complete/
 │       ├── app/               #   wiring: reads the request, starts the workflow
 │       ├── runtime/           #   Runtime interface; runtime/dbos is the only adapter
 │       ├── model/             #   ModelClient port; anthropic, openai, genai adapters
-│       ├── agent/             #   the tool loop for one criterion attempt
+│       ├── agent/             #   the tool loop, attempts with a sandbox epoch, ui recording
 │       ├── stages/            #   intent, boot, exercise, sweep, testaudit, probe, verdict
-│       ├── tools/             #   browser, http, shell, screenshot; replay class per tool
+│       ├── tools/             #   browser, http, shell, check; replay class per tool
 │       ├── sandbox/           #   Docker driver: build proxy, internal network, hardening
 │       ├── browser/           #   playwright-go client, target lock, axe injection
 │       ├── capture/           #   evidence writer, ffmpeg transcode, evidence.json
