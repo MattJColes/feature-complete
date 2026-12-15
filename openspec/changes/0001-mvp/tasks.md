@@ -214,9 +214,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** each seeded problem appears as one finding citing its evidence; a second run on the same base reuses cached base photos.
 - **Docs:** `docs/how-to/read-a-report.md` (sweep section).
 
-- [ ] 16.1 Red
-- [ ] 16.2 Green
-- [ ] 16.3 Docs
+- [x] 16.1 Red
+- [x] 16.2 Green
+- [x] 16.3 Docs
 
 ## 17. Test Audit and Revert Check
 

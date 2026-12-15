@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 )
 
 // Client is the port every model provider sits behind. One call is one
@@ -20,13 +21,30 @@ const (
 	RoleAssistant Role = "assistant"
 )
 
-// Message is one turn. A user message carries text or tool results; an
-// assistant message carries text and the tool calls it made.
+// Message is one turn. A user message carries text, images or tool
+// results; an assistant message carries text and the tool calls it made.
 type Message struct {
 	Role        Role
 	Text        string
 	ToolCalls   []ToolCall
 	ToolResults []ToolResult
+	// Images follow the text. Only a user message carries them.
+	Images []Image
+}
+
+// Image is a picture sent to the model: PNG, JPEG, GIF or WebP.
+type Image struct {
+	MediaType string
+	Data      []byte
+}
+
+// checkImage refuses a media type the providers do not all take.
+func checkImage(img Image) error {
+	switch img.MediaType {
+	case "image/png", "image/jpeg", "image/gif", "image/webp":
+		return nil
+	}
+	return fmt.Errorf("image media type %q is not png, jpeg, gif or webp", img.MediaType)
 }
 
 // Tool is a function the model may call. InputSchema is a JSON Schema.

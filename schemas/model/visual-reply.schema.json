@@ -1,0 +1,23 @@
+{
+  "title": "visual reply",
+  "description": "The model's judgement of one visual change: do the criteria explain how the page changed between base and head?",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["explained", "criteria", "reasoning"],
+  "properties": {
+    "explained": {
+      "description": "true when the change is what one or more criteria describe; false when no criterion accounts for it.",
+      "type": "boolean"
+    },
+    "criteria": {
+      "description": "The IDs of the criteria that explain the change, such as ac-2. Empty when it is not explained.",
+      "type": "array",
+      "items": {"type": "string", "pattern": "^ac-[1-9][0-9]*$"}
+    },
+    "reasoning": {
+      "description": "One or two sentences on what changed and why it is or is not explained.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

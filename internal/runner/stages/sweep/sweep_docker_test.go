@@ -1,11 +1,13 @@
 package sweep_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"image/png"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -221,6 +223,28 @@ func TestTheSweepFindsTheHeadVariantsSeededProblems(t *testing.T) {
 	if len(changes) != 2 || boots != 1 {
 		t.Fatalf("want / changed at both viewports after one base boot: %d changes, %d boots", len(changes), boots)
 	}
+	// The criteria explain the desktop change but not the mobile one, so
+	// the mobile change is a finding. Each photo sent is a real PNG.
+	judge := &judgeModel{replies: []string{
+		`{"explained": true, "criteria": ["ac-1"], "reasoning": "The banner ac-1 describes moves the list down."}`,
+		`{"explained": false, "criteria": [], "reasoning": "The banner wraps on mobile; no criterion covers it."}`,
+	}}
+	visual, _, err := sweep.Judge(t.Context(), sweep.JudgeDeps{Model: judge, ModelName: "main", Evidence: w,
+		Criteria: []contract.Criterion{{ID: "ac-1", Given: "an admin", When: "they open /", Then: "a summary banner shows above the list"}}}, changes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(visual) != 1 || visual[0].Title != "Unexplained visual change on GET / at "+changes[1].Viewport.Name {
+		t.Errorf("visual findings = %+v", visual)
+	}
+	for _, req := range judge.requests {
+		for _, img := range req.Messages[0].Images {
+			if _, err := png.DecodeConfig(bytes.NewReader(img.Data)); err != nil || img.MediaType != "image/png" {
+				t.Errorf("an image sent to the model is not a PNG: %s, %v", img.MediaType, err)
+			}
+		}
+	}
+
 	// The second run is another pull request on the same base, with its own
 	// evidence folder.
 	if deps.Evidence, err = capture.NewWriter(t.TempDir(), "fc/1/local/invoices/abc/xyz", []string{pw}, capture.DefaultCaps()); err != nil {

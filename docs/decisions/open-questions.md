@@ -125,6 +125,14 @@ the maintainer's call.
     **Default:** leave the gateway open and document it. Run verifications
     on throwaway CI runners, and bind local services to `127.0.0.1`.
     Revisit once task 11 settles where the browser runs.
+24. **Can a built image be reused?** The spec once tagged images with a
+    hash of the lockfiles, Dockerfiles and compose files. That hash leaves
+    out the app's source, so a pull request that changes only source would
+    reuse an image built from other code and run it. **Default:** no image
+    is reused. The base photo cache already means base is not built again
+    for a second pull request on the same base. Image reuse may come back
+    keyed by the whole build context, measured against the build time it
+    saves.
 
 ## Closed
 

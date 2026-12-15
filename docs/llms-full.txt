@@ -2474,8 +2474,14 @@ report:
     page, `report.html` shows three photos side by side: base, head, and a
     diff with the changed pixels in red. Base photos are cached per base
     commit, page, viewport and manifest. A second pull request on the same
-    base reuses them and does not build base again. TODO(task-16): say
-    which changes become `visual` findings.
+    base reuses them and does not build base again.
+
+    The model then looks at each changed page's three photos with the
+    criteria. A change no criterion explains is a `low` `visual` finding,
+    such as `Unexplained visual change on GET / at mobile`, citing the
+    diff, base and head photos. The model can clear a change only by naming
+    the criterion that explains it, so an intended new button that a
+    criterion describes raises nothing.
 8. **Read the footer.** It names the model and the rule that set the
    verdict (`Rules v1, rule V4`). It never shows a cost. A hidden `fc-run`
    marker holds the [run key](../reference/glossary.md#run-key). Markers let
@@ -2748,11 +2754,11 @@ carry a label, touch a listed path, or get a `/fc verify` comment.
     TODO(phase-2): how the label filter in the workflow and the path triggers
     in the manifest work together.
 
-6. **Let caches cut repeat work.** Built images are tagged with a hash of
-   the lockfiles, Dockerfiles and compose files, and reused when it matches.
-   Base branch photos for visual comparison are cached per base commit,
-   page, viewport and manifest hash. TODO(phase-2): the CI cache step that
-   keeps these between jobs.
+6. **Let caches cut repeat work.** Base branch photos for visual
+   comparison are cached per base commit, page, viewport and manifest hash.
+   A second pull request on the same base reuses them and does not build
+   base again. Built images are not reused. TODO(phase-2): the CI cache step
+   that keeps the photos between jobs.
 
 ## Check It Worked
 
@@ -5837,9 +5843,11 @@ Two more things keep cost down:
   intake classification and sweep summaries. `model.model` does the intent,
   the exercise and the verdict proposals. Both use one provider and one set of
   credentials ([0011](../decisions/0011-model-access.md)).
-- **Caching.** Built images are tagged by a hash of lockfiles and build
-  files, and reused when nothing changed. Base-branch photos for visual
-  comparison are cached per base commit, page, viewport and manifest hash.
+- **Caching.** Base-branch photos for visual comparison are cached per
+  base commit, page, viewport and manifest hash, so a second pull request on
+  the same base does not build base again. Built images are not reused: a
+  key that left out the app's source would run code the pull request did not
+  build ([open question 24](../decisions/open-questions.md)).
   A retried CI job resumes from cached durable state instead of starting over
   ([How a run works](how-a-run-works.md)).
 
@@ -6149,6 +6157,14 @@ the maintainer's call.
     **Default:** leave the gateway open and document it. Run verifications
     on throwaway CI runners, and bind local services to `127.0.0.1`.
     Revisit once task 11 settles where the browser runs.
+24. **Can a built image be reused?** The spec once tagged images with a
+    hash of the lockfiles, Dockerfiles and compose files. That hash leaves
+    out the app's source, so a pull request that changes only source would
+    reuse an image built from other code and run it. **Default:** no image
+    is reused. The base photo cache already means base is not built again
+    for a second pull request on the same base. Image reuse may come back
+    keyed by the whole build context, measured against the build time it
+    saves.
 
 ## Closed
 

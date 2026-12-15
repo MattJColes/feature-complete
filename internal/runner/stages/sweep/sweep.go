@@ -159,9 +159,7 @@ func Run(ctx context.Context, deps Deps, paths []string) (Outcome, error) {
 			return Outcome{}, err
 		}
 	}
-	for i := range s.out.Findings {
-		s.out.Findings[i].ID = fmt.Sprintf("f-%d", i+1)
-	}
+	Renumber(s.out.Findings)
 	return s.out, nil
 }
 

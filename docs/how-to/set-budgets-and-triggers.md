@@ -69,11 +69,11 @@ carry a label, touch a listed path, or get a `/fc verify` comment.
     TODO(phase-2): how the label filter in the workflow and the path triggers
     in the manifest work together.
 
-6. **Let caches cut repeat work.** Built images are tagged with a hash of
-   the lockfiles, Dockerfiles and compose files, and reused when it matches.
-   Base branch photos for visual comparison are cached per base commit,
-   page, viewport and manifest hash. TODO(phase-2): the CI cache step that
-   keeps these between jobs.
+6. **Let caches cut repeat work.** Base branch photos for visual
+   comparison are cached per base commit, page, viewport and manifest hash.
+   A second pull request on the same base reuses them and does not build
+   base again. Built images are not reused. TODO(phase-2): the CI cache step
+   that keeps the photos between jobs.
 
 ## Check It Worked
 

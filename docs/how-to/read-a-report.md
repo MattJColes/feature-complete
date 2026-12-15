@@ -85,8 +85,14 @@ report:
     page, `report.html` shows three photos side by side: base, head, and a
     diff with the changed pixels in red. Base photos are cached per base
     commit, page, viewport and manifest. A second pull request on the same
-    base reuses them and does not build base again. TODO(task-16): say
-    which changes become `visual` findings.
+    base reuses them and does not build base again.
+
+    The model then looks at each changed page's three photos with the
+    criteria. A change no criterion explains is a `low` `visual` finding,
+    such as `Unexplained visual change on GET / at mobile`, citing the
+    diff, base and head photos. The model can clear a change only by naming
+    the criterion that explains it, so an intended new button that a
+    criterion describes raises nothing.
 8. **Read the footer.** It names the model and the rule that set the
    verdict (`Rules v1, rule V4`). It never shows a cost. A hidden `fc-run`
    marker holds the [run key](../reference/glossary.md#run-key). Markers let
