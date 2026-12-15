@@ -1,0 +1,10 @@
+# ast-grep rules binding each anchored requirement in spec.md to its code.
+# Each rule must match exactly one place (tests/specs/test_anchors.py).
+# A requirement gets an anchor when the task that builds it lands.
+
+cli-and-local.config-layers:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Resolve$' }
+  files: [internal/host/config/*.go]

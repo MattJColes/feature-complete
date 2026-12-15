@@ -17,7 +17,7 @@ const exitToolFailure = 3
 
 // Execute runs the fc command tree with args and returns the process exit code.
 func Execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	root := newRoot(stdout, stderr)
+	root := newRoot(stdout, stderr) //nolint:contextcheck // commands read cmd.Context(), which ExecuteContext sets from ctx
 	root.SetArgs(args)
 	if err := root.ExecuteContext(ctx); err != nil {
 		fmt.Fprintf(stderr, "fc: %v\n", err)
@@ -35,6 +35,8 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	}
 	root.SetOut(stdout)
 	root.SetErr(stderr)
+	configPath := root.PersistentFlags().String("config", defaultConfigPath(),
+		"user config file; settings resolve as defaults, then this file, then the manifest, then flags")
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
 		Short: "Print the version and the run contract version",
@@ -48,5 +50,6 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 			return nil
 		},
 	})
+	root.AddCommand(newConfigCmd(configPath))
 	return root
 }
