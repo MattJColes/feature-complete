@@ -301,13 +301,13 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Side:** fc
 - **Spec:** cli-and-local, "Supporting commands exist for the manifest and map"
 - **Inputs:** a finished run folder.
-- **Outputs:** `fc report <dir>` re-render; `fc criteria` (intent only); `fc drive` (boot and open a headed browser with the target lock).
-- **Acceptance test:** `fc report` on the sample report reproduces the golden files; `fc criteria` on the seeded branch prints five criteria and starts no container.
-- **Docs:** `docs/reference/cli.md` (regenerated).
+- **Outputs:** `fc report <dir>` re-render; `fc criteria` (intent only); `fc drive` (boot and open a headed browser with the target lock). `fc drive` stays hidden: it checks the display, the manifest and `--role`, then stops, because where its headed browser runs is open question 25.
+- **Acceptance test:** `fc report` on the sample report reproduces the golden files; `fc criteria` on the seeded CSV-export branch prints the two criteria its description states and starts no container. This line first said five, the sample report's count; the seeded branch states two, and the scripted model returns those two.
+- **Docs:** `docs/reference/cli.md` (regenerated, now from the Cobra tree).
 
-- [ ] 23.1 Red
-- [ ] 23.2 Green
-- [ ] 23.3 Docs
+- [x] 23.1 Red
+- [x] 23.2 Green
+- [x] 23.3 Docs
 
 ## 24. First Release Build
 
