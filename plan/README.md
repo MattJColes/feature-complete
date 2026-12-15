@@ -47,6 +47,9 @@ exercise, video, photo, trace and HAR capture, `report.html`, exit codes.
 
 **Gate:** boots and verifies your own repos locally.
 
+The MVP task list is done. Runs against a real model, and what they found,
+are in [`dogfood.md`](dogfood.md).
+
 ## Phase 2: CI and GitHub
 
 GitHub Action and check run, sticky PR summary with inline media, durable
