@@ -253,9 +253,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** golden files from the sample report for each format; `report.html` loads in Playwright with no network requests and no console errors; a `<script>` in reasoning renders as text; SARIF validates against the 2.1.0 schema.
 - **Docs:** `docs/reference/report-format.md`, `docs/how-to/read-a-report.md`, `docs/how-to/upload-findings-as-sarif.md`.
 
-- [ ] 19.1 Red: goldens and the offline test
-- [ ] 19.2 Green
-- [ ] 19.3 Docs
+- [x] 19.1 Red: goldens and the offline test
+- [x] 19.2 Green
+- [x] 19.3 Docs
 
 ## 20. fc verify End to End
 

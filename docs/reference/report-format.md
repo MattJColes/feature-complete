@@ -86,16 +86,36 @@ The page has these parts, in order:
 
 ## Agent Format
 
-`--format agent` prints one line per criterion and one per finding, with
-evidence paths and no colour codes. It is built for a coding agent to read
-and act on, as lgtmaybe's agent format is.
+`--format agent` is built for a coding agent to read and act on, as
+lgtmaybe's agent format is. It opens with the verdict and an instruction to
+fix what is not verified. Then it prints exactly one line per
+[criterion](glossary.md#criterion) and one per
+[finding](glossary.md#finding), each ending with its evidence paths,
+relative to the run folder. It never writes colour codes. Every string from
+the result is put on one line with its control characters removed. See the
+sample
+[`report.agent.txt`](https://github.com/MattJColes/feature-complete/blob/main/examples/report/report.agent.txt).
+
+## Human Format
+
+`--format human` is the terminal summary: the verdict, the criteria, the
+findings worst first, then the tests, security and runtime lines. It uses
+colour only when the caller asks for it, which `fc` does when stdout is a
+terminal. Like the agent format, it strips control characters from the
+result, so a hostile title cannot move the cursor or rewrite the screen.
+See the sample
+[`report.human.txt`](https://github.com/MattJColes/feature-complete/blob/main/examples/report/report.human.txt).
 
 ## SARIF
 
-`--sarif <path>` writes findings as SARIF 2.1.0. Findings anchored to a file
-and line show in GitHub code scanning. Each result keeps a versioned
-`partialFingerprints` key, as lgtmaybe's does, so the same finding is matched
-across runs. See [Upload findings as SARIF](../how-to/upload-findings-as-sarif.md).
+`--sarif <path>` writes findings as SARIF 2.1.0, ported from lgtmaybe's
+renderer. Findings anchored to a file and line show in GitHub code
+scanning. Each result keeps versioned `partialFingerprints` keys,
+`featureCompleteFingerprint/v1` and `featureCompleteIdentity/v1`, built as
+lgtmaybe's are, so the same finding is matched across runs. Failed criteria
+are not results, since they have no place in the code. See
+[Upload findings as SARIF](../how-to/upload-findings-as-sarif.md) for every
+field.
 
 ## Size Caps
 
