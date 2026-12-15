@@ -57,10 +57,27 @@ report:
    it confirmed on the changed routes. TODO(phase-3): describe the line when
    the probe is off or at `standard`.
 7. **Read the runtime line.** It sums the
-   [baseline sweep](../reference/glossary.md#baseline-sweep) of every touched
-   page: console errors, 5xx responses, axe violations and visual changes.
-   `report.html` shows base and head photos side by side. TODO(task-16):
-   explain each count and the visual diff threshold.
+   [baseline sweep](../reference/glossary.md#baseline-sweep). After the
+   criteria, the runner opens each page the change touches, at each
+   viewport, and fetches each touched endpoint. Touched means a GET path the
+   diff adds or a criterion's route. Paths with parameters are skipped,
+   since the sweep never guesses an ID. Each problem is one finding,
+   anchored to its route and citing its evidence:
+
+    | Finding | Severity | Evidence |
+    | --- | --- | --- |
+    | `Console errors on GET /` | `medium` | `log` item, subkind `console` |
+    | `GET /api/summary answered 500 while loading GET /` | `high` | `log` item, subkind `failed_requests` |
+    | `GET /api/summary answered 500` | `high` | `network` exchange, plus the server log |
+    | `Server log errors while loading GET /` | `medium` | `log` item, subkind `server` |
+    | `Accessibility: button-name on GET /` | `medium` for critical or serious, else `low` | `metric` item, subkind `axe` |
+
+    A request that answered 4xx is recorded but raises nothing, since a 401
+    before sign-in is often expected. Server log lines count when they say
+    error, panic, fatal, exception or traceback; that pattern is a default
+    to tune. Accessibility checks run axe-core against WCAG 2.2 AA. The
+    version is in each `axe.json`. `report.html` shows base and head photos
+    side by side. TODO(task-16): explain the visual diff and its threshold.
 8. **Read the footer.** It names the model and the rule that set the
    verdict (`Rules v1, rule V4`). It never shows a cost. A hidden `fc-run`
    marker holds the [run key](../reference/glossary.md#run-key). Markers let

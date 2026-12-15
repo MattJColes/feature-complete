@@ -5,6 +5,10 @@
 //	invoices migrate        create the data files
 //	invoices seed [--fail]  seed the users; --fail exits 1, for the broken variant
 //	invoices fetch URL      GET URL and exit 1 if it fails, to test egress
+//
+// INVOICES_VARIANT=head serves the "head" variant, a change with seeded
+// problems for the sweep to find: a script error, a page request that
+// answers 500 and logs an error, and a button with no name.
 package main
 
 import (
@@ -14,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -87,21 +92,35 @@ type app struct {
 }
 
 var page = template.Must(template.New("page").Parse(`<!doctype html>
+<html lang="en">
 <title>Invoices</title>
 <h1>Invoices</h1>
-<ul>{{range .}}<li>#{{.ID}} {{.Customer}}: {{.Cents}} cents</li>{{end}}</ul>
+<ul>{{range .Invoices}}<li>#{{.ID}} {{.Customer}}: {{.Cents}} cents</li>{{end}}</ul>
 <form method="post" action="/invoices">
   <label>Customer <input name="customer" required></label>
   <label>Amount (cents) <input name="amount_cents" type="number" required></label>
   <button>Create invoice</button>
 </form>
-`))
+{{if .Head}}<button class="star"></button>
+<p id="total"></p>
+<script>
+fetch("/api/summary");
+document.querySelector("#totals").textContent = "0";
+</script>
+{{end}}`))
+
+// pageData is what the invoices page shows.
+type pageData struct {
+	Invoices []invoice
+	Head     bool
+}
 
 // loginPage is the UI login form. outsidePage links to and opens a
 // WebSocket to an outside origin, for the browser's target lock tests, and
 // opens one to the app itself, which the lock lets through.
 const (
 	loginPage = `<!doctype html>
+<html lang="en">
 <title>Sign in</title>
 <h1>Sign in</h1>
 <form method="post" action="/login">
@@ -111,6 +130,7 @@ const (
 </form>
 `
 	outsidePage = `<!doctype html>
+<html lang="en">
 <title>Outside</title>
 <h1>Outside</h1>
 <p id="ws">waiting</p>
@@ -132,6 +152,7 @@ func serve() error {
 			"member@fc.test": os.Getenv("FC_MEMBER_PW"),
 		},
 	}
+	head := os.Getenv("INVOICES_VARIANT") == "head"
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		if time.Now().Before(a.ready) {
@@ -148,7 +169,22 @@ func serve() error {
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		_ = page.Execute(w, a.invoices)
+		_ = page.Execute(w, pageData{Invoices: a.invoices, Head: head})
+	})
+	mux.HandleFunc("GET /api/summary", func(w http.ResponseWriter, _ *http.Request) {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if head {
+			log.Printf("error: summary: no currency for %d invoices", len(a.invoices))
+			http.Error(w, `{"error": "internal"}`, http.StatusInternalServerError)
+			return
+		}
+		total := 0
+		for _, inv := range a.invoices {
+			total += inv.Cents
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]int{"count": len(a.invoices), "total_cents": total})
 	})
 	mux.HandleFunc("POST /invoices", a.create)
 	mux.HandleFunc("GET /api/invoices", func(w http.ResponseWriter, _ *http.Request) {
@@ -184,6 +220,7 @@ func serve() error {
 	})
 	mux.HandleFunc("GET /ws", websocketHello)
 	srv := &http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	log.Printf("serve: listening on %s", srv.Addr)
 	return srv.ListenAndServe()
 }
 

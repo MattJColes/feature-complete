@@ -263,6 +263,15 @@ func (m *Manifest) FeatureMapPath() string {
 	return DefaultFeatureMap
 }
 
+// ViewportList returns viewports or its default, desktop and mobile, as
+// the schema says.
+func (m *Manifest) ViewportList() []Viewport {
+	if len(m.Viewports) > 0 {
+		return m.Viewports
+	}
+	return []Viewport{{Name: "desktop", Width: 1280, Height: 800}, {Name: "mobile", Width: 390, Height: 844}}
+}
+
 // SurfaceOn reports whether criteria may target s. ui and api default to on
 // and cli to off, as the schema says.
 func (m *Manifest) SurfaceOn(s Surface) bool {
