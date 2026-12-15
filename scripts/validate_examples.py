@@ -204,13 +204,14 @@ GATE = {
 }
 
 
-def valid_items(cid: str, ids: list[str], items: dict[str, dict]) -> list[dict]:
-    """Step 1 of rules v1. The attempt window check needs attempt times the
-    example does not record, so it is left to the Go tests."""
+def valid_items(cid: str, items: dict[str, dict]) -> list[dict]:
+    """Step 1 of rules v1. Every index item for the criterion is a candidate,
+    not only those the model cites, so a failed check cannot be left out. The
+    attempt window check needs attempt times the example does not record, so
+    it is left to the Go tests (internal/core/verdict)."""
     out = []
-    for eid in ids:
-        item = items.get(eid)
-        if not item or item.get("criterion_id") != cid:
+    for item in items.values():
+        if item.get("criterion_id") != cid:
             continue
         if item["redaction"] == "failed" or item["source"] != "tool":
             continue
@@ -236,9 +237,9 @@ def criterion_rule(cr: dict, items: dict[str, dict]) -> tuple[str, str]:
     sweep data, which the example does not split per attempt."""
     crit = cr["criterion"]
     proposed = cr.get("proposed_status")
-    if cr["attempts"] == 0 or proposed is None:
+    if cr["attempts"] == 0:
         return "unverified", "C1"
-    valid = valid_items(crit["id"], cr["evidence_ids"], items)
+    valid = valid_items(crit["id"], items)
     if any(i["kind"] == "check" and i.get("outcome") == "fail" for i in valid):
         return "failed", "C2"
     if proposed == "failed":

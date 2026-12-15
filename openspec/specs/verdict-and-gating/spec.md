@@ -12,8 +12,11 @@ ADR 0009; this spec states what the code in `internal/core/verdict` must do.
 
 The rules SHALL count an evidence item for a criterion only when its
 `criterion_id` matches, it is listed in the index with a matching SHA-256 and
-size, its `redaction` is not `failed`, its `captured_at` is inside the
-attempt window, and its `source` is `tool`.
+size, its `redaction` is not `failed`, its `captured_at` is inside its
+attempt's window, and its `source` is `tool`. Every index item for the
+criterion SHALL be a candidate, not only those the model cites.
+
+<!-- anchor: verdict-and-gating.valid-evidence -->
 
 #### Scenario: a photo from before the attempt
 - **WHEN** a photo for criterion 1 was captured before attempt 1 started
@@ -26,6 +29,8 @@ trace with at least one action. An `api` criterion SHALL need a network item
 with at least one completed request to the sandbox origin. A `cli` criterion
 SHALL need a `log` transcript.
 
+<!-- anchor: verdict-and-gating.surfaces -->
+
 #### Scenario: a UI claim with only a photo
 - **WHEN** the model proposes `verified` for a `ui` criterion with a photo and no recording
 - **THEN** the status is `unverified` by rule C5
@@ -37,6 +42,8 @@ The rules SHALL apply C1 (not attempted), C2 (a failed check), C3 and C4
 evidence), C6 (runtime errors in the window), C7 (verified) and C8
 (anything else) in that order, and record the rule and reason code on each
 criterion. No rule MAY turn `unverified` into `verified`.
+
+<!-- anchor: verdict-and-gating.criterion-rules -->
 
 #### Scenario: a failed check beats the model
 - **WHEN** the model proposes `verified` and a valid check item has `outcome: fail`
@@ -55,6 +62,8 @@ above `gate.fail_on`), `verified` (V5: every criterion verified) or
 `partially_verified` (V6), in that order. Assumed criteria SHALL count like
 stated ones.
 
+<!-- anchor: verdict-and-gating.run-rules -->
+
 #### Scenario: all verified but a confirmed high finding
 - **WHEN** every criterion is verified and a confirmed `high` IDOR finding exists with `fail_on: high`
 - **THEN** the verdict is `failed` by V4
@@ -65,6 +74,8 @@ The verdict SHALL map to exit code, check conclusion and commit status as
 ADR 0009's gate table says, with `gate.partial` choosing `failure` or a
 neutral pass for `partially_verified`. The check run SHALL be named
 `feature-complete` so branch protection can require it.
+
+<!-- anchor: verdict-and-gating.gate -->
 
 #### Scenario: not runnable on GitHub
 - **WHEN** the verdict is `not_runnable`

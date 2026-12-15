@@ -71,9 +71,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** a table test with one row per rule C1 to C8 and V1 to V6 and per gate row, plus a test that the sample report's statuses and verdict come out unchanged. Rows include "a model-sourced item never counts" and "a photo before the attempt window does not count".
 - **Docs:** `docs/reference/verdict-rules.md`, `docs/reference/exit-codes.md` (point at the package).
 
-- [ ] 5.1 Red: rule table and sample report test
-- [ ] 5.2 Green
-- [ ] 5.3 Docs
+- [x] 5.1 Red: rule table and sample report test
+- [x] 5.2 Green
+- [x] 5.3 Docs
 
 ## 6. Manifest Loading from the Base Branch
 
