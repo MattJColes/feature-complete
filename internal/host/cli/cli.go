@@ -21,11 +21,16 @@ func Execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	root := newRoot(stdout, stderr) //nolint:contextcheck // commands read cmd.Context(), which ExecuteContext sets from ctx
 	root.SetArgs(args)
 	if err := root.ExecuteContext(ctx); err != nil {
-		fmt.Fprintf(stderr, "fc: %v\n", err)
 		var exit *exitError
 		if errors.As(err, &exit) {
+			// A command that already reported its outcome ends with a code
+			// and no message.
+			if exit.err != nil {
+				fmt.Fprintf(stderr, "fc: %v\n", err)
+			}
 			return exit.code
 		}
+		fmt.Fprintf(stderr, "fc: %v\n", err)
 		return exitToolFailure
 	}
 	return 0
@@ -38,7 +43,12 @@ type exitError struct {
 	err  error
 }
 
-func (e *exitError) Error() string { return e.err.Error() }
+func (e *exitError) Error() string {
+	if e.err == nil {
+		return fmt.Sprintf("exit %d", e.code)
+	}
+	return e.err.Error()
+}
 
 func (e *exitError) Unwrap() error { return e.err }
 
@@ -68,5 +78,6 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	})
 	root.AddCommand(newConfigCmd(configPath))
 	root.AddCommand(newInitCmd(), newDoctorCmd())
+	root.AddCommand(newMapCmd())
 	return root
 }

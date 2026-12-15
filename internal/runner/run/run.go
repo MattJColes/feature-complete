@@ -353,7 +353,9 @@ func (r *Runner) criterion(ctx context.Context, c contract.Criterion, session Se
 		return nil, err
 	}
 	run := &verdict.AttemptRun{Number: res.Attempt, Count: res.Attempt, Start: start, End: end}
+	var entries []string
 	if out := res.Outcome; out != nil {
+		entries = out.FeatureEntries
 		run.Proposed, run.Reasoning, run.Interrupted = out.Proposal.Status, out.Proposal.Reasoning, out.Interrupted
 		for _, it := range out.Items {
 			ev := contract.EvidenceRecorded(it)
@@ -362,7 +364,10 @@ func (r *Runner) criterion(ctx context.Context, c contract.Criterion, session Se
 			}
 		}
 	}
-	finished := &contract.AttemptFinished{CriterionID: c.ID, Attempt: res.Attempt, ProposedStatus: run.Proposed, InterruptedTools: run.Interrupted}
+	finished := &contract.AttemptFinished{
+		CriterionID: c.ID, Attempt: res.Attempt, ProposedStatus: run.Proposed, InterruptedTools: run.Interrupted,
+		FeatureEntries: entries,
+	}
 	if finished.ProposedStatus == "" {
 		finished.ProposedStatus = contract.StatusUnverified
 	}

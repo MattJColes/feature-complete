@@ -539,3 +539,40 @@ func TestTheFeatureMapIsRedacted(t *testing.T) {
 		t.Error("a token in the Feature Map reached the model")
 	}
 }
+
+func TestAFeatureMapThatBreaksTheContractWarnsAndTheRunCarriesOn(t *testing.T) {
+	raw, err := os.ReadFile("../../../../examples/feature-map.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		md   string
+		want int
+	}{
+		"the example":        {string(raw), 0},
+		"no Gotchas section": {strings.Replace(string(raw), "### Gotchas\n\n- The table loads", "- The table loads", 1), 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			req, m := recorded(t, "vague")
+			if err := os.WriteFile(filepath.Join(req.Workspace.Dir, "feature-map.md"), []byte(tc.md), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			out, _ := run(t, req, m, intent.Options{})
+			var got []contract.Warning
+			for _, w := range out.Warnings {
+				if w.Code == "feature_map_invalid" {
+					got = append(got, w)
+				}
+			}
+			if len(got) != tc.want {
+				t.Fatalf("feature_map_invalid warnings %+v, want %d", got, tc.want)
+			}
+			if tc.want == 1 && !strings.Contains(got[0].Message, `"Invoices List"`) {
+				t.Errorf("the warning does not name the feature: %q", got[0].Message)
+			}
+			if len(out.Criteria) == 0 {
+				t.Error("the run did not carry on to criteria")
+			}
+		})
+	}
+}

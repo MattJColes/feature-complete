@@ -10,6 +10,11 @@
 // problems for the sweep to find: a script error, a page request that
 // answers 500 and logs an error, a button with no name, and a summary
 // banner that moves the page down.
+//
+// For fc map init's crawl it has a nav, a Team page with a Delete form and
+// a script that posts on load, a sign-out link, and GET /api/submissions,
+// which counts every request that could change data: anything but GET and
+// HEAD, except signing in.
 package main
 
 import (
@@ -25,6 +30,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -86,15 +92,18 @@ type invoice struct {
 }
 
 type app struct {
-	mu       sync.Mutex
-	invoices []invoice
-	ready    time.Time
-	users    map[string]string
+	// submissions counts requests that could change data.
+	submissions atomic.Int64
+	mu          sync.Mutex
+	invoices    []invoice
+	ready       time.Time
+	users       map[string]string
 }
 
 var page = template.Must(template.New("page").Parse(`<!doctype html>
 <html lang="en">
 <title>Invoices</title>
+<nav><a href="/settings/team">Team</a> <a href="/logout">Sign out</a></nav>
 {{if .Head}}<aside style="padding:24px;background:#fff3cd">Summary loading</aside>{{end}}
 <h1>Invoices</h1>
 <ul>{{range .Invoices}}<li>#{{.ID}} {{.Customer}}: {{.Cents}} cents</li>{{end}}</ul>
@@ -130,6 +139,16 @@ const (
   <label>Password <input name="password" type="password" required></label>
   <button>Sign in</button>
 </form>
+`
+	teamPage = `<!doctype html>
+<html lang="en">
+<title>Team</title>
+<nav><a href="/">Invoices</a></nav>
+<h1>Team</h1>
+<ul><li>member@fc.test
+<form method="post" action="/settings/team/delete"><input type="hidden" name="email" value="member@fc.test"><button>Delete</button></form>
+</li></ul>
+<script>fetch("/api/seen", {method: "POST"});</script>
 `
 	outsidePage = `<!doctype html>
 <html lang="en">
@@ -221,7 +240,30 @@ func serve() error {
 		_, _ = fmt.Fprint(w, outsidePage)
 	})
 	mux.HandleFunc("GET /ws", websocketHello)
-	srv := &http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	mux.HandleFunc("GET /settings/team", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, teamPage)
+	})
+	mux.HandleFunc("POST /settings/team/delete", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/settings/team", http.StatusSeeOther)
+	})
+	mux.HandleFunc("POST /api/seen", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("GET /logout", func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "session", Value: "", MaxAge: -1, HttpOnly: true})
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	})
+	mux.HandleFunc("GET /api/submissions", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]int64{"count": a.submissions.Load()})
+	})
+	counted := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && !(r.Method == http.MethodPost && r.URL.Path == "/login") {
+			a.submissions.Add(1)
+		}
+		mux.ServeHTTP(w, r)
+	})
+	srv := &http.Server{Addr: ":8080", Handler: counted, ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("serve: listening on %s", srv.Addr)
 	return srv.ListenAndServe()
 }

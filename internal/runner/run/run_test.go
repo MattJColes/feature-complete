@@ -123,7 +123,7 @@ func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Crite
 	}
 	return agent.AttemptResult{Attempt: attempt, Outcome: &agent.Outcome{
 		Proposal: agent.Proposal{Status: contract.StatusVerified, EvidenceIDs: []string{it.ID}, Reasoning: "It answered.", Reason: "proposed"},
-		Turns:    2, Items: []contract.EvidenceItem{it},
+		Turns:    2, Items: []contract.EvidenceItem{it}, FeatureEntries: []string{"Invoices List"},
 	}}, nil
 }
 
@@ -536,6 +536,28 @@ func TestAnAttemptWithoutAProposalIsUnverified(t *testing.T) {
 		if d, ok := e.Data.(*contract.AttemptFinished); ok && d.ProposedStatus != contract.StatusUnverified {
 			t.Errorf("attempt_finished %+v", d)
 		}
+	}
+}
+
+// TestAttemptFinishedNamesTheFeatureMapEntriesUsed checks each attempt's
+// event names the Feature Map entries its agent was given, so a reviewer
+// can see whether the map matched.
+func TestAttemptFinishedNamesTheFeatureMapEntriesUsed(t *testing.T) {
+	wd := newWorld(t)
+	if _, err := wd.run(&fake{criteria: 2}); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range wd.eventList() { // each event validates
+		if d, ok := e.Data.(*contract.AttemptFinished); ok {
+			n++
+			if len(d.FeatureEntries) != 1 || d.FeatureEntries[0] != "Invoices List" {
+				t.Errorf("attempt_finished %+v", d)
+			}
+		}
+	}
+	if n != 2 {
+		t.Errorf("%d attempt_finished events, want 2", n)
 	}
 }
 

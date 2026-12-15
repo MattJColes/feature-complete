@@ -168,6 +168,11 @@
               "description": "Non-replay-safe tool calls that were cut off by a crash and not repeated.",
               "type": "array",
               "items": { "type": "string" }
+            },
+            "feature_entries": {
+              "description": "The titles of the Feature Map entries the agent was given for this attempt. Added in 1.2.",
+              "type": "array",
+              "items": { "type": "string" }
             }
           }
         }

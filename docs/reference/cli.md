@@ -108,17 +108,28 @@ For debugging a manifest or a failed criterion. The browser keeps the same origi
 
 ## `fc map init`
 
-Draft a Feature Map from the running app and the code. Built in MVP task 22.
+Draft a Feature Map from the running app and the code. Built in MVP task 20.
 
 ```text
 fc map init [flags]
 ```
 
-Boots the app, crawls it as each role and writes a draft Feature Map for you to edit.
+Boots the app, crawls it as each role and writes a draft Feature Map for you to edit. The crawl only opens pages and never submits a form.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--output` | path | `.feature-complete/feature-map.md` | Where to write the draft. |
+| `--max-pages` | int | `50` | Most pages to open for each role. A default to tune. |
+
+## `fc map lint`
+
+Check a Feature Map against the feature entry contract. Built in MVP task 22.
+
+```text
+fc map lint [path]
+```
+
+Prints a feature_map_invalid warning for each feature that breaks the contract and exits 1 when there is one. Reads .feature-complete/feature-map.md when no path is given.
 
 ## `fc map refresh`
 

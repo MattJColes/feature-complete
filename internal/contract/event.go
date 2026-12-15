@@ -151,6 +151,9 @@ type AttemptFinished struct {
 	// InterruptedTools lists calls that are not replay-safe, were cut off by
 	// a crash and were not repeated.
 	InterruptedTools []string `json:"interrupted_tools,omitzero"`
+	// FeatureEntries are the titles of the Feature Map entries the agent
+	// was given. Added in 1.2.
+	FeatureEntries []string `json:"feature_entries,omitzero"`
 }
 
 // EvidenceRecorded carries one new evidence item.
