@@ -133,17 +133,23 @@ func TestProxyRefuses(t *testing.T) {
 		method string
 		target string
 		reason string
+		ports  int // the allowed port when it is not the upstream's
 	}{
-		{"an unlisted host", http.MethodConnect, fmt.Sprintf("evil.test:%d", port), "evil.test is not in egress.build"},
-		{"an unlisted host over plain HTTP", http.MethodGet, fmt.Sprintf("http://evil.test:%d/x", port), "evil.test is not in egress.build"},
-		{"a listed host on another port", http.MethodConnect, "registry.test:22", "port 22 is not allowed"},
-		{"an IP literal", http.MethodConnect, fmt.Sprintf("127.0.0.1:%d", port), "127.0.0.1 is not in egress.build"},
-		{"a host that does not resolve", http.MethodConnect, fmt.Sprintf("registry.invalid:%d", port), "resolve registry.invalid"},
-		{"an origin-form request", http.MethodGet, "/x", "only absolute http:// URLs"},
+		{"an unlisted host", http.MethodConnect, fmt.Sprintf("evil.test:%d", port), "evil.test is not in egress.build", 0},
+		{"an unlisted host over plain HTTP", http.MethodGet, fmt.Sprintf("http://evil.test:%d/x", port), "evil.test is not in egress.build", 0},
+		{"a listed host on another port", http.MethodConnect, "registry.test:22", "port 22 is not allowed", 0},
+		{"an IP literal", http.MethodConnect, fmt.Sprintf("127.0.0.1:%d", port), "127.0.0.1 is not in egress.build", 0},
+		{"a host that does not resolve", http.MethodConnect, fmt.Sprintf("registry.invalid:%d", port), "resolve registry.invalid", 0},
+		{"an origin-form request", http.MethodGet, "/x", "only absolute http:// URLs", 0},
+		{"a port past 65535 that would wrap to the upstream", http.MethodConnect, fmt.Sprintf("registry.test:%d", port+65536), fmt.Sprintf("port %q", strconv.Itoa(port+65536)), port + 65536},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			proxyURL, logs := testProxy(t, []string{"registry.test", "registry.invalid"}, port)
+			allowed := port
+			if tt.ports != 0 {
+				allowed = tt.ports
+			}
+			proxyURL, logs := testProxy(t, []string{"registry.test", "registry.invalid"}, allowed)
 			conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", proxyURL.Host)
 			if err != nil {
 				t.Fatal(err)

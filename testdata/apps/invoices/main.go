@@ -135,7 +135,9 @@ func serve() error {
 			http.Error(w, "wrong email or password", http.StatusUnauthorized)
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: "session", Value: r.FormValue("email"), HttpOnly: true})
+		// The sandbox serves plain HTTP, where a browser drops a Secure
+		// cookie, so Secure follows the connection.
+		http.SetCookie(w, &http.Cookie{Name: "session", Value: r.FormValue("email"), HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	})
 	srv := &http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 5 * time.Second}

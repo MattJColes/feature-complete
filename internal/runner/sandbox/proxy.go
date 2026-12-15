@@ -136,10 +136,11 @@ func (p *Proxy) dial(ctx context.Context, target string) (net.Conn, error) {
 		return nil, fmt.Errorf("%w: %q is not host:port", errRefused, target)
 	}
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
-	port, err := strconv.Atoi(portText)
+	port16, err := strconv.ParseUint(portText, 10, 16)
 	if err != nil {
 		return nil, fmt.Errorf("%w: port %q", errRefused, portText)
 	}
+	port := int(port16)
 	ports := p.Ports
 	if len(ports) == 0 {
 		ports = []int{80, 443}
@@ -176,7 +177,7 @@ func (p *Proxy) dial(ctx context.Context, target string) (net.Conn, error) {
 			refused = append(refused, addr.String())
 			continue
 		}
-		conn, err := dialer.DialContext(ctx, "tcp", netip.AddrPortFrom(addr, uint16(port)).String()) //nolint:gosec // port is checked against the allowed list above
+		conn, err := dialer.DialContext(ctx, "tcp", netip.AddrPortFrom(addr, uint16(port16)).String())
 		if err == nil {
 			return conn, nil
 		}
