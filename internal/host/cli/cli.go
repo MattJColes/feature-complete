@@ -77,11 +77,10 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 		},
 	})
 	quiet := root.PersistentFlags().Bool("quiet", false, "print only the result and errors, no progress")
-	// Output is plain text today; the flag is accepted so scripts can pass it.
-	root.PersistentFlags().Bool("no-color", false, "never colour the output")
+	noColour := root.PersistentFlags().Bool("no-color", false, "turn off colour in human output; also off when stdout is not a terminal or NO_COLOR is set")
 	root.AddCommand(newConfigCmd(configPath))
 	root.AddCommand(newInitCmd(), newDoctorCmd())
 	root.AddCommand(newMapCmd())
-	root.AddCommand(newVerifyCmd(configPath, quiet))
+	root.AddCommand(newVerifyCmd(configPath, quiet, noColour))
 	return root
 }

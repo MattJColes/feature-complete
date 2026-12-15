@@ -97,8 +97,10 @@ or on edits you have not committed, and you have a local report with a
    `--format json` prints the run result, `--format markdown` prints the
    report body, and `--format agent` prints one line per
    [criterion](../reference/glossary.md#criterion) and finding for a coding
-   agent. `--sarif <path>` also writes findings as
-   SARIF. The HTML report is always written.
+   agent. `--sarif <path>` also writes findings as SARIF, which
+   [Upload findings as SARIF](upload-findings-as-sarif.md) explains. The
+   HTML report is always written. Human output is coloured only on a
+   terminal, and `--no-color` or `NO_COLOR` turns colour off.
 
 7. **Use the exit code.** 0 means `verified` or `not_applicable`. 1 means
    `failed`, or `partially_verified` when `gate.partial` is `fail`. 2 means
