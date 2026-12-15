@@ -279,9 +279,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** each fixture drafts a manifest that validates and matches its example in `examples/manifests/` on build, start and tests; `fc doctor` passes on the invoices app and fails with "start Docker" when the socket is missing.
 - **Docs:** `docs/how-to/write-a-manifest.md`, `docs/how-to/check-your-setup-with-fc-doctor.md`.
 
-- [ ] 21.1 Red
-- [ ] 21.2 Green
-- [ ] 21.3 Docs
+- [x] 21.1 Red
+- [x] 21.2 Green
+- [x] 21.3 Docs
 
 ## 22. Feature Map Lint and fc map init
 
