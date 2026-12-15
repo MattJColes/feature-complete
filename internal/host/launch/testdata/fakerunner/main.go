@@ -89,8 +89,14 @@ func main() {
 		fmt.Fprintln(os.Stderr, "fc-runner: intent: triage: 529 overloaded, key sk-ant-api03-"+strings.Repeat("Q", 93)+"AA")
 		os.Exit(3)
 	case "criteria-unfinished":
+		// A finished stage other than intent does not finish the intent stage.
 		emit(req.RunKey, `{"type": "stage_started", "data": {"stage": "intent"}}`,
-			`{"type": "criteria_proposed", "data": {"criteria": `+criteria(dir)+`}}`)
+			`{"type": "criteria_proposed", "data": {"criteria": `+criteria(dir)+`}}`,
+			`{"type": "stage_finished", "data": {"stage": "boot", "outcome": "ok"}}`)
+	case "criteria-failed-stage":
+		// A runner that reports the stage failed but exits 0 still fails.
+		emit(req.RunKey, `{"type": "stage_started", "data": {"stage": "intent"}}`,
+			`{"type": "stage_finished", "data": {"stage": "intent", "outcome": "failed", "reason": "propose: schema mismatch"}}`)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown mode %q\n", mode)
 		os.Exit(64)

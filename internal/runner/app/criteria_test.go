@@ -193,12 +193,31 @@ func TestCriteriaFailsLoudly(t *testing.T) {
 			if code != exitToolFailure || !strings.Contains(stderr.String(), c.want) {
 				t.Errorf("exit %d, stderr %q, want 3 naming %q", code, stderr.String(), c.want)
 			}
-			for _, e := range events(t, stdout.Bytes()) {
-				if f, ok := e.Data.(*contract.StageFinished); ok && f.Outcome == "ok" {
-					t.Error("a failed criteria run reported the stage ok")
-				}
+			got := events(t, stdout.Bytes())
+			last, ok := got[len(got)-1].Data.(*contract.StageFinished)
+			if !ok || last.Outcome != "failed" || !strings.Contains(last.Reason, c.want) {
+				t.Errorf("last event %+v, want the intent stage failed naming %q", got[len(got)-1].Data, c.want)
 			}
 		})
+	}
+}
+
+// A request that names no model of its own uses the manifest's, and each
+// call goes to that model, not a default.
+func TestCriteriaCallsTheManifestsModel(t *testing.T) {
+	path, _ := criteriaRequest(t, func(r map[string]any) {
+		delete(r, "model")
+		r["manifest"].(map[string]any)["model"] = map[string]any{
+			"provider": "anthropic", "model": "claude-opus-5-5", "triage_model": "claude-fable-5-2"}
+	})
+	m := &replies{by: map[string]string{"propose_criteria": twoCriteria,
+		"classify_change": `{"class": "runtime", "reason": "an endpoint"}`}}
+	var stdout, stderr bytes.Buffer
+	if err := criteria(t.Context(), path, &stdout, &stderr, scriptedDeps(m)); err != nil {
+		t.Fatalf("criteria: %v", err)
+	}
+	if got := strings.Join(m.calls, " "); got != "claude-fable-5-2/classify_change claude-opus-5-5/propose_criteria" {
+		t.Errorf("model calls %q, want the manifest's triage and main models", got)
 	}
 }
 

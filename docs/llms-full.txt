@@ -3922,8 +3922,8 @@ Every command that produces a verdict exits with the gate's code, listed in
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--config` | path | `~/.config/feature-complete/config.yml` | User config file; settings resolve as defaults, then this file, then the manifest, then flags. |
-| `--quiet` | bool | `false` | Print only the result and errors, no progress. |
 | `--no-color` | bool | `false` | Turn off colour in human output; also off when stdout is not a terminal or NO_COLOR is set. |
+| `--quiet` | bool | `false` | Print only the result and errors, no progress. |
 
 ## `fc config get`
 

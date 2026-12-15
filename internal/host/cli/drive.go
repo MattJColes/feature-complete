@@ -91,7 +91,7 @@ func checkRole(m *contract.Manifest, role string) error {
 	if role == "" {
 		return nil
 	}
-	if m.Auth == nil || len(m.Auth.Users) == 0 {
+	if m.Auth == nil { // the schema makes auth.users non-empty
 		return fmt.Errorf("--role %q: the manifest names no test users", role)
 	}
 	roles := make([]string, 0, len(m.Auth.Users))

@@ -7,16 +7,16 @@
       "description": "user config file; settings resolve as defaults, then this file, then the manifest, then flags"
     },
     {
-      "name": "--quiet",
-      "type": "bool",
-      "default": "false",
-      "description": "print only the result and errors, no progress"
-    },
-    {
       "name": "--no-color",
       "type": "bool",
       "default": "false",
       "description": "turn off colour in human output; also off when stdout is not a terminal or NO_COLOR is set"
+    },
+    {
+      "name": "--quiet",
+      "type": "bool",
+      "default": "false",
+      "description": "print only the result and errors, no progress"
     }
   ],
   "commands": [

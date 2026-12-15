@@ -26,6 +26,8 @@ func TestDisplayProblem(t *testing.T) {
 		{"Windows always has one", "windows", nil, false},
 		{"CI has none to hand over", "darwin", map[string]string{"CI": "true"}, true},
 		{"CI false is not CI", "linux", map[string]string{"CI": "false", "DISPLAY": ":0"}, false},
+		{"CI 0 is not CI", "linux", map[string]string{"CI": "0", "DISPLAY": ":0"}, false},
+		{"CI in any case is CI", "linux", map[string]string{"CI": "True", "DISPLAY": ":0"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := displayProblem(tc.goos, env(tc.vars))

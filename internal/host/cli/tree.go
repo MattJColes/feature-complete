@@ -3,8 +3,6 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
-	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -62,7 +60,8 @@ func cliTree(root *cobra.Command) ([]byte, error) {
 	var walk func(*cobra.Command)
 	walk = func(c *cobra.Command) {
 		for _, sub := range c.Commands() {
-			if sub.Hidden || !sub.IsAvailableCommand() && !sub.HasAvailableSubCommands() {
+			// Hidden commands and help are not available.
+			if !sub.IsAvailableCommand() && !sub.HasAvailableSubCommands() {
 				continue
 			}
 			if sub.Runnable() {
@@ -77,8 +76,8 @@ func cliTree(root *cobra.Command) ([]byte, error) {
 			walk(sub)
 		}
 	}
+	// Cobra sorts each command's children, so the walk is in name order.
 	walk(root)
-	slices.SortFunc(doc.Commands, func(a, b treeCommand) int { return strings.Compare(a.Name, b.Name) })
 	raw, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode the command tree: %w", err)
@@ -86,12 +85,10 @@ func cliTree(root *cobra.Command) ([]byte, error) {
 	return append(raw, '\n'), nil
 }
 
-// flagsOf lists a set's flags in the order they were defined, without
-// --help, which every command has.
+// flagsOf lists a set's flags in name order, without --help, which every
+// command has once Cobra runs.
 func flagsOf(fs *pflag.FlagSet) []treeFlag {
 	out := []treeFlag{}
-	defer func(sorted bool) { fs.SortFlags = sorted }(fs.SortFlags)
-	fs.SortFlags = false
 	fs.VisitAll(func(f *pflag.Flag) {
 		if f.Name == "help" {
 			return

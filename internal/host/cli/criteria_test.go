@@ -103,8 +103,27 @@ func TestCriteriaForASkippedChange(t *testing.T) {
 		t.Errorf("exit %d, stdout %q", out.code, out.stdout)
 	}
 	js := fc(t, "criteria", "--format", "json")
-	if !strings.Contains(js.stdout, `"skipped": true`) || !strings.Contains(js.stdout, `"reason": "docs_only"`) {
-		t.Errorf("--format json: %s", js.stdout)
+	for _, want := range []string{`"skipped": true`, `"reason": "docs_only"`, `"criteria": []`, `"warnings": []`} {
+		if !strings.Contains(js.stdout, want) {
+			t.Errorf("--format json lacks %s: %s", want, js.stdout)
+		}
+	}
+}
+
+// Each fc criteria starts its folder clean, so a log or request left by an
+// earlier look is never read as this one's.
+func TestCriteriaStartsItsFolderClean(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: verified", "only March")
+	if out := fc(t, "criteria"); out.code != 0 {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+	stale := filepath.Join(criteriaDir(t, root), "stale.txt")
+	writeFile(t, stale, "from an earlier look\n")
+	if out := fc(t, "criteria"); out.code != 0 {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+	if _, err := os.Stat(stale); err == nil {
+		t.Error("fc criteria kept a file from an earlier look")
 	}
 }
 

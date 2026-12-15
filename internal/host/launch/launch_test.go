@@ -421,9 +421,10 @@ func TestCriteriaForASkippedChange(t *testing.T) {
 
 func TestCriteriaFailuresAreErrors(t *testing.T) {
 	for mode, want := range map[string]string{
-		"criteria-fail":       "529 overloaded",
-		"criteria-unfinished": "without finishing the intent stage",
-		"bad-line":            "not a valid event",
+		"criteria-fail":         "529 overloaded",
+		"criteria-unfinished":   "without finishing the intent stage",
+		"criteria-failed-stage": "the intent stage failed: propose: schema mismatch",
+		"bad-line":              "not a valid event",
 	} {
 		t.Run(mode, func(t *testing.T) {
 			_, _, stderr, err := criteriaRun(t, mode)

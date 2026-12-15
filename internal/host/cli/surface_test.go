@@ -44,7 +44,14 @@ func TestCLITreeIsCurrent(t *testing.T) {
 }
 
 func TestCLITreeShowsWhatAUserCanRun(t *testing.T) {
-	raw, err := cliTree(newRoot(io.Discard, io.Discard))
+	root := newRoot(io.Discard, io.Discard)
+	// Cobra adds --help and the help command when it runs; add them now so
+	// the dump is seen to leave them out.
+	root.InitDefaultHelpCmd()
+	for _, c := range root.Commands() {
+		c.InitDefaultHelpFlag()
+	}
+	raw, err := cliTree(root)
 	if err != nil {
 		t.Fatal(err)
 	}
