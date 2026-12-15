@@ -8,7 +8,7 @@
 | 4 | The response is 403 | verified | request log |
 | 5 | An empty state reads 'No invoices yet' | unverified (assumed) - no evidence | photo |
 
-**Tests:** `npm test --` passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. `test_export_headers` passes without it, so it does not test the change. No new test covers criterion 5.
+**Tests:** `docker compose -f compose.fc.yml exec -T app npm test --` passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. `test_export_headers` passes without it, so it does not test the change. No new test covers criterion 5.
 
 **Security (baseline):** 1 high confirmed. Worst: `GET /api/invoices/export`, Export returns another account's invoices.
 

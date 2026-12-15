@@ -372,13 +372,9 @@ func render(p project) string {
 	b.WriteString("# auth:\n#   login: ui\n#   login_path: /login\n#   users:\n")
 	b.WriteString("#     - role: admin\n#       email: admin@fc.test\n#       password_env: FC_ADMIN_PW\n")
 
-	switch cmd := testsCommand(dc, main.name, p); {
-	case cmd == "":
+	if cmd := testsCommand(dc, main.name, p); cmd == "" {
 		b.WriteString("# TODO: no test command found. Add tests.command, a docker compose exec or run.\n")
-	case !strings.HasPrefix(cmd, "docker compose "):
-		fmt.Fprintf(&b, "tests:\n  # TODO: fc-runner runs only docker compose commands, so this needs to become\n")
-		fmt.Fprintf(&b, "  # %s exec -T %s %s\n  command: %s\n", dc, main.name, cmd, cmd)
-	default:
+	} else {
 		fmt.Fprintf(&b, "tests:\n  command: %s\n", cmd)
 	}
 
@@ -421,8 +417,9 @@ func startCommand(dc string, p project) string {
 	return dc + " up -d " + strings.Join(names, " ")
 }
 
-// testsCommand prefers a compose service made for tests, then npm's test
-// script, then the language's runner inside the main service.
+// testsCommand prefers a compose service made for tests, else runs the
+// language's runner, npm's test script included, inside the main service.
+// fc-runner runs only docker compose commands, so it is never bare.
 func testsCommand(dc, main string, p project) string {
 	cmd := p.testCommand()
 	if cmd == "" {
@@ -430,9 +427,6 @@ func testsCommand(dc, main string, p project) string {
 	}
 	if runner := p.testRunner(); runner != "" {
 		return dc + " run --rm --no-deps " + runner + " " + cmd
-	}
-	if p.nodeTest && !p.goMod {
-		return cmd
 	}
 	return dc + " exec -T " + main + " " + cmd
 }

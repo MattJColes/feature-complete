@@ -17,7 +17,7 @@ Findings
   LOW     accessibility  'More' button has no accessible name
                          GET /invoices
 
-Tests     npm test -- passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. test_export_headers passes without it. No new test covers criterion 5.
+Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. test_export_headers passes without it. No new test covers criterion 5.
 Security  baseline: 1 high confirmed. Worst: GET /api/invoices/export, Export returns another account's invoices.
 Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 

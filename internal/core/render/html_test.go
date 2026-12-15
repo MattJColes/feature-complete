@@ -62,7 +62,7 @@ func TestTheHTMLHoldsTheReportSections(t *testing.T) {
 		`<figcaption>base · desktop</figcaption>`,
 		`<figcaption>head · mobile</figcaption>`,
 		`<h2>Tests</h2>`,
-		`<code>npm test --</code>: passed, 3 passed, 0 failed, 0 skipped. Revert check: 2 of 3 new tests fail without the change. Still passing without it: <code>test_export_headers</code>. No new test covers criterion 5.`,
+		`<code>docker compose -f compose.fc.yml exec -T app npm test --</code>: passed, 3 passed, 0 failed, 0 skipped. Revert check: 2 of 3 new tests fail without the change. Still passing without it: <code>test_export_headers</code>. No new test covers criterion 5.`,
 		`<h2>Security</h2>`,
 		`Probe level baseline. 2 routes probed. Tools: baseline 0.1.0. 1 confirmed hit.`,
 		`<h2>Evidence Index</h2>`,

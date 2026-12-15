@@ -212,6 +212,9 @@ func TestAFailingSuiteCitesItsReport(t *testing.T) {
 	if f.Rule != "suite-failed" || f.ID != "f-1" {
 		t.Fatalf("findings = %+v, want the suite's first", out.Findings)
 	}
+	if f.Path != "x_test.go" || f.Line != 3 {
+		t.Errorf("suite finding at %s:%d, want the failing test in the head checkout, x_test.go:3", f.Path, f.Line)
+	}
 	var report string
 	for _, it := range s.writer.Index().Items {
 		if it.Path == "test_audit/suite.ndjson" {

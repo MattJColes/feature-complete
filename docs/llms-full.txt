@@ -2699,7 +2699,8 @@ report:
    failed criterion both make the run `failed`.
 5. **Read the tests line.** It reports the
    [test audit](../reference/glossary.md#test-audit). First comes the test
-   command and its counts: `npm test --` passed, 3 passed. Then the
+   command and its counts: `npm test --` in the `app` service passed, 3
+   passed. Then the
    [revert check](../reference/glossary.md#revert-check), which runs each
    new test without the change. Here 2 of 3 new tests fail without it, as
    they should. `test_export_headers` passes without it, so it does not
@@ -5731,7 +5732,9 @@ request's own tests prove the change. It runs `tests.command` in the sandbox
 on the head build. The runner keeps the whole output as a transcript, and the
 report on its own when it can read one. It reads `go test -json` and JUnit
 XML. A failing suite is a `tests` finding at `medium`, but the criteria still
-decide the verdict.
+decide the verdict. The finding points at the first failing test the runner
+can find in the checkout. When it finds none, the finding points at the
+`tests.command` line of the manifest instead.
 
 Next the audit finds the new tests. A Go test is new when the change adds a
 line inside its function, so the old tests in a changed file do not count.

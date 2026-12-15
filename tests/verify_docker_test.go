@@ -202,17 +202,23 @@ func gitRun(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// TestVerifyACSVExportThatIgnoresItsFilter is task 20's acceptance test:
-// fc verify, run in process on a repo holding the invoices app and the
-// seeded export change, starts the real fc-runner against a scripted model.
-// The change exports CSV but ignores the date filter its description
-// promises, so the run fails on that criterion, exits 1 and links evidence
-// that exists.
-func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
+// exportRun is one fc verify of the seeded export change.
+type exportRun struct {
+	model          *exportModel
+	stdout, stderr bytes.Buffer
+	dir            string
+}
+
+// verifyExport runs fc verify in process on a repo holding the invoices app
+// and the seeded export change, plus extra files committed with the change,
+// with the real fc-runner against a scripted model. It fails the test unless
+// fc exits 1.
+func verifyExport(t *testing.T, extra map[string]string) *exportRun {
+	t.Helper()
 	sandboxtest.RequireDocker(t)
 	runner := sandboxtest.HelperBinary(t)
-	model := &exportModel{t: t}
-	srv := httptest.NewServer(model)
+	r := &exportRun{model: &exportModel{t: t}}
+	srv := httptest.NewServer(r.model)
 	t.Cleanup(srv.Close)
 
 	app := sandboxtest.InvoicesDir(t)
@@ -232,6 +238,11 @@ func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
 	gitRun(t, repo, "commit", "-q", "-m", "The invoices app")
 	gitRun(t, repo, "checkout", "-q", "-b", "export")
 	gitRun(t, repo, "apply", filepath.Join(change, "change.diff"))
+	for name, body := range extra {
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	gitRun(t, repo, "add", "-A")
 	gitRun(t, repo, "commit", "-q", "-m", exportTitle+"\n\n"+exportBody)
 
@@ -247,22 +258,39 @@ func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
 	t.Setenv("CI", "")
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
-	var stdout, stderr bytes.Buffer
-	code := cli.Execute(t.Context(), []string{"verify", "--format", "json"}, &stdout, &stderr)
+	code := cli.Execute(t.Context(), []string{"verify", "--format", "json"}, &r.stdout, &r.stderr)
 	runs, _ := filepath.Glob(filepath.Join(repo, ".fc", "runs", "*"))
 	if len(runs) != 1 {
-		t.Fatalf("exit %d, run folders %v\nstderr:\n%s", code, runs, stderr.String())
+		t.Fatalf("exit %d, run folders %v\nstderr:\n%s", code, runs, r.stderr.String())
 	}
-	dir := runs[0]
+	r.dir = runs[0]
 	if code != 1 {
-		log, _ := os.ReadFile(filepath.Join(dir, "runner.log"))
-		t.Fatalf("exit %d, want 1\nstderr:\n%s\nrunner.log:\n%s", code, stderr.String(), log)
+		log, _ := os.ReadFile(filepath.Join(r.dir, "runner.log"))
+		t.Fatalf("exit %d, want 1\nstderr:\n%s\nrunner.log:\n%s", code, r.stderr.String(), log)
 	}
+	return r
+}
 
+// result is the run result fc printed.
+func (r *exportRun) result(t *testing.T) contract.Result {
+	t.Helper()
 	var res contract.Result
-	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-		t.Fatalf("stdout is not the result: %v\n%s", err, stdout.String())
+	if err := json.Unmarshal(r.stdout.Bytes(), &res); err != nil {
+		t.Fatalf("stdout is not the result: %v\n%s", err, r.stdout.String())
 	}
+	return res
+}
+
+// TestVerifyACSVExportThatIgnoresItsFilter is task 20's acceptance test:
+// fc verify, run in process on a repo holding the invoices app and the
+// seeded export change, starts the real fc-runner against a scripted model.
+// The change exports CSV but ignores the date filter its description
+// promises, so the run fails on that criterion, exits 1 and links evidence
+// that exists.
+func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
+	r := verifyExport(t, nil)
+	dir, model, stderr := r.dir, r.model, &r.stderr
+	res := r.result(t)
 	if res.Verdict != contract.VerdictFailed || res.Gate.ExitCode != 1 {
 		t.Errorf("verdict %s, exit code %d, want failed and 1", res.Verdict, res.Gate.ExitCode)
 	}
@@ -345,4 +373,42 @@ func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
 	model.mu.Lock()
 	t.Logf("model calls: %v", model.calls)
 	model.mu.Unlock()
+}
+
+// brokenTest is a test the change adds that fails on the head build.
+const brokenTest = `package main
+
+import "testing"
+
+func TestExportRoundsPence(t *testing.T) {
+	t.Fatal("seeded failure: the change ships a failing test")
+}
+`
+
+// TestVerifyAChangeWhoseTestsFailStillGetsAVerdict checks a failing suite
+// is a finding, not a broken run: the suite-failed finding points at the
+// failing test, so the result is valid and fc exits by the gate.
+func TestVerifyAChangeWhoseTestsFailStillGetsAVerdict(t *testing.T) {
+	r := verifyExport(t, map[string]string{"broken_test.go": brokenTest})
+	res := r.result(t)
+	if res.Verdict != contract.VerdictFailed || res.Gate.ExitCode != 1 {
+		t.Errorf("verdict %s, exit code %d, want failed and 1", res.Verdict, res.Gate.ExitCode)
+	}
+	if res.Tests == nil || res.Tests.Outcome != "failed" {
+		t.Fatalf("tests %+v, want a failed suite", res.Tests)
+	}
+	var suite *contract.Finding
+	for i, f := range res.Findings {
+		if f.Rule == "suite-failed" {
+			suite = &res.Findings[i]
+		}
+	}
+	switch {
+	case suite == nil:
+		t.Fatalf("findings %+v, want a suite-failed finding", res.Findings)
+	case suite.Path != "broken_test.go" || suite.Line != 5:
+		t.Errorf("the suite finding points at %s:%d, want broken_test.go:5", suite.Path, suite.Line)
+	case !strings.Contains(suite.Body, "TestExportRoundsPence"):
+		t.Errorf("the suite finding does not name the failing test: %q", suite.Body)
+	}
 }
