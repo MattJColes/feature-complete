@@ -25,17 +25,36 @@ declares its path as"). The spike found this. Playwright's latest release on
 2026-12-14 is 1.66.0; the driver version follows playwright-go.
 
 **Where the browser runs.** The browser must reach the app on the sandbox's
-internal network and nothing else. In CI and in the container image, a
-Playwright server container (`playwright run-server`, same version as the
-driver) joins the internal network, and `fc-runner` connects with
-`BrowserType.Connect`. The target lock in code
+internal network and nothing else. A Playwright server container joins the
+run network, and `fc-runner` connects with `BrowserType.Connect`. Task 11
+built and tested this path:
+
+- The image is the pinned `mcr.microsoft.com/playwright:v1.64.1-noble`
+  plus the driver's own `package` folder, so `run-server` matches the
+  driver exactly. The image has the browsers but not the Playwright
+  package. The build has no `RUN` step and needs no network beyond the base
+  image.
+- The endpoint path is a random token (`run-server --path`), so the app on
+  the same network cannot drive the browser.
+- The runner asks for the full `chromium` channel through the
+  `x-playwright-launch-options` header. The server ignores `args` from a
+  client unless started `--unsafe`, so `--no-proxy-server` cannot be passed.
+  A managed Chrome policy in the image does the job instead: `ProxyMode:
+  direct`, and `HSTSPolicyBypassList` with the app's single-label hosts.
+  Chrome preloads `app`, `dev` and `page` as HTTPS-only top-level domains,
+  so `http://app:3000` fails with `ERR_SSL_PROTOCOL_ERROR` without it. The
+  headless shell reads no policy, which is why the full channel is used.
+- Recording paths: the video is written in the server container's tmpfs
+  and copied back with `Video.SaveAs`; the trace and HAR land on the
+  runner's side directly.
+
+The host-browser shortcut this ADR first allowed is dropped. The host
+cannot resolve compose service names, so it would need `--host-resolver-rules`,
+and the HSTS bypass is a managed policy, which on Linux only root can set
+under `/etc`. The container path also keeps the browser inside the closed
+network. The target lock in code
 ([0005](0005-sandbox-has-no-secrets-and-closed-egress.md)) is the second
-layer. A local run on Linux may launch the browser on the host instead, since
-the host can reach container addresses on an internal bridge. The spike
-confirmed that on Docker 29.9.3 and Linux 6.18, and used the shortcut; the
-server container and `Connect` path is still untested. Chromium always gets
-`--no-proxy-server`, and the HTTP tool uses a client with no proxy, so
-sandbox traffic never goes through a host's `HTTPS_PROXY`.
+layer, and the HTTP tool uses a client with no proxy.
 
 **Recording.** Per [criterion](../reference/glossary.md#criterion) attempt, one browser context with:
 
@@ -73,6 +92,10 @@ written, so nothing unindexed ships in the bundle.
 
 ## Consequences
 
+- The browser server image is the Playwright image, 3.6 GB unpacked as
+  measured on Docker 29.9.3, plus 14 MB of driver package. It carries
+  Firefox and WebKit too, which the runner does not use. CI pulls it on each
+  run; a slimmer image is a later saving.
 - The runner image carries the driver and Node: 135 MB measured by the spike,
   not the "about 50 MB" first assumed. It also carries Chromium 1248 (403 MB),
   plus 273 MB for the headless shell that headless launches use. The release image pins

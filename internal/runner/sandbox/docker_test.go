@@ -1,132 +1,22 @@
-package sandbox
+package sandbox_test
 
 import (
-	"bytes"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox/sandboxtest"
 )
 
-// requireDocker skips without a Docker daemon, unless FC_REQUIRE_DOCKER=1
-// says this run must have one (CI on Linux sets it).
-func requireDocker(t *testing.T) {
-	t.Helper()
-	if err := exec.CommandContext(t.Context(), "docker", "info").Run(); err != nil {
-		if os.Getenv("FC_REQUIRE_DOCKER") == "1" {
-			t.Fatalf("FC_REQUIRE_DOCKER=1 but Docker is not reachable: %v", err)
-		}
-		t.Skipf("Docker is not reachable: %v", err)
-	}
-}
-
-// helperBinary builds a static Linux fc-runner for the helper image.
-func helperBinary(t *testing.T) string {
-	t.Helper()
-	out := filepath.Join(t.TempDir(), "fc-runner")
-	cmd := exec.CommandContext(t.Context(), "go", "build", "-o", out, "../../../cmd/fc-runner")
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+runtime.GOARCH)
-	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build fc-runner: %v\n%s", err, b)
-	}
-	return out
-}
-
-func invoicesDir(t *testing.T) string {
-	t.Helper()
-	dir, err := filepath.Abs("../../../testdata/apps/invoices")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return dir
-}
-
-// loadManifest reads one of the invoices app's manifests the way the host
-// does: YAML to JSON to the contract type.
-func loadManifest(t *testing.T, name string) contract.Manifest {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(invoicesDir(t), name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var doc any
-	if err := yaml.Unmarshal(b, &doc); err != nil {
-		t.Fatal(err)
-	}
-	j, err := json.Marshal(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var m contract.Manifest
-	if err := json.Unmarshal(j, &m); err != nil {
-		t.Fatal(err)
-	}
-	return m
-}
-
-// lockedBuffer collects boot output from several goroutines.
-type lockedBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *lockedBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p) //nolint:wrapcheck // a bytes.Buffer never fails
-}
-
-func (b *lockedBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
-
-func bootOptions(t *testing.T, manifest string, log *lockedBuffer) Options {
-	t.Helper()
-	id := make([]byte, 4)
-	_, _ = rand.Read(id)
-	opts := Options{
-		Workspace: invoicesDir(t),
-		Manifest:  loadManifest(t, manifest),
-		ID:        hex.EncodeToString(id),
-		Helper:    helperBinary(t),
-		Log:       log,
-	}
-	// A registry mirror for hosts where Docker Hub limits pulls. The mirror
-	// must also be in egress.build, since pulls go through the build proxy.
-	if mirror := os.Getenv("FC_TEST_REGISTRY_MIRROR"); mirror != "" {
-		opts.RegistryMirrors = []string{mirror}
-		opts.Manifest.Egress.Build = append(opts.Manifest.Egress.Build, mirror)
-	}
-	// A CA for hosts whose network re-signs TLS.
-	opts.RegistryCA = os.Getenv("FC_TEST_REGISTRY_CA")
-	return opts
-}
-
-func docker(t *testing.T, args ...string) (string, error) {
-	t.Helper()
-	b, err := exec.CommandContext(t.Context(), "docker", args...).CombinedOutput()
-	return strings.TrimSpace(string(b)), err //nolint:wrapcheck // the caller reports it
-}
-
 func TestBootInvoicesHardenedAndClosed(t *testing.T) {
-	requireDocker(t)
-	log := &lockedBuffer{}
-	opts := bootOptions(t, ".feature-complete.yml", log)
-	sb, err := Boot(t.Context(), opts)
+	sandboxtest.RequireDocker(t)
+	log := &sandboxtest.LockedBuffer{}
+	opts := sandboxtest.Options(t, ".feature-complete.yml", log)
+	sb, err := sandbox.Boot(t.Context(), opts)
 	if err != nil {
 		t.Fatalf("Boot: %v\n%s", err, log)
 	}
@@ -164,7 +54,7 @@ func TestBootInvoicesHardenedAndClosed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		raw, err := docker(t, "inspect", id)
+		raw, err := sandboxtest.Docker(t, "inspect", id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -196,7 +86,7 @@ func TestBootInvoicesHardenedAndClosed(t *testing.T) {
 		t.Logf("app container: user %q, CapDrop %v, ReadonlyRootfs %v, SecurityOpt %v, Memory %d, NanoCpus %d, PidsLimit %d, networks %v",
 			c.Config.User, c.HostConfig.CapDrop, c.HostConfig.ReadonlyRootfs, c.HostConfig.SecurityOpt,
 			c.HostConfig.Memory, c.HostConfig.NanoCpus, c.HostConfig.PidsLimit, keys(c.NetworkSettings.Networks))
-		if isRoot(c.Config.User) {
+		if user := c.Config.User; user == "" || user == "0" || user == "root" || strings.HasPrefix(user, "0:") || strings.HasPrefix(user, "root:") {
 			t.Errorf("user %q is root", c.Config.User)
 		}
 		if !slices.Equal(c.HostConfig.CapDrop, []string{"ALL"}) || len(c.HostConfig.CapAdd) > 0 {
@@ -223,7 +113,7 @@ func TestBootInvoicesHardenedAndClosed(t *testing.T) {
 		if nets := keys(c.NetworkSettings.Networks); !slices.Equal(nets, []string{sb.RunNetwork()}) {
 			t.Errorf("networks %v, want only %s", nets, sb.RunNetwork())
 		}
-		internal, err := docker(t, "network", "inspect", "--format", "{{.Internal}}", sb.RunNetwork())
+		internal, err := sandboxtest.Docker(t, "network", "inspect", "--format", "{{.Internal}}", sb.RunNetwork())
 		if err != nil || internal != "true" {
 			t.Errorf("run network internal = %q (%v)", internal, err)
 		}
@@ -250,26 +140,26 @@ func TestBootInvoicesHardenedAndClosed(t *testing.T) {
 		t.Fatalf("Close: %v", err)
 	}
 	closed = true
-	if out, err := docker(t, "network", "inspect", sb.RunNetwork()); err == nil {
+	if out, err := sandboxtest.Docker(t, "network", "inspect", sb.RunNetwork()); err == nil {
 		t.Errorf("the run network survived Close: %s", out)
 	}
-	if out, _ := docker(t, "ps", "-aq", "--filter", "label=com.docker.compose.project="+sb.Project()); out != "" {
+	if out, _ := sandboxtest.Docker(t, "ps", "-aq", "--filter", "label=com.docker.compose.project="+sb.Project()); out != "" {
 		t.Errorf("containers survived Close: %s", out)
 	}
 }
 
 func TestBootBrokenVariantEndsAtSetup1(t *testing.T) {
-	requireDocker(t)
-	log := &lockedBuffer{}
-	opts := bootOptions(t, "broken.feature-complete.yml", log)
-	sb, err := Boot(t.Context(), opts)
+	sandboxtest.RequireDocker(t)
+	log := &sandboxtest.LockedBuffer{}
+	opts := sandboxtest.Options(t, "broken.feature-complete.yml", log)
+	sb, err := sandbox.Boot(t.Context(), opts)
 	if err == nil {
 		_ = sb.Close(t.Context())
 		t.Fatal("the broken variant booted")
 	}
-	var be *BootError
+	var be *sandbox.BootError
 	if !errors.As(err, &be) {
-		t.Fatalf("Boot error %v, want a *BootError", err)
+		t.Fatalf("Boot error %v, want a *sandbox.BootError", err)
 	}
 	t.Logf("boot_failed: %v", be)
 	if be.Reason() != "boot_failed" || be.Step != "setup[1]" || be.ExitCode != 1 {
@@ -279,24 +169,24 @@ func TestBootBrokenVariantEndsAtSetup1(t *testing.T) {
 		t.Errorf("output %q does not carry the failing step's output", be.Output)
 	}
 	project := "fc-" + opts.ID
-	if out, _ := docker(t, "ps", "-aq", "--filter", "label=com.docker.compose.project="+project); out != "" {
+	if out, _ := sandboxtest.Docker(t, "ps", "-aq", "--filter", "label=com.docker.compose.project="+project); out != "" {
 		t.Errorf("a failed boot left containers: %s", out)
 	}
-	if out, err := docker(t, "network", "ls", "-q", "--filter", "name="+project); err != nil || out != "" {
+	if out, err := sandboxtest.Docker(t, "network", "ls", "-q", "--filter", "name="+project); err != nil || out != "" {
 		t.Errorf("a failed boot left networks: %s", out)
 	}
 }
 
 func TestBootBuildCannotLeaveTheAllowlist(t *testing.T) {
-	requireDocker(t)
-	log := &lockedBuffer{}
-	sb, err := Boot(t.Context(), bootOptions(t, "egress.feature-complete.yml", log))
+	sandboxtest.RequireDocker(t)
+	log := &sandboxtest.LockedBuffer{}
+	sb, err := sandbox.Boot(t.Context(), sandboxtest.Options(t, "egress.feature-complete.yml", log))
 	if err == nil {
 		_ = sb.Close(t.Context())
 		t.Fatal("a build that reaches example.com booted")
 	}
-	var be *BootError
-	if !errors.As(err, &be) || be.Step != StepBuild {
+	var be *sandbox.BootError
+	if !errors.As(err, &be) || be.Step != sandbox.StepBuild {
 		t.Fatalf("Boot error %v, want boot_failed at build", err)
 	}
 	if !strings.Contains(be.Output, "direct egress blocked") {
@@ -311,14 +201,14 @@ func TestBootBuildCannotLeaveTheAllowlist(t *testing.T) {
 }
 
 func TestBootRequiresGVisorWhenAsked(t *testing.T) {
-	requireDocker(t)
-	if out, _ := docker(t, "info", "--format", "{{json .Runtimes}}"); strings.Contains(out, "runsc") {
+	sandboxtest.RequireDocker(t)
+	if out, _ := sandboxtest.Docker(t, "info", "--format", "{{json .Runtimes}}"); strings.Contains(out, "runsc") {
 		t.Skip("runsc is installed here")
 	}
-	opts := bootOptions(t, ".feature-complete.yml", &lockedBuffer{})
+	opts := sandboxtest.Options(t, ".feature-complete.yml", &sandboxtest.LockedBuffer{})
 	opts.RequireGVisor = true
-	_, err := Boot(t.Context(), opts)
-	var ue *UnavailableError
+	_, err := sandbox.Boot(t.Context(), opts)
+	var ue *sandbox.UnavailableError
 	if !errors.As(err, &ue) || ue.Reason() != "sandbox_unavailable" || !strings.Contains(err.Error(), "runsc") {
 		t.Fatalf("Boot error %v, want sandbox_unavailable naming runsc", err)
 	}
@@ -328,15 +218,15 @@ func TestBootRefusesCommandsBeforeTouchingDocker(t *testing.T) {
 	m := contract.Manifest{App: contract.App{
 		Start: "npm start", Health: "http://app:3000/health", BaseURL: "http://app:3000",
 	}}
-	_, err := Boot(t.Context(), Options{Workspace: t.TempDir(), Manifest: m, ID: "abcdef12", Docker: "/nonexistent/docker"})
-	var be *BootError
-	if !errors.As(err, &be) || be.Step != StepStart || !errors.Is(err, ErrUnsupportedCommand) {
+	_, err := sandbox.Boot(t.Context(), sandbox.Options{Workspace: t.TempDir(), Manifest: m, ID: "abcdef12", Docker: "/nonexistent/docker"})
+	var be *sandbox.BootError
+	if !errors.As(err, &be) || be.Step != sandbox.StepStart || !errors.Is(err, sandbox.ErrUnsupportedCommand) {
 		t.Fatalf("Boot error %v, want boot_failed at start for an unsupported command", err)
 	}
 
 	m.App.Start = "docker compose -f a.yml up -d"
 	m.Setup = []string{"docker compose -f b.yml exec -T app seed"}
-	_, err = Boot(t.Context(), Options{Workspace: t.TempDir(), Manifest: m, ID: "abcdef12", Docker: "/nonexistent/docker"})
+	_, err = sandbox.Boot(t.Context(), sandbox.Options{Workspace: t.TempDir(), Manifest: m, ID: "abcdef12", Docker: "/nonexistent/docker"})
 	if !errors.As(err, &be) || be.Step != "setup[0]" || !strings.Contains(err.Error(), "same compose files") {
 		t.Fatalf("Boot error %v, want boot_failed at setup[0] for a different compose file", err)
 	}
@@ -345,7 +235,7 @@ func TestBootRefusesCommandsBeforeTouchingDocker(t *testing.T) {
 func TestBootValidatesItsOptions(t *testing.T) {
 	m := contract.Manifest{App: contract.App{Start: "docker compose up -d", Health: "http://app/", BaseURL: "http://app"}}
 	for _, id := range []string{"", "UPPER", "a/b", "x"} {
-		if _, err := Boot(t.Context(), Options{Workspace: t.TempDir(), Manifest: m, ID: id}); err == nil {
+		if _, err := sandbox.Boot(t.Context(), sandbox.Options{Workspace: t.TempDir(), Manifest: m, ID: id}); err == nil {
 			t.Errorf("ID %q was accepted", id)
 		}
 	}

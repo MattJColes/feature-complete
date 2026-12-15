@@ -22,6 +22,10 @@ tool MUST refuse any origin other than `app.base_url` and
 - **WHEN** the agent clicks a link to `https://example.com`
 - **THEN** the browser route handler aborts the request and the tool returns `blocked_origin`
 
+#### Scenario: the page opens a WebSocket out
+- **WHEN** a page from the app opens a WebSocket to `wss://example.com`
+- **THEN** the WebSocket route closes it, the action returns `blocked_origin`, and a WebSocket to the app's own origin still connects
+
 ### Requirement: Each criterion runs as its own attempt
 
 For each criterion, the runner SHALL start a fresh browser context logged in
