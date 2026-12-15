@@ -5199,9 +5199,30 @@ evidence carries real customer data wherever it is stored.
 
 Text leaves `fc-runner` only after redaction
 ([0002](../decisions/0002-reuse-lgtmaybe-by-porting.md)). The patterns are a
-Go port of lgtmaybe's secret patterns, including multi-line PEM keys. The
-same fixture files from lgtmaybe prove the port matches. Each test user's
-password is added as a secret for the run.
+Go port of lgtmaybe's secret patterns, in `internal/core/redact`. Each match
+becomes `[REDACTED]`. The port catches these shapes:
+
+- cloud and service keys: AWS access key IDs, OpenAI, GitHub, GitLab, Slack,
+  Google, Stripe, npm and PyPI tokens, and Azure storage account keys
+- JSON Web Tokens and their encrypted form
+- PEM private key blocks, with one `[REDACTED]` per line so line numbers
+  still line up
+- values assigned to names like `api_key`, `token`, `client_secret` and
+  `password`, quoted or bare, and `Authorization: Bearer` headers
+- the password in a connection URL such as `postgres://app:secret@db`
+
+Each test user's password is added as an extra secret for the run. Extra
+secrets are replaced first, wherever they appear, even inside a longer word.
+
+The port has to match lgtmaybe exactly, so a fix in one can be checked
+against the other. A script runs lgtmaybe's own Python against more than
+7,000 inputs and saves each input with its expected output in
+`testdata/lgtmaybe/redact/`. The inputs are lgtmaybe's test cases, hand-written
+edge cases and seeded random ones. The Go test requires the same
+output, byte for byte. Go's regular expressions cannot express some of
+lgtmaybe's patterns, so a small scanner does those. Every part of the port
+runs in time linear in the size of its input, so a hostile log cannot stall a
+run.
 
 Redaction runs at two points:
 

@@ -45,9 +45,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** `redact_test.go` runs every fixture and requires byte-identical output; extra secrets (test user passwords) are redacted wherever they appear.
 - **Docs:** `docs/explanation/data-and-privacy.md` (redaction section).
 
-- [ ] 3.1 Red: fixture parity test with no implementation
-- [ ] 3.2 Green: patterns and scanner
-- [ ] 3.3 Docs
+- [x] 3.1 Red: fixture parity test with no implementation
+- [x] 3.2 Green: patterns and scanner
+- [x] 3.3 Docs
 
 ## 4. Injection Defence Port
 
