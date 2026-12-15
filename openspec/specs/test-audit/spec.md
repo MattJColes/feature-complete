@@ -15,6 +15,12 @@ with `tests.timeout`, and record the result as a `test_result` item (JUnit or
 JSON when the runner can produce it, else a `log` transcript). A failing
 suite SHALL be a `tests` finding, not a failed run on its own.
 
+<!-- anchor: test-audit.suite -->
+
+`tests.command` is a `docker compose run` or `exec` on the compose files
+`app.start` names, checked before the sandbox boots. The whole output is
+kept as a `log` transcript beside the report.
+
 #### Scenario: a failing test
 - **WHEN** one test fails on head
 - **THEN** a `tests` finding cites the test result item and the criteria still decide the verdict
@@ -25,6 +31,12 @@ The test audit SHALL list test files the change adds or modifies, using path
 conventions per language (`*_test.go`, `test_*.py`, `*.test.ts`, `*_spec.rb`
 and similar) and the test command's own discovery. It SHALL map each test to
 the criteria it exercises, using the model over test names and bodies.
+
+<!-- anchor: test-audit.new-tests -->
+
+A Go test is new when the change adds a line inside its function. In other
+languages a test is matched by the file the test report places it in.
+Untested criteria are listed in the result's `tests.untested_criteria`.
 
 #### Scenario: a criterion with no test
 - **WHEN** no new test maps to criterion 3
@@ -37,6 +49,12 @@ source plus the head versions of the new and changed test files, run only
 those tests there, and record which pass. A new test that passes without the
 change SHALL be a `tests` finding at `medium` with rule `revert-check-pass`.
 A tree that does not build SHALL skip the check with a reason, not fail it.
+
+<!-- anchor: test-audit.revert-check -->
+
+The third tree boots build-only. Go tests are narrowed with a `-run`
+pattern and other runners get the test files. New tests that do not run
+there skip the check too.
 
 #### Scenario: a test that checks nothing new
 - **WHEN** `test_export_headers` passes with the source change reverted
@@ -52,6 +70,12 @@ The audit SHALL flag a new test that only snapshots output, mocks the unit it
 claims to test, or covers only the happy path of a criterion with an error
 case, using lgtmaybe's weak-test patterns. Each flag SHALL be a `tests`
 finding at `low` with the test's path and line.
+
+<!-- anchor: test-audit.weak-tests -->
+
+The patterns are `assertion_free`, `mocks_unit`, `flaky`,
+`happy_path_only`, `smoke_only`, `bypass` and `snapshot_only`. The model
+reads the source and nothing runs, so the finding is unconfirmed.
 
 #### Scenario: a mock of the thing under test
 - **WHEN** a new test mocks `exportInvoices` and asserts the mock was called

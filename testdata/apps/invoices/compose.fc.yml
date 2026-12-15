@@ -10,5 +10,11 @@ services:
       STARTUP_DELAY: 3s
     volumes:
       - data:/data
+  # The test audit runs the tests here, never in the app's container.
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.tests
+    tmpfs: ["/gotmp:exec"]
 volumes:
   data: {}

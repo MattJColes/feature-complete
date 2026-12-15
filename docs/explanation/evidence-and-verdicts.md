@@ -164,17 +164,32 @@ can fail a run. The fix is to correct the criteria, not to ignore the result.
 ## Test Audit
 
 The [test audit](../reference/glossary.md#test-audit) asks whether the pull
-request's own tests prove the change. It runs the suite in the sandbox and
-maps each new test to the criteria it exercises. A criterion with no test is
-marked untested.
+request's own tests prove the change. It runs `tests.command` in the sandbox
+on the head build. The runner keeps the whole output as a transcript, and the
+report on its own when it can read one. It reads `go test -json` and JUnit
+XML. A failing suite is a `tests` finding at `medium`, but the criteria still
+decide the verdict.
+
+Next the audit finds the new tests. A Go test is new when the change adds a
+line inside its function, so the old tests in a changed file do not count.
+In other languages a test is matched by the file the report places it in.
+The model then reads the test files and says which criteria each new test
+exercises. A criterion with no test is marked untested.
 
 Then comes the [revert check](../reference/glossary.md#revert-check). The
-runner builds base source with the head's new and changed tests, and runs just
-those tests. A test that still passes without the change is not testing it,
-and becomes a `tests` finding at `medium`. If that tree does not build, for
-example because a new helper came with the change, the check is skipped with a
-reason. A failing suite is a finding too, but the criteria still decide the
-verdict.
+runner builds base source with the head's new and changed test files, and
+boots that tree without starting the app. It runs just the new tests there,
+with a `-run` pattern for Go or the test files for other runners. A test that
+still passes without the change is not testing it. It becomes a `tests`
+finding at `medium` with rule `revert-check-pass`, citing the revert run's
+report. If the tree does not build, for example because a new helper came
+with the change, the check is skipped with a reason and raises nothing.
+
+The model also flags weak tests: no assertions, a mock of the unit under
+test, timing waits, only the happy path, only a smoke check, a private
+helper called directly, or only a snapshot. Each is a `low` finding at the
+test's line. It is unconfirmed, because the model read the source and
+nothing ran.
 
 ## Why a Failed Criterion With a High Finding Is Failed
 

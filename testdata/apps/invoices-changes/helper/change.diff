@@ -1,0 +1,34 @@
+diff --git a/refunds.go b/refunds.go
+new file mode 100644
+index 0000000..2efc2c4
+--- /dev/null
++++ b/refunds.go
+@@ -0,0 +1,13 @@
++package main
++
++// refunds sums the refunds among the invoices, as a positive amount in
++// cents.
++func refunds(invs []invoice) int {
++	sum := 0
++	for _, inv := range invs {
++		if inv.Cents < 0 {
++			sum -= inv.Cents
++		}
++	}
++	return sum
++}
+diff --git a/refunds_test.go b/refunds_test.go
+new file mode 100644
+index 0000000..8c3ae37
+--- /dev/null
++++ b/refunds_test.go
+@@ -0,0 +1,9 @@
++package main
++
++import "testing"
++
++func TestRefundsSumsTheNegatives(t *testing.T) {
++	if got := refunds([]invoice{{Cents: 100}, {Cents: -40}, {Cents: -5}}); got != 45 {
++		t.Fatalf("refunds = %d, want 45", got)
++	}
++}

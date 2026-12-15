@@ -1,0 +1,31 @@
+# ast-grep rules binding each anchored requirement in spec.md to its code.
+# Each rule must match exactly one place (tests/specs/test_anchors.py).
+# A requirement gets an anchor when the task that builds it lands.
+
+test-audit.suite:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Audit$' }
+  files: [internal/runner/stages/testaudit/stage.go]
+
+test-audit.new-tests:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^FindNewTests$' }
+  files: [internal/runner/stages/testaudit/newtests.go]
+
+test-audit.revert-check:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Revert$' }
+  files: [internal/runner/stages/testaudit/audit.go]
+
+test-audit.weak-tests:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Map$' }
+  files: [internal/runner/stages/testaudit/map.go]

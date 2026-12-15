@@ -7,6 +7,8 @@ const (
 	StepBuild  = "build"
 	StepStart  = "start"
 	StepHealth = "health"
+	// StepTests is tests.command, for the test audit.
+	StepTests = "tests"
 )
 
 // StepSetup names the setup command at index i, as in setup[1].

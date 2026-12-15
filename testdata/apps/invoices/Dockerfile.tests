@@ -1,0 +1,7 @@
+# The invoices app's tests, for the test audit. The sandbox mounts /tmp
+# noexec, so test binaries are built in GOTMPDIR, an exec tmpfs the compose
+# file declares.
+FROM golang:1.26-alpine
+WORKDIR /src
+COPY go.mod *.go ./
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOCACHE=/tmp/go-cache GOTMPDIR=/gotmp HOME=/tmp

@@ -227,9 +227,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** the passing-without-change test gets a `revert-check-pass` finding; the helper case skips the revert check with a reason; a mock-everything test gets a `low` finding.
 - **Docs:** `docs/explanation/evidence-and-verdicts.md` (test audit section).
 
-- [ ] 17.1 Red
-- [ ] 17.2 Green
-- [ ] 17.3 Docs
+- [x] 17.1 Red
+- [x] 17.2 Green
+- [x] 17.3 Docs
 
 ## 18. Verdict Stage, Budgets and the Result
 

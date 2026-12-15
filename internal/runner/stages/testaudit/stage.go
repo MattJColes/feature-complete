@@ -1,0 +1,200 @@
+package testaudit
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/capture"
+	"github.com/MattJColes/feature-complete/internal/runner/model"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
+)
+
+// Tester runs tests.command in a sandbox. *sandbox.Sandbox is one.
+type Tester interface {
+	Test(ctx context.Context, extra []string, timeout time.Duration) (sandbox.TestRun, error)
+}
+
+// StageDeps is what the test audit needs.
+type StageDeps struct {
+	Tests contract.TestsConfig
+	// Files and Diff are the change, from the run request. Both are
+	// untrusted.
+	Files []contract.ChangedFile
+	Diff  string
+	// HeadDir and BaseDir are the checkouts. Without BaseDir there is no
+	// revert check.
+	HeadDir, BaseDir string
+	// WorkDir is where the revert tree is built.
+	WorkDir string
+	// Head runs the tests on the head build.
+	Head Tester
+	// BootRevert builds the revert tree in a build-only sandbox. A
+	// *sandbox.BootError means the tree does not build.
+	BootRevert func(ctx context.Context, dir string) (Tester, func(context.Context) error, error)
+	Evidence   *capture.Writer
+	// Model, ModelName and Criteria map the new tests to the criteria.
+	Model     model.Client
+	ModelName string
+	Criteria  []contract.Criterion
+}
+
+// Result is what the test audit found.
+type Result struct {
+	Tests    contract.Tests
+	Findings []contract.Finding
+	Mapping  Mapping
+	Usage    model.Usage
+}
+
+// Audit is the test audit: the suite on the head build, the revert check on
+// base source with the head's new tests, and the model's mapping of tests
+// to criteria. A failing suite, a test that passes without the change and a
+// weak test are findings; the audit itself fails only when a sandbox or the
+// model does.
+func Audit(ctx context.Context, deps StageDeps) (Result, error) {
+	timeout := deps.Tests.Timeout.Value()
+	if timeout <= 0 {
+		timeout = contract.DefaultTestsTimeout
+	}
+	headRun, err := deps.Head.Test(ctx, nil, timeout)
+	if err != nil {
+		return Result{}, fmt.Errorf("test audit: %w", err)
+	}
+	head, err := record(ctx, deps.Evidence, "suite", "the test suite on the head build", headRun)
+	if err != nil {
+		return Result{}, err
+	}
+	tests, findings := Suite(deps.Tests.Command, head)
+
+	changed := ChangedTests(deps.Files, deps.Diff)
+	news, newsErr := FindNewTests(deps.HeadDir, changed)
+	selected := Resolve(news, head.Report)
+	check, revertFindings, err := revertCheck(ctx, deps, changed, selected, newsErr, timeout)
+	if err != nil {
+		return Result{}, err
+	}
+	tests.RevertCheck = &check
+	findings = append(findings, revertFindings...)
+
+	mapping, weak, usage, err := Map(ctx, MapDeps{Model: deps.Model, ModelName: deps.ModelName, Criteria: deps.Criteria, HeadDir: deps.HeadDir}, Refs(news, selected))
+	if err != nil {
+		return Result{Usage: usage}, err
+	}
+	tests.UntestedCriteria = mapping.Untested
+	findings = append(findings, weak...)
+	for i := range findings {
+		findings[i].ID = fmt.Sprintf("f-%d", i+1)
+	}
+	return Result{Tests: tests, Findings: findings, Mapping: mapping, Usage: usage}, nil
+}
+
+// revertCheck builds the revert tree, boots it build-only and runs the new
+// tests there. Every reason not to run is a skip with that reason; only a
+// sandbox that is not there at all is an error.
+func revertCheck(ctx context.Context, deps StageDeps, changed []TestFile, selected []Selected, newsErr error, timeout time.Duration) (contract.RevertCheck, []contract.Finding, error) {
+	switch {
+	case newsErr != nil:
+		return SkipRevert("could not read the new tests: " + newsErr.Error()), nil, nil
+	case deps.Tests.RevertCheck != nil && !*deps.Tests.RevertCheck:
+		return SkipRevert("tests.revert_check is off"), nil, nil
+	case deps.BaseDir == "":
+		return SkipRevert("no base checkout"), nil, nil
+	case len(selected) == 0:
+		check, findings := Revert(nil, Run{})
+		return check, findings, nil
+	}
+	paths := make([]string, 0, len(changed))
+	for _, f := range changed {
+		paths = append(paths, f.Path)
+	}
+	dir := filepath.Join(deps.WorkDir, "revert")
+	if err := RevertTree(deps.BaseDir, deps.HeadDir, dir, paths); err != nil {
+		return SkipRevert("could not build the revert tree: " + err.Error()), nil, nil
+	}
+	tester, closeFn, err := deps.BootRevert(ctx, dir)
+	var bootErr *sandbox.BootError
+	switch {
+	case errors.As(err, &bootErr):
+		return SkipRevert("the tree without the change does not build: " + bootErr.Error()), nil, nil
+	case err != nil:
+		return contract.RevertCheck{}, nil, fmt.Errorf("test audit: boot the revert tree: %w", err)
+	}
+	run, testErr := tester.Test(ctx, selectArgs(selected), timeout)
+	if err := closeFn(context.WithoutCancel(ctx)); err != nil {
+		return contract.RevertCheck{}, nil, fmt.Errorf("test audit: close the revert sandbox: %w", err)
+	}
+	if testErr != nil {
+		return contract.RevertCheck{}, nil, fmt.Errorf("test audit: revert check: %w", testErr)
+	}
+	recorded, err := record(ctx, deps.Evidence, "revert-check", "the new tests without the change", run)
+	if err != nil {
+		return contract.RevertCheck{}, nil, err
+	}
+	check, findings := Revert(selected, recorded)
+	return check, findings, nil
+}
+
+// selectArgs narrows the revert run to the new tests: a -run pattern for Go,
+// else the test files. Go names are identifiers; a path is prefixed with ./
+// so the runner never reads it as a flag.
+func selectArgs(selected []Selected) []string {
+	goTests := !slices.ContainsFunc(selected, func(s Selected) bool { return s.Case.Package == "" })
+	var names []string
+	for _, s := range selected {
+		v := "./" + s.File
+		if goTests {
+			v = s.Case.Name
+		}
+		if !slices.Contains(names, v) {
+			names = append(names, v)
+		}
+	}
+	if goTests {
+		return []string{"-run", "^(" + strings.Join(names, "|") + ")$"}
+	}
+	return names
+}
+
+// record keeps a test run as evidence: its whole output as a transcript,
+// and the report on its own when there is one. The run's item is the
+// report, or the transcript without one.
+func record(ctx context.Context, w *capture.Writer, name, what string, tr sandbox.TestRun) (Run, error) {
+	exit := tr.Exit
+	if tr.TimedOut {
+		exit = -1
+	}
+	run := Run{Exit: exit, Report: ParseReport(tr.Output)}
+	status := fmt.Sprintf("exit %d", exit)
+	if tr.TimedOut {
+		status = "stopped at the timeout"
+	}
+	meta := capture.Meta{
+		Kind: contract.EvidenceLog, Subkind: "transcript", MediaType: "text/plain",
+		Stage: contract.StageTestAudit, Source: capture.SourceTool, Tool: "tests",
+		Alt: fmt.Sprintf("Output of %s: %s", what, status),
+	}
+	item, err := w.Write(ctx, "test_audit/"+name+".log", tr.Output, meta)
+	if err != nil {
+		return Run{}, fmt.Errorf("test audit: record %s: %w", what, err)
+	}
+	run.Item = item
+	if run.Report.Format == "" {
+		return run, nil
+	}
+	ext, mediaType := ".ndjson", "application/x-ndjson"
+	if run.Report.Format == FormatJUnit {
+		ext, mediaType = ".xml", "application/xml"
+	}
+	meta.Kind, meta.Subkind, meta.MediaType = contract.EvidenceTestResult, run.Report.Format, mediaType
+	meta.Alt = fmt.Sprintf("Test report of %s: %d cases, %s", what, len(run.Report.Cases), status)
+	if run.Item, err = w.Write(ctx, "test_audit/"+name+ext, run.Report.Raw, meta); err != nil {
+		return Run{}, fmt.Errorf("test audit: record %s: %w", what, err)
+	}
+	return run, nil
+}
