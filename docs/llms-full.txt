@@ -390,9 +390,12 @@ this page walks through them in the order you need them.
    variables are refused. Every command names the same compose files.
    `app.build` runs in the build phase. That phase may reach only the hosts
    you list under `egress.build`, and base image pulls count, so list your
-   registry hosts too. Docker Hub serves image layers from two CDN hosts,
-   `production.cloudflare.docker.com` and `production.cloudfront.docker.com`,
-   so list both. `app.start` runs on the [sandbox](../reference/glossary.md#sandbox)'s
+   registry hosts too. Docker Hub redirects image layer downloads to more
+   than one host: `production.cloudflare.docker.com`,
+   `production.cloudfront.docker.com` and
+   `docker-images-prod.s3.dualstack.us-east-1.amazonaws.com`, so list all
+   three. If a build fails because the proxy refused a host, the build log
+   names it. `app.start` runs on the [sandbox](../reference/glossary.md#sandbox)'s
    internal network. `app.health` is polled until it answers 2xx or
    `app.boot_timeout` passes. `app.base_url` is the only origin the browser
    and HTTP tools may reach. Download everything in `app.build`. A step
@@ -411,7 +414,7 @@ this page walks through them in the order you need them.
       base_url: http://app:3000
       boot_timeout: 180s
     egress:
-      build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, production.cloudfront.docker.com, registry.npmjs.org, binaries.prisma.sh]
+      build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, production.cloudfront.docker.com, docker-images-prod.s3.dualstack.us-east-1.amazonaws.com, registry.npmjs.org, binaries.prisma.sh]
     ```
 
 2. **Seed data and test users.** `setup` commands run in order after boot,
@@ -4000,6 +4003,26 @@ Some items also have:
 | `metric` | CSV or JSON | Timings and counts |
 | `check` | JSON | A tool's pass or fail assertion, such as "the export honours the date filter" |
 
+## How Files Are Written
+
+`fc-runner` writes each file once and never overwrites it. A text kind is
+[redacted](glossary.md#redaction) first, then the file is hashed and sized,
+so `sha256` is the hash of what ships. A file over its
+[size cap](report-format.md#size-caps) is deleted and listed under
+`dropped`. Every file operation is confined to the `evidence/` folder, so a
+symlink cannot lead a write out of it. When the run ends, any file the index
+does not list, such as a half-written video from an interrupted attempt, is
+removed. Nothing unindexed ships.
+
+Browser recordings arrive as WebM and are transcoded with ffmpeg:
+
+| Output | Settings |
+|---|---|
+| `video` | H.264, `yuv420p`, `+faststart`, no audio, so it plays inline on GitHub and GitLab |
+| `preview` | GIF at 10 fps and 640 px wide with a two-pass palette. A WebP at the same size when the GIF is 5 MB or more |
+
+`fc-runner` needs `ffmpeg` on its `PATH`. The runner image has it.
+
 ## Redaction
 
 HAR files, logs, transcripts and response bodies pass through
@@ -4092,12 +4115,20 @@ tune, not measured limits.
 | `trace.zip` | 50 MB |
 | HAR | 25 MB |
 | One log file | 5 MB, trimmed to the run window |
+| Any other item | 5 MB |
 | Whole bundle | 500 MB |
 | Inline media in one GitHub comment | 10 MB per file, the host's image limit |
 
-An item over its cap stays in the bundle when the bundle cap allows. It is
-left out of the comment with a note. An item that does not fit is listed
-under `dropped` in the evidence index. A run never fails because of a cap.
+`fc-runner` checks each file as it records it. A file over its kind's cap, or
+one that would take the bundle past 500 MB, is deleted and listed under
+`dropped` in the [evidence index](evidence-index.md), with its size and the
+cap it broke. A preview is tried as a GIF first, then as a WebP. If both are
+over 5 MB, the preview is dropped and the MP4 stays. A run never fails
+because of a cap, and the [verdict rules](verdict-rules.md) work from what
+is left.
+
+A file under its cap but over the host's inline limit stays in the bundle.
+It is left out of the comment with a note and a link.
 
 ## Retention
 
@@ -7088,14 +7119,15 @@ layer, and the HTTP tool uses a client with no proxy.
   them into one evidence file (`application/zip`).
 - `ServiceWorkers: block`, so routing sees every request.
 
-**Transcoding.** ffmpeg (the copy Playwright installs, or the image's own)
-turns the WebM into:
+**Transcoding.** The runner image's ffmpeg turns the WebM into the outputs
+below. The ffmpeg Playwright installs only encodes VP8 WebM, so it cannot.
+The WebM becomes:
 
 - MP4: `-c:v libx264 -pix_fmt yuv420p -movflags +faststart`, so it plays
   inline on GitHub and GitLab;
-- a GIF preview: two-pass palette, 10 fps, 640 px wide, cut until under the
-  5 MB cap;
-- an animated WebP preview when the GIF cannot get under the cap.
+- a GIF preview: two-pass palette, 10 fps, 640 px wide;
+- an animated WebP preview at the same size when the GIF is 5 MB or more.
+  When that is over the cap too, the preview is dropped and the MP4 stays.
 
 **Accessibility.** axe-core 4.14.1 (MPL-2.0) is injected with
 `Page.AddScriptTag` and run with `Page.Evaluate("axe.run()")`. The axe source

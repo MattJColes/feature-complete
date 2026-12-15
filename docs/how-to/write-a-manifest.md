@@ -30,9 +30,12 @@ this page walks through them in the order you need them.
    variables are refused. Every command names the same compose files.
    `app.build` runs in the build phase. That phase may reach only the hosts
    you list under `egress.build`, and base image pulls count, so list your
-   registry hosts too. Docker Hub serves image layers from two CDN hosts,
-   `production.cloudflare.docker.com` and `production.cloudfront.docker.com`,
-   so list both. `app.start` runs on the [sandbox](../reference/glossary.md#sandbox)'s
+   registry hosts too. Docker Hub redirects image layer downloads to more
+   than one host: `production.cloudflare.docker.com`,
+   `production.cloudfront.docker.com` and
+   `docker-images-prod.s3.dualstack.us-east-1.amazonaws.com`, so list all
+   three. If a build fails because the proxy refused a host, the build log
+   names it. `app.start` runs on the [sandbox](../reference/glossary.md#sandbox)'s
    internal network. `app.health` is polled until it answers 2xx or
    `app.boot_timeout` passes. `app.base_url` is the only origin the browser
    and HTTP tools may reach. Download everything in `app.build`. A step
@@ -51,7 +54,7 @@ this page walks through them in the order you need them.
       base_url: http://app:3000
       boot_timeout: 180s
     egress:
-      build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, production.cloudfront.docker.com, registry.npmjs.org, binaries.prisma.sh]
+      build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, production.cloudfront.docker.com, docker-images-prod.s3.dualstack.us-east-1.amazonaws.com, registry.npmjs.org, binaries.prisma.sh]
     ```
 
 2. **Seed data and test users.** `setup` commands run in order after boot,

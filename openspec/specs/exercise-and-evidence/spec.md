@@ -51,6 +51,8 @@ a `photo` (PNG) taken after the last action. A `network` HAR, saved as a
 `.zip` with its bodies, SHALL record the attempt's requests with bodies
 redacted. Traces SHALL NOT include `fc-runner`'s source.
 
+<!-- anchor: exercise-and-evidence.ui-evidence -->
+
 #### Scenario: a long video
 - **WHEN** the GIF preview of an attempt would be 7 MB
 - **THEN** a WebP preview is written instead, and if that is still over 5 MB the preview is dropped and listed in `dropped`
@@ -95,6 +97,8 @@ unexplained change SHALL be a `visual` finding at `low`.
 Each evidence file SHALL be written once, then hashed, sized and appended to
 `evidence.json` with its kind, stage, criterion, capture time, `source: tool`
 and alt text. Nothing the model writes SHALL be marked `source: tool`.
+
+<!-- anchor: exercise-and-evidence.indexed -->
 
 #### Scenario: the model writes a note
 - **WHEN** the agent saves a summary note

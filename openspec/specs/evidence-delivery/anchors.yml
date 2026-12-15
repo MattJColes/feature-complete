@@ -8,3 +8,10 @@ evidence-delivery.redaction:
     kind: function_declaration
     has: { field: name, regex: '^Redact$' }
   files: [internal/core/redact/*.go]
+
+evidence-delivery.caps:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^DefaultCaps$' }
+  files: [internal/runner/capture/*.go]

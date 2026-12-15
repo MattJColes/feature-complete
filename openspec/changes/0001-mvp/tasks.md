@@ -162,9 +162,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** a WebM becomes an MP4 that `ffprobe` reports as H.264 `yuv420p` with `faststart`, and a GIF under 5 MB; a 7 MB GIF falls back to WebP; an oversized trace lands in `dropped`; every index entry's hash matches its file; the index validates against the schema.
 - **Docs:** `docs/reference/evidence-index.md`, `docs/reference/report-format.md` (size caps).
 
-- [ ] 12.1 Red
-- [ ] 12.2 Green
-- [ ] 12.3 Docs
+- [x] 12.1 Red
+- [x] 12.2 Green
+- [x] 12.3 Docs
 
 ## 13. Model Client
 

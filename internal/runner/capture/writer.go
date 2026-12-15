@@ -1,0 +1,453 @@
+package capture
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/redact"
+)
+
+// IndexFile is the evidence index, at the root of the evidence folder.
+const IndexFile = "evidence.json"
+
+// The evidence sources. Only tool items can verify a criterion.
+const (
+	SourceTool  = "tool"
+	SourceModel = "model"
+)
+
+// ErrDropped is returned when a file is over its size cap. The file is
+// removed and listed in the index's dropped list; the run carries on.
+var ErrDropped = errors.New("evidence dropped: over its size cap")
+
+const mb = 1 << 20
+
+// Caps are the size caps in bytes, per kind and for the whole bundle. The
+// defaults are defaults to tune, not measured limits.
+type Caps struct {
+	Video, Preview, Photo, Trace, Network, Log, Other, Bundle int64
+}
+
+// DefaultCaps returns the caps the evidence-delivery spec names.
+func DefaultCaps() Caps {
+	return Caps{Video: 50 * mb, Preview: 5 * mb, Photo: 5 * mb, Trace: 50 * mb, Network: 25 * mb, Log: 5 * mb, Other: 5 * mb, Bundle: 500 * mb}
+}
+
+func (c Caps) of(kind contract.EvidenceKind) int64 {
+	switch kind {
+	case contract.EvidenceVideo:
+		return c.Video
+	case contract.EvidencePreview:
+		return c.Preview
+	case contract.EvidencePhoto:
+		return c.Photo
+	case contract.EvidenceTrace:
+		return c.Trace
+	case contract.EvidenceNetwork:
+		return c.Network
+	case contract.EvidenceLog:
+		return c.Log
+	default:
+		return c.Other
+	}
+}
+
+// Meta describes an evidence file. The writer fills in the ID, path, hash,
+// size, capture time and redaction state.
+type Meta struct {
+	Kind              contract.EvidenceKind
+	Subkind           string
+	MediaType         string
+	CriterionID       string
+	Attempt           int
+	Stage             contract.Stage
+	Source            string
+	Tool              string
+	Alt               string
+	Viewport          *contract.Viewport
+	Actions           *int
+	AfterLastAction   *bool
+	RequestsCompleted *int
+	Outcome           string
+	PreviewOf         string
+	DurationMS        *int64
+}
+
+var (
+	relPattern       = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._/-]*$`)
+	criterionPattern = regexp.MustCompile(`^ac-[1-9][0-9]*$`)
+)
+
+// Writer writes evidence files once, redacts the ones that can hold text,
+// hashes and sizes them, and keeps the index. It is safe for concurrent use.
+type Writer struct {
+	root    *os.Root
+	runKey  string
+	secrets []string
+	caps    Caps
+	now     func() time.Time
+
+	mu      sync.Mutex
+	next    int
+	total   int64
+	items   []contract.EvidenceItem
+	dropped []contract.DroppedEvidence
+}
+
+// NewWriter writes evidence under dir. secrets are exact strings, such as
+// the test users' passwords, redacted wherever they appear. Every file
+// operation goes through an os.Root on dir, so a symlink cannot lead out of
+// the evidence folder. Close the writer when the run ends.
+func NewWriter(dir, runKey string, secrets []string, caps Caps) (*Writer, error) {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return nil, fmt.Errorf("evidence folder: %w", err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("evidence folder: %w", err)
+	}
+	return &Writer{root: root, runKey: runKey, secrets: slices.Clone(secrets), caps: caps, now: time.Now, next: 1}, nil
+}
+
+// Close releases the evidence folder.
+func (w *Writer) Close() error {
+	if err := w.root.Close(); err != nil {
+		return fmt.Errorf("close the evidence folder: %w", err)
+	}
+	return nil
+}
+
+// checkRel refuses any path that could leave the evidence folder or
+// replace the index.
+func checkRel(rel string) error {
+	if !relPattern.MatchString(rel) || strings.Contains(rel, `\`) || path.Clean(rel) != rel ||
+		slices.Contains(strings.Split(rel, "/"), "..") || rel == IndexFile {
+		return fmt.Errorf("evidence path %q is not a plain relative path", rel)
+	}
+	return nil
+}
+
+func checkMeta(m Meta) error {
+	switch {
+	case m.Kind == "":
+		return errors.New("evidence has no kind")
+	case m.MediaType == "":
+		return errors.New("evidence has no media type")
+	case m.Stage == "":
+		return errors.New("evidence has no stage")
+	case m.Source != SourceTool && m.Source != SourceModel:
+		return fmt.Errorf("evidence source %q is not tool or model", m.Source)
+	case strings.TrimSpace(m.Alt) == "":
+		return errors.New("evidence has no alt text")
+	case m.CriterionID != "" && !criterionPattern.MatchString(m.CriterionID):
+		return fmt.Errorf("criterion %q is not ac-<n>", m.CriterionID)
+	}
+	return nil
+}
+
+// textKind reports whether a kind's files can hold text and so are redacted.
+func textKind(k contract.EvidenceKind) bool {
+	switch k {
+	case contract.EvidenceVideo, contract.EvidencePreview, contract.EvidencePhoto:
+		return false
+	default:
+		return true
+	}
+}
+
+// Write redacts data if its kind can hold text, writes it to rel once, and
+// indexes it. Over its cap it is not written, and ErrDropped is returned.
+func (w *Writer) Write(_ context.Context, rel string, data []byte, meta Meta) (contract.EvidenceItem, error) {
+	if err := checkRel(rel); err != nil {
+		return contract.EvidenceItem{}, err
+	}
+	if err := checkMeta(meta); err != nil {
+		return contract.EvidenceItem{}, err
+	}
+	state := contract.RedactionNotNeeded
+	if textKind(meta.Kind) {
+		data, state = w.redactBytes(data, meta.MediaType)
+	}
+	if err := w.create(rel, bytes.NewReader(data)); err != nil {
+		return contract.EvidenceItem{}, err
+	}
+	return w.index(rel, meta, state)
+}
+
+// Import copies a file a tool wrote outside the evidence folder, such as
+// ffmpeg's output, to rel and indexes it like Add. The copy is created
+// through the folder's root, so a symlink planted at rel cannot redirect it.
+func (w *Writer) Import(_ context.Context, rel, src string, meta Meta) (contract.EvidenceItem, error) {
+	if err := checkRel(rel); err != nil {
+		return contract.EvidenceItem{}, err
+	}
+	if err := checkMeta(meta); err != nil {
+		return contract.EvidenceItem{}, err
+	}
+	f, err := os.Open(src) //nolint:gosec // a file the runner's own tool wrote
+	if err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
+	}
+	defer func() { _ = f.Close() }()
+	if err := w.create(rel, f); err != nil {
+		return contract.EvidenceItem{}, err
+	}
+	state := contract.RedactionNotNeeded
+	if textKind(meta.Kind) {
+		state = w.redactFile(rel, meta.MediaType)
+	}
+	return w.index(rel, meta, state)
+}
+
+// create writes r to a new file at rel, refusing one that exists.
+func (w *Writer) create(rel string, r io.Reader) error {
+	if dir := path.Dir(rel); dir != "." {
+		if err := w.root.MkdirAll(dir, 0o750); err != nil {
+			return fmt.Errorf("evidence folder: %w", err)
+		}
+	}
+	f, err := w.root.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("write evidence %s: %w", rel, err)
+	}
+	if _, err := io.Copy(f, r); err != nil {
+		_ = f.Close()
+		return fmt.Errorf("write evidence %s: %w", rel, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("write evidence %s: %w", rel, err)
+	}
+	return nil
+}
+
+// drop lists a file that was never kept because it was over cap.
+func (w *Writer) drop(rel string, size, limit int64) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.dropped = append(w.dropped, contract.DroppedEvidence{Path: rel, Size: size, Cap: limit})
+}
+
+// Add indexes a file a tool already wrote under the evidence folder, such
+// as a video or a HAR zip. Text kinds are redacted in place first; in a zip,
+// every entry that is UTF-8 text is redacted and binary entries are kept.
+func (w *Writer) Add(_ context.Context, rel string, meta Meta) (contract.EvidenceItem, error) {
+	if err := checkRel(rel); err != nil {
+		return contract.EvidenceItem{}, err
+	}
+	if err := checkMeta(meta); err != nil {
+		return contract.EvidenceItem{}, err
+	}
+	st, err := w.root.Lstat(rel)
+	if err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("evidence %s: %w", rel, err)
+	}
+	if !st.Mode().IsRegular() {
+		return contract.EvidenceItem{}, fmt.Errorf("evidence %s is not a regular file", rel)
+	}
+	state := contract.RedactionNotNeeded
+	if textKind(meta.Kind) {
+		state = w.redactFile(rel, meta.MediaType)
+	}
+	return w.index(rel, meta, state)
+}
+
+func (w *Writer) redactBytes(data []byte, mediaType string) ([]byte, contract.Redaction) {
+	if mediaType == "application/zip" {
+		out, err := w.redactZip(data)
+		if err != nil {
+			return data, contract.RedactionFailed
+		}
+		return out, contract.RedactionApplied
+	}
+	if !utf8.Valid(data) {
+		return data, contract.RedactionFailed
+	}
+	return []byte(redact.Redact(string(data), w.secrets)), contract.RedactionApplied
+}
+
+func (w *Writer) redactFile(rel, mediaType string) contract.Redaction {
+	data, err := w.root.ReadFile(rel)
+	if err != nil {
+		return contract.RedactionFailed
+	}
+	out, state := w.redactBytes(data, mediaType)
+	if state != contract.RedactionApplied {
+		return state
+	}
+	if err := w.root.WriteFile(rel, out, 0o600); err != nil {
+		return contract.RedactionFailed
+	}
+	return state
+}
+
+// redactZip rewrites a zip with every UTF-8 text entry redacted.
+func (w *Writer) redactZip(data []byte) ([]byte, error) {
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, fmt.Errorf("read zip: %w", err)
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, f := range zr.File {
+		rc, err := f.Open()
+		if err != nil {
+			return nil, fmt.Errorf("zip entry %s: %w", f.Name, err)
+		}
+		body, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			return nil, fmt.Errorf("zip entry %s: %w", f.Name, err)
+		}
+		if utf8.Valid(body) {
+			body = []byte(redact.Redact(string(body), w.secrets))
+		}
+		hdr := f.FileHeader
+		out, err := zw.CreateHeader(&zip.FileHeader{Name: hdr.Name, Method: hdr.Method, Modified: hdr.Modified})
+		if err != nil {
+			return nil, fmt.Errorf("zip entry %s: %w", f.Name, err)
+		}
+		if _, err := out.Write(body); err != nil {
+			return nil, fmt.Errorf("zip entry %s: %w", f.Name, err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return nil, fmt.Errorf("write zip: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
+// index hashes and sizes the file at rel and appends it, or drops it when
+// it is over its kind's cap or the bundle cap.
+func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contract.EvidenceItem, error) {
+	f, err := w.root.Open(rel)
+	if err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("hash evidence %s: %w", rel, err)
+	}
+	h := sha256.New()
+	size, err := io.Copy(h, f)
+	_ = f.Close()
+	if err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("hash evidence %s: %w", rel, err)
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	limit := w.caps.of(meta.Kind)
+	switch {
+	case size > limit:
+	case w.total+size > w.caps.Bundle:
+		limit = w.caps.Bundle
+	default:
+		limit = 0
+	}
+	if limit > 0 {
+		if err := w.root.Remove(rel); err != nil {
+			return contract.EvidenceItem{}, fmt.Errorf("drop evidence %s: %w", rel, err)
+		}
+		w.dropped = append(w.dropped, contract.DroppedEvidence{Path: rel, Size: size, Cap: limit})
+		return contract.EvidenceItem{}, fmt.Errorf("%s is %d bytes, cap %d: %w", rel, size, limit, ErrDropped)
+	}
+	item := contract.EvidenceItem{
+		ID:                fmt.Sprintf("ev-%04d", w.next),
+		Kind:              meta.Kind,
+		Subkind:           meta.Subkind,
+		Path:              rel,
+		MediaType:         meta.MediaType,
+		SHA256:            hex.EncodeToString(h.Sum(nil)),
+		Size:              size,
+		CriterionID:       meta.CriterionID,
+		Attempt:           meta.Attempt,
+		Stage:             meta.Stage,
+		CapturedAt:        w.now().UTC(),
+		Source:            meta.Source,
+		Tool:              meta.Tool,
+		Redaction:         state,
+		Alt:               meta.Alt,
+		Viewport:          meta.Viewport,
+		Actions:           meta.Actions,
+		AfterLastAction:   meta.AfterLastAction,
+		RequestsCompleted: meta.RequestsCompleted,
+		Outcome:           meta.Outcome,
+		PreviewOf:         meta.PreviewOf,
+		DurationMS:        meta.DurationMS,
+	}
+	w.next++
+	w.total += size
+	w.items = append(w.items, item)
+	return item, nil
+}
+
+// Index returns a copy of the index so far.
+func (w *Writer) Index() contract.EvidenceIndex {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return contract.EvidenceIndex{
+		SchemaVersion: "1.0",
+		RunKey:        w.runKey,
+		CreatedAt:     w.now().UTC(),
+		Items:         slices.Clone(w.items),
+		Dropped:       slices.Clone(w.dropped),
+	}
+}
+
+// WriteIndex writes evidence.json.
+func (w *Writer) WriteIndex() error {
+	idx := w.Index()
+	if idx.Items == nil {
+		idx.Items = []contract.EvidenceItem{}
+	}
+	raw, err := json.MarshalIndent(idx, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode the evidence index: %w", err)
+	}
+	if err := w.root.WriteFile(IndexFile, append(raw, '\n'), 0o600); err != nil {
+		return fmt.Errorf("write the evidence index: %w", err)
+	}
+	return nil
+}
+
+// RemoveUnindexed removes every file under the evidence folder that the
+// index does not list, such as a partial video from an interrupted attempt,
+// so nothing unindexed ships. It returns the removed paths.
+func (w *Writer) RemoveUnindexed() ([]string, error) {
+	w.mu.Lock()
+	keep := map[string]bool{IndexFile: true}
+	for _, it := range w.items {
+		keep[it.Path] = true
+	}
+	w.mu.Unlock()
+	var removed []string
+	err := fs.WalkDir(w.root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || keep[rel] {
+			return nil
+		}
+		if err := w.root.Remove(rel); err != nil {
+			return err //nolint:wrapcheck // os errors name the path
+		}
+		removed = append(removed, rel)
+		return nil
+	})
+	if err != nil {
+		return removed, fmt.Errorf("remove unindexed evidence: %w", err)
+	}
+	return removed, nil
+}

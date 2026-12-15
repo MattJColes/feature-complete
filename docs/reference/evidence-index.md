@@ -91,6 +91,26 @@ Some items also have:
 | `metric` | CSV or JSON | Timings and counts |
 | `check` | JSON | A tool's pass or fail assertion, such as "the export honours the date filter" |
 
+## How Files Are Written
+
+`fc-runner` writes each file once and never overwrites it. A text kind is
+[redacted](glossary.md#redaction) first, then the file is hashed and sized,
+so `sha256` is the hash of what ships. A file over its
+[size cap](report-format.md#size-caps) is deleted and listed under
+`dropped`. Every file operation is confined to the `evidence/` folder, so a
+symlink cannot lead a write out of it. When the run ends, any file the index
+does not list, such as a half-written video from an interrupted attempt, is
+removed. Nothing unindexed ships.
+
+Browser recordings arrive as WebM and are transcoded with ffmpeg:
+
+| Output | Settings |
+|---|---|
+| `video` | H.264, `yuv420p`, `+faststart`, no audio, so it plays inline on GitHub and GitLab |
+| `preview` | GIF at 10 fps and 640 px wide with a two-pass palette. A WebP at the same size when the GIF is 5 MB or more |
+
+`fc-runner` needs `ffmpeg` on its `PATH`. The runner image has it.
+
 ## Redaction
 
 HAR files, logs, transcripts and response bodies pass through

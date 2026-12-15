@@ -1,0 +1,418 @@
+package capture
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+)
+
+const (
+	testRunKey   = "fc/1/github/github.com/acme/shop/42/0123456789abcdef0123456789abcdef01234567"
+	testPassword = "fc-fake-admin-7c1e"   //nolint:gosec // a fake test password
+	awsKey       = "AKIAIOSFODNN7EXAMPLE" //nolint:gosec // AWS documentation example key
+)
+
+func newTestWriter(t *testing.T, caps Caps) (*Writer, string) {
+	t.Helper()
+	dir := t.TempDir()
+	w, err := NewWriter(dir, testRunKey, []string{testPassword}, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixed := time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC)
+	w.now = func() time.Time { return fixed }
+	t.Cleanup(func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return w, dir
+}
+
+func logMeta() Meta {
+	return Meta{
+		Kind: contract.EvidenceLog, Subkind: "transcript", MediaType: "text/plain",
+		Stage: contract.StageExercise, CriterionID: "ac-1", Attempt: 1,
+		Source: SourceTool, Tool: "shell", Alt: "Shell transcript for ac-1",
+	}
+}
+
+func sha(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+func TestWriteRedactsHashesAndIndexes(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	body := "login with " + testPassword + "\nkey " + awsKey + "\nexit 0\n"
+	item, err := w.Write(t.Context(), "ac-1/a1/shell.txt", []byte(body), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "ac-1/a1/shell.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(got, []byte(testPassword)) || bytes.Contains(got, []byte(awsKey)) {
+		t.Fatalf("the stored file still holds a secret:\n%s", got)
+	}
+	if item.ID != "ev-0001" || item.Redaction != contract.RedactionApplied || item.Source != "tool" {
+		t.Errorf("item %+v", item)
+	}
+	if item.SHA256 != sha(t, filepath.Join(dir, item.Path)) || item.Size != int64(len(got)) {
+		t.Errorf("hash or size do not match the file: %s %d", item.SHA256, item.Size)
+	}
+	second, err := w.Write(t.Context(), "ac-1/a1/note.txt", []byte("the form saved"), Meta{
+		Kind: contract.EvidenceLog, Subkind: "note", MediaType: "text/plain", Stage: contract.StageExercise,
+		CriterionID: "ac-1", Attempt: 1, Source: SourceModel, Alt: "Agent note",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.ID != "ev-0002" || second.Source != "model" {
+		t.Errorf("second item %+v", second)
+	}
+}
+
+func TestWriteOnce(t *testing.T) {
+	w, _ := newTestWriter(t, DefaultCaps())
+	if _, err := w.Write(t.Context(), "a.txt", []byte("one"), logMeta()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(t.Context(), "a.txt", []byte("two"), logMeta()); err == nil {
+		t.Fatal("a second write to the same path succeeded")
+	}
+}
+
+func TestWriteRefuses(t *testing.T) {
+	w, _ := newTestWriter(t, DefaultCaps())
+	bad := map[string]Meta{
+		"../escape.txt":     logMeta(),
+		"/etc/passwd":       logMeta(),
+		"a/../../b.txt":     logMeta(),
+		"evidence.json":     logMeta(),
+		`a\b.txt`:           logMeta(),
+		"no-alt.txt":        func() Meta { m := logMeta(); m.Alt = ""; return m }(),
+		"bad-source.txt":    func() Meta { m := logMeta(); m.Source = "agent"; return m }(),
+		"bad-criterion.txt": func() Meta { m := logMeta(); m.CriterionID = "1"; return m }(),
+	}
+	for rel, meta := range bad {
+		if _, err := w.Write(t.Context(), rel, []byte("x"), meta); err == nil {
+			t.Errorf("Write(%q) succeeded", rel)
+		}
+	}
+}
+
+// A symlink in the evidence folder, such as one a hostile page download
+// planted, must not lead a write, an add or a removal outside it.
+func TestSymlinksCannotLeaveTheFolder(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	outside := t.TempDir()
+	secret := filepath.Join(outside, "secret.txt")
+	if err := os.WriteFile(secret, []byte("keep me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "out")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(t.Context(), "out/planted.txt", []byte("x"), logMeta()); err == nil {
+		t.Error("Write followed a symlinked folder out of the evidence folder")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "planted.txt")); err == nil {
+		t.Error("a file was written outside the evidence folder")
+	}
+	if _, err := w.Add(t.Context(), "out/secret.txt", logMeta()); err == nil {
+		t.Error("Add indexed a file outside the evidence folder")
+	}
+	if _, err := w.RemoveUnindexed(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(secret); err != nil {
+		t.Errorf("RemoveUnindexed reached outside the evidence folder: %v", err)
+	}
+}
+
+func TestCapsDropMediaAndCarryOn(t *testing.T) {
+	caps := DefaultCaps()
+	caps.Trace = 1000
+	caps.Bundle = 3000
+	w, dir := newTestWriter(t, caps)
+	traceMeta := Meta{Kind: contract.EvidenceTrace, MediaType: "application/zip", Stage: contract.StageExercise,
+		CriterionID: "ac-1", Attempt: 1, Source: SourceTool, Tool: "browser", Alt: "Playwright trace"}
+	_, err := w.Write(t.Context(), "ac-1/a1/trace.zip", bytes.Repeat([]byte{1}, 2000), traceMeta)
+	if !errors.Is(err, ErrDropped) {
+		t.Fatalf("oversized trace: %v, want ErrDropped", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "ac-1/a1/trace.zip")); !os.IsNotExist(err) {
+		t.Error("the dropped trace is still on disk")
+	}
+	idx := w.Index()
+	if len(idx.Items) != 0 || len(idx.Dropped) != 1 || idx.Dropped[0] != (contract.DroppedEvidence{Path: "ac-1/a1/trace.zip", Size: 2000, Cap: 1000}) {
+		t.Fatalf("index %+v", idx)
+	}
+	// The bundle cap counts what was kept.
+	if _, err := w.Write(t.Context(), "a.txt", bytes.Repeat([]byte("a"), 2000), logMeta()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(t.Context(), "b.txt", bytes.Repeat([]byte("b"), 2000), logMeta()); !errors.Is(err, ErrDropped) {
+		t.Fatalf("over the bundle cap: %v, want ErrDropped", err)
+	}
+	if d := w.Index().Dropped; len(d) != 2 || d[1].Cap != 3000 {
+		t.Fatalf("dropped %+v, want the bundle cap named", d)
+	}
+}
+
+func TestDefaultCaps(t *testing.T) {
+	const mb = 1 << 20
+	want := Caps{Video: 50 * mb, Preview: 5 * mb, Photo: 5 * mb, Trace: 50 * mb, Network: 25 * mb, Log: 5 * mb, Other: 5 * mb, Bundle: 500 * mb}
+	if got := DefaultCaps(); got != want {
+		t.Fatalf("DefaultCaps() = %+v, want %+v", got, want)
+	}
+}
+
+func makeZip(t *testing.T, path string, files map[string][]byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	for name, b := range files {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readZip(t *testing.T, path string) map[string][]byte {
+	t.Helper()
+	z, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	out := map[string][]byte{}
+	for _, f := range z.File {
+		r, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(r)
+		_ = r.Close()
+		out[f.Name] = b
+	}
+	return out
+}
+
+func TestAddRedactsEveryTextEntryInAZip(t *testing.T) {
+	for _, kind := range []contract.EvidenceKind{contract.EvidenceNetwork, contract.EvidenceTrace} {
+		t.Run(string(kind), func(t *testing.T) {
+			w, dir := newTestWriter(t, DefaultCaps())
+			png := []byte("\x89PNG\r\n\x1a\n\x00\x00binary")
+			path := filepath.Join(dir, "ac-1/a1/bundle.zip")
+			makeZip(t, path, map[string][]byte{
+				"har.har":       []byte(`{"log":{"entries":[{"request":{"postData":{"text":"password=` + testPassword + `"}}}]}}`),
+				"abc123.html":   []byte("<p>key " + awsKey + "</p>"),
+				"shot.png":      png,
+				"trace.network": []byte(`{"authorization":"Bearer ` + testPassword + `"}`),
+			})
+			item, err := w.Add(t.Context(), "ac-1/a1/bundle.zip", Meta{
+				Kind: kind, Subkind: "har", MediaType: "application/zip", Stage: contract.StageExercise,
+				CriterionID: "ac-1", Attempt: 1, Source: SourceTool, Tool: "browser", Alt: "Network log",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			files := readZip(t, path)
+			for name, b := range files {
+				if bytes.Contains(b, []byte(testPassword)) || bytes.Contains(b, []byte(awsKey)) {
+					t.Errorf("%s still holds a secret: %s", name, b)
+				}
+			}
+			if !bytes.Equal(files["shot.png"], png) {
+				t.Error("a binary entry was changed")
+			}
+			if !json.Valid(files["har.har"]) {
+				t.Errorf("the HAR is no longer JSON: %s", files["har.har"])
+			}
+			if item.Redaction != contract.RedactionApplied || item.SHA256 != sha(t, path) {
+				t.Errorf("item %+v", item)
+			}
+		})
+	}
+}
+
+func TestAddMarksABrokenZipAsFailedRedaction(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	path := filepath.Join(dir, "net.zip")
+	if err := os.WriteFile(path, []byte("not a zip "+testPassword), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	item, err := w.Add(t.Context(), "net.zip", Meta{Kind: contract.EvidenceNetwork, Subkind: "har", MediaType: "application/zip",
+		Stage: contract.StageExercise, Source: SourceTool, Alt: "Network log"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.Redaction != contract.RedactionFailed {
+		t.Fatalf("redaction %q, want failed", item.Redaction)
+	}
+}
+
+func TestMediaNeedsNoRedaction(t *testing.T) {
+	w, _ := newTestWriter(t, DefaultCaps())
+	item, err := w.Write(t.Context(), "ac-1/a1/photo.png", []byte("\x89PNG "+testPassword), Meta{
+		Kind: contract.EvidencePhoto, MediaType: "image/png", Stage: contract.StageExercise, CriterionID: "ac-1",
+		Attempt: 1, Source: SourceTool, Tool: "browser.screenshot", Alt: "The saved invoice",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.Redaction != contract.RedactionNotNeeded {
+		t.Fatalf("redaction %q, want not_needed", item.Redaction)
+	}
+}
+
+func TestIndexValidatesAndRemoveUnindexed(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	if _, err := w.Write(t.Context(), "ac-1/a1/shell.txt", []byte("ok"), logMeta()); err != nil {
+		t.Fatal(err)
+	}
+	stray := filepath.Join(dir, "ac-1/a1/partial.webm")
+	if err := os.WriteFile(stray, []byte("half a video"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := w.RemoveUnindexed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 1 || removed[0] != "ac-1/a1/partial.webm" {
+		t.Fatalf("removed %v", removed)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "ac-1/a1/shell.txt")); err != nil {
+		t.Fatalf("an indexed file was removed: %v", err)
+	}
+	if err := w.WriteIndex(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, IndexFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Validate(contract.KindEvidenceIndex, raw); err != nil {
+		t.Fatalf("evidence.json does not validate: %v\n%s", err, raw)
+	}
+	if !strings.Contains(string(raw), `"run_key": "`+testRunKey+`"`) {
+		t.Errorf("run key missing:\n%s", raw)
+	}
+	if removed, err := w.RemoveUnindexed(); err != nil || len(removed) != 0 {
+		t.Fatalf("evidence.json was treated as unindexed: %v %v", removed, err)
+	}
+}
+
+// Text that is not UTF-8 cannot be redacted with confidence, so it is
+// marked failed and can never verify a criterion.
+func TestWriteMarksNonUTF8TextAsFailedRedaction(t *testing.T) {
+	w, _ := newTestWriter(t, DefaultCaps())
+	it, err := w.Write(t.Context(), "ac-1/a1/binary.log", []byte{0xff, 0xfe, 'p', 'w'}, logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if it.Redaction != contract.RedactionFailed {
+		t.Fatalf("redaction %q, want failed", it.Redaction)
+	}
+}
+
+// Add refuses a symlink even when it points inside the folder: only files a
+// tool wrote are evidence.
+func TestAddRefusesASymlink(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	if err := os.WriteFile(filepath.Join(dir, "real.log"), []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real.log", filepath.Join(dir, "link.log")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Add(t.Context(), "link.log", logMeta()); err == nil {
+		t.Fatal("Add indexed a symlink")
+	}
+}
+
+// An index with nothing in it still has an items array, as the schema needs.
+func TestAnEmptyIndexValidates(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	if err := w.WriteIndex(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, IndexFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	validateIndex(t, raw)
+}
+
+func validateIndex(t *testing.T, raw []byte) {
+	t.Helper()
+	v, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Validate(contract.KindEvidenceIndex, raw); err != nil {
+		t.Fatalf("evidence.json does not validate: %v\n%s", err, raw)
+	}
+}
+
+// A HAR or trace a tool wrote outside the folder is redacted as it comes in.
+func TestImportRedactsTextKinds(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	src := filepath.Join(t.TempDir(), "server.log")
+	if err := os.WriteFile(src, []byte("login password="+testPassword+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	it, err := w.Import(t.Context(), "boot/server.log", src, logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "boot", "server.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if it.Redaction != contract.RedactionApplied || strings.Contains(string(got), testPassword) {
+		t.Fatalf("redaction %q, file %q", it.Redaction, got)
+	}
+	if it.SHA256 != sha(t, filepath.Join(dir, "boot", "server.log")) {
+		t.Error("the hash is not of the redacted file")
+	}
+}

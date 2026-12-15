@@ -70,14 +70,15 @@ layer, and the HTTP tool uses a client with no proxy.
   them into one evidence file (`application/zip`).
 - `ServiceWorkers: block`, so routing sees every request.
 
-**Transcoding.** ffmpeg (the copy Playwright installs, or the image's own)
-turns the WebM into:
+**Transcoding.** The runner image's ffmpeg turns the WebM into the outputs
+below. The ffmpeg Playwright installs only encodes VP8 WebM, so it cannot.
+The WebM becomes:
 
 - MP4: `-c:v libx264 -pix_fmt yuv420p -movflags +faststart`, so it plays
   inline on GitHub and GitLab;
-- a GIF preview: two-pass palette, 10 fps, 640 px wide, cut until under the
-  5 MB cap;
-- an animated WebP preview when the GIF cannot get under the cap.
+- a GIF preview: two-pass palette, 10 fps, 640 px wide;
+- an animated WebP preview at the same size when the GIF is 5 MB or more.
+  When that is over the cap too, the preview is dropped and the MP4 stays.
 
 **Accessibility.** axe-core 4.14.1 (MPL-2.0) is injected with
 `Page.AddScriptTag` and run with `Page.Evaluate("axe.run()")`. The axe source
