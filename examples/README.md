@@ -17,7 +17,7 @@ The sample report is a static mock. Its evidence was recorded by driving a
 stand-in page with Playwright, so the photos, videos, trace and HAR are real
 files, but the app, the pull request and the model's words are made up. The
 validator re-derives every criterion status and the verdict from the evidence
-with verdict rules v1, so the mock cannot drift from the rules.
+with verdict rules v2, so the mock cannot drift from the rules.
 
 Open `report/report.html` straight from disk. It loads nothing from the
 network.

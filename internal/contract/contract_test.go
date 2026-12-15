@@ -229,13 +229,13 @@ func TestValidateRefusesADifferentMajor(t *testing.T) {
 		{KindEvent, exampleEvents(t)[0]},
 	} {
 		t.Run(string(c.kind), func(t *testing.T) {
-			raw := withField(t, c.raw, func(d map[string]any) { d["contract_version"] = "2.0" })
+			raw := withField(t, c.raw, func(d map[string]any) { d["contract_version"] = "3.0" })
 			err := v.Validate(c.kind, raw)
 			var verr *VersionError
 			if !errors.As(err, &verr) {
 				t.Fatalf("got %v, want a *VersionError", err)
 			}
-			if !strings.Contains(err.Error(), "2.0") || !strings.Contains(err.Error(), Version) {
+			if !strings.Contains(err.Error(), "3.0") || !strings.Contains(err.Error(), Version) {
 				t.Errorf("error %q does not name both versions", err)
 			}
 		})
@@ -253,8 +253,8 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 	}
 	result := readExample(t, "report/report.json")
 
-	if err := v.Validate(KindResult, withField(t, result, addFields("1.4"))); err != nil {
-		t.Errorf("a 1.4 result with new optional fields was refused: %v", err)
+	if err := v.Validate(KindResult, withField(t, result, addFields("2.4"))); err != nil {
+		t.Errorf("a 2.4 result with new optional fields was refused: %v", err)
 	}
 	if err := v.Validate(KindResult, withField(t, result, addFields(Version))); err == nil {
 		t.Errorf("a %s result with unknown fields was accepted", Version)
@@ -262,11 +262,28 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 
 	// A newer minor still gets every rule the known schema has.
 	broken := withField(t, result, func(d map[string]any) {
-		d["contract_version"] = "1.4"
+		d["contract_version"] = "2.4"
 		d["verdict"] = "probably_fine"
 	})
 	if err := v.Validate(KindResult, broken); err == nil {
-		t.Error("a 1.4 result with an unknown verdict was accepted")
+		t.Error("a 2.4 result with an unknown verdict was accepted")
+	}
+}
+
+// A verified proposal that a failed check disputes ends unverified with
+// reason check_disputed (rules v2). Adding that reason to the enum is why
+// contract 2.0 is a major: a 1.x reader would refuse it.
+func TestResultCarriesTheDisputedCheckReason(t *testing.T) {
+	v := newValidator(t)
+	disputed := withField(t, readExample(t, "report/report.json"), func(d map[string]any) {
+		c := d["criteria"].([]any)[0].(map[string]any)
+		c["proposed_status"], c["status"], c["rule"], c["reason_code"] = "verified", "unverified", "C2", "check_disputed"
+	})
+	if err := v.Validate(KindResult, disputed); err != nil {
+		t.Errorf("a result with reason check_disputed was refused: %v", err)
+	}
+	if !strings.HasPrefix(Version, "2.") {
+		t.Errorf("Version is %s; a new reason code changes the contract's major", Version)
 	}
 }
 
@@ -321,17 +338,17 @@ func TestCheckVersion(t *testing.T) {
 		wantErr   bool
 		wantMajor bool // the error is a *VersionError
 	}{
-		{"1.0", false, false},
-		{"1.4", false, false},
-		{"1.10", false, false},
-		{"2.0", true, true},
-		{"0.9", true, true},
-		{"1", true, false},
-		{"1.", true, false},
+		{"2.0", false, false},
+		{"2.4", false, false},
+		{"2.10", false, false},
+		{"1.2", true, true},
+		{"3.0", true, true},
+		{"2", true, false},
+		{"2.", true, false},
 		{".1", true, false},
-		{"1.x", true, false},
-		{"v1.0", true, false},
-		{"1.0.0", true, false},
+		{"2.x", true, false},
+		{"v2.0", true, false},
+		{"2.0.0", true, false},
 		{"", true, false},
 	}
 	for _, c := range cases {

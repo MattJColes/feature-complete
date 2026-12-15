@@ -71,7 +71,7 @@ func TestTheMarkdownFollowsTheFixedShape(t *testing.T) {
 		"**Runtime:**",
 		"<details><summary>Findings (4)</summary>",
 		"</details>",
-		"Model: `claude-sonnet-5-5`. Rules v1, rule V4.",
+		"Model: `claude-sonnet-5-5`. Rules v2, rule V4.",
 		"<!-- fc-run:" + r.RunKey + " -->",
 	}
 	at := 0
@@ -155,7 +155,7 @@ func TestALongSummaryCutsFindingsFirst(t *testing.T) {
 		t.Fatalf("summary is %d bytes, over the %d limit", len(md), limit)
 	}
 	for _, s := range []string{
-		"| 5 | ", "**Tests:**", "**Runtime:**", "Rules v1, rule V4.", "<!-- fc-run:",
+		"| 5 | ", "**Tests:**", "**Runtime:**", "Rules v2, rule V4.", "<!-- fc-run:",
 		"more findings in the [full report](https://example.test/run/report.html)", "</details>",
 	} {
 		if !strings.Contains(md, s) {

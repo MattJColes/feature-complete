@@ -59,7 +59,7 @@ feature-complete/
 │   │                          #   criterion, finding, evidence; schema embed + validation
 │   ├── core/                  # pure, imported by both sides, no I/O
 │   │   ├── buildinfo/         #   release version stamped by the go command
-│   │   ├── verdict/           #   verdict rules v1 (C1-C8, V1-V6) and the gate
+│   │   ├── verdict/           #   verdict rules v2 (C1-C8, V1-V6) and the gate
 │   │   ├── redact/            #   secret redaction, ported from lgtmaybe
 │   │   ├── injection/         #   untrusted block wrapping, marker families
 │   │   ├── comment/           #   markers, watermarks, defang, code spans

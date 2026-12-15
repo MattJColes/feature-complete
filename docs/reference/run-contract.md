@@ -58,8 +58,8 @@ One JSON object. The main fields:
 
 | Field | What it holds |
 |---|---|
-| `contract_version` | `MAJOR.MINOR`, currently `1.2` |
-| `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `1` |
+| `contract_version` | `MAJOR.MINOR`, currently `2.0` |
+| `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `2` |
 | `run_key` | The [run key](glossary.md#run-key) that names this run |
 | `mode` | `local` for a worktree, `ci` for a pull request |
 | `forge` | Where the pull request lives. Absent in local mode |
@@ -81,7 +81,7 @@ One JSON object. The main fields:
 stderr, never stdout. Each event has an envelope:
 
 ```json
-{"contract_version": "1.2", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+{"contract_version": "2.0", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
 ```
 
 `seq` goes up by one per event. After a resume it carries on from the last
@@ -168,7 +168,8 @@ confirmed is reported at `info`.
 `contract_version` is `MAJOR.MINOR`. A new optional field bumps the minor
 version. Any other change bumps the major version. Each side refuses input
 with a different major, naming both versions. Within one major, unknown fields
-are ignored, so `fcx` 1.2 accepts a result written as 1.4.
+are ignored, so `fcx` 2.0 accepts a result written as 2.4. Version 2.0 added
+the `check_disputed` reason code, which a 1.x reader would refuse.
 
 Both binaries do this through the Go package
 [`internal/contract`](https://github.com/MattJColes/feature-complete/tree/main/internal/contract).

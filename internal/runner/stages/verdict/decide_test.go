@@ -195,7 +195,7 @@ func TestEveryCriterionVerifiedWithEvidenceVerifiesTheRun(t *testing.T) {
 	if c.ProposedStatus != contract.StatusVerified || c.Attempts != 1 || c.Reasoning != "The model says so." {
 		t.Errorf("ac-1 %+v", c)
 	}
-	if res.ContractVersion != contract.Version || res.RulesVersion != 1 || res.RunKey != r.req.RunKey ||
+	if res.ContractVersion != contract.Version || res.RulesVersion != 2 || res.RunKey != r.req.RunKey ||
 		res.RunnerVersion != "0.1.0-test" || res.EvidenceIndex != "evidence/evidence.json" {
 		t.Errorf("envelope %+v", res)
 	}
@@ -319,11 +319,31 @@ func TestAFailedCheckFailsTheRun(t *testing.T) {
 	r.write(c, 1, "check.json", []byte(`{"outcome":"fail"}`), capture.Meta{
 		Kind: contract.EvidenceCheck, MediaType: "application/json", Tool: "check", Outcome: "fail",
 	})
-	res := decide(t, r.input(attempted(c, start, contract.StatusVerified)))
+	res := decide(t, r.input(attempted(c, start, contract.StatusFailed)))
 	if got := statuses(res); got != "ac-1:failed/C2/check_failed" {
 		t.Errorf("criteria %s", got)
 	}
 	if res.Verdict != contract.VerdictFailed || res.VerdictRule != "V4" || res.Gate.ExitCode != 1 {
+		t.Errorf("verdict %s by %s, exit %d", res.Verdict, res.VerdictRule, res.Gate.ExitCode)
+	}
+}
+
+// A verified proposal over a failed check is a dispute the rules cannot
+// settle: the criterion ends unverified, never verified, and the default gate
+// still fails the run.
+func TestADisputedCheckLeavesTheRunUnverified(t *testing.T) {
+	r := newRun(t)
+	start := time.Now().UTC()
+	c := criterion(1, contract.SurfaceAPI)
+	r.exchange(c, 1, 200)
+	r.write(c, 1, "check.json", []byte(`{"outcome":"fail"}`), capture.Meta{
+		Kind: contract.EvidenceCheck, MediaType: "application/json", Tool: "check", Outcome: "fail",
+	})
+	res := decide(t, r.input(attempted(c, start, contract.StatusVerified)))
+	if got := statuses(res); got != "ac-1:unverified/C2/check_disputed" {
+		t.Errorf("criteria %s", got)
+	}
+	if res.Verdict != contract.VerdictPartiallyVerified || res.VerdictRule != "V6" || res.Gate.ExitCode != 1 {
 		t.Errorf("verdict %s by %s, exit %d", res.Verdict, res.VerdictRule, res.Gate.ExitCode)
 	}
 }

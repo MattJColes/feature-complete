@@ -44,10 +44,14 @@ fixes from the runs before them.
 - **UI criteria could not run** (fixed in [#48](https://github.com/MattJColes/feature-complete/pull/48)). The attempt's scratch folder
   was never made, and its evidence broke the contract: a viewport named
   `1280x800` and a HAR with no `requests_completed`.
-- **The model's own wrong checks fail a criterion.** In run 5, criteria 6
-  and 10 failed only because the model asserted the wrong thing: exact
-  invoice IDs, and a form posted without a customer. Rule C2 counts every
-  failed check. Not changed: it is a verdict-rules decision.
+- **The model's own wrong checks fail a criterion** (changed in rules v2).
+  In run 5, criterion 6 failed only because the model asserted invoice IDs 1
+  and 2, which the app had already used. It wrote a correct check next and
+  proposed `verified`, but rule C2 counted the first one. Now a failed check
+  under a `verified` proposal leaves the criterion `unverified`
+  (`check_disputed`), never `verified`. Criterion 10 was not a C2 case: the
+  model itself proposed `failed`, because it posted the form without a
+  customer and the app answered that error first.
 - **Without a Feature Map, Sonnet could not find how to create an invoice.**
   It tried `POST /api/invoices`, got a 405, and reported each Given as not
   met rather than guess. DeepSeek found `POST /invoices` from the diff. A

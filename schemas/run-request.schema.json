@@ -24,7 +24,7 @@
     },
     "rules_version": {
       "description": "Verdict rules version the runner must apply.",
-      "const": 1
+      "const": 2
     },
     "run_key": {
       "$ref": "#/$defs/run_key"
@@ -327,7 +327,7 @@
     "contract_version": {
       "description": "MAJOR.MINOR. A new optional field bumps MINOR; anything else bumps MAJOR.",
       "type": "string",
-      "pattern": "^1\\.[0-9]+$"
+      "pattern": "^2\\.[0-9]+$"
     },
     "run_key": {
       "description": "Durable workflow ID. `fc/1/<forge>/<host>/<repo>/<number>/<head_sha>` or `fc/1/local/<repo_id>/<head_sha>/<worktree_digest>`, with `/r/<n>` appended when a runner version change restarts the run.",

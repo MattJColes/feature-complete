@@ -59,7 +59,7 @@ Apply in order. The first rule that matches decides.
 | # | Condition | Final status | Reason code |
 |---|---|---|---|
 | C1 | The criterion was never attempted (budget, interruption, skip) | `unverified` | `not_attempted` |
-| C2 | A valid `check` item for the criterion has `outcome: fail` | `failed` | `check_failed` |
+| C2 | A valid `check` item for the criterion has `outcome: fail` | `unverified` if proposed `verified`, else `failed` | `check_disputed` if proposed `verified`, else `check_failed` |
 | C3 | Proposed `failed` and at least one valid evidence item | `failed` | `model_failed` |
 | C4 | Proposed `failed` and no valid evidence | `unverified` | `no_evidence` |
 | C5 | Proposed `verified` without sufficient evidence | `unverified` | `no_evidence` |
@@ -67,8 +67,18 @@ Apply in order. The first rule that matches decides.
 | C7 | Proposed `verified` with sufficient evidence | `verified` | `ok` |
 | C8 | Anything else (`unverified` proposed, or no proposal) | `unverified` | `model_unverified` |
 
-C2 runs before C7, so a failed tool check beats any model claim. No rule
-turns `unverified` into `verified`.
+C2 runs before C7, so no claim of `verified` survives a failed check. No
+rule turns `unverified` into `verified`.
+
+C2 reads the proposal (rules v2). The model writes its own checks, so a
+failed check proves only that the app and the model's assertion disagree.
+When the model saw the check fail and still proposed `verified`, the rules
+cannot tell which one is wrong, so the criterion ends `unverified` with
+`check_disputed`. Dogfooding found the case: the model asserted invoice IDs 1
+and 2, the app had already used them, and a working export was `failed`. When
+the proposal is `failed`, `unverified` or missing, a failed check fails the
+criterion as before. Counting only the checks a proposal cites was rejected:
+a model talked out of its own failing check would then end `verified`.
 
 ### Step 4: Run Verdict
 
@@ -107,7 +117,8 @@ broke" from "the change failed"; it is never a verdict.
   to `C8`, `V1` to `V6`) appear in the result so a reviewer can see which rule
   fired.
 - A rule change bumps `rules_version`. The post job checks a result with the
-  version it names, and refuses versions it does not know.
+  version it names, and refuses versions it does not know. Rules v2 changed
+  C2 as above; its new reason code made run contract 2.0.
 - `not_applicable` is a fifth verdict that the brief did not list. The product
   spec asks for it for docs-only and library-only changes.
 

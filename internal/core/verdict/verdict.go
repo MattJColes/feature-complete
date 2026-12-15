@@ -10,7 +10,7 @@ import (
 
 // RulesVersion is the version of the rules this package applies. A result
 // records it, and a change to any rule bumps it.
-const RulesVersion = 1
+const RulesVersion = 2
 
 // CheckRunName is the name of the check run on the forge, fixed so branch
 // protection can require it.
@@ -22,7 +22,7 @@ type Rule string
 // The criterion rules, applied in order.
 const (
 	C1 Rule = "C1" // never attempted
-	C2 Rule = "C2" // a valid check failed
+	C2 Rule = "C2" // a valid check failed: failed, or unverified when the model still proposed verified
 	C3 Rule = "C3" // proposed failed, with valid evidence
 	C4 Rule = "C4" // proposed failed, without valid evidence
 	C5 Rule = "C5" // proposed verified, without sufficient evidence
@@ -144,6 +144,11 @@ type CriterionOutcome struct {
 
 // CriterionRule applies rules C1 to C8 in order; the first that matches
 // decides. Only a verified proposal can end verified.
+//
+// C2 reads the proposal. A failed check fails the criterion, unless the model
+// saw it and still proposed verified: the model writes its own checks, so the
+// check may be the thing that is wrong, and the rules cannot tell which. The
+// criterion then ends unverified (check_disputed), never verified.
 func CriterionRule(in CriterionInput, idx Index) CriterionOutcome {
 	if len(in.Attempts) == 0 {
 		return CriterionOutcome{contract.StatusUnverified, C1, "not_attempted"}
@@ -152,6 +157,9 @@ func CriterionRule(in CriterionInput, idx Index) CriterionOutcome {
 	if slices.ContainsFunc(valid, func(it contract.EvidenceItem) bool {
 		return it.Kind == contract.EvidenceCheck && it.Outcome == "fail"
 	}) {
+		if in.Proposed == contract.StatusVerified {
+			return CriterionOutcome{contract.StatusUnverified, C2, "check_disputed"}
+		}
 		return CriterionOutcome{contract.StatusFailed, C2, "check_failed"}
 	}
 	switch in.Proposed {

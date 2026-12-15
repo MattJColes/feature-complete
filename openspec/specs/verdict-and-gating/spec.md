@@ -3,7 +3,7 @@
 ## Purpose
 
 How proposed results and recorded evidence become criterion statuses, a run
-verdict, an exit code, a check run and a commit status. Rules v1 are in
+verdict, an exit code, a check run and a commit status. Rules v2 are in
 ADR 0009; this spec states what the code in `internal/core/verdict` must do.
 
 ## Requirements
@@ -37,7 +37,8 @@ SHALL need a `log` transcript.
 
 ### Requirement: Criterion rules C1 to C8 apply in order
 
-The rules SHALL apply C1 (not attempted), C2 (a failed check), C3 and C4
+The rules SHALL apply C1 (not attempted), C2 (a failed check: `failed`, or
+`unverified` with `check_disputed` when the model proposed `verified`), C3 and C4
 (proposed failed with or without evidence), C5 (verified without sufficient
 evidence), C6 (runtime errors in the window), C7 (verified) and C8
 (anything else) in that order, and record the rule and reason code on each
@@ -45,9 +46,13 @@ criterion. No rule MAY turn `unverified` into `verified`.
 
 <!-- anchor: verdict-and-gating.criterion-rules -->
 
-#### Scenario: a failed check beats the model
+#### Scenario: a failed check disputes a verified claim
 - **WHEN** the model proposes `verified` and a valid check item has `outcome: fail`
-- **THEN** the status is `failed` by rule C2
+- **THEN** the status is `unverified` by rule C2 with reason `check_disputed`
+
+#### Scenario: a failed check fails the criterion
+- **WHEN** the model proposes `failed` or `unverified`, or makes no proposal, and a valid check item has `outcome: fail`
+- **THEN** the status is `failed` by rule C2 with reason `check_failed`
 
 #### Scenario: a 5xx during a passing attempt
 - **WHEN** the model proposes `verified` with sufficient evidence and the attempt's HAR has a 500 from the app

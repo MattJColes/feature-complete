@@ -23,6 +23,6 @@
 
 </details>
 
-Evidence: open `report.html` from the run's artifact. Model: `claude-sonnet-5-5`. Rules v1, rule V4.
+Evidence: open `report.html` from the run's artifact. Model: `claude-sonnet-5-5`. Rules v2, rule V4.
 
 <!-- fc-run:fc/1/github/github.com/acme/ledgerly/482/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253 -->

@@ -52,7 +52,8 @@ The first rule that matches decides.
 | Rule | Condition | Status | Reason |
 |---|---|---|---|
 | C1 | Never attempted: out of budget, interrupted or skipped | `unverified` | `not_attempted` |
-| C2 | A valid `check` item has `outcome: fail` | `failed` | `check_failed` |
+| C2 | A valid `check` item has `outcome: fail`, and the model proposed `verified` | `unverified` | `check_disputed` |
+| C2 | A valid `check` item has `outcome: fail`, and the model proposed anything else | `failed` | `check_failed` |
 | C3 | Proposed `failed`, with at least one valid evidence item | `failed` | `model_failed` |
 | C4 | Proposed `failed`, with no valid evidence | `unverified` | `no_evidence` |
 | C5 | Proposed `verified`, without sufficient evidence | `unverified` | `no_evidence` |
@@ -60,7 +61,11 @@ The first rule that matches decides.
 | C7 | Proposed `verified`, with sufficient evidence | `verified` | `ok` |
 | C8 | Anything else, including no proposal | `unverified` | `model_unverified` |
 
-C2 comes before C7. A failed tool check beats anything the model says.
+C2 comes before C7, so a claim of `verified` never survives a failed check.
+The model writes its own checks, and a check can be wrong. So when the model
+saw a check fail and still proposed `verified`, the criterion is `unverified`
+with `check_disputed`. Open its evidence to see which one was right. Any other
+proposal with a failed check is `failed`.
 
 For C6 the runner reads only the attempt whose proposal stands. It counts an
 uncaught page error from the attempt's Playwright trace, and any 5xx response

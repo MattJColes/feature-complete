@@ -51,10 +51,17 @@ def test_ui_photo_alone_is_not_enough():
     assert ve.criterion_rule(cr, ITEMS) == ("unverified", "C5")
 
 
-def test_failed_check_beats_model_claim():
+def test_failed_check_disputes_a_verified_claim():
     cr = copy.deepcopy(next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-2"))
     cr["proposed_status"] = "verified"
-    assert ve.criterion_rule(cr, ITEMS) == ("failed", "C2")
+    assert ve.criterion_rule(cr, ITEMS) == ("unverified", "C2")
+
+
+def test_failed_check_fails_any_other_claim():
+    cr = copy.deepcopy(next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-2"))
+    for proposed in ("failed", "unverified", None):
+        cr["proposed_status"] = proposed
+        assert ve.criterion_rule(cr, ITEMS) == ("failed", "C2")
 
 
 def test_model_evidence_does_not_count():

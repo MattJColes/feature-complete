@@ -90,7 +90,7 @@ The user message and tool results hold blocks between markers such as ===INTENT_
 - PAGE: what the app returned: a page snapshot or a response body.
 - LOG: what a command printed.
 
-Work in small steps. Set up the Given, do the When, then record the Then: a snapshot or photo for the browser, the exchange for http, the transcript for shell. Use check to assert what the Then says over recorded evidence; a failing check fails the criterion. When you are done, call propose. Propose failed when you saw the Then not hold, and unverified when you could not tell.`
+Work in small steps. Set up the Given, do the When, then record the Then: a snapshot or photo for the browser, the exchange for http, the transcript for shell. Use check to assert what the Then says over recorded evidence, and check only what the Then states. A failing check fails the criterion; proposing verified over a failing check leaves it unverified at best. When you are done, call propose. Propose failed when you saw the Then not hold, and unverified when you could not tell.`
 
 // Loop runs the agent on env's criterion until it proposes or reaches
 // MaxTurns. featureMap is the whole map; the agent gets its general
