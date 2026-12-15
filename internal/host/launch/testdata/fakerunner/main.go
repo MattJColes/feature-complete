@@ -72,9 +72,9 @@ func main() {
 		os.Exit(2)
 	case "no-result":
 		replay(dir, req.RunKey, nil)
-	case "major-2":
+	case "major-3":
 		replay(dir, req.RunKey, nil)
-		writeResultWith(dir, req.RunKey, func(r map[string]any) { r["contract_version"] = "2.0" })
+		writeResultWith(dir, req.RunKey, func(r map[string]any) { r["contract_version"] = "3.0" })
 	case "criteria-ok":
 		emit(req.RunKey, `{"type": "stage_started", "data": {"stage": "intent"}}`,
 			`{"type": "criteria_proposed", "data": {"criteria": `+criteria(dir)+`}}`,
@@ -134,7 +134,7 @@ func emit(runKey string, events ...string) {
 	for i, e := range events {
 		var ev map[string]any
 		must(json.Unmarshal([]byte(e), &ev))
-		ev["contract_version"] = "1.2"
+		ev["contract_version"] = "2.0"
 		ev["run_key"] = runKey
 		ev["seq"] = i
 		ev["ts"] = "2026-12-15T10:00:00Z"

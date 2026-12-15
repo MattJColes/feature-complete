@@ -232,6 +232,8 @@ func whyUnverified(c contract.CriterionResult) string {
 		return "the app logged errors during the last attempt."
 	case "model_unverified":
 		return "the model did not propose verified."
+	case "check_disputed":
+		return "the model proposed verified, but a check it wrote failed, so the evidence disagrees."
 	case "no_evidence":
 		if c.ProposedStatus == contract.StatusFailed {
 			return "the model proposed failed, but no valid evidence backs it."

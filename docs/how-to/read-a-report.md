@@ -100,7 +100,7 @@ report:
     the criterion that explains it, so an intended new button that a
     criterion describes raises nothing.
 8. **Read the footer.** It names the model and the rule that set the
-   verdict (`Rules v1, rule V4`). It never shows a cost. A hidden `fc-run`
+   verdict (`Rules v2, rule V4`). It never shows a cost. A hidden `fc-run`
    marker holds the [run key](../reference/glossary.md#run-key). Markers let
    feature-complete find and update its own comment, never lgtmaybe's.
 9. **Check the evidence is genuine.** The evidence index in `report.html`

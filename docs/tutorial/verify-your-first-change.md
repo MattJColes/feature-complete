@@ -154,7 +154,7 @@ and run it again.
       1. verified   the reply is CSV with a row for the invoice [C7 ok]
       2. failed     the CSV lists only the March invoice [C2 check_failed]
     Findings: none
-    Model: claude-sonnet-5-5. Rules v1, rule V4.
+    Model: claude-sonnet-5-5. Rules v2, rule V4.
     Report: .fc/runs/2e5a5b61d236-e3b0c44298fc1c14/report.html
     ```
 

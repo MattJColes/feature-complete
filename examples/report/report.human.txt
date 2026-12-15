@@ -21,5 +21,5 @@ Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 3 pas
 Security  baseline: 1 high confirmed. Worst: GET /api/invoices/export, Export returns another account's invoices.
 Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 
-Model claude-sonnet-5-5. Rules v1, rule V4. Exit 1.
+Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
 Report: .fc/runs/sample/report.html
