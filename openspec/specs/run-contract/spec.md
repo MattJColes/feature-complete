@@ -16,6 +16,8 @@ rules around them. Decision: ADR 0001.
 `fc-runner run --request <path>`. The request MUST NOT contain a code host
 token or store credential; model credentials travel only as environment.
 
+<!-- anchor: run-contract.launch -->
+
 #### Scenario: a request is written
 - **WHEN** `fc verify` starts a run
 - **THEN** the run directory holds a schema-valid `run-request.json` with `rules_version` 1

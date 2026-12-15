@@ -8,3 +8,10 @@ run-contract.versions:
     kind: function_declaration
     has: { field: name, regex: '^CheckVersion$' }
   files: [internal/contract/*.go]
+
+run-contract.launch:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Launch$' }
+  files: [internal/host/launch/*.go]

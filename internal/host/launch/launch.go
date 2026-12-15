@@ -1,0 +1,333 @@
+package launch
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
+	"github.com/MattJColes/feature-complete/internal/core/redact"
+	"github.com/MattJColes/feature-complete/internal/core/verdict"
+)
+
+// File names inside the run directory.
+const (
+	RequestFile  = "run-request.json"
+	ResultFile   = "run-result.json"
+	EvidenceFile = "evidence/evidence.json"
+)
+
+// maxEventLine caps one NDJSON line. A default to tune: the largest example
+// event is under 2 KiB, and criteria_proposed grows with the criteria.
+const maxEventLine = 4 << 20
+
+// stderrTail is how much of the runner's stderr a synthesised result keeps
+// to explain itself.
+const stderrTail = 4 << 10
+
+// waitDelay is how long a cancelled runner has to exit before it is killed.
+const waitDelay = 10 * time.Second
+
+// Options configures one launch.
+type Options struct {
+	// Runner is the fc-runner binary. Empty finds it with FindRunner.
+	Runner string
+	// Environ is fc's environment, filtered by Environ before the runner
+	// sees it. Nil means os.Environ().
+	Environ []string
+	// OnEvent is called with each event, in order, after it is checked.
+	OnEvent func(contract.Event)
+	// Stderr receives the runner's stderr, its logs. Nil discards them.
+	Stderr io.Writer
+}
+
+// Outcome is what a launch produced.
+type Outcome struct {
+	Result *contract.Result
+	// Synthesised is true when fc wrote the result because the runner
+	// failed without one.
+	Synthesised bool
+	// Detail says why a synthesised result is not_runnable, redacted.
+	Detail string
+}
+
+// FindRunner looks for fc-runner next to the running fc, then on PATH.
+func FindRunner() (string, error) {
+	if self, err := os.Executable(); err == nil {
+		near := filepath.Join(filepath.Dir(self), "fc-runner")
+		if info, err := os.Stat(near); err == nil && !info.IsDir() {
+			return near, nil
+		}
+	}
+	path, err := exec.LookPath("fc-runner")
+	if err != nil {
+		return "", fmt.Errorf("fc-runner not found next to fc or on PATH: %w", err)
+	}
+	return path, nil
+}
+
+// Launch writes the request into req.Workspace.Dir, starts fc-runner with an
+// allowlisted environment, checks every event it streams and reads its
+// result. A runner that fails without a result gives a synthesised
+// not_runnable result with reason sandbox_unavailable. A broken stream or an
+// invalid result is an error: fc cannot trust that run.
+func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, error) {
+	v, err := contract.NewValidator()
+	if err != nil {
+		return nil, err
+	}
+	dir := req.Workspace.Dir
+	if !filepath.IsAbs(dir) {
+		return nil, fmt.Errorf("workspace dir %q is not absolute", dir)
+	}
+	reqPath, err := writeRequest(v, dir, req)
+	if err != nil {
+		return nil, err
+	}
+	provider, err := providerOf(req)
+	if err != nil {
+		return nil, err
+	}
+	environ := opts.Environ
+	if environ == nil {
+		environ = os.Environ()
+	}
+	env, err := Environ(provider, environ)
+	if err != nil {
+		return nil, err
+	}
+	runner := opts.Runner
+	started := time.Now().UTC()
+	if runner == "" {
+		if runner, err = FindRunner(); err != nil {
+			return synthesise(v, req, started, err.Error())
+		}
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, runner, "run", "--request", reqPath) //nolint:gosec // our own runner binary, fixed arguments
+	cmd.Env = env
+	cmd.Dir = dir
+	cmd.WaitDelay = waitDelay
+	tail := &tailBuffer{max: stderrTail}
+	var logs io.Writer = tail
+	if opts.Stderr != nil {
+		logs = io.MultiWriter(opts.Stderr, tail)
+	}
+	cmd.Stderr = logs
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, fmt.Errorf("fc-runner stdout: %w", err)
+	}
+	if err := cmd.Start(); err != nil {
+		return synthesise(v, req, started, fmt.Sprintf("start %s: %v", runner, err))
+	}
+	streamErr := readEvents(v, stdout, req.RunKey, opts.OnEvent)
+	if streamErr != nil {
+		cancel() // stop a runner whose stream fc can no longer trust
+		_, _ = io.Copy(io.Discard, stdout)
+	}
+	waitErr := cmd.Wait()
+	if streamErr != nil {
+		return nil, streamErr
+	}
+
+	raw, readErr := os.ReadFile(filepath.Join(dir, ResultFile)) //nolint:gosec // inside the run directory fc made
+	switch {
+	case errors.Is(readErr, os.ErrNotExist) && waitErr != nil:
+		return synthesise(v, req, started,
+			fmt.Sprintf("fc-runner failed without a result (%v): %s", waitErr, tail.String()))
+	case errors.Is(readErr, os.ErrNotExist):
+		return nil, fmt.Errorf("fc-runner exited 0 without writing %s", ResultFile)
+	case readErr != nil:
+		return nil, fmt.Errorf("read %s: %w", ResultFile, readErr)
+	}
+	result, err := readResult(v, raw, req.RunKey)
+	if err != nil {
+		return nil, err
+	}
+	return &Outcome{Result: result}, nil
+}
+
+// writeRequest checks req against the schema and writes it, so the runner
+// never sees a request fc would not accept.
+func writeRequest(v *contract.Validator, dir string, req contract.Request) (string, error) {
+	raw, err := json.MarshalIndent(req, "", "  ")
+	if err != nil {
+		return "", fmt.Errorf("encode request: %w", err)
+	}
+	if err := v.Validate(contract.KindRequest, raw); err != nil {
+		return "", fmt.Errorf("refusing to write an invalid run request: %w", err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", fmt.Errorf("run directory: %w", err)
+	}
+	path := filepath.Join(dir, RequestFile)
+	if err := os.WriteFile(path, append(raw, '\n'), 0o600); err != nil {
+		return "", fmt.Errorf("write request: %w", err)
+	}
+	return path, nil
+}
+
+// providerOf is the effective model provider: the request's choice after
+// flags, else the manifest's.
+func providerOf(req contract.Request) (string, error) {
+	if req.Model != nil && req.Model.Provider != "" {
+		return req.Model.Provider, nil
+	}
+	if req.Manifest.Model != nil && req.Manifest.Model.Provider != "" {
+		return req.Manifest.Model.Provider, nil
+	}
+	return "", errors.New("the request names no model provider")
+}
+
+// readEvents checks each stdout line: valid JSON against the event schema,
+// this run's key, and a seq one more than the last.
+func readEvents(v *contract.Validator, r io.Reader, runKey string, onEvent func(contract.Event)) error {
+	s := bufio.NewScanner(r)
+	s.Buffer(make([]byte, 64<<10), maxEventLine)
+	var last int64
+	for n := 1; s.Scan(); n++ {
+		line := s.Bytes()
+		if err := v.Validate(contract.KindEvent, line); err != nil {
+			return fmt.Errorf("fc-runner stdout line %d is not a valid event (%s): %q",
+				n, strings.Join(contract.Problems(err), "; "), clip(line))
+		}
+		var e contract.Event
+		if err := json.Unmarshal(line, &e); err != nil {
+			return fmt.Errorf("fc-runner stdout line %d: %w", n, err)
+		}
+		if !sameRun(e.RunKey, runKey) {
+			return fmt.Errorf("fc-runner stdout line %d is for run key %q, not %q", n, e.RunKey, runKey)
+		}
+		if n > 1 && e.Seq != last+1 {
+			return fmt.Errorf("fc-runner stdout line %d has seq %d after %d", n, e.Seq, last)
+		}
+		last = e.Seq
+		if onEvent != nil {
+			onEvent(e)
+		}
+	}
+	if err := s.Err(); err != nil {
+		return fmt.Errorf("read fc-runner stdout: %w", err)
+	}
+	return nil
+}
+
+// sameRun accepts the request's key, or that key restarted as <key>/r/<n>.
+func sameRun(got, want string) bool {
+	return got == want || strings.HasPrefix(got, want+"/r/")
+}
+
+func clip(b []byte) string {
+	const max = 200
+	if len(b) > max {
+		return string(b[:max]) + "..."
+	}
+	return string(b)
+}
+
+// readResult checks the result against the schema, which refuses another
+// contract major, and against this run's key.
+func readResult(v *contract.Validator, raw []byte, runKey string) (*contract.Result, error) {
+	if err := v.Validate(contract.KindResult, raw); err != nil {
+		return nil, fmt.Errorf("%s is invalid: %w", ResultFile, err)
+	}
+	var r contract.Result
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", ResultFile, err)
+	}
+	if !sameRun(r.RunKey, runKey) {
+		return nil, fmt.Errorf("%s is for run key %q, not %q", ResultFile, r.RunKey, runKey)
+	}
+	return &r, nil
+}
+
+// synthesise writes a not_runnable result with reason sandbox_unavailable,
+// and an empty evidence index beside it, for a runner that never wrote its
+// own. The verdict comes from the rules, as every verdict does.
+func synthesise(v *contract.Validator, req contract.Request, started time.Time, detail string) (*Outcome, error) {
+	run, err := verdict.RunRule(verdict.RunInput{Reason: "sandbox_unavailable"})
+	if err != nil {
+		return nil, err
+	}
+	gate, err := verdict.Gate(run.Verdict, "")
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	r := &contract.Result{
+		ContractVersion: contract.Version,
+		RulesVersion:    verdict.RulesVersion,
+		RunKey:          req.RunKey,
+		RunnerVersion:   "unknown",
+		StartedAt:       started,
+		FinishedAt:      now,
+		Verdict:         run.Verdict,
+		VerdictRule:     string(run.Rule),
+		Reason:          run.Reason,
+		Gate:            gate,
+		Criteria:        []contract.CriterionResult{},
+		Findings:        []contract.Finding{},
+		EvidenceIndex:   EvidenceFile,
+	}
+	index := map[string]any{
+		"schema_version": "1.0", "run_key": req.RunKey,
+		"created_at": now.Format(time.RFC3339), "items": []any{},
+	}
+	result, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode %s: %w", ResultFile, err)
+	}
+	if err := v.Validate(contract.KindResult, result); err != nil {
+		return nil, fmt.Errorf("fc %s built an invalid result: %w", buildinfo.Version(), err)
+	}
+	evidence, err := json.MarshalIndent(index, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode %s: %w", EvidenceFile, err)
+	}
+	for name, raw := range map[string][]byte{ResultFile: result, EvidenceFile: evidence} {
+		path := filepath.Join(req.Workspace.Dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return nil, fmt.Errorf("write %s: %w", name, err)
+		}
+		if err := os.WriteFile(path, append(raw, '\n'), 0o600); err != nil {
+			return nil, fmt.Errorf("write %s: %w", name, err)
+		}
+	}
+	return &Outcome{Result: r, Synthesised: true, Detail: redact.Redact(detail, nil)}, nil
+}
+
+// tailBuffer keeps the last max bytes written to it.
+type tailBuffer struct {
+	mu  sync.Mutex
+	max int
+	buf []byte
+}
+
+func (t *tailBuffer) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.buf = append(t.buf, p...)
+	if over := len(t.buf) - t.max; over > 0 {
+		t.buf = t.buf[over:]
+	}
+	return len(p), nil
+}
+
+func (t *tailBuffer) String() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return strings.TrimSpace(string(t.buf))
+}
