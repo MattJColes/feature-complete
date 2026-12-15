@@ -55,10 +55,18 @@ var datedSuffix = regexp.MustCompile(`[-@][0-9]{8}$`)
 
 // PriceOf returns the price of the named model and whether the table knows
 // it. Platform names are matched to the model they serve: a Bedrock prefix
-// such as us.anthropic. is dropped, and a date after - or @ is ignored.
+// such as us.anthropic. is dropped, and a date after - or @ is ignored. A
+// Claude model named the OpenRouter way, such as anthropic/claude-sonnet-5.5,
+// loses its vendor prefix and has the dots in its version read as dashes.
 func PriceOf(name string) (Price, bool) {
 	if i := strings.LastIndex(name, "anthropic."); i >= 0 {
 		name = name[i+len("anthropic."):]
+	}
+	if _, rest, ok := strings.Cut(name, "/"); ok && strings.HasPrefix(rest, "claude-") {
+		name = rest
+	}
+	if strings.HasPrefix(name, "claude-") {
+		name = strings.ReplaceAll(name, ".", "-")
 	}
 	if p, ok := prices()[datedSuffix.ReplaceAllString(name, "")]; ok {
 		return p, true
@@ -66,14 +74,18 @@ func PriceOf(name string) (Price, bool) {
 	return UnknownPrice(), false
 }
 
-// Cost turns one step's token use into recorded spend, priced for the
-// model that answered.
+// Cost turns one step's token use into recorded spend. It is what the
+// provider reported, when it reported it; otherwise it is priced from the
+// table for the model that answered.
 func Cost(name string, u model.Usage, calls int) runtime.Usage {
-	p, _ := PriceOf(name)
-	usd := (float64(u.InputTokens)*p.Input +
-		float64(u.OutputTokens)*p.Output +
-		float64(u.CacheReadTokens)*p.Input*cacheReadShare +
-		float64(u.CacheWriteTokens)*p.Input*cacheWriteShare) / 1e6
+	usd := u.CostUSD
+	if !u.CostReported {
+		p, _ := PriceOf(name)
+		usd = (float64(u.InputTokens)*p.Input +
+			float64(u.OutputTokens)*p.Output +
+			float64(u.CacheReadTokens)*p.Input*cacheReadShare +
+			float64(u.CacheWriteTokens)*p.Input*cacheWriteShare) / 1e6
+	}
 	return runtime.Usage{
 		InputTokens:  u.InputTokens + u.CacheReadTokens + u.CacheWriteTokens,
 		OutputTokens: u.OutputTokens,

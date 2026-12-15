@@ -3037,7 +3037,7 @@ carry a label, touch a listed path, or get a `/fc verify` comment.
     ```
 
     `max_minutes` is wall-clock time for the whole run. `max_usd` is model
-    spend, estimated from token counts. `max_turns` is the most agent turns
+    spend: the cost the provider reported, or an estimate from token counts. `max_turns` is the most agent turns
     in one [criterion](../reference/glossary.md#criterion) attempt.
 
 2. **Know what happens when it runs out.** When either the minutes or the
@@ -3075,7 +3075,8 @@ carry a label, touch a listed path, or get a `/fc verify` comment.
     "usage": {"minutes": 12.7, "model_calls": 38, "input_tokens": 412000, "output_tokens": 18300, "estimated_usd": 2.31}
     ```
 
-    `estimated_usd` is an estimate from list prices, not a bill. See
+    `estimated_usd` is not a bill. Through OpenRouter it is what OpenRouter
+    reported each call cost; elsewhere it is an estimate from list prices. See
     [Trust and cost](../explanation/trust-and-cost.md#budgets).
 
 5. **Choose the triggers.** CI never verifies every push by default. A run
@@ -3944,7 +3945,7 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `security.exclude_paths` | list of string | no | `[]` | Route globs the probe never touches. |
 | `budget` | object | no |  | Hard limits for one run. Defaults to tune. |
 | `budget.max_minutes` | integer | no | `25` | Wall-clock limit for the whole run. |
-| `budget.max_usd` | number | no | `5` | Model spend limit, estimated from token counts. Enforced, never posted. |
+| `budget.max_usd` | number | no | `5` | Model spend limit: the cost the provider reported, or an estimate from token counts. Enforced, never posted. |
 | `budget.max_turns` | integer | no | `40` | Most agent turns per criterion attempt. |
 | `model` | object | no |  | Which model drives the run. Credentials never go here. |
 | `model.provider` | `anthropic` / `openai` / `openrouter` / `zai` / `bedrock` / `vertex` / `azure` / `ollama` / `openai-compatible` | yes |  | Which model provider to call. |
@@ -6362,15 +6363,19 @@ are defaults to tune, not measurements:
 | Key | Default | Limits |
 |---|---|---|
 | `budget.max_minutes` | 25 | wall-clock time for the whole run |
-| `budget.max_usd` | 5 | model spend, estimated from token counts |
+| `budget.max_usd` | 5 | model spend, reported or estimated from token counts |
 | `budget.max_turns` | 40 | agent turns per criterion attempt |
 
-The runner estimates spend from each call's tokens and the model's list
-price. The prices are Anthropic's first-party list prices, a default to
-tune; Bedrock, Vertex and your own contract may differ. A model the runner
-has no price for, such as one from another provider, is priced at the
-highest price it knows. So `max_usd` stops an unknown model early, never
-late. Raise `max_usd` if that stops your runs too soon.
+When the provider reports what a call cost, the runner counts that.
+OpenRouter does, so a run through OpenRouter counts what OpenRouter charged.
+Otherwise the runner estimates spend from each call's tokens and the model's
+list price. The prices are Anthropic's first-party list prices, a default to
+tune; Bedrock, Vertex and your own contract may differ. A Claude model
+named the OpenRouter way, such as `anthropic/claude-sonnet-5.5`, gets its
+Claude price. A model the runner has no price for, such as one from another
+provider, is priced at the highest price it knows. So `max_usd` stops an
+unknown model early, never late. Raise `max_usd` if that stops your runs too
+soon.
 
 When the time or money budget runs out, the runner stops starting new work. It
 finishes the verdict with the evidence it has. Criteria it never started end

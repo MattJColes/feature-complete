@@ -32,7 +32,7 @@ carry a label, touch a listed path, or get a `/fc verify` comment.
     ```
 
     `max_minutes` is wall-clock time for the whole run. `max_usd` is model
-    spend, estimated from token counts. `max_turns` is the most agent turns
+    spend: the cost the provider reported, or an estimate from token counts. `max_turns` is the most agent turns
     in one [criterion](../reference/glossary.md#criterion) attempt.
 
 2. **Know what happens when it runs out.** When either the minutes or the
@@ -70,7 +70,8 @@ carry a label, touch a listed path, or get a `/fc verify` comment.
     "usage": {"minutes": 12.7, "model_calls": 38, "input_tokens": 412000, "output_tokens": 18300, "estimated_usd": 2.31}
     ```
 
-    `estimated_usd` is an estimate from list prices, not a bill. See
+    `estimated_usd` is not a bill. Through OpenRouter it is what OpenRouter
+    reported each call cost; elsewhere it is an estimate from list prices. See
     [Trust and cost](../explanation/trust-and-cost.md#budgets).
 
 5. **Choose the triggers.** CI never verifies every push by default. A run

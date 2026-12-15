@@ -29,6 +29,7 @@
     "total_tokens": 234,
     "prompt_tokens_details": {
       "cached_tokens": 150
-    }
+    },
+    "cost": 0.000546
   }
 }

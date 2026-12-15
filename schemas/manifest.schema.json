@@ -246,7 +246,7 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "default": 5,
-          "description": "Model spend limit, estimated from token counts. Enforced, never posted."
+          "description": "Model spend limit: the cost the provider reported, or an estimate from token counts. Enforced, never posted."
         },
         "max_turns": {
           "description": "Most agent turns per criterion attempt.",

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/openai/openai-go/v4"
@@ -91,6 +92,9 @@ func (c *openaiClient) Complete(ctx context.Context, req Request) (Response, err
 			CacheReadTokens: cc.Usage.PromptTokensDetails.CachedTokens,
 		},
 	}
+	if c.provider == ProviderOpenRouter {
+		resp.Usage.CostUSD, resp.Usage.CostReported = reportedCost(cc.Usage)
+	}
 	switch ch.FinishReason {
 	case "stop":
 		resp.StopReason = StopEnd
@@ -113,8 +117,27 @@ func (c *openaiClient) Complete(ctx context.Context, req Request) (Response, err
 	return resp, nil
 }
 
+// reportedCost reads OpenRouter's usage.cost: what the call cost, in US
+// dollars. The SDK keeps an undeclared field as raw JSON. Anything but a
+// finite number of zero or more is no report.
+func reportedCost(u openai.CompletionUsage) (float64, bool) {
+	var cost *float64
+	if err := json.Unmarshal([]byte(u.JSON.ExtraFields["cost"].Raw()), &cost); err != nil || cost == nil {
+		return 0, false
+	}
+	if *cost < 0 || math.IsInf(*cost, 0) || math.IsNaN(*cost) {
+		return 0, false
+	}
+	return *cost, true
+}
+
 func (c *openaiClient) params(req Request) (openai.ChatCompletionNewParams, error) {
 	p := openai.ChatCompletionNewParams{Model: req.Model}
+	// OpenRouter's usage accounting puts the call's cost in usage.cost,
+	// which the budget counts instead of a list price.
+	if c.provider == ProviderOpenRouter {
+		p.SetExtraFields(map[string]any{"usage": map[string]any{"include": true}})
+	}
 	// OpenAI wants max_completion_tokens; other servers read max_tokens.
 	if c.provider == ProviderOpenAI || c.provider == ProviderAzure {
 		p.MaxCompletionTokens = openai.Int(req.MaxTokens)

@@ -75,15 +75,19 @@ are defaults to tune, not measurements:
 | Key | Default | Limits |
 |---|---|---|
 | `budget.max_minutes` | 25 | wall-clock time for the whole run |
-| `budget.max_usd` | 5 | model spend, estimated from token counts |
+| `budget.max_usd` | 5 | model spend, reported or estimated from token counts |
 | `budget.max_turns` | 40 | agent turns per criterion attempt |
 
-The runner estimates spend from each call's tokens and the model's list
-price. The prices are Anthropic's first-party list prices, a default to
-tune; Bedrock, Vertex and your own contract may differ. A model the runner
-has no price for, such as one from another provider, is priced at the
-highest price it knows. So `max_usd` stops an unknown model early, never
-late. Raise `max_usd` if that stops your runs too soon.
+When the provider reports what a call cost, the runner counts that.
+OpenRouter does, so a run through OpenRouter counts what OpenRouter charged.
+Otherwise the runner estimates spend from each call's tokens and the model's
+list price. The prices are Anthropic's first-party list prices, a default to
+tune; Bedrock, Vertex and your own contract may differ. A Claude model
+named the OpenRouter way, such as `anthropic/claude-sonnet-5.5`, gets its
+Claude price. A model the runner has no price for, such as one from another
+provider, is priced at the highest price it knows. So `max_usd` stops an
+unknown model early, never late. Raise `max_usd` if that stops your runs too
+soon.
 
 When the time or money budget runs out, the runner stops starting new work. It
 finishes the verdict with the evidence it has. Criteria it never started end

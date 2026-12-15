@@ -67,5 +67,8 @@
         }
       }
     }
-  ]
+  ],
+  "usage": {
+    "include": true
+  }
 }
