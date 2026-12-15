@@ -8,3 +8,17 @@ cli-and-local.config-layers:
     kind: function_declaration
     has: { field: name, regex: '^Resolve$' }
   files: [internal/host/config/*.go]
+
+cli-and-local.verify-local:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^verify$' }
+  files: [internal/host/cli/*.go]
+
+cli-and-local.exit-codes:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^report$' }
+  files: [internal/host/cli/verify.go]

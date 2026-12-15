@@ -18,6 +18,8 @@ uncommitted edits. It SHALL build a run request, start `fc-runner`, stream
 progress to stderr, and write `run-result.json`, `report.md`, `report.html`
 and `evidence/` under `--output` (default `.fc/runs/<run id>/`).
 
+<!-- anchor: cli-and-local.verify-local -->
+
 #### Scenario: a clean branch with one commit
 - **WHEN** a developer runs `fc verify` on a branch one commit ahead of `origin/main`
 - **THEN** the run key is `fc/1/local/<repo_id>/<head_sha>/<worktree_digest>` and the report lands under `.fc/runs/`
@@ -43,6 +45,8 @@ Every `fc` command that produces a verdict MUST exit 0 for `verified` and
 `not_applicable`, 1 for `failed`, 1 or 0 for `partially_verified` as
 `gate.partial` says, and 2 for `not_runnable`. A usage error or internal
 failure SHALL exit 3, so CI can tell "the tool broke" from "the change failed".
+
+<!-- anchor: cli-and-local.exit-codes -->
 
 #### Scenario: a failed criterion
 - **WHEN** a run ends `failed`

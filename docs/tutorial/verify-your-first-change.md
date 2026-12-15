@@ -4,16 +4,13 @@ description: Run fc verify on a small sample app, from install to report, and le
 
 # Verify Your First Change
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
-
 **Goal.** This tutorial is for an engineer who has never used
 feature-complete. You run `fc verify` on a small invoices app. Its branch
 adds a CSV export, but the export ignores the date filter. At the end you
 have a report with a [verdict](../reference/glossary.md#verdict) of
 `failed`, one failed [criterion](../reference/glossary.md#criterion), and
-the video, photo and trace that show why. You then fix the bug and run it
-again.
+the recorded HTTP exchange and check that show why. You then fix the bug
+and run it again.
 
 ## Before You Start
 
@@ -29,26 +26,31 @@ again.
 
 1. **Get the sample app.** The sample is the invoices app the MVP tests
    use: a small web app with a form, a JSON API, seeded users and a
-   compose file. TODO(task-20): say where the sample app is published and
-   give the clone command.
+   compose file. It lives in the feature-complete repo. Copy it into a
+   folder of its own and make that a git repo:
+
+    ```bash
+    git clone https://github.com/MattJColes/feature-complete.git
+    cp -R feature-complete/testdata/apps/invoices invoices
+    cd invoices
+    git init -b main
+    ```
 
 2. **Look at the manifest.** The
    [manifest](../reference/glossary.md#manifest), `.feature-complete.yml`,
-   sits on the app's `main` branch. It tells feature-complete how to build,
-   start, health-check and log in to the app. This sketch is trimmed from
-   the
-   [Next.js example](https://github.com/MattJColes/feature-complete/blob/main/examples/manifests/nextjs-postgres.feature-complete.yml),
-   so the sample app's own values will differ:
+   tells feature-complete how to build, start, health-check and log in to
+   the app. Open it. These are its main parts:
 
     ```yaml
     version: 1
     app:
       build: docker compose -f compose.fc.yml build
-      start: docker compose -f compose.fc.yml up -d
-      health: http://app:3000/api/healthz
-      base_url: http://app:3000
+      start: docker compose -f compose.fc.yml up -d app
+      health: http://app:8080/health
+      base_url: http://app:8080
     setup:
-      - docker compose -f compose.fc.yml exec -T app npm run db:seed:fc
+      - docker compose -f compose.fc.yml exec -T app /invoices migrate
+      - docker compose -f compose.fc.yml exec -T app /invoices seed
     auth:
       login: ui
       login_path: /login
@@ -56,17 +58,29 @@ again.
         - role: member
           email: member@fc.test
           password_env: FC_MEMBER_PW
-    model:
-      provider: anthropic
-      model: claude-sonnet-5-5
+    tests:
+      command: docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./...
     ```
 
-    TODO(task-20): replace this sketch with the sample app's real manifest.
     Note two things. The password is not in the file: `password_env` names
     a variable that exists only inside the app container. And the manifest
     is read from the base branch, so the branch under test cannot change it.
 
-3. **Set your model key.** Export it in the shell you will run `fc` from.
+3. **Name a model and commit the base.** The sample's manifest names no
+   model. Add one, then commit everything as the `main` branch:
+
+    ```bash
+    cat >> .feature-complete.yml <<'EOF'
+    model:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      triage_model: claude-haiku-5-5
+    EOF
+    git add -A
+    git commit -m "The invoices app"
+    ```
+
+4. **Set your model key.** Export it in the shell you will run `fc` from.
    `fc` passes model credentials to `fc-runner` and nothing else. The app's
    containers get no credentials at all.
 
@@ -74,26 +88,77 @@ again.
     export ANTHROPIC_API_KEY=...
     ```
 
-4. **Check the setup.** Run `fc doctor` on `main`. It boots the app, logs
-   in as each test user and takes one photo per role, without verifying
-   anything. Every check prints pass or fail with a fix. See
+5. **Check the setup.** If your `fc` has `fc doctor`, run it on `main`.
+   It boots the app, logs in as each test user and takes one photo per
+   role, without verifying anything. Every check prints pass or fail with a
+   fix. See
    [Check your setup with fc doctor](../how-to/check-your-setup-with-fc-doctor.md).
+   You can skip this step.
 
-5. **Switch to the change.** Check out the branch that adds the CSV export.
-   TODO(task-20): name the branch.
+6. **Make the change.** Create the branch and apply the change that adds
+   the CSV export. The commit message is the change's description, which
+   feature-complete reads for its intent:
 
-6. **Run the verification.** Compare the branch with `main`:
+    ```bash
+    git switch -c export-csv
+    git apply ../feature-complete/testdata/apps/invoices-changes/export/change.diff
+    git add -A
+    git commit -m "Export invoices as CSV" -m "Members can export their invoices as CSV from GET /api/invoices/export. Pass from and to, as YYYY-MM-DD, to export only the invoices dated in that range."
+    ```
+
+7. **Run the verification.** Compare the branch with `main`:
 
     ```bash
     fc verify --base main
     ```
 
-    Progress goes to stderr. You see each stage in turn: intent, boot,
-    exercise, test audit, security probe and verdict. TODO(task-20): paste
-    the real progress output and say roughly what each stage prints.
+    Progress goes to stderr. `fc` first prints what it compares and the
+    [run key](../reference/glossary.md#run-key). Then each stage prints a
+    line as it starts and ends. The intent stage lists the criteria the
+    model wrote, so your wording will differ:
 
-7. **Read the terminal summary.** The summary lists the numbered criteria
-   and the result of each. The run should end `failed`. Check the exit code:
+    ```text
+    fc: base main at 0745ce28e620
+    fc: head export-csv at 2e5a5b61d236, 2 files changed
+    fc: run key fc/1/local/e52c1011d531bec5/2e5a5b61d236f988f019c056ff8a63f5118c8b46/e3b0c44298fc1c14
+    fc: fc-runner 0.1.0, model claude-sonnet-5-5
+    fc: intent...
+    fc: 2 criteria
+    fc:   1. the reply is CSV with a row for the invoice
+    fc:   2. the CSV lists only the March invoice
+    fc: intent ok
+    fc: boot...
+    fc: boot ok
+    fc: sweep...
+    fc: sweep ok
+    fc: exercise...
+    fc: criterion ac-1, attempt 1
+    fc: criterion ac-1: the model proposed verified
+    fc: criterion ac-2, attempt 1
+    fc: criterion ac-2: the model proposed failed
+    fc: exercise ok
+    fc: test_audit...
+    fc: test_audit ok
+    fc: verdict...
+    fc: verdict ok
+    fc: failed
+    ```
+
+    The first run also builds the app's images, so it is the slowest.
+
+8. **Read the terminal summary.** The summary on stdout lists the numbered
+   criteria and the result of each, with the rule that decided it:
+
+    ```text
+    feature-complete: failed (1 of 2 criteria verified)
+      1. verified   the reply is CSV with a row for the invoice [C7 ok]
+      2. failed     the CSV lists only the March invoice [C2 check_failed]
+    Findings: none
+    Model: claude-sonnet-5-5. Rules v1, rule V4.
+    Report: .fc/runs/2e5a5b61d236-e3b0c44298fc1c14/report.html
+    ```
+
+    Check the exit code:
 
     ```bash
     echo $?
@@ -103,37 +168,57 @@ again.
     run, and 3 means the tool itself broke. See
     [Exit codes](../reference/exit-codes.md).
 
-8. **Open the report.** `fc verify` writes `run-result.json`, `report.md`,
-   `report.html` and `evidence/` under `.fc/runs/<run id>/`. Open
-   `report.html` in a browser. It is one offline file and loads nothing from
-   the network. TODO(task-20): add a screenshot of the sample report.
+9. **Open the report.** `fc verify` writes `run-result.json`, `report.md`,
+   `report.html` and `evidence/` under `.fc/runs/<run id>/`. The `.fc`
+   folder ignores itself, so git does not see it. Open `report.html` in a
+   browser. It is one offline file and loads nothing from the network.
 
-9. **Find out why criterion 2 failed.** Criterion 2 says the CSV holds only
-   the filtered invoices. Its result is `failed`, decided by rule C2: a tool
-   check failed, so no model claim could pass it. Open its video to watch
-   the attempt. Open its trace to step through each action. See
-   [Read a report](../how-to/read-a-report.md) and
-   [Open a trace](../how-to/open-a-trace.md).
+10. **Find out why criterion 2 failed.** Criterion 2 says the CSV holds
+    only the invoices in the date range. Its result is `failed`, decided by
+    rule C2: a tool check failed, so no model claim could pass it. It is an
+    `api` criterion, so its evidence is HTTP exchanges, not a video. Open
+    the last exchange: the March export still holds the January row. Open
+    the check below it: it asserted the January date was absent, and it was
+    not. See [Read a report](../how-to/read-a-report.md).
 
-10. **Look past the criteria.** The report also has a test audit line, a
-    security line and a runtime line, with findings below them.
-    TODO(task-20): list the findings the sample run produces and what each
-    one means.
+11. **Look past the criteria.** Below the criteria the report has three
+    lines. **Tests** is the test audit. It ran the suite on your change and
+    it passed. Its [revert check](../reference/glossary.md#revert-check) ran
+    the new test without the change, where it cannot compile, so the check
+    could not judge it. **Security** says
+    `not probed`, because the security probe is not built yet. **Runtime**
+    is the sweep: the pages it visited and any console errors, failed
+    requests or server errors it saw. This run found none.
 
-11. **Fix the bug and run again.** Make the export button pass the date
-    range, commit, and run `fc verify --base main` again. The new commit
-    gives a new [run key](../reference/glossary.md#run-key), so this is a
-    fresh run. TODO(task-20): give the one-line fix and the expected
-    verdict and exit code after it.
+12. **Fix the bug and run again.** In `exportCSV` in `export.go`, skip the
+    invoices outside the range. Add these lines as the first thing in the
+    `for` loop:
+
+    ```go
+    if (from != "" && inv.Date < from) || (to != "" && inv.Date > to) {
+        continue
+    }
+    ```
+
+    Then commit and verify again:
+
+    ```bash
+    git commit -am "Apply the export's date filter"
+    fc verify --base main
+    ```
+
+    The new commit gives a new run key, so this is a fresh run. Running
+    again without a new commit returns the finished run instead.
 
 ## Check It Worked
 
 - The first run exits 1 with the verdict `failed`.
-- `report.html` opens from disk and its videos and photos play with no
+- `report.html` opens from disk and its evidence links open with no
   network.
 - Criterion 2 shows `failed`, reason `check_failed`, rule C2.
 - The report names the model and shows no cost.
-- TODO(task-20): the result of the second run, after the fix.
+- The second run, after the fix, should end `verified` and exit 0. The
+  criteria come from a model, so check what each one says if it does not.
 
 ## Related
 

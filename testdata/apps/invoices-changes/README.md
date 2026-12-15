@@ -1,10 +1,17 @@
 # Invoices App Changes
 
-Pull request changes to the invoices app, for the test audit's acceptance
-test. Each folder holds the files a change adds or modifies, laid over
-`../invoices`, and `change.diff`, the change as a unified diff.
+Pull request changes to the invoices app, for the acceptance tests of the
+test audit and `fc verify`. Each folder holds the files a change adds or
+modifies, laid over `../invoices`, and `change.diff`, the change as a
+unified diff.
 
 - `refunds` leaves refunds out of `total` and adds three tests. One of
   them, `TestTotalOfNoInvoicesIsZero`, passes without the change.
 - `helper` adds `refunds` and a test for it. Without the change the test
   does not compile.
+- `export` adds a date to each invoice and `GET /api/invoices/export`,
+  which answers CSV. Its description says `from` and `to` filter the
+  export by date, but the handler ignores them. Its one test passes. The
+  `fc verify` end-to-end test and the first-change tutorial use it, so the
+  filter criterion fails. It holds only `change.diff`, applied with `git
+  apply`, so it still applies when `main.go` changes elsewhere.

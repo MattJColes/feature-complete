@@ -44,9 +44,23 @@ or on edits you have not committed, and you have a local report with a
     fc verify
     ```
 
-    Progress goes to stderr. The result, `report.md`, `report.html` and
-    `evidence/` land in `.fc/runs/<run id>/`, or in `--output`.
-    TODO(task-20): sample progress output and terminal summary.
+    Progress goes to stderr, one line as each stage starts and ends. The
+    result, `report.md`, `report.html` and `evidence/` land in
+    `.fc/runs/<run id>/`, or in `--output`. The `.fc` folder holds its own
+    `.gitignore`, so git never sees it. The summary on stdout ends with the
+    report's path:
+
+    ```text
+    feature-complete: failed (1 of 2 criteria verified)
+      1. verified   the reply is CSV with a row for the invoice [C7 ok]
+      2. failed     the CSV lists only the March invoice [C2 check_failed]
+    Findings: none
+    Model: claude-sonnet-5-5. Rules v1, rule V4.
+    Report: .fc/runs/2e5a5b61d236-e3b0c44298fc1c14/report.html
+    ```
+
+    Add `--quiet` to drop the progress lines and keep only the summary and
+    errors.
 
 3. **Include uncommitted edits.** Add `--working` to verify what is in your
    worktree now, including new files that git does not ignore.
@@ -59,7 +73,8 @@ or on edits you have not committed, and you have a local report with a
    [run key](../reference/glossary.md#run-key). Locally it is built from a
    repo ID, the head commit and a digest of your uncommitted files. Running
    again with the same key resumes or returns the earlier run; it does not
-   start over. With `--working`, any new edit or new file changes the
+   start over: `fc` prints that it is reusing the finished run, and you
+   delete its folder to run again. With `--working`, any new edit or new file changes the
    digest, so it starts a fresh run. Staging a file does not, because the
    run reads your files, not the index. Without `--working` the run reads
    only commits, so the digest is always `e3b0c44298fc1c14`, the digest of
@@ -69,7 +84,14 @@ or on edits you have not committed, and you have a local report with a
 5. **Test a manifest change.** The manifest comes from the base branch, even
    locally. `--use-head-manifest` reads it from your head instead, so you
    can try an edit before pushing ([CLI reference](../reference/cli.md)). CI
-   refuses that flag. TODO(task-20): show the warning the run prints.
+   refuses that flag. The run says which copy it used:
+
+    ```text
+    fc: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's
+    ```
+
+    Without the flag, a change that edits the manifest gets a
+    `config_changed` warning, and the run still uses the base branch's copy.
 
 6. **Pick an output format.** `--format human` is the default.
    `--format json` prints the run result, `--format markdown` prints the
@@ -93,7 +115,8 @@ or on edits you have not committed, and you have a local report with a
 - `.fc/runs/<run id>/report.html` opens from disk.
 - The exit code matches the verdict in the summary.
 - A second `fc verify --working` after an edit starts a new run.
-- TODO(task-20): what a clean `verified` run prints.
+- A clean run prints `feature-complete: verified` with every criterion
+  `verified`, and exits 0.
 
 ## Related
 
