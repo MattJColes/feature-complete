@@ -353,6 +353,9 @@ func TestVerifyPrintsProgressOnStderr(t *testing.T) {
 	if strings.Contains(out.stdout, "fc: intent") {
 		t.Error("progress went to stdout")
 	}
+	if n := strings.Count(out.stderr, "fc: verified\n"); n != 1 {
+		t.Errorf("stderr gives the verdict %d times, want once:\n%s", n, out.stderr)
+	}
 	quiet := fc(t, "verify", "--quiet")
 	if strings.Contains(quiet.stderr, "fc: intent") || strings.Contains(quiet.stderr, "fc: run key") {
 		t.Errorf("--quiet still prints progress:\n%s", quiet.stderr)
@@ -450,6 +453,8 @@ func TestVerifyWorkingIncludesEditsAndMakesANewRun(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	writeFile(t, filepath.Join(root, "app.txt"), "edited\n")
 	writeFile(t, filepath.Join(root, "untracked.txt"), "untracked\n")
+	writeFile(t, filepath.Join(root, ".git", "info", "exclude"), "local.env\n")
+	writeFile(t, filepath.Join(root, "local.env"), "SECRET=1\n")
 	if out := fc(t, "verify", "--working"); out.code != 0 {
 		t.Fatalf("exit %d\n%s", out.code, out.stderr)
 	}
@@ -457,6 +462,9 @@ func TestVerifyWorkingIncludesEditsAndMakesANewRun(t *testing.T) {
 	s := readSeen(t, first)
 	if s.Contents["head/app.txt"] != "edited\n" || s.Contents["head/untracked.txt"] != "untracked\n" {
 		t.Errorf("head checkout: %v", s.Contents)
+	}
+	if _, ok := s.Contents["head/local.env"]; ok {
+		t.Error("a file git ignores was copied into the head checkout")
 	}
 	if strings.HasSuffix(readRequest(t, first).RunKey, "/e3b0c44298fc1c14") {
 		t.Error("the run key has the empty digest with edits")
@@ -586,6 +594,8 @@ func TestRunID(t *testing.T) {
 	for key, want := range map[string]string{
 		"fc/1/local/2958cd35b45e63fe/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253/e3b0c44298fc1c14": "9f3c2a71d4e8-e3b0c44298fc1c14",
 		"fc/1/github/github.com/acme/ledgerly/482/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253":     "", // hashed
+		// A digest that is not hex could hold a path; it is hashed too.
+		"fc/1/local/2958cd35b45e63fe/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253/..": "",
 	} {
 		got := runID(key)
 		if want != "" && got != want {
@@ -594,5 +604,62 @@ func TestRunID(t *testing.T) {
 		if !regexp.MustCompile(`^[0-9a-f-]{16,29}$`).MatchString(got) {
 			t.Errorf("runID(%q) = %q is not a plain folder name", key, got)
 		}
+	}
+}
+
+func TestVerifyPassesTheFeatureMapFromWhereTheManifestCameFrom(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: verified", "")
+	if out := fc(t, "verify"); out.code != 0 || readRequest(t, runDir(t, root)).FeatureMapPath != "" {
+		t.Fatalf("exit %d: a repo with no Feature Map got one\n%s", out.code, out.stderr)
+	}
+	mapPath := filepath.Join(root, ".feature-complete", "feature-map.md")
+	gitIn(t, root, "checkout", "-q", "main")
+	writeFile(t, mapPath, "# base map\n")
+	gitIn(t, root, "add", "-A")
+	gitIn(t, root, "commit", "-q", "-m", "map")
+	gitIn(t, root, "checkout", "-q", "feat")
+	gitIn(t, root, "rebase", "-q", "main")
+	writeFile(t, mapPath, "# head map\n")
+	gitIn(t, root, "commit", "-q", "-a", "--amend", "--no-edit")
+
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"verify"}, "# base map\n"},
+		{[]string{"verify", "--use-head-manifest"}, "# head map\n"},
+	} {
+		if err := os.RemoveAll(filepath.Join(root, ".fc")); err != nil {
+			t.Fatal(err)
+		}
+		if out := fc(t, tc.args...); out.code != 0 {
+			t.Fatalf("%v: exit %d\n%s", tc.args, out.code, out.stderr)
+		}
+		dir := runDir(t, root)
+		req := readRequest(t, dir)
+		got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(req.FeatureMapPath)))
+		if req.FeatureMapPath == "" || err != nil || string(got) != tc.want {
+			t.Errorf("%v: feature_map_path %q holds %q (%v), want %q", tc.args, req.FeatureMapPath, got, err, tc.want)
+		}
+	}
+}
+
+func TestVerifyDoesNotReuseAnotherChangesResult(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: verified", "")
+	out := filepath.Join(t.TempDir(), "out")
+	if o := fc(t, "verify", "--output", out); o.code != 0 {
+		t.Fatalf("exit %d\n%s", o.code, o.stderr)
+	}
+	gitIn(t, root, "commit", "-q", "--amend", "-m", "fake: failed")
+	if o := fc(t, "verify", "--output", out); o.code != 1 || strings.Contains(o.stderr, "reusing") {
+		t.Errorf("a new head in the same --output folder: exit %d, want a fresh run that fails\n%s", o.code, o.stderr)
+	}
+}
+
+func TestVerifyRefusesAnEvidenceIndexFromAnotherRun(t *testing.T) {
+	repo(t, manifestYAML, "fake: stale index", "")
+	o := fc(t, "verify")
+	if o.code != 3 || !strings.Contains(o.stderr, "evidence.json is for run key") {
+		t.Errorf("exit %d, want 3 naming the index's run key\n%s", o.code, o.stderr)
 	}
 }

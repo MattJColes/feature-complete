@@ -58,10 +58,11 @@ func progress(w io.Writer) func(contract.Event) {
 			line = "warning " + d.Code + ": " + d.Message
 		case *contract.FindingRecorded:
 			line = fmt.Sprintf("finding: %s %s", d.Severity, d.Title)
-		case *contract.RunFinished:
-			line = string(d.Verdict)
 		default:
-			return // evidence and budget events are not worth a line
+			// Evidence and budget events are not worth a line. fc prints
+			// the verdict of run_finished itself, once it has checked the
+			// result.
+			return
 		}
 		for i, l := range strings.Split(line, "\n") {
 			if i == 0 {

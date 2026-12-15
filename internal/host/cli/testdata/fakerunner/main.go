@@ -105,8 +105,13 @@ func main() {
 	must(os.WriteFile(evPath, evidence, 0o600))
 	now := time.Now().UTC()
 	one := 1
+	// "fake: stale index" leaves an evidence index from another run.
+	indexKey := req.RunKey
+	if mode == "stale index" {
+		indexKey = "fc/1/local/0000000000000000/0000000000000000000000000000000000000000/e3b0c44298fc1c14"
+	}
 	index := contract.EvidenceIndex{
-		SchemaVersion: "1.0", RunKey: req.RunKey, CreatedAt: now,
+		SchemaVersion: "1.0", RunKey: indexKey, CreatedAt: now,
 		Items: []contract.EvidenceItem{{
 			ID: "ev-0001", Kind: contract.EvidenceNetwork, Subkind: "exchange", Path: "ac-1/a1/requests.json",
 			MediaType: "application/json", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(evidence)),

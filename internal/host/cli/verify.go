@@ -223,53 +223,25 @@ func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contrac
 	if err != nil {
 		return nil, err
 	}
-	choice := modelChoice(settings)
-	if choice == nil {
+	req, err := buildRequest(r.key, r.pr, loaded, settings, r.dir)
+	if errors.Is(err, errNoModel) {
 		fmt.Fprintln(r.stderr, "fc: no model named: set model.provider and model.model in "+config.ManifestFile+
 			" or with fc config set")
 		return r.notRunnable("no_model_credentials")
 	}
-	budget, err := budgetOf(settings)
 	if err != nil {
 		return nil, err
 	}
-
-	req := contract.Request{
-		ContractVersion: contract.Version,
-		RulesVersion:    verdict.RulesVersion,
-		RunKey:          r.key,
-		CreatedAt:       time.Now().UTC().Truncate(time.Second),
-		Mode:            "local",
-		Base:            r.pr.Base,
-		Head:            r.pr.Head,
-		Change: contract.Change{
-			Title: r.pr.Title, Body: r.pr.Body, Commits: r.pr.Commits,
-			Files: r.pr.Files, DiffPath: diffFile,
-		},
-		Workspace: contract.Workspace{
-			Dir: r.dir, HeadDir: headDir, BaseDir: baseDir, EvidenceDir: evidenceDir, StateDir: stateDir(),
-		},
-		Manifest:       *m,
-		ManifestSource: loaded.Source,
-		ConfigChanged:  &loaded.ConfigChanged,
-		Model:          choice,
-		Budget:         budget,
-	}
-	if req.Change.Files == nil {
-		req.Change.Files = []contract.ChangedFile{}
-	}
-	if err := r.prepare(ctx, &req, m); err != nil {
+	removeCheckouts(r.dir, r.stderr)
+	err = prepareWorkspace(ctx, &req, workspaceSource{
+		Repo: r.gw.Root(), Diff: r.pr.Diff, Working: r.o.working, MapFromHead: r.o.useHead,
+	})
+	if err != nil {
 		return nil, err
 	}
-	logs, err := os.Create(filepath.Join(r.dir, runnerLog))
+	out, err := launchRunner(ctx, req, progress(r.progress), r.stderr)
 	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", runnerLog, err)
-	}
-	out, launchErr := launch.Launch(ctx, req, launch.Options{OnEvent: progress(r.progress), Stderr: logs})
-	launchErr = errors.Join(launchErr, logs.Close())
-	r.cleanCheckouts()
-	if launchErr != nil {
-		return nil, launchErr
+		return nil, err
 	}
 	if out.Synthesised {
 		fmt.Fprintf(r.stderr, "fc: fc-runner failed without a result: %s\nfc: its log is in %s\n", terminal(out.Detail), filepath.Join(r.dir, runnerLog))
@@ -277,54 +249,129 @@ func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contrac
 	return out.Result, nil
 }
 
-// prepare writes the checkouts, the diff and the Feature Map into the run
-// folder. A head checkout left by an earlier, interrupted run is replaced.
-func (r *run) prepare(ctx context.Context, req *contract.Request, m *contract.Manifest) error {
-	root := r.gw.Root()
-	r.cleanCheckouts()
-	if err := checkout(ctx, root, r.pr.Base.SHA, filepath.Join(r.dir, baseDir)); err != nil {
+// errNoModel is buildRequest's answer when no settings layer names a model.
+var errNoModel = errors.New("no model named: set model.provider and model.model")
+
+// buildRequest builds the run request for a local change from its run key,
+// the change the gateway read, the manifest LoadManifest returned and the
+// resolved settings. dir is the run folder. The workspace is not written:
+// prepareWorkspace does that.
+func buildRequest(key string, pr *forge.PRContext, loaded *config.Loaded, settings *config.Settings, dir string) (contract.Request, error) {
+	choice := modelChoice(settings)
+	if choice == nil {
+		return contract.Request{}, errNoModel
+	}
+	budget, err := budgetOf(settings)
+	if err != nil {
+		return contract.Request{}, err
+	}
+	files := pr.Files
+	if files == nil {
+		files = []contract.ChangedFile{}
+	}
+	changed := loaded.ConfigChanged
+	return contract.Request{
+		ContractVersion: contract.Version,
+		RulesVersion:    verdict.RulesVersion,
+		RunKey:          key,
+		CreatedAt:       time.Now().UTC().Truncate(time.Second),
+		Mode:            "local",
+		Base:            pr.Base,
+		Head:            pr.Head,
+		Change: contract.Change{
+			Title: pr.Title, Body: pr.Body, Commits: pr.Commits, Files: files, DiffPath: diffFile,
+		},
+		Workspace: contract.Workspace{
+			Dir: dir, HeadDir: headDir, BaseDir: baseDir, EvidenceDir: evidenceDir, StateDir: stateDir(),
+		},
+		Manifest:       *loaded.Manifest,
+		ManifestSource: loaded.Source,
+		ConfigChanged:  &changed,
+		Model:          choice,
+		Budget:         budget,
+	}, nil
+}
+
+// workspaceSource is where prepareWorkspace reads the change from.
+type workspaceSource struct {
+	// Repo is the worktree's top folder.
+	Repo string
+	// Diff is the change as a unified diff.
+	Diff string
+	// Working copies the worktree as it is for the head, not the head commit.
+	Working bool
+	// MapFromHead reads the Feature Map from the head, as --use-head-manifest
+	// reads the manifest.
+	MapFromHead bool
+}
+
+// prepareWorkspace writes the base and head checkouts, the diff and the
+// Feature Map into req's run folder, and sets req.FeatureMapPath when there
+// is a map. The checkout folders must not exist yet.
+func prepareWorkspace(ctx context.Context, req *contract.Request, src workspaceSource) error {
+	dir := req.Workspace.Dir
+	if err := checkout(ctx, src.Repo, req.Base.SHA, filepath.Join(dir, req.Workspace.BaseDir)); err != nil {
 		return err
 	}
-	head := filepath.Join(r.dir, headDir)
-	if r.o.working {
-		if err := copyWorktree(ctx, root, head); err != nil {
+	head := filepath.Join(dir, req.Workspace.HeadDir)
+	if src.Working {
+		if err := copyWorktree(ctx, src.Repo, head); err != nil {
 			return err
 		}
-	} else if err := checkout(ctx, root, r.pr.Head.SHA, head); err != nil {
+	} else if err := checkout(ctx, src.Repo, req.Head.SHA, head); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(r.dir, diffFile), []byte(r.pr.Diff), 0o600); err != nil {
-		return fmt.Errorf("write %s: %w", diffFile, err)
+	if err := writeIn(dir, req.Change.DiffPath, []byte(src.Diff)); err != nil {
+		return err
 	}
 	// The Feature Map comes from where the manifest came from.
+	mapPath := req.Manifest.FeatureMapPath()
 	var fm []byte
 	var err error
-	if r.o.useHead {
-		fm, err = os.ReadFile(filepath.Join(head, filepath.FromSlash(m.FeatureMapPath()))) //nolint:gosec // inside the head checkout fc wrote
+	if src.MapFromHead {
+		fm, err = os.ReadFile(filepath.Join(head, filepath.FromSlash(mapPath))) //nolint:gosec // inside the head checkout fc wrote
 		if errors.Is(err, os.ErrNotExist) {
 			fm, err = nil, nil
 		}
 	} else {
-		fm, err = showAt(ctx, root, r.pr.Base.SHA, m.FeatureMapPath())
+		fm, err = showAt(ctx, src.Repo, req.Base.SHA, mapPath)
 	}
 	if err != nil {
 		return fmt.Errorf("read the Feature Map: %w", err)
 	}
 	if fm != nil {
-		if err := os.WriteFile(filepath.Join(r.dir, mapFile), fm, 0o600); err != nil { //nolint:gosec // a fixed name inside the run folder fc made
-			return fmt.Errorf("write %s: %w", mapFile, err)
+		if err := writeIn(dir, mapFile, fm); err != nil {
+			return err
 		}
 		req.FeatureMapPath = mapFile
 	}
 	return nil
 }
 
-// cleanCheckouts removes the head and base checkouts. The evidence holds
-// what a reviewer needs; the checkouts are only for the runner.
-func (r *run) cleanCheckouts() {
+// launchRunner starts fc-runner on req, whose workspace is ready, with the
+// allowlisted environment. fc-runner's stderr goes to runner.log in the run
+// folder; onEvent gets each event. The checkouts are removed afterwards,
+// whatever happened: the evidence holds what a reviewer needs.
+func launchRunner(ctx context.Context, req contract.Request, onEvent func(contract.Event), stderr io.Writer) (*launch.Outcome, error) {
+	logs, err := os.Create(filepath.Join(req.Workspace.Dir, runnerLog))
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", runnerLog, err)
+	}
+	out, err := launch.Launch(ctx, req, launch.Options{OnEvent: onEvent, Stderr: logs})
+	err = errors.Join(err, logs.Close())
+	removeCheckouts(req.Workspace.Dir, stderr)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// removeCheckouts removes the head and base checkouts from a run folder,
+// including any an interrupted run left.
+func removeCheckouts(dir string, stderr io.Writer) {
 	for _, d := range []string{headDir, baseDir} {
-		if err := os.RemoveAll(filepath.Join(r.dir, d)); err != nil {
-			fmt.Fprintf(r.stderr, "fc: warning: could not remove the %s checkout: %v\n", d, err)
+		if err := os.RemoveAll(filepath.Join(dir, d)); err != nil {
+			fmt.Fprintf(stderr, "fc: warning: could not remove the %s checkout: %v\n", d, err)
 		}
 	}
 }
@@ -406,15 +453,12 @@ func (r *run) report(res *contract.Result, wd string) error {
 		return fmt.Errorf("write the result: %w", err)
 	}
 	fmt.Fprintf(r.progress, "fc: %s\n", res.Verdict)
-	code := res.Gate.ExitCode
-	if code < 0 || code > 2 {
-		return fmt.Errorf("the result's gate exit code %d is not a verdict's", code)
-	}
-	if code == 0 {
+	// The result passed its schema, so the code is 0, 1 or 2.
+	if res.Gate.ExitCode == 0 {
 		return nil
 	}
 	// The result is printed, so the exit carries no message.
-	return &exitError{code: code}
+	return &exitError{code: res.Gate.ExitCode}
 }
 
 // index reads and checks the evidence index the run wrote.
@@ -440,12 +484,17 @@ func (r *run) index() (contract.EvidenceIndex, error) {
 	return idx, nil
 }
 
+// writeIn writes name, a slash path that must stay inside dir.
 func writeIn(dir, name string, data []byte) error {
-	p := filepath.Join(dir, filepath.FromSlash(name))
-	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+	rel := filepath.FromSlash(name)
+	if !filepath.IsLocal(rel) {
+		return fmt.Errorf("write %s: the path leaves the run folder", name)
+	}
+	p := filepath.Join(dir, rel)
+	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil { //nolint:gosec // checked local above
 		return fmt.Errorf("write %s: %w", name, err)
 	}
-	if err := os.WriteFile(p, data, 0o600); err != nil {
+	if err := os.WriteFile(p, data, 0o600); err != nil { //nolint:gosec // checked local above
 		return fmt.Errorf("write %s: %w", name, err)
 	}
 	return nil

@@ -31,6 +31,14 @@ const (
 	reportHTML  = "report.html"
 )
 
+// A checkout's modes are a git clone's. The app's build reads it as
+// whoever its image runs as, which is often not the user fc runs as.
+const (
+	checkoutDir  os.FileMode = 0o755
+	checkoutFile os.FileMode = 0o644
+	checkoutExec os.FileMode = 0o755
+)
+
 // stateDir is where fc-runner keeps durable state, inside the run folder.
 func stateDir() string { return filepath.Join(".fc", "state") }
 
@@ -97,7 +105,7 @@ func checkout(ctx context.Context, repo, commit, dir string) error {
 
 // extract unpacks a tar stream into dir through an os.Root.
 func extract(r io.Reader, dir string) error {
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := os.MkdirAll(dir, checkoutDir); err != nil { //nolint:gosec // a checkout, readable as a git clone is
 		return fmt.Errorf("make %s: %w", dir, err)
 	}
 	root, err := os.OpenRoot(dir)
@@ -129,13 +137,13 @@ func extract(r io.Reader, dir string) error {
 
 func writeEntry(root *os.Root, name string, h *tar.Header, r io.Reader) error {
 	if dir := filepath.Dir(name); dir != "." {
-		if err := root.MkdirAll(dir, 0o750); err != nil {
+		if err := root.MkdirAll(dir, checkoutDir); err != nil {
 			return fmt.Errorf("checkout %s: %w", name, err)
 		}
 	}
 	switch h.Typeflag {
 	case tar.TypeDir:
-		if err := root.MkdirAll(name, 0o750); err != nil {
+		if err := root.MkdirAll(name, checkoutDir); err != nil {
 			return fmt.Errorf("checkout %s: %w", name, err)
 		}
 	case tar.TypeSymlink:
@@ -143,9 +151,9 @@ func writeEntry(root *os.Root, name string, h *tar.Header, r io.Reader) error {
 			return fmt.Errorf("checkout %s: %w", name, err)
 		}
 	case tar.TypeReg:
-		mode := os.FileMode(0o640)
+		mode := checkoutFile
 		if h.Mode&0o111 != 0 {
-			mode = 0o750
+			mode = checkoutExec
 		}
 		f, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 		if err != nil {
@@ -171,7 +179,7 @@ func copyWorktree(ctx context.Context, repo, dir string) error {
 	if err != nil {
 		return fmt.Errorf("git ls-files: %w", err)
 	}
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := os.MkdirAll(dir, checkoutDir); err != nil { //nolint:gosec // a checkout, readable as a git clone is
 		return fmt.Errorf("make %s: %w", dir, err)
 	}
 	src, err := os.OpenRoot(repo)
@@ -210,7 +218,7 @@ func copyOne(src, dst *os.Root, name string) error {
 		return fmt.Errorf("read %s: %w", name, err)
 	}
 	if dir := filepath.Dir(name); dir != "." {
-		if err := dst.MkdirAll(dir, 0o750); err != nil {
+		if err := dst.MkdirAll(dir, checkoutDir); err != nil {
 			return fmt.Errorf("copy %s: %w", name, err)
 		}
 	}
@@ -229,9 +237,9 @@ func copyOne(src, dst *os.Root, name string) error {
 			return fmt.Errorf("read %s: %w", name, err)
 		}
 		defer func() { _ = in.Close() }()
-		mode := os.FileMode(0o640)
+		mode := checkoutFile
 		if info.Mode()&0o111 != 0 {
-			mode = 0o750
+			mode = checkoutExec
 		}
 		outFile, err := dst.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 		if err != nil {
