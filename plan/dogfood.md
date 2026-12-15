@@ -1,0 +1,63 @@
+# Dogfood Log
+
+Runs of `fc verify` against a real model, with what each one found. The
+numbers are single runs on one change, so treat them as anecdotes, not
+benchmarks. A benchmark repo will replace them.
+
+## 2026-12-15: The Seeded CSV Export
+
+**Setup.** The invoices app (`testdata/apps/invoices`) on `main`, and the
+`export` change from `testdata/apps/invoices-changes` on a branch. The
+change adds `GET /api/invoices/export` and says `from` and `to` filter it by
+date, but the handler ignores them. A good run fails the filter criteria and
+verifies the rest. The models were called through OpenRouter. The binaries
+were built from main at each fix, with `fc-runner` built with
+`CGO_ENABLED=0`.
+
+### Results
+
+| Run | Model | Feature Map | Verdict | Criteria | Calls | Cost | Time |
+|---|---|---|---|---|---|---|---|
+| 1 | `deepseek/deepseek-v4.1-flash` | no | `failed`: budget stopped it after 1 criterion | 8 | 42 | $7.57 estimated, about $0.04 real | 3.6 min |
+| 2 | `deepseek/deepseek-v4.1-flash` | no | `failed`: filter caught (2 and 3) | 9, 7 verified | 76 | $0.028 | 3.7 min |
+| 3 | `anthropic/claude-sonnet-5.5` | no | `partially_verified`: filter missed | 7, 1 verified | 43 | $0.36 | 3.0 min |
+| 4 | both | yes | `not_runnable`: crashed on the first UI criterion | | | | |
+| 5 | `deepseek/deepseek-v4.1-flash` | yes | `failed`: filter caught (2, 3 and 7) | 11, 5 verified | 98 | $0.055 | 5.8 min |
+
+Cost is what OpenRouter reported, except run 1. Run 2 onwards include the
+fixes from the runs before them.
+
+### What It Found
+
+- **`fc` is a shell builtin.** bash and zsh have an `fc` builtin that
+  edits command history, and it wins over the binary on `PATH`. In bash,
+  `fc verify` runs the builtin, prints nothing and exits 0, in a script and
+  at the prompt. dash has no builtin. Calling the binary by its path works.
+  The name is open question 8.
+- **The check tool could not see headers** (fixed in [#46](https://github.com/MattJColes/feature-complete/pull/46)). The model asserted
+  `Content-Type: text/csv` with `contains`, which reads the body only. Every
+  such check failed, the attempt ran out of turns, and a working export was
+  `failed`.
+- **The budget priced unknown models at the top rate** (fixed in [#47](https://github.com/MattJColes/feature-complete/pull/47)). Any
+  model outside the Claude table cost $15/$75 per million tokens, so the
+  default $5 budget stopped run 1 after one criterion. The budget now uses
+  OpenRouter's reported cost.
+- **UI criteria could not run** (fixed in [#48](https://github.com/MattJColes/feature-complete/pull/48)). The attempt's scratch folder
+  was never made, and its evidence broke the contract: a viewport named
+  `1280x800` and a HAR with no `requests_completed`.
+- **The model's own wrong checks fail a criterion.** In run 5, criteria 6
+  and 10 failed only because the model asserted the wrong thing: exact
+  invoice IDs, and a form posted without a customer. Rule C2 counts every
+  failed check. Not changed: it is a verdict-rules decision.
+- **Without a Feature Map, Sonnet could not find how to create an invoice.**
+  It tried `POST /api/invoices`, got a 405, and reported each Given as not
+  met rather than guess. DeepSeek found `POST /invoices` from the diff. A
+  Feature Map names the route, and `fc map init` drafts it.
+
+### Model Comparison So Far
+
+On this one change, DeepSeek V4.1 Flash caught the bug at a tenth of
+Sonnet 5.5's cost. Sonnet was more careful: it said when it could not set up
+a Given instead of failing the criterion. One change is too few to choose a
+default. The benchmark repo should compare them on many changes, with and
+without a Feature Map.
