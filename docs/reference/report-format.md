@@ -81,12 +81,20 @@ tune, not measured limits.
 | `trace.zip` | 50 MB |
 | HAR | 25 MB |
 | One log file | 5 MB, trimmed to the run window |
+| Any other item | 5 MB |
 | Whole bundle | 500 MB |
 | Inline media in one GitHub comment | 10 MB per file, the host's image limit |
 
-An item over its cap stays in the bundle when the bundle cap allows. It is
-left out of the comment with a note. An item that does not fit is listed
-under `dropped` in the evidence index. A run never fails because of a cap.
+`fc-runner` checks each file as it records it. A file over its kind's cap, or
+one that would take the bundle past 500 MB, is deleted and listed under
+`dropped` in the [evidence index](evidence-index.md), with its size and the
+cap it broke. A preview is tried as a GIF first, then as a WebP. If both are
+over 5 MB, the preview is dropped and the MP4 stays. A run never fails
+because of a cap, and the [verdict rules](verdict-rules.md) work from what
+is left.
+
+A file under its cap but over the host's inline limit stays in the bundle.
+It is left out of the comment with a note and a link.
 
 ## Retention
 

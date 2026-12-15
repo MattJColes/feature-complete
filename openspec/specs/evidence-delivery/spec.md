@@ -62,6 +62,8 @@ MB, preview 5 MB, PNG 5 MB, trace 50 MB, HAR 25 MB, log 5 MB) and the whole
 bundle against 500 MB. An item over its cap SHALL be listed in `dropped` and
 left out of comments, and the run SHALL carry on.
 
+<!-- anchor: evidence-delivery.caps -->
+
 #### Scenario: a huge trace
 - **WHEN** a trace is 80 MB
 - **THEN** it is dropped, listed with its size and cap, and the verdict is computed without it

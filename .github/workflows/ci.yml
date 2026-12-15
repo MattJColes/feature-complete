@@ -78,11 +78,21 @@ jobs:
           # Pinned; Dependabot moves the action, not the linter. Bump by hand
           # with the comment in .golangci.yml.
           version: v2.16.0
+      - name: Install ffmpeg
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -hide_banner -encoders | grep -E 'libx264|libwebp_anim'
       - name: Test
         env:
           # The sandbox tests boot containers. Linux runners have Docker and
           # must run them; macOS runners have no Docker, so they skip.
           FC_REQUIRE_DOCKER: ${{ runner.os == 'Linux' && '1' || '' }}
+          # The transcoding tests need ffmpeg, installed above on Linux.
+          FC_REQUIRE_FFMPEG: ${{ runner.os == 'Linux' && '1' || '' }}
         run: go test -race ./...
 
   # One stable status for branch protection to require. Green only when every
