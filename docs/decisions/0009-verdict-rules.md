@@ -38,6 +38,10 @@ An evidence item counts for a criterion only when all of these hold:
 4. Its `captured_at` falls inside that criterion's attempt window.
 5. It came from a tool, not from the model (`source: "tool"`).
 
+Every item in the index for the criterion is a candidate, not only the IDs the
+proposal cites, so the model cannot leave out a failed check. An item's window
+is that of the attempt it names, both ends included.
+
 ### Step 2: Required Kinds per Surface
 
 A criterion has **sufficient evidence** when its valid items include:

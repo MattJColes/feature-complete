@@ -6,7 +6,8 @@ description: What each fc exit code means, how the verdict maps to it, and how C
 
 Every `fc` command that produces a [verdict](glossary.md#verdict) exits with
 the [gate](glossary.md#gate)'s code. CI can fail a job on the code alone. The
-rules that pick the verdict are on [Verdict rules](verdict-rules.md).
+rules that pick the verdict are on [Verdict rules](verdict-rules.md). The
+mapping is the `Gate` function in `internal/core/verdict`.
 
 | Code | Meaning | Verdicts |
 |---|---|---|

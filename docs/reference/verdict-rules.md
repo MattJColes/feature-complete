@@ -16,6 +16,10 @@ Each rule has an ID. The result names the rule that fired, so a reviewer can
 see why a criterion ended where it did. The post job runs the same rules again
 on the artifact before it posts anything.
 
+The rules live in `internal/core/verdict`, as pure functions with one table
+test row per rule. A test runs them over the sample report and requires the
+statuses and verdict it publishes.
+
 ## Valid Evidence
 
 An evidence item counts for a criterion only when all five hold:
@@ -25,6 +29,10 @@ An evidence item counts for a criterion only when all five hold:
 3. Its [redaction](glossary.md#redaction) status is `applied` or `not_needed`, never `failed`.
 4. Its `captured_at` time falls inside the criterion's attempt window.
 5. A tool recorded it. The model cannot add evidence (`source` is `tool`).
+
+Every item in the index for the criterion is checked, not only the ones the
+model cites. So the model cannot leave out a failed check. An item belongs to
+one attempt, and its window includes both ends.
 
 ## Sufficient Evidence per Surface
 
@@ -48,7 +56,7 @@ The first rule that matches decides.
 | C3 | Proposed `failed`, with at least one valid evidence item | `failed` | `model_failed` |
 | C4 | Proposed `failed`, with no valid evidence | `unverified` | `no_evidence` |
 | C5 | Proposed `verified`, without sufficient evidence | `unverified` | `no_evidence` |
-| C6 | Proposed `verified`, but the attempt saw an uncaught page error or a 5xx from the sandbox | `unverified` | `runtime_errors` |
+| C6 | Proposed `verified`, but the last attempt saw an uncaught page error or a 5xx from the sandbox | `unverified` | `runtime_errors` |
 | C7 | Proposed `verified`, with sufficient evidence | `verified` | `ok` |
 | C8 | Anything else, including no proposal | `unverified` | `model_unverified` |
 
