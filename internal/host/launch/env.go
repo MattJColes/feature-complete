@@ -9,8 +9,10 @@ import (
 // baseEnv is what every runner gets: enough to find programs, write
 // temporary files, reach a model through a proxy, and talk to the container
 // runtime, and the runner's own settings, which hold no secret: registry
-// mirrors, the registry CA and whether gVisor is required. DOCKER_CONFIG
-// is left out: it holds registry credentials.
+// mirrors, the registry CA, whether gVisor is required and where an
+// installed Playwright driver and Node are, so the release image never
+// downloads them at run time. DOCKER_CONFIG is left out: it holds registry
+// credentials.
 func baseEnv() []string {
 	return []string{
 		"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TZ",
@@ -19,6 +21,7 @@ func baseEnv() []string {
 		"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH",
 		"XDG_RUNTIME_DIR",
 		"FC_REGISTRY_MIRRORS", "FC_REGISTRY_CA", "FC_REQUIRE_GVISOR",
+		"PLAYWRIGHT_DRIVER_PATH", "PLAYWRIGHT_NODEJS_PATH",
 	}
 }
 

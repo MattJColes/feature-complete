@@ -1,0 +1,95 @@
+# GoReleaser builds every release of fc and fc-runner (MVP task 24).
+# release.yml runs it when release-please tags vX.Y.Z; ci.yml runs it as a
+# snapshot on every pull request. Check it with `goreleaser check`.
+version: 2
+
+project_name: feature-complete
+
+builds:
+  - &build
+    id: fc
+    main: ./cmd/fc
+    binary: fc
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    # The version also reaches the binary from git, but the linked one is
+    # exact for snapshots too.
+    ldflags:
+      - -s -w -X github.com/MattJColes/feature-complete/internal/core/buildinfo.version={{.Version}}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+  - <<: *build
+    id: fc-runner
+    main: ./cmd/fc-runner
+    binary: fc-runner
+
+archives:
+  # Both binaries in one archive: fc needs fc-runner next to it.
+  - id: feature-complete
+    ids: [fc, fc-runner]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-SNAPSHOT-{{ .ShortCommit }}"
+
+changelog:
+  # release-please writes the notes and CHANGELOG.md.
+  disable: true
+
+release:
+  # The release exists already: release-please created it with its notes.
+  mode: keep-existing
+
+dockers_v2:
+  - ids: [fc, fc-runner]
+    dockerfile: Dockerfile
+    images:
+      - ghcr.io/mattjcoles/feature-complete
+    tags:
+      - "{{ .Version }}"
+      - "{{ .Major }}"
+      - latest
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      org.opencontainers.image.source: https://github.com/MattJColes/feature-complete
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.licenses: MIT
+
+homebrew_casks:
+  # Generated into dist/homebrew/ and kept as a release workflow artifact.
+  # It is never pushed: this repo holds no token for the tap, and the gated
+  # tap update (homebrew.yml) is later work.
+  - name: feature-complete
+    ids: [feature-complete]
+    binaries: [fc, fc-runner]
+    skip_upload: "true"
+    repository:
+      owner: MattJColes
+      name: homebrew-tap
+    homepage: https://github.com/MattJColes/feature-complete
+    description: Proves a pull request works by running it, with evidence.
+    license: MIT
+    hooks:
+      post:
+        # The binaries are not notarised, so macOS would quarantine them.
+        install_steps: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/fc", "#{staged_path}/fc-runner"]
+          end

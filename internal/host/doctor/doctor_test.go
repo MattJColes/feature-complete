@@ -278,3 +278,33 @@ func TestPrintKeepsTheAppsTextOnOneLine(t *testing.T) {
 		t.Errorf("printed %q", b.String())
 	}
 }
+
+// TestASkippedBootSaysWhyAndNeverBoots covers fc doctor --no-boot: the boot
+// is skipped with the reason given, whatever else passed or failed, and the
+// checks that ran decide the outcome.
+func TestASkippedBootSaysWhyAndNeverBoots(t *testing.T) {
+	for name, c := range map[string]struct {
+		f      *fakes
+		failed bool
+	}{
+		"everything ready": {&fakes{}, false},
+		"Docker down":      {&fakes{docker: map[string]error{"version": errors.New("down")}}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := c.f.options(repo(t, validManifest))
+			o.SkipBoot = "--no-boot"
+			o.Boot = func(context.Context, *contract.Manifest) ([]Check, error) {
+				t.Error("Boot ran when it was skipped")
+				return nil, nil
+			}
+			checks := Run(t.Context(), o)
+			boot := byName(t, checks, CheckBoot)
+			if boot.Status != Skip || boot.Detail != "--no-boot" {
+				t.Errorf("boot %+v, want a skip saying --no-boot", boot)
+			}
+			if Failed(checks) != c.failed {
+				t.Errorf("failed %v, want %v: %+v", Failed(checks), c.failed, checks)
+			}
+		})
+	}
+}

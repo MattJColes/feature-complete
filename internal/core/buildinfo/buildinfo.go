@@ -13,11 +13,24 @@ import (
 // present.
 const BrowserImage = "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
 
-// Version returns the release version Go stamped into the binary: the tag
-// for a release build, a pseudo version for a build between tags, and "dev"
-// when there is none, as in tests and `go run`.
+// version is the release version GoReleaser links in with
+// -X github.com/MattJColes/feature-complete/internal/core/buildinfo.version.
+// It is empty in every other build, and nothing writes it at run time.
+var version string
+
+// Version returns the release version: the one GoReleaser linked in, else
+// the one Go stamped from git (the tag at a release, a pseudo version
+// between tags), else "dev", as in tests and `go run`.
 func Version() string {
 	info, ok := debug.ReadBuildInfo()
+	return resolve(version, info, ok)
+}
+
+// resolve prefers the linked version to the build info.
+func resolve(linked string, info *debug.BuildInfo, ok bool) string {
+	if linked != "" {
+		return strings.TrimPrefix(linked, "v")
+	}
 	return fromBuildInfo(info, ok)
 }
 

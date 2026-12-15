@@ -4,22 +4,20 @@ description: Maintainer guide to releasing feature-complete with conventional co
 
 # Releasing
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
-
 **Goal.** This page is for a maintainer cutting a release. At the end a new
 `vX.Y.Z` is tagged. Both binaries are on GitHub Releases with checksums and
-attestations, the image is on GHCR, the Action's major tag points at the
-release, and the Homebrew formula is updated. The pipeline is copied from
+attestations, the image is on GHCR with its own attestation, and the
+Homebrew cask is generated. The pipeline is copied from
 lgtmaybe's, with GoReleaser in place of PyPI
 ([ADR 0010](../decisions/0010-go-for-both-binaries.md)).
 
 ## Before You Start
 
-- Write access to the repo and to `MattJColes/homebrew-tap`.
+- Write access to the repo.
 - Merged changes on `main` with conventional commit messages.
-- TODO(task-24): any secret or token the Homebrew job needs, and where it
-  is stored.
+- No secret to set up. The release uses only the job's own
+  `GITHUB_TOKEN`, which can upload to the release and push to GHCR. Nothing
+  pushes to the Homebrew tap yet, so it needs no token.
 
 ## Steps
 
@@ -34,24 +32,38 @@ lgtmaybe's, with GoReleaser in place of PyPI
    pull request open from the commits on `main`. It bumps the version and
    updates `CHANGELOG.md`. Check the changelog reads well.
 
-3. **Try the build first.** GoReleaser can build every target without
-   publishing:
+3. **Try the build first.** The GoReleaser config is `.goreleaser.yaml`.
+   GoReleaser can build every target without publishing. Use v2.20.6, the
+   version the workflows pin:
 
     ```bash
-    goreleaser release --snapshot --clean
+    goreleaser check
+    goreleaser release --snapshot --clean --skip=docker
     ```
 
-    CI runs the same snapshot build. TODO(task-24): where the config lives
-    and what the snapshot leaves in `dist/`.
+    The snapshot leaves in `dist/` a folder per binary and target, the six
+    archives, `checksums.txt` and `homebrew/Casks/feature-complete.rb`. CI's
+    `release-snapshot` job runs the same two commands on every pull request
+    and checks all twelve binaries were built. `--skip=docker` leaves out
+    the image, because its arm64 half needs QEMU; CI builds and runs the
+    image in a separate test (step 6).
 
 4. **Merge the release pull request.** That is the release.
-   `release-please.yml` tags `vX.Y.Z` and creates the GitHub release. Today
-   a release is a tag and notes only. TODO(task-24): the publish jobs that
-   run in the same workflow, through `release.yml`.
+   `release-please.yml` tags `vX.Y.Z` and creates the GitHub release. Its
+   `release` job then calls `release.yml` with the tag, which:
+    - runs `goreleaser release --clean`, which uploads the archives and
+      `checksums.txt` to the release and pushes the image;
+    - attests `checksums.txt`, which covers every archive, and the image by
+      its digest;
+    - keeps the generated Homebrew cask as the `homebrew-cask` artifact.
+
+    If the publish fails, fix it on `main`, then run `release.yml` by hand
+    from the Actions tab with the same tag. GoReleaser keeps the existing
+    release and its notes.
 
 5. **Check the binaries.** GoReleaser builds `fc` and `fc-runner` for Linux,
-   macOS and Windows on amd64 and arm64, with `CGO_ENABLED=0`. Each archive
-   has a SHA-256 checksum and a build provenance attestation:
+   macOS and Windows on amd64 and arm64, with `CGO_ENABLED=0` and the
+   version linked in. Check an archive against its attestation:
 
     ```bash
     gh attestation verify <archive> --repo MattJColes/feature-complete
@@ -59,19 +71,39 @@ lgtmaybe's, with GoReleaser in place of PyPI
 
 6. **Check the image.** `ghcr.io/mattjcoles/feature-complete` is built for
    linux/amd64 and linux/arm64 and tagged `X.Y.Z`, `X` and `latest`. It
-   carries both binaries, ffmpeg, the pinned Playwright driver and Node,
-   Chromium 1248 and axe-core. A run with it downloads nothing from npm or
-   nodejs.org. TODO(task-24): the image smoke test and how to read its
-   result.
+   carries both binaries, ffmpeg, git, the docker CLI and the pinned
+   Playwright driver and Node. axe-core is built into `fc-runner`, and
+   Chromium 1248 runs from the Playwright server image, not this one. Every
+   pull request runs the image smoke test, `tests/image_docker_test.go`, in
+   the `go` job:
+    - It builds the image for linux/amd64 from the repo's `Dockerfile`.
+    - It runs `fc doctor --no-boot` on the invoices test app inside the
+      image, on an internal network whose only other member is a proxy that
+      refuses and logs every request.
+    - It passes when doctor passes and the proxy saw nothing.
+    - The boot is skipped because `fc-runner` in the image cannot reach the
+      sandbox's run network yet
+      ([open question 10](../decisions/open-questions.md)). The host test
+      `TestDoctorPassesOnTheInvoicesApp` boots the same app.
+    - As a control, it runs a runner with its driver missing and checks the
+      proxy logged the download it tried from npm.
 
-7. **Check the Action tag.** The composite Action's major tag moves to the
-   new release. After v1.4.0, `MattJColes/feature-complete@v1` points at it.
-   TODO(task-24): which workflow moves the tag.
+    A failure reading "the image asked the network for something" prints
+    the proxy's log, which names the host the image tried to reach.
 
-8. **Check Homebrew.** `homebrew.yml` builds the formula from the release
-   archives and installs it as a gate. If `brew install` fails, the tap is
-   not updated and the workflow fails. TODO(task-24): how to re-run it by
-   hand after a fix.
+7. **The Action tag.** The composite Action is not built yet, so no tag
+   moves. It arrives in phase 2, with a workflow that moves `v1` to each
+   release.
+
+8. **Publish the Homebrew cask by hand.** Publishing to the tap, with an
+   install gate, is not automated yet. To publish a release's cask, download
+   the `homebrew-cask` artifact from its `release` run, commit it to
+   `Casks/feature-complete.rb` in `MattJColes/homebrew-tap`, and check it
+   installs:
+
+    ```bash
+    brew install --cask MattJColes/tap/feature-complete
+    ```
 
 ## Check It Worked
 
@@ -80,7 +112,7 @@ lgtmaybe's, with GoReleaser in place of PyPI
 - `gh attestation verify` passes on a downloaded archive.
 - `docker pull ghcr.io/mattjcoles/feature-complete:X.Y.Z` works.
 - `fc version` from each channel prints the new version.
-- TODO(phase-3): how the GitLab CI template is published for each release.
+- The GitLab CI template is not published yet. It arrives in phase 3.
 
 ## Related
 

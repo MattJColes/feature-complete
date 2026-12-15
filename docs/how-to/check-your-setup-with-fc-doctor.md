@@ -124,6 +124,23 @@ setup. Nothing from the repo runs outside the sandbox.
    CI. A run there that cannot boot ends `not_runnable` and names the
    failing step, which tells you the same thing.
 
+8. **Check only the tools with `--no-boot`.** Where the app cannot boot,
+   `fc doctor --no-boot` runs the manifest, `fc-runner`, runtime, ffmpeg
+   and browser image checks and skips the rest. It does not start
+   `fc-runner` and does not need a git repo. It exits 0 when every check
+   it ran passed:
+
+    ```text
+    pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05...
+    skip  boot and login     --no-boot
+    fc doctor: 5 passed, 0 failed, 1 skipped
+    ```
+
+    The release image is one such place. Its `fc-runner` would have to join
+    the sandbox's run network to reach the app, and that is not built yet
+    ([open question 10](../decisions/open-questions.md)). Run the full
+    `fc doctor` on the host to prove the boot.
+
 ## Check It Worked
 
 - No check prints `fail`, and `fc doctor` exits 0. The last line reads

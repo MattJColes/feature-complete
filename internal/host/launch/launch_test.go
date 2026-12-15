@@ -441,6 +441,24 @@ func TestCriteriaFailuresAreErrors(t *testing.T) {
 	}
 }
 
+// TestEveryRunnerFindsAnInstalledPlaywrightDriver checks the driver's paths
+// reach the runner. Without them the runner in the release image would
+// download the driver from npm and nodejs.org at run time.
+func TestEveryRunnerFindsAnInstalledPlaywrightDriver(t *testing.T) {
+	in := []string{"PLAYWRIGHT_DRIVER_PATH=/opt/playwright-driver", "PLAYWRIGHT_NODEJS_PATH=/opt/node"}
+	for _, p := range Providers() {
+		t.Run(p, func(t *testing.T) {
+			env, err := Environ(p, in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(env, in) {
+				t.Errorf("runner gets %v, want %v", env, in)
+			}
+		})
+	}
+}
+
 func TestCriteriaWithNoRunnerIsAnError(t *testing.T) {
 	req, _ := setup(t, "criteria-ok", "anthropic")
 	_, err := Criteria(t.Context(), req, Options{Runner: filepath.Join(t.TempDir(), "nope"), Environ: environ()})

@@ -47,13 +47,15 @@ func newInitCmd() *cobra.Command {
 
 func newDoctorCmd() *cobra.Command {
 	var output string
+	var noBoot bool
 	cmd := &cobra.Command{
 		Use:   "doctor",
 		Short: "Check this repo and machine are ready to verify a change",
 		Long: "Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then " +
 			"boots the app in the sandbox: build, start, health, each setup command, login as each test " +
 			"user and one photo per role. It prints pass or fail for each with a fix, and exits 2 when " +
-			"a check fails. Nothing from the repo runs outside the sandbox.",
+			"a check fails. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, " +
+			"for a machine or image that cannot boot the app, such as the release image (it needs no git repo).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dir, err := os.Getwd()
@@ -72,7 +74,11 @@ func newDoctorCmd() *cobra.Command {
 			if err := os.MkdirAll(out, 0o750); err != nil {
 				return fmt.Errorf("doctor: %w", err)
 			}
-			checks := doctor.Run(cmd.Context(), doctor.Options{Dir: dir, Boot: doctorBoot(dir, out, cmd.ErrOrStderr())})
+			opts := doctor.Options{Dir: dir, Boot: doctorBoot(dir, out, cmd.ErrOrStderr())}
+			if noBoot {
+				opts.SkipBoot = "--no-boot"
+			}
+			checks := doctor.Run(cmd.Context(), opts)
 			log, err := os.Create(filepath.Join(out, "doctor.log")) //nolint:gosec // the folder the user passed with --output
 			if err != nil {
 				return fmt.Errorf("doctor: %w", err)
@@ -94,5 +100,6 @@ func newDoctorCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&output, "output", filepath.Join(".fc", "doctor"), "Folder for doctor.log, runner.log and the photos.")
+	cmd.Flags().BoolVar(&noBoot, "no-boot", false, "Check the tools only; skip booting the app, logging in and the photos.")
 	return cmd
 }

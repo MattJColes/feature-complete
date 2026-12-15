@@ -100,11 +100,39 @@ jobs:
         # default. 20 minutes is a default to tune.
         run: go test -race -timeout 20m ./...
 
+  # The release build as a snapshot: every binary for every platform, the
+  # archives, checksums and the Homebrew cask, without publishing. The image
+  # is built and run by tests/image_docker_test.go in the go job.
+  release-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.6
+          args: check
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.6
+          args: release --snapshot --clean --skip=docker
+      - name: Every target was built
+        run: |
+          test "$(find dist -name fc -o -name fc.exe | wc -l)" -eq 6
+          test "$(find dist -name fc-runner -o -name fc-runner.exe | wc -l)" -eq 6
+          test "$(wc -l < dist/checksums.txt)" -eq 6
+          test -f dist/homebrew/Casks/feature-complete.rb
+
   # One stable status for branch protection to require. Green only when every
   # job above passed, so the required check never dangles as "Expected" when a
   # job or matrix changes.
   check:
-    needs: [specs, repo-checks, go]
+    needs: [specs, repo-checks, go, release-snapshot]
     if: always()
     runs-on: ubuntu-latest
     steps:
