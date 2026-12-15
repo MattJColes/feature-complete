@@ -1,0 +1,330 @@
+package browser_test
+
+import (
+	"archive/zip"
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/mxschmitt/playwright-go"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/browser"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox/sandboxtest"
+)
+
+// TestBrowserLockedAndRecorded boots the invoices app, starts the browser
+// server on its run network and checks the target lock, the login and the
+// recordings over BrowserType.Connect.
+func TestBrowserLockedAndRecorded(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	log := &sandboxtest.LockedBuffer{}
+	opts := sandboxtest.Options(t, ".feature-complete.yml", log)
+	m := opts.Manifest
+	sb, err := sandbox.Boot(t.Context(), opts)
+	if err != nil {
+		t.Fatalf("Boot: %v\n%s", err, log)
+	}
+	t.Cleanup(func() {
+		// t.Context is cancelled before cleanups run.
+		if err := sb.Close(context.WithoutCancel(t.Context())); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+		if out, _ := sandboxtest.Docker(t, "ps", "-a", "-q", "--filter", "label=dev.feature-complete.sandbox="+sb.Project()); out != "" {
+			t.Errorf("containers left behind: %s", out)
+		}
+	})
+
+	lock, err := browser.NewLock(m.App.BaseURL, m.App.ExtraOrigins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	driver, err := browser.InstallDriver(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint, err := sb.StartBrowser(t.Context(), sandbox.BrowserOptions{DriverDir: driver, Hosts: lock.Hosts()})
+	if err != nil {
+		t.Fatalf("StartBrowser: %v\n%s", err, log)
+	}
+	t.Logf("browser server: %s", regexp.MustCompile(`/[0-9a-f]{32}$`).ReplaceAllString(endpoint, "/<token>"))
+
+	t.Run("the browser container is hardened and on the run network only", func(t *testing.T) {
+		out, err := sandboxtest.Docker(t, "inspect", "--format",
+			`{{.Config.User}} {{.HostConfig.CapDrop}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.SecurityOpt}} {{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}`,
+			sb.Project()+"-browser")
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "1001:1001 [ALL] true [no-new-privileges:true] " + sb.RunNetwork()
+		if strings.TrimSpace(out) != want {
+			t.Fatalf("inspect %q, want %q", out, want)
+		}
+		t.Logf("browser container: %s", out)
+	})
+
+	t.Run("the browser user can write its home, where Chrome keeps its profile and crash folder", func(t *testing.T) {
+		// A root-owned home makes Chrome's crash handler exit with
+		// "--database is required" on some hosts, closing the browser.
+		if out, err := sandboxtest.Docker(t, "exec", sb.Project()+"-browser", "sh", "-c", `touch "$HOME/.fc-probe"`); err != nil {
+			t.Fatalf("home is not writable: %v: %s", err, out)
+		}
+	})
+
+	t.Run("the server refuses a client without the endpoint token", func(t *testing.T) {
+		u, err := url.Parse(endpoint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !regexp.MustCompile(`^/[0-9a-f]{32}$`).MatchString(u.Path) {
+			t.Fatalf("endpoint path %q is not a random token", u.Path)
+		}
+		u.Path = "/"
+		if b, err := browser.Connect(t.Context(), u.String(), driver, lock, log); err == nil {
+			_ = b.Close()
+			t.Fatal("connected without the token")
+		}
+	})
+
+	b, err := browser.Connect(t.Context(), endpoint, driver, lock, log)
+	if err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	t.Cleanup(func() { _ = b.Close() })
+
+	base := strings.TrimSuffix(m.App.BaseURL, "/")
+	login := func(t *testing.T, role, mode string) (*playwright.StorageState, string, error) {
+		t.Helper()
+		user := findUser(t, m, role)
+		pw, err := sb.Password(t.Context(), user)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state, err := b.Login(t.Context(), browser.LoginOptions{
+			Role: role, Mode: mode, URL: base + "/login", Email: user.Email, Password: pw,
+		})
+		return state, pw, err
+	}
+
+	admin, _, err := login(t, "admin", "ui")
+	if err != nil {
+		t.Fatalf("UI login as admin: %v", err)
+	}
+	member, _, err := login(t, "member", "api")
+	if err != nil {
+		t.Fatalf("API login as member: %v", err)
+	}
+
+	t.Run("a wrong password names the role and hides the password", func(t *testing.T) {
+		user := findUser(t, m, "admin")
+		_, err := b.Login(t.Context(), browser.LoginOptions{
+			Role: "admin", Mode: "ui", URL: base + "/login", Email: user.Email, Password: "fc-wrong-password-5d2a",
+		})
+		var le *browser.LoginError
+		if !errors.As(err, &le) || le.Role != "admin" {
+			t.Fatalf("error %v, want a *LoginError for admin", err)
+		}
+		if strings.Contains(err.Error(), "fc-wrong-password-5d2a") {
+			t.Fatalf("the error carries the password: %v", err)
+		}
+		if !strings.Contains(err.Error(), "answered 401") {
+			t.Fatalf("the error %q does not say the app answered 401", err)
+		}
+		t.Logf("wrong password: %v", err)
+	})
+
+	dir := t.TempDir()
+	attempt, err := b.NewAttempt(t.Context(), browser.AttemptOptions{Dir: dir, State: admin})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("each role's storage state logs it in", func(t *testing.T) {
+		if err := attempt.Goto(t.Context(), base+"/whoami"); err != nil {
+			t.Fatal(err)
+		}
+		text, err := attempt.Page().Locator("body").TextContent()
+		if err != nil || strings.TrimSpace(text) != "admin@fc.test" {
+			t.Fatalf("whoami as admin: %q, %v", text, err)
+		}
+		other, err := b.NewAttempt(t.Context(), browser.AttemptOptions{Dir: t.TempDir(), State: member})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := other.Goto(t.Context(), base+"/whoami"); err != nil {
+			t.Fatal(err)
+		}
+		text, _ = other.Page().Locator("body").TextContent()
+		if _, err := other.Close(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if strings.TrimSpace(text) != "member@fc.test" {
+			t.Fatalf("whoami as member: %q", text)
+		}
+	})
+
+	t.Run("a WebSocket to an outside origin is blocked_origin and the app's own is let through", func(t *testing.T) {
+		err := attempt.Goto(t.Context(), base+"/outside")
+		var blocked *browser.BlockedError
+		if !errors.As(err, &blocked) || blocked.Reason() != "blocked_origin" || blocked.URL != "wss://example.com/socket" {
+			t.Fatalf("Goto /outside: %v, want blocked_origin for wss://example.com/socket", err)
+		}
+		t.Logf("page load: %v", err)
+		if err := attempt.Page().Locator("#ws").Filter(playwright.LocatorFilterOptions{HasText: "hello from the app"}).WaitFor(); err != nil {
+			t.Fatalf("the app's own WebSocket did not get through: %v", err)
+		}
+	})
+
+	t.Run("a link to an outside origin is blocked_origin", func(t *testing.T) {
+		err := attempt.Do(t.Context(), func(p playwright.Page) error {
+			return p.Locator("#out").Click() //nolint:wrapcheck // Do wraps it
+		})
+		var blocked *browser.BlockedError
+		if !errors.As(err, &blocked) || blocked.URL != "https://example.com/" {
+			t.Fatalf("click: %v, want blocked_origin for https://example.com/", err)
+		}
+		t.Logf("click: %v", err)
+	})
+
+	t.Run("navigating off the lock is refused before the browser sees it", func(t *testing.T) {
+		err := attempt.Goto(t.Context(), "http://localhost:3000/")
+		var blocked *browser.BlockedError
+		if !errors.As(err, &blocked) {
+			t.Fatalf("Goto: %v, want blocked_origin", err)
+		}
+	})
+
+	rec, err := attempt.Close(t.Context())
+	if err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	t.Run("the video is a non-empty WebM", func(t *testing.T) {
+		b, err := os.ReadFile(rec.Video)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(b) < 1024 || !bytes.HasPrefix(b, []byte{0x1a, 0x45, 0xdf, 0xa3}) {
+			t.Fatalf("video is %d bytes and does not start with the WebM header", len(b))
+		}
+		t.Logf("video: %s, %d bytes", filepath.Base(rec.Video), len(b))
+	})
+
+	t.Run("the trace has actions, no source files and service workers blocked", func(t *testing.T) {
+		z, err := zip.OpenReader(rec.Trace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer z.Close()
+		actions, serviceWorkers := 0, ""
+		for _, f := range z.File {
+			// Playwright stores sources as src/<sha1>.<ext>; older
+			// versions used resources/src@<sha1>.
+			if strings.HasPrefix(f.Name, "src/") || strings.Contains(f.Name, "src@") {
+				t.Errorf("the trace holds a source file: %s", f.Name)
+			}
+			if f.Name != "trace.trace" {
+				continue
+			}
+			r, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			sc := bufio.NewScanner(r)
+			sc.Buffer(make([]byte, 0, 1<<20), 16<<20)
+			for sc.Scan() {
+				var ev struct {
+					Type    string
+					Options struct{ ServiceWorkers string }
+				}
+				if json.Unmarshal(sc.Bytes(), &ev) != nil {
+					continue
+				}
+				switch ev.Type {
+				case "before":
+					actions++
+				case "context-options":
+					serviceWorkers = ev.Options.ServiceWorkers
+				}
+			}
+			_ = r.Close()
+		}
+		if actions < 1 {
+			t.Fatal("the trace has no actions")
+		}
+		if serviceWorkers != "block" {
+			t.Errorf("the context ran with serviceWorkers %q, want block", serviceWorkers)
+		}
+		t.Logf("trace: %d actions", actions)
+	})
+
+	t.Run("the HAR zip carries bodies", func(t *testing.T) {
+		z, err := zip.OpenReader(rec.HAR)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer z.Close()
+		var har struct {
+			Log struct {
+				Entries []struct {
+					Request  struct{ URL string }
+					Response struct {
+						Status  int
+						Content struct {
+							File string `json:"_file"`
+						}
+					}
+				}
+			}
+		}
+		names := map[string]bool{}
+		for _, f := range z.File {
+			names[f.Name] = true
+			if f.Name == "har.har" {
+				r, err := f.Open()
+				if err != nil {
+					t.Fatal(err)
+				}
+				raw, _ := io.ReadAll(r)
+				_ = r.Close()
+				if err := json.Unmarshal(raw, &har); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		found := false
+		for _, e := range har.Log.Entries {
+			if strings.HasSuffix(e.Request.URL, "/whoami") && e.Response.Status == 200 && names[e.Response.Content.File] {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("no /whoami entry with its body file in the HAR (%d entries, files %v)", len(har.Log.Entries), names)
+		}
+		t.Logf("HAR: %d entries, %d files", len(har.Log.Entries), len(z.File))
+	})
+}
+
+func findUser(t *testing.T, m contract.Manifest, role string) contract.TestUser {
+	t.Helper()
+	if m.Auth == nil {
+		t.Fatal("the manifest has no auth")
+	}
+	for _, u := range m.Auth.Users {
+		if u.Role == role {
+			return u
+		}
+	}
+	t.Fatalf("no %s user in the manifest", role)
+	return contract.TestUser{}
+}

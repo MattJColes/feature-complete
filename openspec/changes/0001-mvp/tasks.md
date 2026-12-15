@@ -145,13 +145,13 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Side:** fc-runner (`internal/runner/browser`)
 - **Spec:** exercise-and-evidence, "The agent gets a fixed tool set locked to the sandbox", "Each criterion runs as its own attempt"; ADR 0012
 - **Inputs:** the booted invoices app from task 10.
-- **Outputs:** playwright-go (`github.com/mxschmitt/playwright-go` v0.6401.0) against a Playwright server container on the internal network via `BrowserType.Connect`, with the host-browser path on Linux; one context per attempt with video, a `.zip` HAR, and tracing without sources; `--no-proxy-server`; route-based origin lock, service workers blocked, WebSockets routed; per-role login storage state.
+- **Outputs:** playwright-go (`github.com/mxschmitt/playwright-go` v0.6401.0) against a Playwright server container on the internal network via `BrowserType.Connect` (the host-browser path was dropped, see ADR 0012); one context per attempt with video, a `.zip` HAR, and tracing without sources; no proxy (a managed Chrome policy, since the server ignores client launch flags); route-based origin lock, service workers blocked, WebSockets routed; per-role login storage state.
 - **Acceptance test:** a page that links to an outside origin and opens a WebSocket to one gets `blocked_origin` for both; an attempt yields a non-empty WebM, `trace.zip` with one or more actions, and a HAR zip with bodies; `Video.SaveAs` works over `Connect`.
 - **Docs:** `docs/how-to/open-a-trace.md`.
 
-- [ ] 11.1 Red: target lock and recording tests
-- [ ] 11.2 Green: server container path first, then the host path
-- [ ] 11.3 Docs
+- [x] 11.1 Red: target lock and recording tests
+- [x] 11.2 Green: server container path (the host path was dropped, see ADR 0012)
+- [x] 11.3 Docs
 
 ## 12. Evidence Capture and Transcoding
 

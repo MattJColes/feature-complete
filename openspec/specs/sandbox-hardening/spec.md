@@ -45,8 +45,8 @@ its services, the browser and the probes on a Docker network created with
 Every sandbox container SHALL run as a non-root user with `--cap-drop ALL`,
 `--security-opt no-new-privileges`, a read-only root filesystem with tmpfs
 for scratch paths, and memory, CPU and PID limits (defaults to tune: 4 GB,
-2 CPUs, 512 PIDs). It MUST NOT mount the Docker socket or any host path but
-its own workspace.
+2 CPUs, 512 PIDs; the browser container 2 GB, 2 CPUs, 1024 PIDs). It MUST
+NOT mount the Docker socket or any host path but its own workspace.
 
 <!-- anchor: sandbox-hardening.least-privilege -->
 

@@ -4,9 +4,6 @@ description: Open the Playwright trace and zipped HAR behind a criterion, to rep
 
 # Open a Trace
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
-
 **Goal:** a report says a criterion passed or failed, and you want to see
 exactly what the browser did. At the end you will have stepped through the
 attempt's Playwright trace action by action, and read its network log.
@@ -36,8 +33,10 @@ attempt's Playwright trace action by action, and read its network log.
     ```
 
     The trace was recorded by Playwright driver 1.64.1, the version
-    playwright-go pins. Use that version or a later one.
-    TODO(task-11): confirm which viewer versions open the runner's traces.
+    playwright-go pins. It uses trace format 10, so you need Playwright
+    1.64 or later. An older viewer, such as 1.63, opens an empty timeline
+    with no actions. To pin the version, run
+    `npx playwright@1.64.1 show-trace` instead.
 
 3. **Or open it in the browser.** Go to
    [trace.playwright.dev](https://trace.playwright.dev/) and drop the file
@@ -50,9 +49,18 @@ attempt's Playwright trace action by action, and read its network log.
 5. **Treat what you see as untrusted.** The pages came from pull request
    code. Open traces as you would any untrusted file.
 6. **Open the HAR.** `network.har.zip` packs the HAR and its response bodies
-   into one file. Unzip it to read the HAR. A viewer that expects bodies
-   inside the HAR may show headers and timings only. TODO(task-11): name a
-   viewer that reads the zipped HAR with its bodies.
+   into one file. Unzip it:
+
+    ```bash
+    unzip evidence/ac-1/a1/network.har.zip -d har
+    ```
+
+    `har/har.har` is the log. Each body sits beside it in its own file,
+    named by the entry's `_file` field. Chrome DevTools can import
+    `har.har` in its Network panel, but it shows headers and timings only,
+    because it does not read `_file`. To see bodies, open the body files,
+    or use the trace's Network tab, which shows each response with its
+    body.
 7. **Expect redacted values.** HAR files and bodies are
    [redacted](../reference/glossary.md#redaction) before they leave the
    runner, so secrets show as `[REDACTED]`. The evidence index lists each

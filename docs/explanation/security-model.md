@@ -113,6 +113,22 @@ proxy's refusals go into the boot log, so an author can see what to list.
 The builder uses a Docker configuration of its own, with no registry logins.
 So a base image from a private registry cannot be pulled yet.
 
+### The Browser
+
+The browser runs in its own container on the run network, built from the
+pinned Playwright image. It gets the same hardening as the app: a non-root
+user, no capabilities, a read-only root and limits. Like the app, it is
+inspected before it starts. The runner talks to it over a WebSocket whose
+path is a random token, so the app on the same network cannot drive it.
+
+Chrome's own managed policy adds two rules. `ProxyMode` is `direct`, so the
+browser never uses a proxy, whatever the host sets. And
+`HSTSPolicyBypassList` names the app's single-label hosts, such as `app`.
+Chrome lists `app`, `dev` and `page` as top-level domains that always use
+HTTPS, so without the bypass `http://app:3000` would never load. The runner
+asks for the full Chromium build, because the headless shell reads no
+policy. A client cannot pass launch flags: the server ignores them.
+
 ### A Known Gap
 
 On Linux, a container on an `--internal` network can still reach the host

@@ -1,0 +1,137 @@
+// Package sandboxtest boots the invoices test app for tests that need a
+// real sandbox. It is imported only by tests.
+package sandboxtest
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
+)
+
+// RequireDocker skips without a Docker daemon, unless FC_REQUIRE_DOCKER=1
+// says this run must have one (CI on Linux sets it).
+func RequireDocker(t *testing.T) {
+	t.Helper()
+	if err := exec.CommandContext(t.Context(), "docker", "info").Run(); err != nil {
+		if os.Getenv("FC_REQUIRE_DOCKER") == "1" {
+			t.Fatalf("FC_REQUIRE_DOCKER=1 but Docker is not reachable: %v", err)
+		}
+		t.Skipf("Docker is not reachable: %v", err)
+	}
+}
+
+// root is the module root, found from this file's path.
+func root(t *testing.T) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot find the sandboxtest source file")
+	}
+	return filepath.Join(filepath.Dir(file), "..", "..", "..", "..")
+}
+
+// HelperBinary builds a static Linux fc-runner for the helper image.
+func HelperBinary(t *testing.T) string {
+	t.Helper()
+	out := filepath.Join(t.TempDir(), "fc-runner")
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-o", out, "./cmd/fc-runner") //nolint:gosec // a test building this module
+	cmd.Dir = root(t)
+	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+runtime.GOARCH)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build fc-runner: %v\n%s", err, b)
+	}
+	return out
+}
+
+// InvoicesDir is the invoices test app's folder.
+func InvoicesDir(t *testing.T) string {
+	t.Helper()
+	return filepath.Join(root(t), "testdata", "apps", "invoices")
+}
+
+// LoadManifest reads one of the invoices app's manifests the way the host
+// does: YAML to JSON to the contract type.
+func LoadManifest(t *testing.T, name string) contract.Manifest {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(InvoicesDir(t), name)) //nolint:gosec // a test fixture
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc any
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	j, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m contract.Manifest
+	if err := json.Unmarshal(j, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// LockedBuffer collects output from several goroutines.
+type LockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *LockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p) //nolint:wrapcheck // a bytes.Buffer never fails
+}
+
+func (b *LockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// Options are boot options for the invoices app with the named manifest.
+// FC_TEST_REGISTRY_MIRROR and FC_TEST_REGISTRY_CA adapt it to hosts where
+// Docker Hub limits pulls or the network re-signs TLS.
+func Options(t *testing.T, manifest string, log *LockedBuffer) sandbox.Options {
+	t.Helper()
+	id := make([]byte, 4)
+	_, _ = rand.Read(id)
+	opts := sandbox.Options{
+		Workspace: InvoicesDir(t),
+		Manifest:  LoadManifest(t, manifest),
+		ID:        hex.EncodeToString(id),
+		Helper:    HelperBinary(t),
+		Log:       log,
+	}
+	// The mirror must also be in egress.build, since pulls go through the
+	// build proxy.
+	if mirror := os.Getenv("FC_TEST_REGISTRY_MIRROR"); mirror != "" {
+		opts.RegistryMirrors = []string{mirror}
+		opts.Manifest.Egress.Build = append(opts.Manifest.Egress.Build, mirror)
+	}
+	opts.RegistryCA = os.Getenv("FC_TEST_REGISTRY_CA")
+	return opts
+}
+
+// Docker runs the docker CLI and returns its trimmed combined output.
+func Docker(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	// Without cancel, so cleanups can call it too.
+	b, err := exec.CommandContext(context.WithoutCancel(t.Context()), "docker", args...).CombinedOutput() //nolint:gosec // a test driving docker
+	return strings.TrimSpace(string(b)), err                                                              //nolint:wrapcheck // the caller reports it
+}

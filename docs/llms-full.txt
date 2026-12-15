@@ -2426,9 +2426,6 @@ report:
 
 # Open a Trace
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
-
 **Goal:** a report says a criterion passed or failed, and you want to see
 exactly what the browser did. At the end you will have stepped through the
 attempt's Playwright trace action by action, and read its network log.
@@ -2458,8 +2455,10 @@ attempt's Playwright trace action by action, and read its network log.
     ```
 
     The trace was recorded by Playwright driver 1.64.1, the version
-    playwright-go pins. Use that version or a later one.
-    TODO(task-11): confirm which viewer versions open the runner's traces.
+    playwright-go pins. It uses trace format 10, so you need Playwright
+    1.64 or later. An older viewer, such as 1.63, opens an empty timeline
+    with no actions. To pin the version, run
+    `npx playwright@1.64.1 show-trace` instead.
 
 3. **Or open it in the browser.** Go to
    [trace.playwright.dev](https://trace.playwright.dev/) and drop the file
@@ -2472,9 +2471,18 @@ attempt's Playwright trace action by action, and read its network log.
 5. **Treat what you see as untrusted.** The pages came from pull request
    code. Open traces as you would any untrusted file.
 6. **Open the HAR.** `network.har.zip` packs the HAR and its response bodies
-   into one file. Unzip it to read the HAR. A viewer that expects bodies
-   inside the HAR may show headers and timings only. TODO(task-11): name a
-   viewer that reads the zipped HAR with its bodies.
+   into one file. Unzip it:
+
+    ```bash
+    unzip evidence/ac-1/a1/network.har.zip -d har
+    ```
+
+    `har/har.har` is the log. Each body sits beside it in its own file,
+    named by the entry's `_file` field. Chrome DevTools can import
+    `har.har` in its Network panel, but it shows headers and timings only,
+    because it does not read `_file`. To see bodies, open the body files,
+    or use the trace's Network tab, which shows each response with its
+    body.
 7. **Expect redacted values.** HAR files and bodies are
    [redacted](../reference/glossary.md#redaction) before they leave the
    runner, so secrets show as `[REDACTED]`. The evidence index lists each
@@ -5273,6 +5281,22 @@ proxy's refusals go into the boot log, so an author can see what to list.
 The builder uses a Docker configuration of its own, with no registry logins.
 So a base image from a private registry cannot be pulled yet.
 
+### The Browser
+
+The browser runs in its own container on the run network, built from the
+pinned Playwright image. It gets the same hardening as the app: a non-root
+user, no capabilities, a read-only root and limits. Like the app, it is
+inspected before it starts. The runner talks to it over a WebSocket whose
+path is a random token, so the app on the same network cannot drive it.
+
+Chrome's own managed policy adds two rules. `ProxyMode` is `direct`, so the
+browser never uses a proxy, whatever the host sets. And
+`HSTSPolicyBypassList` names the app's single-label hosts, such as `app`.
+Chrome lists `app`, `dev` and `page` as top-level domains that always use
+HTTPS, so without the bypass `http://app:3000` would never load. The runner
+asks for the full Chromium build, because the headless shell reads no
+policy. A client cannot pass launch flags: the server ignores them.
+
 ### A Known Gap
 
 On Linux, a container on an `--internal` network can still reach the host
@@ -7019,17 +7043,36 @@ declares its path as"). The spike found this. Playwright's latest release on
 2026-12-14 is 1.66.0; the driver version follows playwright-go.
 
 **Where the browser runs.** The browser must reach the app on the sandbox's
-internal network and nothing else. In CI and in the container image, a
-Playwright server container (`playwright run-server`, same version as the
-driver) joins the internal network, and `fc-runner` connects with
-`BrowserType.Connect`. The target lock in code
+internal network and nothing else. A Playwright server container joins the
+run network, and `fc-runner` connects with `BrowserType.Connect`. Task 11
+built and tested this path:
+
+- The image is the pinned `mcr.microsoft.com/playwright:v1.64.1-noble`
+  plus the driver's own `package` folder, so `run-server` matches the
+  driver exactly. The image has the browsers but not the Playwright
+  package. The build has no `RUN` step and needs no network beyond the base
+  image.
+- The endpoint path is a random token (`run-server --path`), so the app on
+  the same network cannot drive the browser.
+- The runner asks for the full `chromium` channel through the
+  `x-playwright-launch-options` header. The server ignores `args` from a
+  client unless started `--unsafe`, so `--no-proxy-server` cannot be passed.
+  A managed Chrome policy in the image does the job instead: `ProxyMode:
+  direct`, and `HSTSPolicyBypassList` with the app's single-label hosts.
+  Chrome preloads `app`, `dev` and `page` as HTTPS-only top-level domains,
+  so `http://app:3000` fails with `ERR_SSL_PROTOCOL_ERROR` without it. The
+  headless shell reads no policy, which is why the full channel is used.
+- Recording paths: the video is written in the server container's tmpfs
+  and copied back with `Video.SaveAs`; the trace and HAR land on the
+  runner's side directly.
+
+The host-browser shortcut this ADR first allowed is dropped. The host
+cannot resolve compose service names, so it would need `--host-resolver-rules`,
+and the HSTS bypass is a managed policy, which on Linux only root can set
+under `/etc`. The container path also keeps the browser inside the closed
+network. The target lock in code
 ([0005](0005-sandbox-has-no-secrets-and-closed-egress.md)) is the second
-layer. A local run on Linux may launch the browser on the host instead, since
-the host can reach container addresses on an internal bridge. The spike
-confirmed that on Docker 29.9.3 and Linux 6.18, and used the shortcut; the
-server container and `Connect` path is still untested. Chromium always gets
-`--no-proxy-server`, and the HTTP tool uses a client with no proxy, so
-sandbox traffic never goes through a host's `HTTPS_PROXY`.
+layer, and the HTTP tool uses a client with no proxy.
 
 **Recording.** Per [criterion](../reference/glossary.md#criterion) attempt, one browser context with:
 
@@ -7067,6 +7110,10 @@ written, so nothing unindexed ships in the bundle.
 
 ## Consequences
 
+- The browser server image is the Playwright image, 3.6 GB unpacked as
+  measured on Docker 29.9.3, plus 14 MB of driver package. It carries
+  Firefox and WebKit too, which the runner does not use. CI pulls it on each
+  run; a slimmer image is a later saving.
 - The runner image carries the driver and Node: 135 MB measured by the spike,
   not the "about 50 MB" first assumed. It also carries Chromium 1248 (403 MB),
   plus 273 MB for the headless shell that headless launches use. The release image pins

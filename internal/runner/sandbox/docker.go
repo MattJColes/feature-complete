@@ -119,6 +119,10 @@ type Sandbox struct {
 	networks []string
 	proxy    string
 	builder  string
+	// browser and browserImage are the Playwright server container and
+	// its per-run image, once StartBrowser has run.
+	browser      string
+	browserImage string
 }
 
 // plan is the manifest's commands, parsed.
@@ -623,6 +627,9 @@ func (s *Sandbox) Close(ctx context.Context) error {
 		return os.RemoveAll(s.stateDir) //nolint:wrapcheck // a temp dir path is its own context
 	}
 	var errs []error
+	if err := s.stopBrowser(ctx); err != nil {
+		errs = append(errs, err)
+	}
 	if s.frozen != "" {
 		if res, err := s.docker.run(ctx, nil, s.compose("down", "-v", "--remove-orphans", "-t", "5")...); err != nil || res.exit != 0 {
 			errs = append(errs, fmt.Errorf("compose down: exit %d: %w", res.exit, err))

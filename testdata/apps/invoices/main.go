@@ -8,6 +8,8 @@
 package main
 
 import (
+	"crypto/sha1" //nolint:gosec // the WebSocket handshake is defined with SHA-1
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -95,6 +97,32 @@ var page = template.Must(template.New("page").Parse(`<!doctype html>
 </form>
 `))
 
+// loginPage is the UI login form. outsidePage links to and opens a
+// WebSocket to an outside origin, for the browser's target lock tests, and
+// opens one to the app itself, which the lock lets through.
+const (
+	loginPage = `<!doctype html>
+<title>Sign in</title>
+<h1>Sign in</h1>
+<form method="post" action="/login">
+  <label>Email <input name="email" type="email" required></label>
+  <label>Password <input name="password" type="password" required></label>
+  <button>Sign in</button>
+</form>
+`
+	outsidePage = `<!doctype html>
+<title>Outside</title>
+<h1>Outside</h1>
+<p id="ws">waiting</p>
+<a id="out" href="https://example.com/">Leave</a>
+<script>
+const own = new WebSocket("ws://" + location.host + "/ws");
+own.onmessage = (e) => { document.getElementById("ws").textContent = e.data; };
+try { new WebSocket("wss://example.com/socket"); } catch (e) {}
+</script>
+`
+)
+
 func serve() error {
 	delay, _ := time.ParseDuration(os.Getenv("STARTUP_DELAY"))
 	a := &app{
@@ -140,8 +168,50 @@ func serve() error {
 		http.SetCookie(w, &http.Cookie{Name: "session", Value: r.FormValue("email"), HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	})
+	mux.HandleFunc("GET /login", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, loginPage)
+	})
+	mux.HandleFunc("GET /whoami", func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie("session")
+		if err != nil {
+			http.Error(w, "not signed in", http.StatusUnauthorized)
+			return
+		}
+		_, _ = fmt.Fprintln(w, template.HTMLEscapeString(c.Value))
+	})
+	mux.HandleFunc("GET /outside", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, outsidePage)
+	})
+	mux.HandleFunc("GET /ws", websocketHello)
 	srv := &http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	return srv.ListenAndServe()
+}
+
+// websocketHello accepts a WebSocket, sends one text frame and holds the
+// connection open until the client goes.
+func websocketHello(w http.ResponseWriter, r *http.Request) {
+	key := r.Header.Get("Sec-WebSocket-Key")
+	hj, ok := w.(http.Hijacker)
+	if key == "" || !ok {
+		http.Error(w, "want a WebSocket upgrade", http.StatusBadRequest)
+		return
+	}
+	conn, rw, err := hj.Hijack()
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+	sum := sha1.Sum([]byte(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")) //nolint:gosec // fixed by RFC 6455
+	_, _ = fmt.Fprintf(rw, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", base64.StdEncoding.EncodeToString(sum[:]))
+	msg := "hello from the app"
+	_, _ = rw.Write(append([]byte{0x81, byte(len(msg))}, msg...))
+	_ = rw.Flush()
+	buf := make([]byte, 512)
+	for {
+		if _, err := rw.Read(buf); err != nil {
+			return
+		}
+	}
 }
 
 func (a *app) create(w http.ResponseWriter, r *http.Request) {
