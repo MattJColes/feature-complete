@@ -5,7 +5,7 @@
 // "fake: <verdict>" writes a result with that verdict, "fake: crash" exits
 // without one. Started as `criteria`, it runs only a fake intent stage, and
 // "fake: docs" skips the change. It records what it saw of the checkouts in
-// seen.json, and counts its runs in runs, so a test can check what fc
+// seen.json, and counts its runs in runs, so a test can check what fcx
 // prepared.
 package main
 
@@ -190,7 +190,7 @@ func criteria(req contract.Request, mode string) {
 }
 
 // record writes seen.json: the files of each checkout, a few contents, the
-// diff and the environment fc passed.
+// diff and the environment fcx passed.
 func record(dir string, req contract.Request) {
 	s := seen{Contents: map[string]string{}, Env: os.Environ()}
 	list := func(root string) []string {

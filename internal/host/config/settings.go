@@ -111,7 +111,7 @@ func (s *Settings) layer(flat map[string]any, layer Layer) {
 	}
 }
 
-// text renders a value the way fc config get prints it.
+// text renders a value the way fcx config get prints it.
 func text(v any) string {
 	if str, ok := v.(string); ok {
 		return str

@@ -62,10 +62,10 @@ func TestDoctorNamesTheHostARefusedBuildReached(t *testing.T) {
 			t.Errorf("stdout has no %q:\n%s", want, stdout.String())
 		}
 	}
-	t.Logf("fc doctor with a refused build host:\n%s", stdout.String())
+	t.Logf("fcx doctor with a refused build host:\n%s", stdout.String())
 }
 
-// TestMapInitDraftsTheInvoicesMap runs fc map init on the invoices app with
+// TestMapInitDraftsTheInvoicesMap runs fcx map init on the invoices app with
 // the real fc-runner: an entry per page, the Delete form recorded as a
 // gotcha it did not submit, and a draft that lints clean. The runner's own
 // Docker test proves the crawl submits nothing, by the app's counter.
@@ -101,6 +101,6 @@ func TestMapInitDraftsTheInvoicesMap(t *testing.T) {
 
 func TestMapInitsDefaultPagesAreTheRunnersDefault(t *testing.T) {
 	if cli.DefaultMapPages != crawl.DefaultMaxPages {
-		t.Errorf("fc map init defaults to %d pages, fc-runner to %d", cli.DefaultMapPages, crawl.DefaultMaxPages)
+		t.Errorf("fcx map init defaults to %d pages, fc-runner to %d", cli.DefaultMapPages, crawl.DefaultMaxPages)
 	}
 }

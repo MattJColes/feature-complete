@@ -1,4 +1,4 @@
-// Package contract holds the Go types for the run contract between fc and
+// Package contract holds the Go types for the run contract between fcx and
 // fc-runner: the request, the NDJSON events, the result, criteria, findings
 // and the evidence index. The JSON Schemas in schemas/ are the source of
 // truth, embedded by the schemas package.

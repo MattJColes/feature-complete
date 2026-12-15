@@ -54,7 +54,7 @@ feature replaces its markers and removes the "Outline" note.
 - **Keep sentences short.** Aim for under 25 words. Split a sentence that has more than one "and", "which" or "because" in it.
 - **Explain a term the first time you use it,** or link it to the [glossary](../reference/glossary.md). Project words such as "[criterion](../reference/glossary.md#criterion)", "[verdict](../reference/glossary.md#verdict)" and "[run key](../reference/glossary.md#run-key)" must link to their glossary entry on every page that uses them.
 - **Show before you explain.** Give the command or the config first, then say what it does and why.
-- **Use the active voice.** Write "fc posts a comment", not "a comment is posted".
+- **Use the active voice.** Write "fcx posts a comment", not "a comment is posted".
 - **Use a list for anything that is a list.** Three or more items in a sentence usually read better as bullets.
 - **Keep facts exact.** Never change a config key, a default value, a command or an example to make a sentence shorter. Shorter wording, never fewer facts.
 - **Say what the reader will see.** "The run ends `not_runnable` with reason `boot_failed`" beats "an error occurs".
@@ -65,7 +65,7 @@ feature replaces its markers and removes the "Outline" note.
 
 - Headings use Title Case.
 - Spelling is Australian English: "behaviour", "colour", "organise", "licence" (the noun). A CI artifact keeps GitHub's spelling.
-- Write fc, fc-runner, feature-complete, lgtmaybe and ollama in lowercase, even at the start of a sentence.
+- Write fcx, fc-runner, feature-complete, lgtmaybe and ollama in lowercase, even at the start of a sentence.
 - A code host is a [forge](../reference/glossary.md#forge). A model has a provider. Never call a code host a provider.
 - Posted output names the model, never a cost. Docs follow the same rule for screenshots and examples.
 - Use " - " or a full stop, never an em dash.

@@ -15,7 +15,7 @@ Locally, your Application Default Credentials (ADC) work.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed, and a
+- `fcx` and `fc-runner` installed, and a
   [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - A Google Cloud project with the Vertex AI API enabled.
@@ -51,13 +51,13 @@ Locally, your Application Default Credentials (ADC) work.
    job only, as
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml)
    does. The post job does not need it.
-5. **Pass the pool and service account to `fc`.** In CI, `fc` mints the
+5. **Pass the pool and service account to `fcx`.** In CI, `fcx` mints the
    Google credential with a port of lgtmaybe's federation code. It passes it
    to `fc-runner` as environment variables. TODO(phase-2): name the Action
    inputs for the WIF provider and service account.
 6. **Run locally with ADC.** Sign in with
-   `gcloud auth application-default login`, then run `fc criteria` and
-   `fc verify`. TODO(phase-2): say how ADC reaches `fc-runner` through the
+   `gcloud auth application-default login`, then run `fcx criteria` and
+   `fcx verify`. TODO(phase-2): say how ADC reaches `fc-runner` through the
    launch allowlist.
 7. **Plan for fork pull requests.** GitHub gives a fork's run no OIDC token,
    so it ends `not_runnable` with reason `no_model_credentials`.

@@ -1,6 +1,6 @@
 # Dogfood Log
 
-Runs of `fc verify` against a real model, with what each one found. The
+Runs of `fcx verify` (then called `fc verify`) against a real model, with what each one found. The
 numbers are single runs on one change, so treat them as anecdotes, not
 benchmarks. A benchmark repo will replace them.
 
@@ -29,11 +29,10 @@ fixes from the runs before them.
 
 ### What It Found
 
-- **`fc` is a shell builtin.** bash and zsh have an `fc` builtin that
+- **`fc` is a shell builtin** (fixed by renaming the binary to `fcx`). bash and zsh have an `fc` builtin that
   edits command history, and it wins over the binary on `PATH`. In bash,
   `fc verify` runs the builtin, prints nothing and exits 0, in a script and
   at the prompt. dash has no builtin. Calling the binary by its path works.
-  The name is open question 8.
 - **The check tool could not see headers** (fixed in [#46](https://github.com/MattJColes/feature-complete/pull/46)). The model asserted
   `Content-Type: text/csv` with `contains`, which reads the body only. Every
   such check failed, the attempt ran out of turns, and a working export was

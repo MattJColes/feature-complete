@@ -40,18 +40,18 @@ names swapped. "Extend" means a port that adds something lgtmaybe lacks.
 | `src/lgtmaybe/core/ports.py` | `ReviewGateway` and the `Supports*` capability protocols | Extend: adds `SupportsStickyComment`, `SupportsEvidenceUpload`, `SupportsInlineFindings` | `internal/host/forge/ports.go` |
 | `src/lgtmaybe/core/comment.py` | `defang_fences`, `strip_markers`, `marker`, `code_span`, watermarks | Port, with the `fc-` [marker family](../reference/glossary.md#marker-family) | `internal/core/comment/` |
 | `src/lgtmaybe/core/models.py` | `ReviewFinding`, `Severity` | Port as the finding schema (see [0006](0006-verdict-from-rules-over-evidence.md)) | `schemas/finding.schema.json`, `internal/contract/` |
-| `src/lgtmaybe/github/rest_gateway.py` | PR context, comments, check runs, `has_repo_write` | Port the subset fc needs | `internal/host/github/` |
+| `src/lgtmaybe/github/rest_gateway.py` | PR context, comments, check runs, `has_repo_write` | Port the subset fcx needs | `internal/host/github/` |
 | `src/lgtmaybe/gitlab/gateway.py` | MR context, notes, commit status | Port, plus project uploads | `internal/host/gitlab/` |
 | `src/lgtmaybe/gitea/gateway.py` | PR context, comments, commit status, `has_repo_write` | Port | `internal/host/gitea/` |
 | `src/lgtmaybe/azure_devops/gateway.py` | PR context, threads, token fallback | Port | `internal/host/azuredevops/` |
 | `src/lgtmaybe/cli/commands.py`, `cli/__init__.py` | `action`, `gitlab-ci`, `azure-pipelines`, `comment` entrypoints; `execute_comment` gate | Port: `created`-only, fail-closed write check | `internal/host/cli/`, `internal/host/slash/` |
 | `src/lgtmaybe/cli/slash.py` | `parse_command`, `dispatch` | Port for `/fc verify`, `/fc criteria`, `/fc rerun` | `internal/host/slash/` |
 | `src/lgtmaybe/cli/render.py` | human, json, agent and SARIF renderers | Port; SARIF keeps the versioned `partialFingerprints` keys | `internal/core/render/` |
-| `src/lgtmaybe/cli/mcp_server.py` | local review over MCP stdio | Port as `fc mcp` with `verify_changes` | `internal/host/mcp/` |
+| `src/lgtmaybe/cli/mcp_server.py` | local review over MCP stdio | Port as `fcx mcp` with `verify_changes` | `internal/host/mcp/` |
 | `src/lgtmaybe/config/loader.py`, `config/store.py` | defaults, user file, repo file, flags; keys never stored | Port | `internal/host/config/` |
 | `src/lgtmaybe/providers/credentials.py` | provider credential chain | Port as the model credential resolver | `internal/runner/model/credentials.go` |
 | `src/lgtmaybe/providers/federation.py` | CI OIDC to AWS, GCP, Azure | Port | `internal/host/federation/` |
-| `src/lgtmaybe/engine/injection.py` | untrusted block families, `neutralise` | Port, with fc's own families | `internal/core/injection/` |
+| `src/lgtmaybe/engine/injection.py` | untrusted block families, `neutralise` | Port, with fcx's own families | `internal/core/injection/` |
 | `src/lgtmaybe/engine/redact.py` | secret patterns, line-preserving PEM redaction | Port, shared fixture test | `internal/core/redact/` |
 | `services/github_app_identity/`, `scripts/github-app-identity.py` | OIDC to App token broker | Reuse the broker shape for `feature-complete[bot]`, new audience | `services/github-app-identity/` (Phase 2) |
 | `action.yml`, `Dockerfile` | composite Action, OIDC steps, then `docker run` | Copy | `action.yml`, `Dockerfile` |
@@ -76,13 +76,13 @@ Two ports need care:
 
 - No version pin on lgtmaybe internals. There is no import, so there is no
   "stable public surface" problem (brief, Section 6 item 6): every module is
-  internal to lgtmaybe as far as fc is concerned.
+  internal to lgtmaybe as far as fcx is concerned.
 - Behaviour drift is the new risk. The fixture files carry the lgtmaybe commit
   they came from. A scheduled job (Phase 2) diffs them against lgtmaybe's
   `main` and opens an issue when they move.
 - The shared-package idea from the spec becomes a Go module
   (`forgekit`-style) that both tools could use, if lgtmaybe ever adds a Go
-  component. Until then, fc owns its ports.
+  component. Until then, fcx owns its ports.
 - The port is more work than an import. `tasks.md` sizes each gateway as its
   own task.
 

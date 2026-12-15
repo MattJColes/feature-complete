@@ -61,7 +61,7 @@ lgtmaybe's, with GoReleaser in place of PyPI
     from the Actions tab with the same tag. GoReleaser keeps the existing
     release and its notes.
 
-5. **Check the binaries.** GoReleaser builds `fc` and `fc-runner` for Linux,
+5. **Check the binaries.** GoReleaser builds `fcx` and `fc-runner` for Linux,
    macOS and Windows on amd64 and arm64, with `CGO_ENABLED=0` and the
    version linked in. Check an archive against its attestation:
 
@@ -77,7 +77,7 @@ lgtmaybe's, with GoReleaser in place of PyPI
    pull request runs the image smoke test, `tests/image_docker_test.go`, in
    the `go` job:
     - It builds the image for linux/amd64 from the repo's `Dockerfile`.
-    - It runs `fc doctor --no-boot` on the invoices test app inside the
+    - It runs `fcx doctor --no-boot` on the invoices test app inside the
       image, on an internal network whose only other member is a proxy that
       refuses and logs every request.
     - It passes when doctor passes and the proxy saw nothing.
@@ -111,7 +111,7 @@ lgtmaybe's, with GoReleaser in place of PyPI
   checksums.
 - `gh attestation verify` passes on a downloaded archive.
 - `docker pull ghcr.io/mattjcoles/feature-complete:X.Y.Z` works.
-- `fc version` from each channel prints the new version.
+- `fcx version` from each channel prints the new version.
 - The GitLab CI template is not published yet. It arrives in phase 3.
 
 ## Related

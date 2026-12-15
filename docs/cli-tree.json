@@ -21,24 +21,24 @@
   ],
   "commands": [
     {
-      "name": "fc config get",
+      "name": "fcx config get",
       "summary": "Print the resolved value of a setting and where it came from",
-      "usage": "fc config get \u003ckey\u003e",
+      "usage": "fcx config get \u003ckey\u003e",
       "description": "Print the resolved value of a setting and the layer that set it: default, user file, or the manifest in the current directory.",
       "flags": []
     },
     {
-      "name": "fc config set",
+      "name": "fcx config set",
       "summary": "Set a value in the user config file",
-      "usage": "fc config set \u003ckey\u003e \u003cvalue\u003e",
+      "usage": "fcx config set \u003ckey\u003e \u003cvalue\u003e",
       "description": "Set a value in the user config file. Refuses any key that holds an API key or token, and exits 3. Secrets come from the environment or the credential chain only.",
       "flags": []
     },
     {
-      "name": "fc criteria",
+      "name": "fcx criteria",
       "summary": "Print the acceptance criteria for a change without running it",
-      "usage": "fc criteria [flags]",
-      "description": "Criteria runs only the intent stage: fc-runner reads the change's description, its diff and the Feature Map and asks the model for the criteria. It boots nothing and starts no container, so it is a cheap look at what feature-complete thinks a change does before a full run. It writes its request and fc-runner's log under .fc/criteria/\u003crun id\u003e/. It exits 0 with the criteria, 2 when the change cannot run, and 3 when fc or fc-runner failed.",
+      "usage": "fcx criteria [flags]",
+      "description": "Criteria runs only the intent stage: fc-runner reads the change's description, its diff and the Feature Map and asks the model for the criteria. It boots nothing and starts no container, so it is a cheap look at what feature-complete thinks a change does before a full run. It writes its request and fc-runner's log under .fc/criteria/\u003crun id\u003e/. It exits 0 with the criteria, 2 when the change cannot run, and 3 when fcx or fc-runner failed.",
       "flags": [
         {
           "name": "--base",
@@ -73,9 +73,9 @@
       ]
     },
     {
-      "name": "fc doctor",
+      "name": "fcx doctor",
       "summary": "Check this repo and machine are ready to verify a change",
-      "usage": "fc doctor [flags]",
+      "usage": "fcx doctor [flags]",
       "description": "Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass or fail for each with a fix, and exits 2 when a check fails. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, for a machine or image that cannot boot the app, such as the release image (it needs no git repo).",
       "flags": [
         {
@@ -93,9 +93,9 @@
       ]
     },
     {
-      "name": "fc init",
+      "name": "fcx init",
       "summary": "Draft a .feature-complete.yml for this repo",
-      "usage": "fc init [flags]",
+      "usage": "fcx init [flags]",
       "description": "Reads the repo's compose file, Dockerfile and package manifests and writes a draft manifest, with a TODO comment on each line it guessed. It never runs the app, and keeps an existing manifest unless --force is given.",
       "flags": [
         {
@@ -107,9 +107,9 @@
       ]
     },
     {
-      "name": "fc map init",
+      "name": "fcx map init",
       "summary": "Draft a Feature Map by crawling the running app",
-      "usage": "fc map init [flags]",
+      "usage": "fcx map init [flags]",
       "description": "init boots the head commit's app in the sandbox, logs in as each test user, follows same-origin links breadth-first and writes a draft Feature Map for you to edit. The crawl only opens pages: it never submits a form, and the browser refuses any request but GET or HEAD. It needs no model. The manifest comes from the base branch, as a run's does.",
       "flags": [
         {
@@ -139,17 +139,17 @@
       ]
     },
     {
-      "name": "fc map lint",
+      "name": "fcx map lint",
       "summary": "Check a Feature Map against the feature entry contract",
-      "usage": "fc map lint [path]",
+      "usage": "fcx map lint [path]",
       "description": "lint prints one feature_map_invalid warning per break of the feature entry contract, as a run would, and exits 1 when there is any. path defaults to .feature-complete/feature-map.md.",
       "flags": []
     },
     {
-      "name": "fc report",
+      "name": "fcx report",
       "summary": "Re-render the reports from a result folder",
-      "usage": "fc report \u003cresult folder\u003e [flags]",
-      "description": "Report reads run-result.json, evidence/evidence.json and, when it is there, run-request.json from a run folder. It checks each against its schema and that all three are for the same run key, then rebuilds report.md and report.html and prints the chosen format. It exits with the gate's code, as fc verify does. It does not re-run the verdict rules or check the evidence files' sums: the post job does that, in phase 2.",
+      "usage": "fcx report \u003cresult folder\u003e [flags]",
+      "description": "Report reads run-result.json, evidence/evidence.json and, when it is there, run-request.json from a run folder. It checks each against its schema and that all three are for the same run key, then rebuilds report.md and report.html and prints the chosen format. It exits with the gate's code, as fcx verify does. It does not re-run the verdict rules or check the evidence files' sums: the post job does that, in phase 2.",
       "flags": [
         {
           "name": "--format",
@@ -172,10 +172,10 @@
       ]
     },
     {
-      "name": "fc verify",
+      "name": "fcx verify",
       "summary": "Verify a local change, end to end",
-      "usage": "fc verify [flags]",
-      "description": "Verify builds a run request for the change, starts fc-runner, streams progress to stderr and writes run-result.json, report.md, report.html and evidence/ under the output folder. It exits with the gate's code: 0 verified or not_applicable, 1 failed, 1 or 0 partially_verified as gate.partial says, 2 not_runnable, 3 when fc itself failed.",
+      "usage": "fcx verify [flags]",
+      "description": "Verify builds a run request for the change, starts fc-runner, streams progress to stderr and writes run-result.json, report.md, report.html and evidence/ under the output folder. It exits with the gate's code: 0 verified or not_applicable, 1 failed, 1 or 0 partially_verified as gate.partial says, 2 not_runnable, 3 when fcx itself failed.",
       "flags": [
         {
           "name": "--base",
@@ -240,9 +240,9 @@
       ]
     },
     {
-      "name": "fc version",
+      "name": "fcx version",
       "summary": "Print the version and the run contract version",
-      "usage": "fc version",
+      "usage": "fcx version",
       "description": "",
       "flags": []
     }

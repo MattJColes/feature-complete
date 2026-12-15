@@ -8,12 +8,12 @@ description: Run feature-complete through OpenRouter, so one key reaches models 
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal:** you want one key that reaches models from several providers, so you
-can try more than one. At the end, `fc verify` runs through OpenRouter on your
+can try more than one. At the end, `fcx verify` runs through OpenRouter on your
 machine, and your CI verify job gets the OpenRouter key as its only secret.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - An API key from [OpenRouter](https://openrouter.ai/).
@@ -39,7 +39,7 @@ machine, and your CI verify job gets the OpenRouter key as its only secret.
     ([ADR 0011](../decisions/0011-model-access.md)).
 
 3. **Put the key in your environment, never in a file.** The manifest has no
-   key field, and `fc config set` refuses any key or token with exit code 3.
+   key field, and `fcx config set` refuses any key or token with exit code 3.
    `fc-runner` reads `OPENROUTER_API_KEY`, as lgtmaybe's credential chain
    does. A missing key stops the run before any model call with
    `openrouter needs an API key: set OPENROUTER_API_KEY`.
@@ -53,9 +53,9 @@ machine, and your CI verify job gets the OpenRouter key as its only secret.
    [redacted](../reference/glossary.md#redaction) before it is sent. See
    [Data and privacy](../explanation/data-and-privacy.md) for what a request
    holds.
-5. **Try the intent stage, then a full run.** `fc criteria` prints the
+5. **Try the intent stage, then a full run.** `fcx criteria` prints the
    [criteria](../reference/glossary.md#criterion) without booting anything.
-   `fc verify --model <slug>` lets you try another slug without editing the
+   `fcx verify --model <slug>` lets you try another slug without editing the
    manifest. The adapter is tested against a recorded OpenRouter exchange
    (`internal/runner/model/testdata/replay/openrouter`): one agent turn with
    a tool call, sent to `https://openrouter.ai/api/v1/chat/completions`

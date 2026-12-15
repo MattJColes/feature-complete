@@ -8,13 +8,13 @@ description: Drive feature-complete with a model on your own hardware through ol
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal:** you want to verify changes without sending anything to a hosted
-model provider, and with no API key. At the end, `fc verify` runs on your
+model provider, and with no API key. At the end, `fcx verify` runs on your
 machine against a model served by ollama, or by another local server that
 speaks the OpenAI API.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed, and a
+- `fcx` and `fc-runner` installed, and a
   [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - [ollama](https://ollama.com/), or a server such as llama.cpp or vLLM that
@@ -59,9 +59,9 @@ speaks the OpenAI API.
    no key is sent. An `openai-compatible` server that needs a key must use
    HTTPS unless it is on `localhost`: the SDK refuses to send a key over
    plain HTTP to another host.
-5. **Run the intent stage, then a full run.** `fc criteria` prints the
+5. **Run the intent stage, then a full run.** `fcx criteria` prints the
    criteria without booting anything, which is a quick test of the model.
-   Then run `fc verify`.
+   Then run `fcx verify`.
 6. **Expect slower runs.** A local model may take longer per turn. Budgets
    still apply: `budget.max_minutes` stops new work when it is reached. See
    [Set budgets and triggers](set-budgets-and-triggers.md).

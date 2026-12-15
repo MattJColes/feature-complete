@@ -39,7 +39,7 @@ func newReportCmd(noColour *bool) *cobra.Command {
 		Long: "Report reads run-result.json, evidence/evidence.json and, when it is there, run-request.json from " +
 			"a run folder. It checks each against its schema and that all three are for the same run key, then " +
 			"rebuilds report.md and report.html and prints the chosen format. It exits with the gate's code, as " +
-			"fc verify does. It does not re-run the verdict rules or check the evidence files' sums: the post " +
+			"fcx verify does. It does not re-run the verdict rules or check the evidence files' sums: the post " +
 			"job does that, in phase 2.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -179,7 +179,7 @@ func gateExit(res *contract.Result) error {
 // readIndex reads and checks the evidence index in the run folder dir.
 func readIndex(dir, key string) (contract.EvidenceIndex, error) {
 	var idx contract.EvidenceIndex
-	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(launch.EvidenceFile))) //nolint:gosec // inside a run folder fc made or the developer named
+	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(launch.EvidenceFile))) //nolint:gosec // inside a run folder fcx made or the developer named
 	if err != nil {
 		return idx, fmt.Errorf("read %s: %w", launch.EvidenceFile, err)
 	}

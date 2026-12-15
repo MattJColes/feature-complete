@@ -1,10 +1,10 @@
 ---
-description: The versioned JSON contract between fc and fc-runner - the run request, the NDJSON event stream, the run result, criteria and findings.
+description: The versioned JSON contract between fcx and fc-runner - the run request, the NDJSON event stream, the run result, criteria and findings.
 ---
 
 # Run Contract
 
-`fc` and `fc-runner` are separate programs on either side of the trust
+`fcx` and `fc-runner` are separate programs on either side of the trust
 boundary ([ADR 0001](../decisions/0001-split-along-the-trust-boundary.md)).
 They talk only through the files and stream on this page. The JSON schemas in
 [`schemas/`](https://github.com/MattJColes/feature-complete/tree/main/schemas)
@@ -12,12 +12,12 @@ are the source of truth. This page explains them.
 
 | Piece | Direction | Schema |
 |---|---|---|
-| `run-request.json` | `fc` to `fc-runner` | `run-request.schema.json` |
-| Event stream on stdout | `fc-runner` to `fc` | `run-event.schema.json` |
-| `run-result.json` | `fc-runner` to `fc` | `run-result.schema.json` |
-| `evidence/evidence.json` | `fc-runner` to `fc` | `evidence.schema.json` |
+| `run-request.json` | `fcx` to `fc-runner` | `run-request.schema.json` |
+| Event stream on stdout | `fc-runner` to `fcx` | `run-event.schema.json` |
+| `run-result.json` | `fc-runner` to `fcx` | `run-result.schema.json` |
+| `evidence/evidence.json` | `fc-runner` to `fcx` | `evidence.schema.json` |
 | A criterion, inside the request and result | both | `criterion.schema.json` |
-| A finding, inside the result | `fc-runner` to `fc` | `finding.schema.json` |
+| A finding, inside the result | `fc-runner` to `fcx` | `finding.schema.json` |
 
 Worked examples live in
 [`examples/contract/`](https://github.com/MattJColes/feature-complete/tree/main/examples/contract)
@@ -26,7 +26,7 @@ CI validates every example against its schema.
 
 ## Launch
 
-`fc` writes `run-request.json` into the run directory, then starts:
+`fcx` writes `run-request.json` into the run directory, then starts:
 
 ```bash
 fc-runner run --request <run dir>/run-request.json
@@ -37,7 +37,7 @@ runtime's settings and the container runtime socket pass through. Every
 `*_TOKEN` variable, every [forge](glossary.md#forge) variable and every store
 credential is dropped. The request itself never holds a secret.
 
-`fc map init` and `fc doctor` start a tool instead: `fc-runner map init`
+`fcx map init` and `fcx doctor` start a tool instead: `fc-runner map init`
 or `fc-runner doctor`, with `--request` last. A tool boots the head app but
 calls no model, so it gets no model credential either. `fc-runner doctor`
 writes `doctor.json`, checked against `doctor-report.schema.json`: one
@@ -99,7 +99,7 @@ The event types are:
 | `warning` | Something the result will also list, such as `config_changed` |
 | `run_finished` | Last, with the verdict |
 
-Events are progress only. `fc` shows them, but never decides anything from
+Events are progress only. `fcx` shows them, but never decides anything from
 them. The result file is the record.
 
 ## Run Result
@@ -108,7 +108,7 @@ them. The result file is the record.
 exit path except a crash, then exits 0. A runner that fails to start the app
 still writes a result: `not_runnable` with reason `boot_failed`. So does a
 runner with no model credentials, with reason `no_model_credentials`. A non-zero
-runner exit means the runner itself failed. If no result exists, `fc` reports
+runner exit means the runner itself failed. If no result exists, `fcx` reports
 `not_runnable` with reason `sandbox_unavailable`.
 
 The main fields:
@@ -168,7 +168,7 @@ confirmed is reported at `info`.
 `contract_version` is `MAJOR.MINOR`. A new optional field bumps the minor
 version. Any other change bumps the major version. Each side refuses input
 with a different major, naming both versions. Within one major, unknown fields
-are ignored, so `fc` 1.2 accepts a result written as 1.4.
+are ignored, so `fcx` 1.2 accepts a result written as 1.4.
 
 Both binaries do this through the Go package
 [`internal/contract`](https://github.com/MattJColes/feature-complete/tree/main/internal/contract).
@@ -181,5 +181,5 @@ unknown fields are let through.
 ## Paths
 
 Every path in a result or evidence index is relative and resolves inside the
-run directory's `evidence/` folder. `fc` refuses a result with an absolute
+run directory's `evidence/` folder. `fcx` refuses a result with an absolute
 path, a `..` segment, or a symlink that leaves `evidence/`.

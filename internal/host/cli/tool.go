@@ -62,7 +62,7 @@ func runTool(ctx context.Context, req contract.Request, args []string, logPath s
 	if err := writeIn(dir, req.Change.DiffPath, nil); err != nil {
 		return err
 	}
-	logs, err := os.Create(logPath) //nolint:gosec // a log file in the output folder fc chose
+	logs, err := os.Create(logPath) //nolint:gosec // a log file in the output folder fcx chose
 	if err != nil {
 		return fmt.Errorf("open %s: %w", logPath, err)
 	}
@@ -71,7 +71,7 @@ func runTool(ctx context.Context, req contract.Request, args []string, logPath s
 }
 
 // doctorBoot boots the app in dir, the repo as it is on disk, through
-// fc-runner doctor, and returns its checks. output is fc doctor's output
+// fc-runner doctor, and returns its checks. output is fcx doctor's output
 // folder, absolute, where the photos, doctor.json and runner.log go.
 func doctorBoot(dir, output string, stderr io.Writer) func(context.Context, *contract.Manifest) ([]doctor.Check, error) {
 	return func(ctx context.Context, m *contract.Manifest) ([]doctor.Check, error) {
@@ -91,7 +91,7 @@ func doctorBoot(dir, output string, stderr io.Writer) func(context.Context, *con
 		if err := os.Remove(report); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return nil, fmt.Errorf("remove the last %s: %w", contract.DoctorFile, err)
 		}
-		// The repo as it is on disk is the head: fc doctor checks the setup
+		// The repo as it is on disk is the head: fcx doctor checks the setup
 		// being written, committed or not.
 		req := toolRequest(key, pr, m, config.SourceHead, filepath.Join(output, toolRun))
 		err = runTool(ctx, req, []string{"doctor", "--output", output}, filepath.Join(output, runnerLog), io.Discard, stderr,
@@ -107,7 +107,7 @@ func doctorBoot(dir, output string, stderr io.Writer) func(context.Context, *con
 // is on the far side of the trust boundary, so its report is checked
 // against the schema like any other.
 func readDoctorReport(path string) ([]doctor.Check, error) {
-	raw, err := os.ReadFile(path) //nolint:gosec // the report in the output folder fc chose
+	raw, err := os.ReadFile(path) //nolint:gosec // the report in the output folder fcx chose
 	if err != nil {
 		return nil, fmt.Errorf("fc-runner doctor wrote no report: %w", err)
 	}

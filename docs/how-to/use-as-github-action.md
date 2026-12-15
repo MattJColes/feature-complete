@@ -65,7 +65,7 @@ run. GitHub posting is planned for Phase 2.
 
 6. **Choose when it runs.** The example runs on pull requests with the
    `verify` label. Path triggers come from the base branch's manifest and
-   are checked by `fc`. See
+   are checked by `fcx`. See
    [Set budgets and triggers](set-budgets-and-triggers.md).
 
 7. **Choose where evidence lives.** Private repos default to the artifact

@@ -24,7 +24,7 @@ const (
 	StatusUnverified CriterionStatus = "unverified"
 )
 
-// Result is run-result.json, written by fc-runner and re-checked by fc
+// Result is run-result.json, written by fc-runner and re-checked by fcx
 // (schemas/run-result.schema.json).
 type Result struct {
 	ContractVersion string    `json:"contract_version"`

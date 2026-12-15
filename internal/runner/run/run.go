@@ -553,7 +553,7 @@ func modelName(req contract.Request) string {
 
 // configWarnings warns when the pull request changed the manifest or the
 // Feature Map, which the run read from the base branch instead, and when
-// there is no Feature Map: fc passes no map path when the base has none.
+// there is no Feature Map: fcx passes no map path when the base has none.
 func configWarnings(req contract.Request) []contract.Warning {
 	var out []contract.Warning
 	if req.ConfigChanged != nil && *req.ConfigChanged {
@@ -561,7 +561,7 @@ func configWarnings(req contract.Request) []contract.Warning {
 	}
 	if req.FeatureMapPath == "" {
 		out = append(out, contract.Warning{Code: "feature_map_missing", Message: "There is no Feature Map at " +
-			req.Manifest.FeatureMapPath() + ", so the run had no routes, roles or gotchas to go on. Draft one with fc map init."})
+			req.Manifest.FeatureMapPath() + ", so the run had no routes, roles or gotchas to go on. Draft one with fcx map init."})
 	}
 	return out
 }
@@ -576,7 +576,7 @@ func evidenceDir(req contract.Request) string {
 }
 
 // writeResult writes the result next to a temporary file and renames it,
-// so fc never reads half a result.
+// so fcx never reads half a result.
 func writeResult(path string, res contract.Result) error {
 	raw, err := json.MarshalIndent(res, "", "  ")
 	if err != nil {

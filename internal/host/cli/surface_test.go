@@ -63,12 +63,12 @@ func TestCLITreeShowsWhatAUserCanRun(t *testing.T) {
 	for _, c := range doc.Commands {
 		names = append(names, c.Name)
 	}
-	for _, want := range []string{"fc verify", "fc report", "fc criteria", "fc config set", "fc map lint", "fc version"} {
+	for _, want := range []string{"fcx verify", "fcx report", "fcx criteria", "fcx config set", "fcx map lint", "fcx version"} {
 		if !slices.Contains(names, want) {
 			t.Errorf("the tree lacks %s: %v", want, names)
 		}
 	}
-	for _, gone := range []string{"fc", "fc drive", "fc config", "fc map", "fc help", "fc completion"} {
+	for _, gone := range []string{"fcx", "fcx drive", "fcx config", "fcx map", "fcx help", "fcx completion"} {
 		if slices.Contains(names, gone) {
 			t.Errorf("the tree lists %s, which a user cannot run or should not see", gone)
 		}
@@ -88,9 +88,9 @@ func TestCLITreeShowsWhatAUserCanRun(t *testing.T) {
 		t.Errorf("--quiet is %+v", q)
 	}
 
-	verify := doc.Commands[slices.Index(names, "fc verify")]
-	if verify.Usage != "fc verify [flags]" || verify.Summary == "" || verify.Description == "" {
-		t.Errorf("fc verify is %+v", verify)
+	verify := doc.Commands[slices.Index(names, "fcx verify")]
+	if verify.Usage != "fcx verify [flags]" || verify.Summary == "" || verify.Description == "" {
+		t.Errorf("fcx verify is %+v", verify)
 	}
 	flags := map[string]treeFlag{}
 	for _, f := range verify.Flags {
@@ -100,7 +100,7 @@ func TestCLITreeShowsWhatAUserCanRun(t *testing.T) {
 		t.Error("the tree lists --help")
 	}
 	if _, ok := flags["--config"]; ok {
-		t.Error("fc verify repeats a global flag")
+		t.Error("fcx verify repeats a global flag")
 	}
 	if b := flags["--base"]; b.Type != "ref" {
 		t.Errorf("--base is %+v, want type ref", b)
@@ -130,7 +130,7 @@ func TestPlannedCommandsAreNotBuilt(t *testing.T) {
 	}
 	root := newRoot(io.Discard, io.Discard)
 	for _, c := range doc.Commands {
-		path := strings.Fields(strings.TrimPrefix(c.Name, "fc "))
+		path := strings.Fields(strings.TrimPrefix(c.Name, "fcx "))
 		cmd, rest, err := root.Find(path)
 		if err == nil && len(rest) == 0 && cmd != root && cmd.Runnable() && !cmd.Hidden {
 			t.Errorf("%s is built; delete it from docs/cli-planned.yml and refresh docs/cli-tree.json", c.Name)

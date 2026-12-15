@@ -6,13 +6,13 @@ description: Write .feature-complete.yml so feature-complete can build, start, s
 
 **Goal.** This page is for a maintainer adding feature-complete to a repo.
 At the end the repo has a valid [manifest](../reference/glossary.md#manifest),
-`.feature-complete.yml`, on its default branch, and `fc doctor` boots the
+`.feature-complete.yml`, on its default branch, and `fcx doctor` boots the
 app with it. Every key is listed in the [manifest reference](../reference/manifest.md);
 this page walks through them in the order you need them.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A way to start the app and its services with one command, such as a
   compose file. The app must not need a real third-party service at run
   time, because the run phase has no route out.
@@ -104,13 +104,13 @@ this page walks through them in the order you need them.
 
 4. **Validate the file.** The schema allows no unknown keys, so a typo
    fails with the schema error. Settings resolve as built-in defaults, then
-   your user file, then the manifest, then flags. `fc config get <key>`
+   your user file, then the manifest, then flags. `fcx config get <key>`
    prints a value and the layer that set it. Run it from the repo root and
    it also checks `.feature-complete.yml`, so it doubles as the way to
    validate a manifest on its own:
 
     ```bash
-    fc config get app.boot_timeout
+    fcx config get app.boot_timeout
     ```
 
     ```text
@@ -119,31 +119,31 @@ this page walks through them in the order you need them.
 
     An invalid manifest exits 3 and lists every problem with its place in
     the file. Here `health` is misspelt and `max_minutes` is a word, so
-    `fc config get` prints:
+    `fcx config get` prints:
 
     ```text
-    fc: .feature-complete.yml is invalid:
+    fcx: .feature-complete.yml is invalid:
       at /app: missing property 'health'
       at /app: additional properties 'helth' not allowed
       at /budget/max_minutes: got string, want integer
     ```
 
     The same problems end a run `not_runnable` with reason
-    `manifest_invalid`. Secrets never go in config: `fc config set
+    `manifest_invalid`. Secrets never go in config: `fcx config set
     model.api_key ...` refuses the key and exits 3.
 
-5. **Or let fc init draft it.** `fc init` reads your compose file,
+5. **Or let fcx init draft it.** `fcx init` reads your compose file,
    Dockerfile and package manifests (`package.json`, `pyproject.toml`,
    `Gemfile`, `go.mod`). It writes a draft with a `TODO` comment on each
    line it guessed. It never runs the app, and it will not overwrite a
    manifest without `--force`.
 
     ```bash
-    fc init
+    fcx init
     ```
 
     ```text
-    Wrote .feature-complete.yml. Check each line marked TODO, then run fc doctor.
+    Wrote .feature-complete.yml. Check each line marked TODO, then run fcx doctor.
     ```
 
     For a FastAPI repo whose `compose.fc.yml` has `api`, `worker`, `db`,
@@ -170,14 +170,14 @@ this page walks through them in the order you need them.
     to fill in. With no compose file, the draft shows the `compose.fc.yml`
     to add.
 
-6. **Check your setup.** Run `fc doctor`. It checks the manifest, the
+6. **Check your setup.** Run `fcx doctor`. It checks the manifest, the
    runner, Docker, ffmpeg and the browser image. Then it boots the app in
    the sandbox, logs in as every role and takes one photo per role. See
-   [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
+   [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
    On the test app a passing run ends:
 
     ```text
-    fc doctor: 13 passed, 0 failed, 0 skipped
+    fcx doctor: 13 passed, 0 failed, 0 skipped
     ```
 
 7. **Merge it to the default branch first.** In CI the manifest is always
@@ -187,15 +187,15 @@ this page walks through them in the order you need them.
    `config_changed` warning. So the pull request that adds the first
    manifest cannot verify itself; it ends `not_runnable` with reason
    `no_manifest`. To test an edit locally before you push, read the head
-   copy instead. When `CI` is set, `fc` refuses the flag and exits 3.
+   copy instead. When `CI` is set, `fcx` refuses the flag and exits 3.
 
     ```bash
-    fc verify --use-head-manifest
+    fcx verify --use-head-manifest
     ```
 
 ## Check It Worked
 
-- `fc doctor` prints `0 failed` and exits 0: build, start, health, setup
+- `fcx doctor` prints `0 failed` and exits 0: build, start, health, setup
   and login per role all pass.
 - A run on a pull request does not end `not_runnable` with reason
   `no_manifest` or `manifest_invalid`.

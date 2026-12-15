@@ -15,7 +15,7 @@ works.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed, and a
+- `fcx` and `fc-runner` installed, and a
   [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - An AWS account where you can create an
@@ -52,7 +52,7 @@ works.
    job only, as
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml)
    does. The post job does not need it.
-5. **Pass the role to `fc`.** In CI, `fc` mints the AWS credentials with a
+5. **Pass the role to `fcx`.** In CI, `fcx` mints the AWS credentials with a
    port of lgtmaybe's federation code. It passes them to `fc-runner` as
    environment variables. TODO(phase-2): name the Action inputs for the role
    ARN and region. TODO(phase-2): say whether a separate

@@ -167,14 +167,14 @@ func TestDoctorKeepsItsOutputOutOfGit(t *testing.T) {
 	t.Setenv("DOCKER_HOST", "unix://"+filepath.Join(t.TempDir(), "no-docker.sock"))
 	t.Setenv("DOCKER_CONTEXT", "")
 	root := repo(t, manifestYAML, "fake: verified", "")
-	if out := fc(t, "doctor"); out.code != 2 {
+	if out := fcx(t, "doctor"); out.code != 2 {
 		t.Fatalf("exit %d, want 2: %s", out.code, out.stderr)
 	}
 	if _, err := os.Stat(filepath.Join(root, ".fc", "doctor", "doctor.log")); err != nil {
 		t.Fatal(err)
 	}
 	if status := gitIn(t, root, "status", "--porcelain"); strings.Contains(status, ".fc") {
-		t.Errorf("fc doctor's output shows in git status:\n%s", status)
+		t.Errorf("fcx doctor's output shows in git status:\n%s", status)
 	}
 }
 
@@ -202,12 +202,12 @@ func mapRun(t *testing.T, root string) string {
 func TestMapInitDraftsTheMapFromTheHeadCommit(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	writeFile(t, filepath.Join(root, "wip.txt"), "not committed\n")
-	out := fc(t, "map", "init")
+	out := fcx(t, "map", "init")
 	if out.code != 0 {
 		t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", out.code, out.stdout, out.stderr)
 	}
 	target := filepath.Join(".feature-complete", "feature-map.md")
-	if want := "Drafted 2 feature entries in " + target + ". Edit every TODO, then run fc map lint.\n"; out.stdout != want {
+	if want := "Drafted 2 feature entries in " + target + ". Edit every TODO, then run fcx map lint.\n"; out.stdout != want {
 		t.Errorf("stdout %q, want %q", out.stdout, want)
 	}
 	draft, err := os.ReadFile(filepath.Join(root, target))
@@ -245,14 +245,14 @@ func TestMapInitDraftsTheMapFromTheHeadCommit(t *testing.T) {
 func TestMapInitKeepsAnExistingMapUnlessForced(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	writeFile(t, filepath.Join(root, ".feature-complete", "feature-map.md"), "# mine\n")
-	out := fc(t, "map", "init")
+	out := fcx(t, "map", "init")
 	if out.code != 3 || !strings.Contains(out.stderr, "--force") {
 		t.Errorf("exit %d, stderr %q", out.code, out.stderr)
 	}
 	if b, _ := os.ReadFile(filepath.Join(root, ".feature-complete", "feature-map.md")); string(b) != "# mine\n" {
 		t.Errorf("the map was replaced:\n%s", b)
 	}
-	if out := fc(t, "map", "init", "--force", "--max-pages", "3"); out.code != 0 {
+	if out := fcx(t, "map", "init", "--force", "--max-pages", "3"); out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
 	if args := readArgs(t, mapRun(t, root)); args[slices.Index(args, "--max-pages")+1] != "3" {
@@ -261,7 +261,7 @@ func TestMapInitKeepsAnExistingMapUnlessForced(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(root, ".feature-complete", "feature-map.md")); string(b) == "# mine\n" {
 		t.Error("--force kept the old map")
 	}
-	if out := fc(t, "map", "init", "--output", "docs/map.md"); out.code != 0 {
+	if out := fcx(t, "map", "init", "--output", "docs/map.md"); out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
 	// A new map is committed and read by everyone.
@@ -272,7 +272,7 @@ func TestMapInitKeepsAnExistingMapUnlessForced(t *testing.T) {
 
 func TestMapInitFollowsTheManifestsFeatureMap(t *testing.T) {
 	root := repo(t, manifestYAML+"feature_map: docs/features.md\n", "fake: verified", "")
-	if out := fc(t, "map", "init"); out.code != 0 {
+	if out := fcx(t, "map", "init"); out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
 	if _, err := os.Stat(filepath.Join(root, "docs", "features.md")); err != nil {
@@ -282,12 +282,12 @@ func TestMapInitFollowsTheManifestsFeatureMap(t *testing.T) {
 
 func TestMapInitNeedsAManifestOnTheBase(t *testing.T) {
 	root := repo(t, "", "fake: verified", "")
-	out := fc(t, "map", "init")
+	out := fcx(t, "map", "init")
 	if out.code != 3 || !strings.Contains(out.stderr, "--use-head-manifest") {
 		t.Errorf("exit %d, stderr %q", out.code, out.stderr)
 	}
 	writeFile(t, filepath.Join(root, ".feature-complete.yml"), manifestYAML)
-	if out := fc(t, "map", "init", "--use-head-manifest"); out.code != 0 {
+	if out := fcx(t, "map", "init", "--use-head-manifest"); out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
 	if req := readRequestIn(t, mapRun(t, root)); req.ManifestSource != config.SourceHead {
@@ -297,17 +297,17 @@ func TestMapInitNeedsAManifestOnTheBase(t *testing.T) {
 
 func TestMapInitRefusesBadFlagsAndSaysWhyItFailed(t *testing.T) {
 	repo(t, manifestYAML, "fake: verified", "")
-	if out := fc(t, "map", "init", "--max-pages", "0"); out.code != 3 || !strings.Contains(out.stderr, "at least 1") {
+	if out := fcx(t, "map", "init", "--max-pages", "0"); out.code != 3 || !strings.Contains(out.stderr, "at least 1") {
 		t.Errorf("--max-pages 0: exit %d, stderr %q", out.code, out.stderr)
 	}
 	t.Setenv("CI", "true")
-	if out := fc(t, "map", "init", "--use-head-manifest"); out.code != 3 {
+	if out := fcx(t, "map", "init", "--use-head-manifest"); out.code != 3 {
 		t.Errorf("--use-head-manifest in CI: exit %d, stderr %q", out.code, out.stderr)
 	}
 	t.Setenv("CI", "")
 	crash := strings.Replace(manifestYAML, "http://app:8080/health", "http://app:8080/crash", 1)
 	repo(t, crash, "fake: verified", "")
-	if out := fc(t, "map", "init"); out.code != 3 || !strings.Contains(out.stderr, "no Docker") {
+	if out := fcx(t, "map", "init"); out.code != 3 || !strings.Contains(out.stderr, "no Docker") {
 		t.Errorf("a crash: exit %d, stderr %q", out.code, out.stderr)
 	}
 }

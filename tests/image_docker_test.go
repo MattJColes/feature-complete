@@ -25,7 +25,7 @@ const dockerSocket = "/var/run/docker.sock"
 
 // TestTheImageRunsFcDoctorWithoutDownloading is task 24's acceptance test.
 // It builds the release image from the repo's Dockerfile, as GoReleaser
-// does for one platform, then runs fc doctor --no-boot on the invoices app
+// does for one platform, then runs fcx doctor --no-boot on the invoices app
 // inside it, on an internal network whose only other member is a refusing
 // proxy. Every HTTP and HTTPS request goes to that proxy, which logs it. The
 // test passes when doctor passes and the proxy saw nothing, and it shows the
@@ -61,20 +61,20 @@ func TestTheImageRunsFcDoctorWithoutDownloading(t *testing.T) {
 	out, err := run("-v", dockerSocket+":"+dockerSocket, "--group-add", socketGroup(t),
 		"-v", invoices+":/repo:ro", image, "doctor", "--no-boot", "--output", "/tmp/doctor")
 	if err != nil {
-		t.Fatalf("fc doctor in the image: %v\n%s", err, out)
+		t.Fatalf("fcx doctor in the image: %v\n%s", err, out)
 	}
 	for _, want := range []string{
 		"pass  manifest", "pass  fc-runner", "pass  container runtime", "pass  ffmpeg", "pass  browser image",
-		"fc doctor: 5 passed, 0 failed, 1 skipped",
+		"fcx doctor: 5 passed, 0 failed, 1 skipped",
 	} {
 		if !strings.Contains(out, want) {
-			t.Errorf("fc doctor has no %q:\n%s", want, out)
+			t.Errorf("fcx doctor has no %q:\n%s", want, out)
 		}
 	}
 	if !regexp.MustCompile(`(?m)^skip  boot and login +--no-boot$`).MatchString(out) {
-		t.Errorf("fc doctor did not skip the boot for --no-boot:\n%s", out)
+		t.Errorf("fcx doctor did not skip the boot for --no-boot:\n%s", out)
 	}
-	t.Logf("fc doctor in the image:\n%s", out)
+	t.Logf("fcx doctor in the image:\n%s", out)
 
 	out, err = run("--entrypoint", "fc-runner", image, "driver")
 	if err != nil || !strings.Contains(out, "playwright driver: /opt/playwright-driver") {
@@ -116,7 +116,7 @@ func buildImage(t *testing.T) string {
 	root := repoRootDir(t)
 	ctxDir := t.TempDir()
 	platform := filepath.Join(ctxDir, "linux", runtime.GOARCH)
-	for _, cmd := range []string{"fc", "fc-runner"} {
+	for _, cmd := range []string{"fcx", "fc-runner"} {
 		build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-o", filepath.Join(platform, cmd), "./cmd/"+cmd)
 		build.Dir = root
 		build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+runtime.GOARCH)

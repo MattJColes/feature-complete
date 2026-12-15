@@ -21,8 +21,8 @@ import (
 	"github.com/MattJColes/feature-complete/schemas"
 )
 
-// Emitter sends run events to fc. The stage emits criteria_proposed as soon as
-// the criteria exist, so fc can post them before the run ends.
+// Emitter sends run events to fcx. The stage emits criteria_proposed as soon as
+// the criteria exist, so fcx can post them before the run ends.
 type Emitter interface {
 	Emit(ctx context.Context, data contract.EventData) error
 }

@@ -209,10 +209,10 @@ type exportRun struct {
 	dir            string
 }
 
-// verifyExport runs fc verify in process on a repo holding the invoices app
+// verifyExport runs fcx verify in process on a repo holding the invoices app
 // and the seeded export change, plus extra files committed with the change,
 // with the real fc-runner against a scripted model. It fails the test unless
-// fc exits 1.
+// fcx exits 1.
 func verifyExport(t *testing.T, extra map[string]string) *exportRun {
 	t.Helper()
 	sandboxtest.RequireDocker(t)
@@ -271,7 +271,7 @@ func verifyExport(t *testing.T, extra map[string]string) *exportRun {
 	return r
 }
 
-// result is the run result fc printed.
+// result is the run result fcx printed.
 func (r *exportRun) result(t *testing.T) contract.Result {
 	t.Helper()
 	var res contract.Result
@@ -282,7 +282,7 @@ func (r *exportRun) result(t *testing.T) contract.Result {
 }
 
 // TestVerifyACSVExportThatIgnoresItsFilter is task 20's acceptance test:
-// fc verify, run in process on a repo holding the invoices app and the
+// fcx verify, run in process on a repo holding the invoices app and the
 // seeded export change, starts the real fc-runner against a scripted model.
 // The change exports CSV but ignores the date filter its description
 // promises, so the run fails on that criterion, exits 1 and links evidence
@@ -366,7 +366,7 @@ func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
 			t.Errorf("the %s checkout is still in the run folder: %v", gone, err)
 		}
 	}
-	if !strings.Contains(stderr.String(), "fc: failed") {
+	if !strings.Contains(stderr.String(), "fcx: failed") {
 		t.Errorf("stderr does not end with the verdict:\n%s", stderr.String())
 	}
 	t.Logf("stderr:\n%s", stderr.String())
@@ -387,7 +387,7 @@ func TestExportRoundsPence(t *testing.T) {
 
 // TestVerifyAChangeWhoseTestsFailStillGetsAVerdict checks a failing suite
 // is a finding, not a broken run: the suite-failed finding points at the
-// failing test, so the result is valid and fc exits by the gate.
+// failing test, so the result is valid and fcx exits by the gate.
 func TestVerifyAChangeWhoseTestsFailStillGetsAVerdict(t *testing.T) {
 	r := verifyExport(t, map[string]string{"broken_test.go": brokenTest})
 	res := r.result(t)

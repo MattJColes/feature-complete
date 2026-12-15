@@ -14,7 +14,7 @@ there if you need it.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed, and a
+- `fcx` and `fc-runner` installed, and a
   [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - An Azure resource with a model deployed that supports tool calling.
@@ -59,8 +59,8 @@ there if you need it.
    `azure.WithAPIKey`. lgtmaybe's credential chain, which `fc-runner` ports,
    reads `AZURE_API_KEY`. TODO(later): confirm the variable name the port
    reads.
-7. **Run locally.** Sign in with `az login`, then run `fc criteria` and
-   `fc verify`. TODO(phase-2): say how ambient Azure credentials reach
+7. **Run locally.** Sign in with `az login`, then run `fcx criteria` and
+   `fcx verify`. TODO(phase-2): say how ambient Azure credentials reach
    `fc-runner` through the launch allowlist.
 8. **Plan for fork pull requests.** GitHub gives a fork's run no OIDC token
    and no secrets, so it ends `not_runnable` with reason

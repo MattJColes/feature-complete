@@ -43,7 +43,7 @@ func newMapCmd() *cobra.Command {
 			}
 			raw, err := os.ReadFile(path)
 			if errors.Is(err, fs.ErrNotExist) {
-				return fmt.Errorf("no Feature Map at %s; draft one with fc map init", path)
+				return fmt.Errorf("no Feature Map at %s; draft one with fcx map init", path)
 			}
 			if err != nil {
 				return fmt.Errorf("read the Feature Map: %w", err)
@@ -160,7 +160,7 @@ func mapInit(ctx context.Context, o mapInitOptions, stdout, stderr io.Writer) er
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return fmt.Errorf("make the run folder: %w", err)
 	}
-	fmt.Fprintf(stderr, "fc: booting %s and crawling it as each role; fc-runner's log is in %s\n",
+	fmt.Fprintf(stderr, "fcx: booting %s and crawling it as each role; fc-runner's log is in %s\n",
 		short(pr.Head.SHA), relative(wd, logPath))
 	req := toolRequest(key, pr, loaded.Manifest, loaded.Source, dir)
 	args := []string{"map", "init", "--output", draftPath, "--max-pages", strconv.Itoa(o.maxPages)}
@@ -169,7 +169,7 @@ func mapInit(ctx context.Context, o mapInitOptions, stdout, stderr io.Writer) er
 	if err != nil {
 		return err
 	}
-	draft, err := os.ReadFile(draftPath) //nolint:gosec // inside the run folder fc made
+	draft, err := os.ReadFile(draftPath) //nolint:gosec // inside the run folder fcx made
 	if err != nil {
 		return fmt.Errorf("fc-runner map init wrote no draft: %w", err)
 	}
@@ -181,7 +181,7 @@ func mapInit(ctx context.Context, o mapInitOptions, stdout, stderr io.Writer) er
 		return fmt.Errorf("write the draft: %w", err)
 	}
 	entries := strings.Count(string(draft), "\n### Sub-features\n")
-	_, err = fmt.Fprintf(stdout, "Drafted %d feature %s in %s. Edit every TODO, then run fc map lint.\n",
+	_, err = fmt.Fprintf(stdout, "Drafted %d feature %s in %s. Edit every TODO, then run fcx map lint.\n",
 		entries, plural(entries, "entry", "entries"), relative(wd, target))
 	if err != nil {
 		return fmt.Errorf("write: %w", err)

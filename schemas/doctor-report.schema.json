@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://feature-complete.coles.codes/schemas/v1/doctor-report.schema.json",
   "title": "Doctor report",
-  "description": "What `fc-runner doctor` found when it booted the app for `fc doctor`: one check per boot step, then login and one photo per role. fc reads it from the output folder and prints it. It is local only and never posted.",
+  "description": "What `fc-runner doctor` found when it booted the app for `fcx doctor`: one check per boot step, then login and one photo per role. fcx reads it from the output folder and prints it. It is local only and never posted.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "checks", "photos"],

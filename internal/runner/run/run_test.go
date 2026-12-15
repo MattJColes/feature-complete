@@ -408,7 +408,7 @@ func TestStageWarningsReachTheResult(t *testing.T) {
 }
 
 // TestARunWithNoFeatureMapWarns is the spec's "with no map, the run SHALL
-// carry on and warn feature_map_missing": fc passes no map path when the
+// carry on and warn feature_map_missing": fcx passes no map path when the
 // base branch has none.
 func TestARunWithNoFeatureMapWarns(t *testing.T) {
 	for name, path := range map[string]string{"no map": "", "a map": "feature-map.md"} {

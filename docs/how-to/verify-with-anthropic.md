@@ -8,15 +8,15 @@ description: Run feature-complete with Claude through the Anthropic API, with th
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal:** you have an Anthropic API key and want Claude to drive your runs.
-At the end, `fc verify` works on your machine with the key in your shell, and
+At the end, `fcx verify` works on your machine with the key in your shell, and
 your CI verify job gets the key as its only secret.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md) and
-  [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
+  [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
 - An API key from the [Anthropic Console](https://console.anthropic.com/).
 
 ## Steps
@@ -35,19 +35,19 @@ your CI verify job gets the key as its only secret.
     The triage model is optional. Your key needs access to both models.
 
 2. **Put the key in your environment, never in a file.** The manifest has no
-   key field, and `fc config set` refuses any key or token with exit code 3.
+   key field, and `fcx config set` refuses any key or token with exit code 3.
 
     ```bash
     export ANTHROPIC_API_KEY=...
     ```
 
-    `fc` starts `fc-runner` with an allowlisted environment. The model key
+    `fcx` starts `fc-runner` with an allowlisted environment. The model key
     passes through; code host tokens do not. The
     [sandbox](../reference/glossary.md#sandbox) never sees the key.
 
-3. **Try the intent stage first.** `fc criteria` prints the
+3. **Try the intent stage first.** `fcx criteria` prints the
    [criteria](../reference/glossary.md#criterion) for your branch without
-   booting anything. Then run `fc verify` for the whole pipeline. If the key
+   booting anything. Then run `fcx verify` for the whole pipeline. If the key
    is missing, `fc-runner` stops before any model call with:
 
     ```text

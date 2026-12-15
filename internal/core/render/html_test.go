@@ -12,7 +12,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/contract"
 )
 
-// sampleHTMLOptions are what fc would pass for the sample pull request.
+// sampleHTMLOptions are what fcx would pass for the sample pull request.
 func sampleHTMLOptions() HTMLOptions {
 	return HTMLOptions{
 		Repo:    "acme/ledgerly",

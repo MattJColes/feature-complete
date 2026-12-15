@@ -30,7 +30,7 @@ func copyTreeTo(t *testing.T, from, to string) {
 	}
 }
 
-// sampleRun lays the sample report out as fc verify leaves a run folder:
+// sampleRun lays the sample report out as fcx verify leaves a run folder:
 // .fc/runs/sample holds the request, the result and the evidence. It
 // changes to the folder above .fc and returns the run folder.
 func sampleRun(t *testing.T) string {
@@ -54,7 +54,7 @@ func sampleRun(t *testing.T) string {
 	return dir
 }
 
-// TestReportReproducesTheSampleGoldens is task 23's acceptance test for fc
+// TestReportReproducesTheSampleGoldens is task 23's acceptance test for fcx
 // report: re-rendering the sample run gives every golden file byte for byte.
 func TestReportReproducesTheSampleGoldens(t *testing.T) {
 	ex := examples(t)
@@ -67,8 +67,8 @@ func TestReportReproducesTheSampleGoldens(t *testing.T) {
 	}
 	dir := sampleRun(t)
 	sarif := filepath.Join(t.TempDir(), "out.sarif")
-	human := fc(t, "report", filepath.Join(".fc", "runs", "sample"), "--notice", sampleNotice, "--sarif", sarif)
-	// The sample's verdict is failed, so fc report ends with the gate's 1.
+	human := fcx(t, "report", filepath.Join(".fc", "runs", "sample"), "--notice", sampleNotice, "--sarif", sarif)
+	// The sample's verdict is failed, so fcx report ends with the gate's 1.
 	if human.code != 1 {
 		t.Fatalf("exit %d, want 1\nstdout:\n%s\nstderr:\n%s", human.code, human.stdout, human.stderr)
 	}
@@ -88,15 +88,15 @@ func TestReportReproducesTheSampleGoldens(t *testing.T) {
 			t.Errorf("%s differs from the golden", name)
 		}
 	}
-	agent := fc(t, "report", dir, "--notice", sampleNotice, "--format", "agent")
+	agent := fcx(t, "report", dir, "--notice", sampleNotice, "--format", "agent")
 	if want := golden("report.agent.txt"); agent.code != 1 || agent.stdout != want {
 		t.Errorf("--format agent: exit %d, stdout differs from report.agent.txt:\n%s", agent.code, agent.stdout)
 	}
-	md := fc(t, "report", dir, "--format", "markdown")
+	md := fcx(t, "report", dir, "--format", "markdown")
 	if want := golden("report.md"); md.stdout != want {
 		t.Errorf("--format markdown is not report.md:\n%s", md.stdout)
 	}
-	js := fc(t, "report", dir, "--format", "json")
+	js := fcx(t, "report", dir, "--format", "json")
 	want, err := render.JSON(readResult(t, dir))
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestReportWithoutTheRequestRendersALocalReport(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "run-request.json")); err != nil {
 		t.Fatal(err)
 	}
-	out := fc(t, "report", dir)
+	out := fcx(t, "report", dir)
 	if out.code != 1 {
 		t.Fatalf("exit %d\nstderr:\n%s", out.code, out.stderr)
 	}
@@ -174,12 +174,12 @@ func TestReportRefusesWhatItCannotTrust(t *testing.T) {
 			if args == nil {
 				args = []string{"report", dir}
 			}
-			out := fc(t, args...)
+			out := fcx(t, args...)
 			if out.code != exitToolFailure || !strings.Contains(out.stderr, c.want) {
 				t.Errorf("exit %d, stderr %q, want 3 naming %q", out.code, out.stderr, c.want)
 			}
 			if _, err := os.Stat(filepath.Join(dir, "report.html")); err == nil {
-				t.Error("report.html was written from input fc refused")
+				t.Error("report.html was written from input fcx refused")
 			}
 		})
 	}

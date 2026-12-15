@@ -131,7 +131,7 @@ type outcome struct {
 	stdout, stderr string
 }
 
-func fc(t *testing.T, args ...string) outcome {
+func fcx(t *testing.T, args ...string) outcome {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	code := Execute(t.Context(), args, &stdout, &stderr)
@@ -214,7 +214,7 @@ func TestVerifyExitsWithTheGate(t *testing.T) {
 	} {
 		t.Run(verdict, func(t *testing.T) {
 			root := repo(t, manifestYAML, "fake: "+verdict, "")
-			out := fc(t, "verify")
+			out := fcx(t, "verify")
 			if out.code != want {
 				t.Fatalf("exit %d, want %d\nstdout:\n%s\nstderr:\n%s", out.code, want, out.stdout, out.stderr)
 			}
@@ -230,14 +230,14 @@ func TestVerifyExitsWithTheGate(t *testing.T) {
 
 func TestPartialPassesWhenTheManifestSaysSo(t *testing.T) {
 	repo(t, manifestYAML+"gate:\n  partial: pass\n", "fake: partially_verified", "")
-	if out := fc(t, "verify"); out.code != 0 {
+	if out := fcx(t, "verify"); out.code != 0 {
 		t.Fatalf("exit %d, want 0 with gate.partial pass\n%s", out.code, out.stderr)
 	}
 }
 
 func TestVerifyWritesTheRunFolder(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: failed", "")
-	out := fc(t, "verify")
+	out := fcx(t, "verify")
 	dir := runDir(t, root)
 	r := readResult(t, dir)
 	if !regexp.MustCompile(`^[0-9a-f]{12}-[0-9a-f]{16}$`).MatchString(filepath.Base(dir)) {
@@ -293,7 +293,7 @@ func TestVerifyBuildsTheRequestFromTheBranch(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "Adds a new file.")
 	base := gitIn(t, root, "rev-parse", "main")
 	head := gitIn(t, root, "rev-parse", "HEAD")
-	out := fc(t, "verify")
+	out := fcx(t, "verify")
 	if out.code != 0 {
 		t.Fatalf("exit %d\n%s", out.code, out.stderr)
 	}
@@ -362,27 +362,27 @@ func TestVerifyBuildsTheRequestFromTheBranch(t *testing.T) {
 
 func TestVerifyPrintsProgressOnStderr(t *testing.T) {
 	repo(t, manifestYAML, "fake: verified", "")
-	out := fc(t, "verify")
-	for _, s := range []string{"fc: base main at ", "fc: head feat at ", "fc: run key fc/1/local/", "fc: intent", "fc: 1 criterion", "fc: exercise ok", "fc: warning feature_map_missing", "fc: verified"} {
+	out := fcx(t, "verify")
+	for _, s := range []string{"fcx: base main at ", "fcx: head feat at ", "fcx: run key fc/1/local/", "fcx: intent", "fcx: 1 criterion", "fcx: exercise ok", "fcx: warning feature_map_missing", "fcx: verified"} {
 		if !strings.Contains(out.stderr, s) {
 			t.Errorf("stderr has no %q:\n%s", s, out.stderr)
 		}
 	}
-	if strings.Contains(out.stdout, "fc: intent") {
+	if strings.Contains(out.stdout, "fcx: intent") {
 		t.Error("progress went to stdout")
 	}
-	if n := strings.Count(out.stderr, "fc: verified\n"); n != 1 {
+	if n := strings.Count(out.stderr, "fcx: verified\n"); n != 1 {
 		t.Errorf("stderr gives the verdict %d times, want once:\n%s", n, out.stderr)
 	}
-	quiet := fc(t, "verify", "--quiet")
-	if strings.Contains(quiet.stderr, "fc: intent") || strings.Contains(quiet.stderr, "fc: run key") {
+	quiet := fcx(t, "verify", "--quiet")
+	if strings.Contains(quiet.stderr, "fcx: intent") || strings.Contains(quiet.stderr, "fcx: run key") {
 		t.Errorf("--quiet still prints progress:\n%s", quiet.stderr)
 	}
 }
 
 func TestVerifyKeepsControlCharactersOffTheTerminal(t *testing.T) {
 	repo(t, manifestYAML, "fake: verified", "the \x1b]0;owned\x07title \x1b[2Jcleared")
-	out := fc(t, "verify")
+	out := fcx(t, "verify")
 	if strings.ContainsAny(out.stdout+out.stderr, "\x1b\x07") {
 		t.Errorf("a control character reached the terminal:\nstdout %q\nstderr %q", out.stdout, out.stderr)
 	}
@@ -393,7 +393,7 @@ func TestVerifyKeepsControlCharactersOffTheTerminal(t *testing.T) {
 
 func TestVerifyFormats(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: failed", "")
-	js := fc(t, "verify", "--format", "json")
+	js := fcx(t, "verify", "--format", "json")
 	dir := runDir(t, root)
 	want, err := render.JSON(readResult(t, dir))
 	if err != nil {
@@ -402,7 +402,7 @@ func TestVerifyFormats(t *testing.T) {
 	if js.code != 1 || js.stdout != string(want) {
 		t.Errorf("--format json: exit %d, stdout is not the result:\n%s", js.code, js.stdout)
 	}
-	md := fc(t, "verify", "--format", "markdown")
+	md := fcx(t, "verify", "--format", "markdown")
 	file, err := os.ReadFile(filepath.Join(dir, "report.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -417,7 +417,7 @@ func TestVerifyFormats(t *testing.T) {
 func TestVerifyAgentFormatAndSARIF(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: failed", "")
 	sarifPath := filepath.Join(t.TempDir(), "out.sarif")
-	out := fc(t, "verify", "--format", "agent", "--sarif", sarifPath)
+	out := fcx(t, "verify", "--format", "agent", "--sarif", sarifPath)
 	if out.code != 1 {
 		t.Fatalf("exit %d, want 1\nstdout:\n%s\nstderr:\n%s", out.code, out.stdout, out.stderr)
 	}
@@ -450,7 +450,7 @@ func TestVerifyAgentFormatAndSARIF(t *testing.T) {
 // no colour codes when stdout is not a terminal, even with no flag set.
 func TestVerifyHumanFormatIsPlainOffATerminal(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: failed", "")
-	out := fc(t, "verify")
+	out := fcx(t, "verify")
 	dir := runDir(t, root)
 	want := render.Human(readResult(t, dir), readIndexFile(t, dir), render.HumanOptions{
 		ReportPath: filepath.Join(".fc", "runs", filepath.Base(dir), "report.html"),
@@ -478,7 +478,7 @@ func TestVerifyRefusesBadFlagsWithExitThree(t *testing.T) {
 			if name == "head manifest in CI" {
 				t.Setenv("CI", "true")
 			}
-			out := fc(t, append([]string{"verify"}, c.args...)...)
+			out := fcx(t, append([]string{"verify"}, c.args...)...)
 			if out.code != 3 || !strings.Contains(out.stderr, c.want) {
 				t.Errorf("exit %d, stderr %q: want 3 naming %q", out.code, out.stderr, c.want)
 			}
@@ -491,7 +491,7 @@ func TestVerifyRefusesBadFlagsWithExitThree(t *testing.T) {
 
 func TestVerifyOutsideARepoExitsThree(t *testing.T) {
 	t.Chdir(t.TempDir())
-	if out := fc(t, "verify"); out.code != 3 || !strings.Contains(out.stderr, "not a git repository") {
+	if out := fcx(t, "verify"); out.code != 3 || !strings.Contains(out.stderr, "not a git repository") {
 		t.Errorf("exit %d, stderr %q", out.code, out.stderr)
 	}
 }
@@ -499,7 +499,7 @@ func TestVerifyOutsideARepoExitsThree(t *testing.T) {
 func TestVerifyWritesToOutput(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	out := filepath.Join(t.TempDir(), "run")
-	if res := fc(t, "verify", "--output", out); res.code != 0 {
+	if res := fcx(t, "verify", "--output", out); res.code != 0 {
 		t.Fatalf("exit %d\n%s", res.code, res.stderr)
 	}
 	if _, err := os.Stat(filepath.Join(out, "report.html")); err != nil {
@@ -519,7 +519,7 @@ func TestVerifyWorkingIncludesEditsAndMakesANewRun(t *testing.T) {
 	writeFile(t, filepath.Join(root, "untracked.txt"), "untracked\n")
 	writeFile(t, filepath.Join(root, ".git", "info", "exclude"), "local.env\n")
 	writeFile(t, filepath.Join(root, "local.env"), "SECRET=1\n")
-	if out := fc(t, "verify", "--working"); out.code != 0 {
+	if out := fcx(t, "verify", "--working"); out.code != 0 {
 		t.Fatalf("exit %d\n%s", out.code, out.stderr)
 	}
 	first := runDir(t, root)
@@ -534,7 +534,7 @@ func TestVerifyWorkingIncludesEditsAndMakesANewRun(t *testing.T) {
 		t.Error("the run key has the empty digest with edits")
 	}
 	writeFile(t, filepath.Join(root, "app.txt"), "edited again\n")
-	if out := fc(t, "verify", "--working"); out.code != 0 {
+	if out := fcx(t, "verify", "--working"); out.code != 0 {
 		t.Fatalf("exit %d\n%s", out.code, out.stderr)
 	}
 	dirs, _ := filepath.Glob(filepath.Join(root, ".fc", "runs", "*"))
@@ -545,8 +545,8 @@ func TestVerifyWorkingIncludesEditsAndMakesANewRun(t *testing.T) {
 
 func TestVerifyReusesAFinishedRun(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: failed", "")
-	fc(t, "verify")
-	out := fc(t, "verify")
+	fcx(t, "verify")
+	out := fcx(t, "verify")
 	if out.code != 1 || !strings.Contains(out.stderr, "reusing the finished run") {
 		t.Errorf("exit %d, stderr:\n%s", out.code, out.stderr)
 	}
@@ -561,7 +561,7 @@ func TestVerifyHeadManifest(t *testing.T) {
 	writeFile(t, filepath.Join(root, ".feature-complete.yml"), strings.Replace(manifestYAML, "app:8080", "web:8080", 2))
 	gitIn(t, root, "commit", "-q", "-a", "--amend", "--no-edit")
 
-	if out := fc(t, "verify"); out.code != 0 || !strings.Contains(out.stderr, "config_changed") {
+	if out := fcx(t, "verify"); out.code != 0 || !strings.Contains(out.stderr, "config_changed") {
 		t.Errorf("exit %d, stderr has no config_changed warning:\n%s", out.code, out.stderr)
 	}
 	req := readRequest(t, runDir(t, root))
@@ -572,7 +572,7 @@ func TestVerifyHeadManifest(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, ".fc")); err != nil {
 		t.Fatal(err)
 	}
-	out := fc(t, "verify", "--use-head-manifest")
+	out := fcx(t, "verify", "--use-head-manifest")
 	if out.code != 0 || !strings.Contains(out.stderr, "using the manifest from your head") {
 		t.Errorf("exit %d, stderr:\n%s", out.code, out.stderr)
 	}
@@ -584,7 +584,7 @@ func TestVerifyHeadManifest(t *testing.T) {
 
 func TestVerifyModelFlagOverridesTheManifest(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
-	if out := fc(t, "verify", "--model", "claude-opus-5-5"); out.code != 0 {
+	if out := fcx(t, "verify", "--model", "claude-opus-5-5"); out.code != 0 {
 		t.Fatalf("exit %d\n%s", out.code, out.stderr)
 	}
 	if req := readRequest(t, runDir(t, root)); req.Model == nil || req.Model.Model != "claude-opus-5-5" || req.Model.Provider != "anthropic" {
@@ -592,7 +592,7 @@ func TestVerifyModelFlagOverridesTheManifest(t *testing.T) {
 	}
 }
 
-// notRunnable checks a run fc ended itself without starting the runner.
+// notRunnable checks a run fcx ended itself without starting the runner.
 func notRunnable(t *testing.T, root, reason string, out outcome) {
 	t.Helper()
 	if out.code != 2 {
@@ -618,7 +618,7 @@ func notRunnable(t *testing.T, root, reason string, out outcome) {
 
 func TestVerifyWithNoManifestIsNotRunnable(t *testing.T) {
 	root := repo(t, "", "fake: verified", "")
-	out := fc(t, "verify")
+	out := fcx(t, "verify")
 	notRunnable(t, root, "no_manifest", out)
 	if !strings.Contains(out.stderr, "no .feature-complete.yml on the base branch") {
 		t.Errorf("stderr:\n%s", out.stderr)
@@ -627,7 +627,7 @@ func TestVerifyWithNoManifestIsNotRunnable(t *testing.T) {
 
 func TestVerifyWithAnInvalidManifestIsNotRunnable(t *testing.T) {
 	root := repo(t, "version: 1\napp: {}\n", "fake: verified", "")
-	out := fc(t, "verify")
+	out := fcx(t, "verify")
 	notRunnable(t, root, "manifest_invalid", out)
 	if !strings.Contains(out.stderr, "is invalid") {
 		t.Errorf("stderr does not list the problems:\n%s", out.stderr)
@@ -636,7 +636,7 @@ func TestVerifyWithAnInvalidManifestIsNotRunnable(t *testing.T) {
 
 func TestVerifyWithNoModelIsNotRunnable(t *testing.T) {
 	root := repo(t, strings.Split(manifestYAML, "model:")[0], "fake: verified", "")
-	out := fc(t, "verify")
+	out := fcx(t, "verify")
 	notRunnable(t, root, "no_model_credentials", out)
 	if !strings.Contains(out.stderr, "model.provider") {
 		t.Errorf("stderr does not say how to name a model:\n%s", out.stderr)
@@ -645,7 +645,7 @@ func TestVerifyWithNoModelIsNotRunnable(t *testing.T) {
 
 func TestVerifyWhenTheRunnerCrashes(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: crash", "")
-	out := fc(t, "verify")
+	out := fcx(t, "verify")
 	if out.code != 2 || !strings.Contains(out.stderr, "permission denied") {
 		t.Fatalf("exit %d, stderr:\n%s", out.code, out.stderr)
 	}
@@ -673,7 +673,7 @@ func TestRunID(t *testing.T) {
 
 func TestVerifyPassesTheFeatureMapFromWhereTheManifestCameFrom(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
-	if out := fc(t, "verify"); out.code != 0 || readRequest(t, runDir(t, root)).FeatureMapPath != "" {
+	if out := fcx(t, "verify"); out.code != 0 || readRequest(t, runDir(t, root)).FeatureMapPath != "" {
 		t.Fatalf("exit %d: a repo with no Feature Map got one\n%s", out.code, out.stderr)
 	}
 	mapPath := filepath.Join(root, ".feature-complete", "feature-map.md")
@@ -696,7 +696,7 @@ func TestVerifyPassesTheFeatureMapFromWhereTheManifestCameFrom(t *testing.T) {
 		if err := os.RemoveAll(filepath.Join(root, ".fc")); err != nil {
 			t.Fatal(err)
 		}
-		if out := fc(t, tc.args...); out.code != 0 {
+		if out := fcx(t, tc.args...); out.code != 0 {
 			t.Fatalf("%v: exit %d\n%s", tc.args, out.code, out.stderr)
 		}
 		dir := runDir(t, root)
@@ -711,18 +711,18 @@ func TestVerifyPassesTheFeatureMapFromWhereTheManifestCameFrom(t *testing.T) {
 func TestVerifyDoesNotReuseAnotherChangesResult(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	out := filepath.Join(t.TempDir(), "out")
-	if o := fc(t, "verify", "--output", out); o.code != 0 {
+	if o := fcx(t, "verify", "--output", out); o.code != 0 {
 		t.Fatalf("exit %d\n%s", o.code, o.stderr)
 	}
 	gitIn(t, root, "commit", "-q", "--amend", "-m", "fake: failed")
-	if o := fc(t, "verify", "--output", out); o.code != 1 || strings.Contains(o.stderr, "reusing") {
+	if o := fcx(t, "verify", "--output", out); o.code != 1 || strings.Contains(o.stderr, "reusing") {
 		t.Errorf("a new head in the same --output folder: exit %d, want a fresh run that fails\n%s", o.code, o.stderr)
 	}
 }
 
 func TestVerifyRefusesAnEvidenceIndexFromAnotherRun(t *testing.T) {
 	repo(t, manifestYAML, "fake: stale index", "")
-	o := fc(t, "verify")
+	o := fcx(t, "verify")
 	if o.code != 3 || !strings.Contains(o.stderr, "evidence.json is for run key") {
 		t.Errorf("exit %d, want 3 naming the index's run key\n%s", o.code, o.stderr)
 	}

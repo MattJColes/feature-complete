@@ -61,7 +61,7 @@ Every result links to proof you can open:
 ## Planned Shape
 
 - One Go module, two binaries, split along the trust boundary.
-- `fc`: the CLI and CI entrypoint. It reads the pull request, holds the code
+- `fcx`: the CLI and CI entrypoint. It reads the pull request, holds the code
   host tokens and posts results. It never runs pull request code.
 - `fc-runner`: the runner. It boots the app in containers, drives it with
   Playwright, HTTP and a shell, and records evidence. It survives a CI runner

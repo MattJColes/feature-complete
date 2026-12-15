@@ -9,13 +9,13 @@ description: Write feature-complete findings as a SARIF 2.1.0 log and upload the
 
 **Goal.** This page is for a team that tracks alerts in GitHub code scanning
 or a SARIF viewer. At the end feature-complete's findings sit there next to
-your other alerts. `fc verify --sarif <path>` writes them as a
+your other alerts. `fcx verify --sarif <path>` writes them as a
 [SARIF](../reference/glossary.md#sarif) 2.1.0 log. The SARIF renderer is a
 port of lgtmaybe's.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - For upload: code scanning turned on for the repo.
 
 ## Steps
@@ -23,7 +23,7 @@ port of lgtmaybe's.
 1. **Write the log locally.** Add `--sarif` to any verify run:
 
     ```bash
-    fc verify --sarif fc.sarif
+    fcx verify --sarif fc.sarif
     ```
 
     The log holds findings, such as a failed

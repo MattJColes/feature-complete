@@ -4,7 +4,7 @@
 # `deps` for code dependencies, `ci` for workflow actions.
 version: 2
 updates:
-  # Go modules for fc and fc-runner. go.mod lands with MVP task 1; until then
+  # Go modules for fcx and fc-runner. go.mod lands with MVP task 1; until then
   # this entry finds no manifest and opens nothing.
   - package-ecosystem: "gomod"
     directory: "/"

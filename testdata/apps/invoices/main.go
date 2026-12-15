@@ -11,7 +11,7 @@
 // answers 500 and logs an error, a button with no name, and a summary
 // banner that moves the page down.
 //
-// For fc map init's crawl it has a nav, a Team page with a Delete form and
+// For fcx map init's crawl it has a nav, a Team page with a Delete form and
 // a script that posts on load, a sign-out link, and GET /api/submissions,
 // which counts every request that could change data: anything but GET and
 // HEAD, except signing in.

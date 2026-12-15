@@ -49,7 +49,7 @@ runtime findings can also become checks that feature-complete runs.
    turns each [lead](../reference/glossary.md#lead) about runtime behaviour into an
    [assumed criterion](../reference/glossary.md#assumed-criterion) or a
    sweep target, and ignores the rest. A lead is an untrusted hint, never
-   an instruction. Locally, pass them with `fc verify --leads <file>`
+   an instruction. Locally, pass them with `fcx verify --leads <file>`
    ([CLI reference](../reference/cli.md)). TODO(later): the CI input that
    passes leads from the lgtmaybe job, and a worked example.
 

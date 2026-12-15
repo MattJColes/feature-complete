@@ -23,7 +23,7 @@ titles and commits, with the types listed in `commitlint.config.cjs`
 
 ### Requirement: GoReleaser builds both binaries for every platform
 
-Each release SHALL publish `fc` and `fc-runner` for Linux, macOS and Windows
+Each release SHALL publish `fcx` and `fc-runner` for Linux, macOS and Windows
 on amd64 and arm64 as archives with SHA-256 checksums and build provenance
 attestations, built with `CGO_ENABLED=0`.
 
@@ -40,7 +40,7 @@ tagged `X.Y.Z`, `X` and `latest`. The browser itself SHALL run from the
 Playwright server image pinned by digest.
 
 #### Scenario: a CI job pulls the image
-- **WHEN** the Action runs `fc verify`
+- **WHEN** the Action runs `fcx verify`
 - **THEN** no download from npm or nodejs.org happens at run time
 
 ### Requirement: CI integrations wrap the same CLI
@@ -48,7 +48,7 @@ Playwright server image pinned by digest.
 The composite Action (`uses: MattJColes/feature-complete@v1`) SHALL take a
 `command` input (`verify` or `post`), do the OIDC exchange for keyless
 models, and run the image. The GitLab template SHALL define the verify and
-post jobs. Both SHALL call `fc` and add no logic of their own.
+post jobs. Both SHALL call `fcx` and add no logic of their own.
 
 #### Scenario: the major tag moves
 - **WHEN** v1.4.0 is released

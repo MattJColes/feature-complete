@@ -18,7 +18,7 @@ page or a response can also try to steer the agent's tools at a real system.
 **No secrets inside.** The sandbox containers get only what the manifest
 declares: seeded test user passwords (fakes that exist only in the sandbox)
 and non-secret environment values. Model keys, code host tokens and cloud
-credentials stay with `fc` and `fc-runner` outside the containers.
+credentials stay with `fcx` and `fc-runner` outside the containers.
 `fc-runner` builds each container's environment from the manifest alone,
 never from its own environment.
 
@@ -61,7 +61,7 @@ fork runs ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 ## Consequences
 
 - Apps that call third-party APIs at runtime will see those calls fail. The
-  manifest must point them at stubs inside the sandbox. `fc doctor` reports
+  manifest must point them at stubs inside the sandbox. `fcx doctor` reports
   refused egress during boot so authors can see what to stub.
 - The two-phase network means a build that downloads at start-up (not build
   time) fails. That is reported as a boot failure with the refused host named.

@@ -40,7 +40,7 @@ func newVerifyCmd(configPath *string, quiet, noColour *bool) *cobra.Command {
 		Long: "Verify builds a run request for the change, starts fc-runner, streams progress to stderr and " +
 			"writes run-result.json, report.md, report.html and evidence/ under the output folder. It exits " +
 			"with the gate's code: 0 verified or not_applicable, 1 failed, 1 or 0 partially_verified as " +
-			"gate.partial says, 2 not_runnable, 3 when fc itself failed.",
+			"gate.partial says, 2 not_runnable, 3 when fcx itself failed.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			progressOut := cmd.ErrOrStderr()
@@ -77,7 +77,7 @@ func (o verifyOptions) check(ci bool) error {
 	}
 	switch {
 	case o.pr != "":
-		return errors.New("--pr needs a forge adapter, which arrives in phase 2; check out the branch and run fc verify instead")
+		return errors.New("--pr needs a forge adapter, which arrives in phase 2; check out the branch and run fcx verify instead")
 	case o.post:
 		return errors.New("--post needs --pr")
 	case o.leads != "":
@@ -150,7 +150,7 @@ func verify(ctx context.Context, o verifyOptions, configPath string, stdout, std
 		return err
 	}
 	if reused {
-		fmt.Fprintf(progressOut, "fc: reusing the finished run in %s; delete that folder to run again\n", relative(wd, r.dir))
+		fmt.Fprintf(progressOut, "fcx: reusing the finished run in %s; delete that folder to run again\n", relative(wd, r.dir))
 	} else if res, err = r.execute(ctx, configPath, ci); err != nil {
 		return err
 	}
@@ -192,7 +192,7 @@ func validResult(raw []byte) (*contract.Result, error) {
 
 // execute loads the manifest and settings, prepares the workspace, starts
 // fc-runner and returns its result. A change that cannot run gives a
-// not_runnable result fc writes itself.
+// not_runnable result fcx writes itself.
 func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contract.Result, error) {
 	req, reason, err := r.request(ctx, configPath, ci)
 	if err != nil {
@@ -213,7 +213,7 @@ func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contrac
 		return nil, err
 	}
 	if out.Synthesised {
-		fmt.Fprintf(r.stderr, "fc: fc-runner failed without a result: %s\nfc: its log is in %s\n", terminal(out.Detail), filepath.Join(r.dir, runnerLog))
+		fmt.Fprintf(r.stderr, "fcx: fc-runner failed without a result: %s\nfcx: its log is in %s\n", terminal(out.Detail), filepath.Join(r.dir, runnerLog))
 	}
 	return out.Result, nil
 }
@@ -229,15 +229,15 @@ func (r *run) request(ctx context.Context, configPath string, ci bool) (contract
 		if reason == "" {
 			return contract.Request{}, "", err
 		}
-		fmt.Fprintf(r.stderr, "fc: %v\n", err)
+		fmt.Fprintf(r.stderr, "fcx: %v\n", err)
 		return contract.Request{}, reason, nil
 	}
 	m := loaded.Manifest
 	switch {
 	case r.o.useHead:
-		fmt.Fprintln(r.stderr, "fc: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's")
+		fmt.Fprintln(r.stderr, "fcx: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's")
 	case loaded.ConfigChanged:
-		fmt.Fprintln(r.stderr, "fc: warning config_changed: your change edits "+config.ManifestFile+
+		fmt.Fprintln(r.stderr, "fcx: warning config_changed: your change edits "+config.ManifestFile+
 			"; this run uses the base branch's copy. Try the edit with --use-head-manifest.")
 	}
 
@@ -255,8 +255,8 @@ func (r *run) request(ctx context.Context, configPath string, ci bool) (contract
 	}
 	req, err := buildRequest(r.key, r.pr, loaded, settings, r.dir)
 	if errors.Is(err, errNoModel) {
-		fmt.Fprintln(r.stderr, "fc: no model named: set model.provider and model.model in "+config.ManifestFile+
-			" or with fc config set")
+		fmt.Fprintln(r.stderr, "fcx: no model named: set model.provider and model.model in "+config.ManifestFile+
+			" or with fcx config set")
 		return contract.Request{}, "no_model_credentials", nil
 	}
 	if err != nil {
@@ -354,7 +354,7 @@ func writeChange(ctx context.Context, req *contract.Request, src workspaceSource
 	var fm []byte
 	var err error
 	if src.MapFromHead {
-		fm, err = os.ReadFile(filepath.Join(head, filepath.FromSlash(mapPath))) //nolint:gosec // inside the head checkout fc wrote
+		fm, err = os.ReadFile(filepath.Join(head, filepath.FromSlash(mapPath))) //nolint:gosec // inside the head checkout fcx wrote
 		if errors.Is(err, os.ErrNotExist) {
 			fm, err = nil, nil
 		}
@@ -396,13 +396,13 @@ func launchRunner(ctx context.Context, req contract.Request, onEvent func(contra
 func removeCheckouts(dir string, stderr io.Writer) {
 	for _, d := range []string{headDir, baseDir} {
 		if err := os.RemoveAll(filepath.Join(dir, d)); err != nil {
-			fmt.Fprintf(stderr, "fc: warning: could not remove the %s checkout: %v\n", d, err)
+			fmt.Fprintf(stderr, "fcx: warning: could not remove the %s checkout: %v\n", d, err)
 		}
 	}
 }
 
 // notRunnable writes a not_runnable result and an empty evidence index for
-// a change fc stopped before starting fc-runner. The verdict comes from the
+// a change fcx stopped before starting fc-runner. The verdict comes from the
 // rules, as every verdict does.
 func (r *run) notRunnable(reason string) (*contract.Result, error) {
 	outcome, err := verdict.RunRule(verdict.RunInput{Reason: reason})
@@ -416,7 +416,7 @@ func (r *run) notRunnable(reason string) (*contract.Result, error) {
 	now := time.Now().UTC().Truncate(time.Second)
 	res := &contract.Result{
 		ContractVersion: contract.Version, RulesVersion: verdict.RulesVersion, RunKey: r.key,
-		RunnerVersion: "fc " + buildinfo.Version(), StartedAt: now, FinishedAt: now,
+		RunnerVersion: "fcx " + buildinfo.Version(), StartedAt: now, FinishedAt: now,
 		Verdict: outcome.Verdict, VerdictRule: string(outcome.Rule), Reason: outcome.Reason, Gate: gate,
 		Criteria: []contract.CriterionResult{}, Findings: []contract.Finding{},
 		EvidenceIndex: launch.EvidenceFile,
@@ -436,7 +436,7 @@ func (r *run) notRunnable(reason string) (*contract.Result, error) {
 			kind = contract.KindEvidenceIndex
 		}
 		if err := v.Validate(kind, raw); err != nil {
-			return nil, fmt.Errorf("fc %s built an invalid %s: %w", buildinfo.Version(), name, err)
+			return nil, fmt.Errorf("fcx %s built an invalid %s: %w", buildinfo.Version(), name, err)
 		}
 		if err := writeIn(r.dir, name, append(raw, '\n')); err != nil {
 			return nil, err
@@ -457,7 +457,7 @@ func (r *run) report(res *contract.Result, wd string) error {
 	if err := present(r.dir, wd, res, idx, h, o, r.stdout); err != nil {
 		return err
 	}
-	fmt.Fprintf(r.progress, "fc: %s\n", res.Verdict)
+	fmt.Fprintf(r.progress, "fcx: %s\n", res.Verdict)
 	return gateExit(res)
 }
 

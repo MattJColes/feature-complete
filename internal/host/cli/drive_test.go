@@ -49,7 +49,7 @@ const driveManifest = manifestYAML + `auth:
       password_env: FC_CLERK_PASSWORD
 `
 
-// driveRepo makes a repo with test users and gives fc a display.
+// driveRepo makes a repo with test users and gives fcx a display.
 func driveRepo(t *testing.T) string {
 	t.Helper()
 	root := repo(t, driveManifest, "fake: verified", "drive me")
@@ -65,18 +65,18 @@ func TestDriveRefusesWithoutADisplay(t *testing.T) {
 	}
 	root := driveRepo(t)
 	t.Setenv("DISPLAY", "")
-	out := fc(t, "drive")
+	out := fcx(t, "drive")
 	if out.code != 3 || !strings.Contains(out.stderr, "needs a display") {
 		t.Fatalf("exit %d, want 3 naming the display\nstderr:\n%s", out.code, out.stderr)
 	}
 	if _, err := os.Stat(filepath.Join(root, ".fc")); err == nil {
-		t.Error("fc drive wrote .fc before it knew it could open a browser")
+		t.Error("fcx drive wrote .fc before it knew it could open a browser")
 	}
 }
 
 func TestDriveChecksTheRoleAgainstTheBaseManifest(t *testing.T) {
 	driveRepo(t)
-	out := fc(t, "drive", "--role", "auditor")
+	out := fcx(t, "drive", "--role", "auditor")
 	if out.code != 3 {
 		t.Fatalf("exit %d, want 3\nstderr:\n%s", out.code, out.stderr)
 	}
@@ -91,7 +91,7 @@ func TestDriveRoleNeedsTestUsers(t *testing.T) {
 	repo(t, manifestYAML, "fake: verified", "drive me")
 	t.Setenv("DISPLAY", ":0")
 	t.Setenv("CI", "")
-	out := fc(t, "drive", "--role", "admin")
+	out := fcx(t, "drive", "--role", "admin")
 	if out.code != 3 || !strings.Contains(out.stderr, "names no test users") {
 		t.Fatalf("exit %d, want 3 naming the missing users\nstderr:\n%s", out.code, out.stderr)
 	}
@@ -101,7 +101,7 @@ func TestDriveWithNoManifestIsNotRunnable(t *testing.T) {
 	repo(t, "", "fake: verified", "drive me")
 	t.Setenv("DISPLAY", ":0")
 	t.Setenv("CI", "")
-	out := fc(t, "drive")
+	out := fcx(t, "drive")
 	if out.code != 2 {
 		t.Fatalf("exit %d, want 2\nstderr:\n%s", out.code, out.stderr)
 	}
@@ -112,7 +112,7 @@ func TestDriveWithNoManifestIsNotRunnable(t *testing.T) {
 func TestDriveSaysWhereTheBrowserWaits(t *testing.T) {
 	root := driveRepo(t)
 	for _, args := range [][]string{{"drive"}, {"drive", "--role", "clerk"}} {
-		out := fc(t, args...)
+		out := fcx(t, args...)
 		if out.code != 3 {
 			t.Fatalf("%v: exit %d, want 3\nstderr:\n%s", args, out.code, out.stderr)
 		}
@@ -123,6 +123,6 @@ func TestDriveSaysWhereTheBrowserWaits(t *testing.T) {
 		}
 	}
 	if _, err := os.Stat(filepath.Join(root, ".fc", "runs")); err == nil {
-		t.Error("fc drive made a run folder")
+		t.Error("fcx drive made a run folder")
 	}
 }

@@ -34,7 +34,7 @@ func newInitCmd() *cobra.Command {
 			if _, err := scaffold.Write(dir, force); err != nil {
 				return fmt.Errorf("init: %w", err)
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Wrote %s. Check each line marked TODO, then run fc doctor.\n", config.ManifestFile)
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Wrote %s. Check each line marked TODO, then run fcx doctor.\n", config.ManifestFile)
 			if err != nil {
 				return fmt.Errorf("init: %w", err)
 			}

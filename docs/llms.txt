@@ -4,15 +4,15 @@
 
 ## Tutorial
 
-- [Verify your first change](https://feature-complete.coles.codes/tutorial/verify-your-first-change/): Run fc verify on a small sample app, from install to report, and learn to read the verdict and the evidence behind it.
+- [Verify your first change](https://feature-complete.coles.codes/tutorial/verify-your-first-change/): Run fcx verify on a small sample app, from install to report, and learn to read the verdict and the evidence behind it.
 
 ## How-to
 
-- [Install the CLI](https://feature-complete.coles.codes/how-to/install-the-cli/): Install the fc and fc-runner binaries from a release, Homebrew, the container image or source, and check that their versions match.
+- [Install the CLI](https://feature-complete.coles.codes/how-to/install-the-cli/): Install the fcx and fc-runner binaries from a release, Homebrew, the container image or source, and check that their versions match.
 - [Write a manifest](https://feature-complete.coles.codes/how-to/write-a-manifest/): Write .feature-complete.yml so feature-complete can build, start, seed and log in to your app, then prove it boots.
 - [Write a Feature Map](https://feature-complete.coles.codes/how-to/write-a-feature-map/): Write and maintain the Feature Map that tells the feature-complete agent where each feature lives, how to drive it and what traps to avoid.
-- [Check your setup with fc doctor](https://feature-complete.coles.codes/how-to/check-your-setup-with-fc-doctor/): Run fc doctor to prove your manifest boots the app and logs in as every role, and fix each check that fails.
-- [Verify before you push](https://feature-complete.coles.codes/how-to/verify-before-you-push/): Run fc verify on your local branch or uncommitted edits before you push, and read the result without posting anything.
+- [Check your setup with fcx doctor](https://feature-complete.coles.codes/how-to/check-your-setup-with-fcx-doctor/): Run fcx doctor to prove your manifest boots the app and logs in as every role, and fix each check that fails.
+- [Verify before you push](https://feature-complete.coles.codes/how-to/verify-before-you-push/): Run fcx verify on your local branch or uncommitted edits before you push, and read the result without posting anything.
 - [Use as a GitHub Action](https://feature-complete.coles.codes/how-to/use-as-github-action/): Add feature-complete to a GitHub repo as two workflows, a verify job with no write token and a post job that trusts nothing it receives.
 - [Post as a GitHub App](https://feature-complete.coles.codes/how-to/post-as-a-github-app/): Post feature-complete results as feature-complete[bot] through a GitHub App, so the post job never needs a stored App key.
 - [Verify on GitLab](https://feature-complete.coles.codes/how-to/verify-on-gitlab/): Verify GitLab merge requests with a verify stage that holds no write token and a post stage that never runs merge request code.
@@ -38,7 +38,7 @@
 - [Set budgets and triggers](https://feature-complete.coles.codes/how-to/set-budgets-and-triggers/): Limit how long and how much a run may spend, and choose which pull requests CI verifies at all.
 - [Run alongside lgtmaybe](https://feature-complete.coles.codes/how-to/run-alongside-lgtmaybe/): Run feature-complete and lgtmaybe on the same pull requests, keep their workflows and comments apart, and feed lgtmaybe findings in as leads.
 - [Harden runners for public repos](https://feature-complete.coles.codes/how-to/harden-runners-for-public-repos/): Run feature-complete safely on a public repo, with fork pull requests kept out by default and opted in only on gVisor or a throwaway VM.
-- [Use from a coding agent (MCP)](https://feature-complete.coles.codes/how-to/use-from-a-coding-agent-over-mcp/): Let a coding agent such as Claude Code verify its own changes by calling feature-complete as an MCP tool, or through fc verify --format agent.
+- [Use from a coding agent (MCP)](https://feature-complete.coles.codes/how-to/use-from-a-coding-agent-over-mcp/): Let a coding agent such as Claude Code verify its own changes by calling feature-complete as an MCP tool, or through fcx verify --format agent.
 - [Upload findings as SARIF](https://feature-complete.coles.codes/how-to/upload-findings-as-sarif/): Write feature-complete findings as a SARIF 2.1.0 log and upload them to GitHub code scanning from a job that runs no pull request code.
 - [Releasing](https://feature-complete.coles.codes/how-to/releasing/): Maintainer guide to releasing feature-complete with conventional commits, release-please, GoReleaser, GHCR, the Action tag and Homebrew.
 - [Write the docs](https://feature-complete.coles.codes/how-to/write-docs/): How to write feature-complete's docs so an engineer new to the project can follow them, and the checks that keep them that way.
@@ -47,12 +47,12 @@
 ## Reference
 
 - [Manifest](https://feature-complete.coles.codes/reference/manifest/): Every key in .feature-complete.yml, with its type, default and meaning, generated from the manifest schema.
-- [CLI](https://feature-complete.coles.codes/reference/cli/): Every fc command and flag, generated from the Cobra command tree, then the commands still planned.
-- [Run contract](https://feature-complete.coles.codes/reference/run-contract/): The versioned JSON contract between fc and fc-runner - the run request, the NDJSON event stream, the run result, criteria and findings.
+- [CLI](https://feature-complete.coles.codes/reference/cli/): Every fcx command and flag, generated from the Cobra command tree, then the commands still planned.
+- [Run contract](https://feature-complete.coles.codes/reference/run-contract/): The versioned JSON contract between fcx and fc-runner - the run request, the NDJSON event stream, the run result, criteria and findings.
 - [Evidence index](https://feature-complete.coles.codes/reference/evidence-index/): The evidence/evidence.json index - every recorded file with its kind, hash, size, redaction status and the criterion it proves.
 - [Report format](https://feature-complete.coles.codes/reference/report-format/): The shape of report.md, report.html, the agent and SARIF outputs, the size caps on evidence, and how long evidence is kept.
 - [Verdict rules](https://feature-complete.coles.codes/reference/verdict-rules/): The rules, version 1, that turn the model's proposals and the recorded evidence into each criterion's status and the run's verdict.
-- [Exit codes](https://feature-complete.coles.codes/reference/exit-codes/): What each fc exit code means, how the verdict maps to it, and how CI should treat code 3.
+- [Exit codes](https://feature-complete.coles.codes/reference/exit-codes/): What each fcx exit code means, how the verdict maps to it, and how CI should treat code 3.
 - [Glossary](https://feature-complete.coles.codes/reference/glossary/): Plain definitions of the terms feature-complete uses, from acceptance criterion to verdict, with links to where each is explained in full.
 - [Changelog](https://feature-complete.coles.codes/changelog/): Every feature-complete release, newest first, with what changed in each.
 
@@ -70,7 +70,7 @@
 ## Decisions
 
 - [Open questions](https://feature-complete.coles.codes/decisions/open-questions/): Every open question from the specification pass, the default chosen so work can go on, and where the product spec, the brief and this repo disagree.
-- [0001 Split along the trust boundary](https://feature-complete.coles.codes/decisions/0001-split-along-the-trust-boundary/): Why feature-complete ships as two Go binaries, fc and fc-runner, split where trusted code meets pull request code.
+- [0001 Split along the trust boundary](https://feature-complete.coles.codes/decisions/0001-split-along-the-trust-boundary/): Why feature-complete ships as two Go binaries, fcx and fc-runner, split where trusted code meets pull request code.
 - [0002 Reuse lgtmaybe by porting](https://feature-complete.coles.codes/decisions/0002-reuse-lgtmaybe-by-porting/): Which lgtmaybe modules feature-complete reuses, how each is reused now that both binaries are Go, and how the two stay in step.
 - [0003 Fork safety inverts lgtmaybe's](https://feature-complete.coles.codes/decisions/0003-fork-safety-inverts-lgtmaybe/): Why feature-complete verifies on pull_request with no secrets and posts from a separate workflow_run job that treats the run's artifact as hostile.
 - [0004 Manifest and Feature Map from base](https://feature-complete.coles.codes/decisions/0004-manifest-and-feature-map-from-base/): Why the manifest and Feature Map are always read from the base branch, and what happens when a pull request changes them.
@@ -79,7 +79,7 @@
 - [0007 Durability](https://feature-complete.coles.codes/decisions/0007-durability/): How a run survives a dying CI runner - one durable workflow per run on DBOS with SQLite, keyed by the run key, behind an internal Runtime interface.
 - [0008 Evidence stores](https://feature-complete.coles.codes/decisions/0008-evidence-stores/): How photos, videos and the report reach a pull request on each code host, how long links live, who can open them, and what shows when they cannot.
 - [0009 Verdict rules, version 1](https://feature-complete.coles.codes/decisions/0009-verdict-rules/): The exact rules that turn proposed criterion results and recorded evidence into the final verdict, version 1.
-- [0010 Go for both binaries](https://feature-complete.coles.codes/decisions/0010-go-for-both-binaries/): Why fc and fc-runner are both written in Go, what that costs against the product spec's Python and TypeScript plan, and what it buys.
+- [0010 Go for both binaries](https://feature-complete.coles.codes/decisions/0010-go-for-both-binaries/): Why fcx and fc-runner are both written in Go, what that costs against the product spec's Python and TypeScript plan, and what it buys.
 - [0011 Model access](https://feature-complete.coles.codes/decisions/0011-model-access/): How fc-runner reaches every model provider lgtmaybe supports, keyless on Bedrock, Vertex and Azure, through official Go SDKs behind one port.
 - [0012 Browser automation](https://feature-complete.coles.codes/decisions/0012-browser-automation/): How fc-runner drives a browser from Go with playwright-go, where the browser runs, and how recordings become MP4, GIF, trace and HAR evidence.
 - [0013 Security probe tooling](https://feature-complete.coles.codes/decisions/0013-security-probe-tooling/): How the security probe stays scoped to changed routes and the sandbox host, using native Go checks for baseline and ZAP plus nuclei for standard.

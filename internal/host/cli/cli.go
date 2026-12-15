@@ -16,7 +16,7 @@ import (
 // never a verdict.
 const exitToolFailure = 3
 
-// Execute runs the fc command tree with args and returns the process exit code.
+// Execute runs the fcx command tree with args and returns the process exit code.
 func Execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	root := newRoot(stdout, stderr) //nolint:contextcheck // commands read cmd.Context(), which ExecuteContext sets from ctx
 	root.SetArgs(args)
@@ -26,11 +26,11 @@ func Execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			// A command that already reported its outcome ends with a code
 			// and no message.
 			if exit.err != nil {
-				fmt.Fprintf(stderr, "fc: %v\n", err)
+				fmt.Fprintf(stderr, "fcx: %v\n", err)
 			}
 			return exit.code
 		}
-		fmt.Fprintf(stderr, "fc: %v\n", err)
+		fmt.Fprintf(stderr, "fcx: %v\n", err)
 		return exitToolFailure
 	}
 	return 0
@@ -54,7 +54,7 @@ func (e *exitError) Unwrap() error { return e.err }
 
 func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	root := &cobra.Command{
-		Use:           "fc",
+		Use:           "fcx",
 		Short:         "Prove a pull request works by running it",
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -68,7 +68,7 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 		Short: "Print the version and the run contract version",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			_, err := fmt.Fprintf(cmd.OutOrStdout(), "fc %s\ncontract %s\n",
+			_, err := fmt.Fprintf(cmd.OutOrStdout(), "fcx %s\ncontract %s\n",
 				buildinfo.Version(), contract.Version)
 			if err != nil {
 				return fmt.Errorf("write version: %w", err)

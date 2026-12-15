@@ -59,7 +59,7 @@ _ABBREVIATIONS = re.compile(r"\b(?:e\.g|i\.e|etc|vs|approx|cf|incl)\.", re.IGNOR
 # A new sentence starts with a capital, a digit, a quote or code, or with one of
 # the names these docs spell lowercase even at the start of a sentence.
 _SENTENCE_END = re.compile(
-    r"(?<=[.!?])[\"')\]]*\s+(?=[A-Z0-9\"'(\[]|CODE|fc\b|fc-runner\b|feature-complete\b|lgtmaybe\b|ollama\b)"
+    r"(?<=[.!?])[\"')\]]*\s+(?=[A-Z0-9\"'(\[]|CODE|fcx\b|fc-runner\b|feature-complete\b|lgtmaybe\b|ollama\b)"
 )
 _WORD = re.compile(r"[A-Za-z0-9][\w'’./+:-]*")
 

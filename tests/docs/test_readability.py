@@ -58,7 +58,7 @@ description: a very long front matter line that is not prose at all and never co
 Run it.
 
 ```bash
-fc verify --base origin/main --format agent --output .fc/runs/latest --working
+fcx verify --base origin/main --format agent --output .fc/runs/latest --working
 ```
 
 | Column | A table cell with a great many words that would otherwise count |
@@ -81,9 +81,9 @@ def test_abbreviations_and_decimals_do_not_end_a_sentence() -> None:
 
 
 def test_a_sentence_may_start_with_a_lowercase_name() -> None:
-    """fc, fc-runner, lgtmaybe and ollama are spelt lowercase, even at the start of a sentence."""
+    """fcx, fc-runner, lgtmaybe and ollama are spelt lowercase, even at the start of a sentence."""
     text = (
-        "It is fast. fc reads the change. fc-runner boots it. "
+        "It is fast. fcx reads the change. fc-runner boots it. "
         "lgtmaybe reads the diff. ollama runs locally."
     )
     assert len(sentences(text)) == 5

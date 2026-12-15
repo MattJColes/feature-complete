@@ -41,7 +41,7 @@ flowchart LR
     verdict --> post["Report<br/>GitHub, GitLab, terminal"]
 ```
 
-It runs in your own CI or on your machine with `fc verify`. Results post to
+It runs in your own CI or on your machine with `fcx verify`. Results post to
 GitHub, GitLab, Gitea or Azure DevOps, or print in the terminal. It works
 with hosted models, keyless cloud models on Bedrock, Vertex and Azure, or a
 local model through ollama.
@@ -55,7 +55,7 @@ feature-complete runs it. See
 
 <div class="grid cards" markdown>
 
-- **Tutorial:** [Verify your first change](tutorial/verify-your-first-change.md): run `fc verify` on a sample app and read the report.
+- **Tutorial:** [Verify your first change](tutorial/verify-your-first-change.md): run `fcx verify` on a sample app and read the report.
 - **How-to:** [install the CLI](how-to/install-the-cli.md), [write a manifest](how-to/write-a-manifest.md), [write a Feature Map](how-to/write-a-feature-map.md) ([what it is](reference/glossary.md#feature-map)), [verify before you push](how-to/verify-before-you-push.md), [GitHub Action](how-to/use-as-github-action.md), [GitLab](how-to/verify-on-gitlab.md), [choose a model](how-to/choose-a-model.md), [read a report](how-to/read-a-report.md).
 - **Reference:** [Manifest](reference/manifest.md), [CLI](reference/cli.md), [Run contract](reference/run-contract.md), [Verdict rules](reference/verdict-rules.md), [Exit codes](reference/exit-codes.md).
 - **Explanation:** [Why run the code](explanation/why-run-the-code.md), [How a run works](explanation/how-a-run-works.md), [Evidence and verdicts](explanation/evidence-and-verdicts.md), [Security model](explanation/security-model.md).

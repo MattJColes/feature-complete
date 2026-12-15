@@ -26,7 +26,7 @@ const (
 )
 
 // Event is one line of fc-runner's stdout (schemas/run-event.schema.json).
-// Events report progress only; fc never derives the verdict from them.
+// Events report progress only; fcx never derives the verdict from them.
 type Event struct {
 	ContractVersion string    `json:"contract_version"`
 	RunKey          string    `json:"run_key"`

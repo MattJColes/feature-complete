@@ -1,10 +1,10 @@
 ---
-description: What each fc exit code means, how the verdict maps to it, and how CI should treat code 3.
+description: What each fcx exit code means, how the verdict maps to it, and how CI should treat code 3.
 ---
 
 # Exit Codes
 
-Every `fc` command that produces a [verdict](glossary.md#verdict) exits with
+Every `fcx` command that produces a [verdict](glossary.md#verdict) exits with
 the [gate](glossary.md#gate)'s code. CI can fail a job on the code alone. The
 rules that pick the verdict are on [Verdict rules](verdict-rules.md). The
 mapping is the `Gate` function in `internal/core/verdict`.
@@ -33,7 +33,7 @@ with `no_model_credentials`. Treat code 2 as "needs a person", not as a pass.
 
 ## Code 3
 
-A usage error, such as an unknown flag or format, or a failure inside `fc` or
+A usage error, such as an unknown flag or format, or a failure inside `fcx` or
 `fc-runner` itself. stderr says what went wrong. It is kept apart from 1 and
 2 so CI can tell "the tool broke" from "the change failed". Retrying a code 3
 is reasonable. Retrying a code 1 is not.

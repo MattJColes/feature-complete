@@ -48,7 +48,7 @@ request context, posts threads and falls back between tokens
    TODO(phase-3): the variable group and check that enforce this.
 
 6. **Add the pipeline.** TODO(phase-3): the example pipeline files and the
-   `fc` entrypoint each stage calls.
+   `fcx` entrypoint each stage calls.
 
 ## Check It Worked
 

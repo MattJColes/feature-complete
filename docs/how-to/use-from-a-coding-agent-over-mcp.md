@@ -1,5 +1,5 @@
 ---
-description: Let a coding agent such as Claude Code verify its own changes by calling feature-complete as an MCP tool, or through fc verify --format agent.
+description: Let a coding agent such as Claude Code verify its own changes by calling feature-complete as an MCP tool, or through fcx verify --format agent.
 ---
 
 # Use from a Coding Agent over MCP
@@ -9,25 +9,25 @@ description: Let a coding agent such as Claude Code verify its own changes by ca
 
 **Goal.** This page is for a developer who works with a coding agent such as
 Claude Code or Cursor. At the end the agent can verify the changes it made,
-and read which checks passed with paths to the evidence. `fc mcp` serves one
+and read which checks passed with paths to the evidence. `fcx mcp` serves one
 tool, `verify_changes`, over [MCP](../reference/glossary.md#mcp) stdio. It is
-planned for a later phase. Until then, the agent can run `fc verify` in a
+planned for a later phase. Until then, the agent can run `fcx verify` in a
 shell.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
-- Docker running, and `fc doctor` passing in the repo. See
-  [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
-- A model credential in the environment the agent starts `fc` from.
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- Docker running, and `fcx doctor` passing in the repo. See
+  [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
+- A model credential in the environment the agent starts `fcx` from.
 
 ## Steps
 
 1. **Know what the tool does.** `verify_changes` runs the same pipeline as
-   `fc verify` on your local changes. The app still runs only in the
+   `fcx verify` on your local changes. The app still runs only in the
    [sandbox](../reference/glossary.md#sandbox). Nothing is posted anywhere.
 
-2. **Register the server.** Add `fc mcp` to your agent's MCP settings, run
+2. **Register the server.** Add `fcx mcp` to your agent's MCP settings, run
    from the repo you want verified. TODO(later): the `claude mcp add` line
    and a JSON config block for other clients.
 
@@ -41,11 +41,11 @@ shell.
    [verdict](../reference/glossary.md#verdict) comes from rules over that
    evidence, so the agent cannot talk its way to a pass.
 
-5. **Until fc mcp exists, use the agent format.** The agent can run this in
+5. **Until fcx mcp exists, use the agent format.** The agent can run this in
    a shell and read stdout:
 
     ```bash
-    fc verify --working --format agent
+    fcx verify --working --format agent
     ```
 
     It prints one line per criterion and finding, with evidence paths and no

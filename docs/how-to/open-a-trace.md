@@ -10,7 +10,7 @@ attempt's Playwright trace action by action, and read its network log.
 
 ## Before You Start
 
-- A run folder from `fc verify`, or the `fc-result` artifact from CI,
+- A run folder from `fcx verify`, or the `fc-result` artifact from CI,
   unzipped. Each attempt's files sit under
   `evidence/<criterion>/<attempt>/`, such as `evidence/ac-1/a1/`.
 - Node.js, if you want to open traces from the command line.

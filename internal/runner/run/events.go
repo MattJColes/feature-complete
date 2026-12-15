@@ -11,8 +11,8 @@ import (
 	"github.com/MattJColes/feature-complete/internal/contract"
 )
 
-// Stream writes run events to fc as NDJSON, one per line, numbered from 0.
-// Events are progress only; fc never takes the verdict from them. It is safe
+// Stream writes run events to fcx as NDJSON, one per line, numbered from 0.
+// Events are progress only; fcx never takes the verdict from them. It is safe
 // for concurrent use.
 type Stream struct {
 	mu     sync.Mutex

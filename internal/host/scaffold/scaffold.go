@@ -116,7 +116,7 @@ func Write(dir string, force bool) (string, error) {
 		return "", err
 	}
 	if _, err := config.ParseManifest([]byte(draft)); err != nil {
-		return "", fmt.Errorf("the draft manifest does not validate, which is a bug in fc init: %w", err)
+		return "", fmt.Errorf("the draft manifest does not validate, which is a bug in fcx init: %w", err)
 	}
 	// A manifest is committed and read by everyone, so it is not private.
 	if err := os.WriteFile(path, []byte(draft), 0o644); err != nil { //nolint:gosec // a committed, world-readable config file
@@ -351,7 +351,7 @@ func render(p project) string {
 	base := "http://" + main.name + ":" + port
 
 	var b strings.Builder
-	b.WriteString("# Drafted by fc init. Check every line marked TODO, then run fc doctor.\n")
+	b.WriteString("# Drafted by fcx init. Check every line marked TODO, then run fcx doctor.\n")
 	b.WriteString("# Every command is a docker compose call: fc-runner runs no shell.\n")
 	if p.compose == "" {
 		writeComposeHint(&b, p, port)

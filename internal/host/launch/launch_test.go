@@ -362,7 +362,7 @@ func TestAToolWithAnInvalidRequestDoesNotStart(t *testing.T) {
 	}
 }
 
-// A tool's last words reach fc's error and the terminal, so a key the
+// A tool's last words reach fcx's error and the terminal, so a key the
 // sandbox printed is redacted first.
 func TestAToolsLastWordsAreRedacted(t *testing.T) {
 	got := lastWords("booting\nfc-runner: build failed: token AKIAIOSFODNN7EXAMPLE refused\n\n")

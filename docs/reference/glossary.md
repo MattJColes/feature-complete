@@ -41,9 +41,9 @@ settings allow. See [ADR 0008](../decisions/0008-evidence-stores.md).
 
 ## Contract Version
 
-The `MAJOR.MINOR` version carried by every file `fc` and `fc-runner` swap. A
+The `MAJOR.MINOR` version carried by every file `fcx` and `fc-runner` swap. A
 new optional field bumps the minor version. Any other change bumps the major
-version, and `fc` refuses a result from a different major. See the
+version, and `fcx` refuses a result from a different major. See the
 [run contract](run-contract.md).
 
 ## Criterion
@@ -132,13 +132,13 @@ a pull request cannot close a block early and smuggle in instructions.
 
 ## MCP
 
-Model Context Protocol. The way coding agents call tools. `fc mcp` serves one
+Model Context Protocol. The way coding agents call tools. `fcx mcp` serves one
 tool, `verify_changes`, over MCP stdio.
 
 ## NDJSON
 
 Newline-delimited JSON: one JSON object per line. `fc-runner` streams its
-progress events to `fc` as NDJSON.
+progress events to `fcx` as NDJSON.
 
 ## OIDC
 
@@ -185,7 +185,7 @@ with every capability dropped, and have no route out during the run phase. See
 ## SARIF
 
 Static Analysis Results Interchange Format, the file format GitHub code
-scanning reads. `fc verify --sarif` writes findings in it.
+scanning reads. `fcx verify --sarif` writes findings in it.
 
 ## Security Probe
 

@@ -1,6 +1,6 @@
 // Command fakerunner stands in for fc-runner in launch tests. It reads the
 // file "mode" next to the request and behaves as told. It writes the
-// environment it was given to env.json, so a test can see what fc passed,
+// environment it was given to env.json, so a test can see what fcx passed,
 // and the subcommand it was started with to sub. Any command but run and
 // criteria is a tool: it also writes its arguments to args.json, prints
 // "tool ok", and fails when the mode is "crash".

@@ -42,7 +42,7 @@ const waitDelay = 10 * time.Second
 type Options struct {
 	// Runner is the fc-runner binary. Empty finds it with FindRunner.
 	Runner string
-	// Environ is fc's environment, filtered by Environ before the runner
+	// Environ is fcx's environment, filtered by Environ before the runner
 	// sees it. Nil means os.Environ().
 	Environ []string
 	// OnEvent is called with each event, in order, after it is checked.
@@ -54,14 +54,14 @@ type Options struct {
 // Outcome is what a launch produced.
 type Outcome struct {
 	Result *contract.Result
-	// Synthesised is true when fc wrote the result because the runner
+	// Synthesised is true when fcx wrote the result because the runner
 	// failed without one.
 	Synthesised bool
 	// Detail says why a synthesised result is not_runnable, redacted.
 	Detail string
 }
 
-// FindRunner looks for fc-runner next to the running fc, then on PATH.
+// FindRunner looks for fc-runner next to the running fcx, then on PATH.
 func FindRunner() (string, error) {
 	if self, err := os.Executable(); err == nil {
 		near := filepath.Join(filepath.Dir(self), "fc-runner")
@@ -71,7 +71,7 @@ func FindRunner() (string, error) {
 	}
 	path, err := exec.LookPath("fc-runner")
 	if err != nil {
-		return "", fmt.Errorf("fc-runner not found next to fc or on PATH: %w", err)
+		return "", fmt.Errorf("fc-runner not found next to fcx or on PATH: %w", err)
 	}
 	return path, nil
 }
@@ -80,7 +80,7 @@ func FindRunner() (string, error) {
 // allowlisted environment, checks every event it streams and reads its
 // result. A runner that fails without a result gives a synthesised
 // not_runnable result with reason sandbox_unavailable. A broken stream or an
-// invalid result is an error: fc cannot trust that run.
+// invalid result is an error: fcx cannot trust that run.
 func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, error) {
 	v, err := contract.NewValidator()
 	if err != nil {
@@ -99,7 +99,7 @@ func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, 
 		return nil, ran.streamErr
 	}
 	dir := req.Workspace.Dir
-	raw, readErr := os.ReadFile(filepath.Join(dir, ResultFile)) //nolint:gosec // inside the run directory fc made
+	raw, readErr := os.ReadFile(filepath.Join(dir, ResultFile)) //nolint:gosec // inside the run directory fcx made
 	switch {
 	case errors.Is(readErr, os.ErrNotExist) && ran.waitErr != nil:
 		return synthesise(v, req, started,
@@ -116,7 +116,7 @@ func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, 
 	return &Outcome{Result: result}, nil
 }
 
-// CriteriaOutcome is what the intent stage decided for fc criteria.
+// CriteriaOutcome is what the intent stage decided for fcx criteria.
 type CriteriaOutcome struct {
 	Criteria []contract.Criterion
 	// Warnings are the stage's warnings, such as infra_not_verified.
@@ -186,7 +186,7 @@ type ran struct {
 	tail string
 }
 
-// unavailableError is a runner fc could not find or start.
+// unavailableError is a runner fcx could not find or start.
 type unavailableError struct{ detail string }
 
 func (e *unavailableError) Error() string { return e.detail }
@@ -242,7 +242,7 @@ func start(ctx context.Context, v *contract.Validator, req contract.Request, opt
 	}
 	streamErr := readEvents(v, stdout, req.RunKey, opts.OnEvent)
 	if streamErr != nil {
-		cancel() // stop a runner whose stream fc can no longer trust
+		cancel() // stop a runner whose stream fcx can no longer trust
 		_, _ = io.Copy(io.Discard, stdout)
 	}
 	waitErr := cmd.Wait()
@@ -250,7 +250,7 @@ func start(ctx context.Context, v *contract.Validator, req contract.Request, opt
 }
 
 // writeRequest checks req against the schema and writes it, so the runner
-// never sees a request fc would not accept.
+// never sees a request fcx would not accept.
 func writeRequest(v *contract.Validator, dir string, req contract.Request) (string, error) {
 	raw, err := json.MarshalIndent(req, "", "  ")
 	if err != nil {
@@ -380,7 +380,7 @@ func synthesise(v *contract.Validator, req contract.Request, started time.Time, 
 		return nil, fmt.Errorf("encode %s: %w", ResultFile, err)
 	}
 	if err := v.Validate(contract.KindResult, result); err != nil {
-		return nil, fmt.Errorf("fc %s built an invalid result: %w", buildinfo.Version(), err)
+		return nil, fmt.Errorf("fcx %s built an invalid result: %w", buildinfo.Version(), err)
 	}
 	evidence, err := json.MarshalIndent(index, "", "  ")
 	if err != nil {

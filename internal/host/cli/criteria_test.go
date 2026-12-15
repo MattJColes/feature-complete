@@ -23,7 +23,7 @@ func criteriaDir(t *testing.T, root string) string {
 
 func TestCriteriaPrintsTheIntentStageAnswer(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "exports \x1b[2J only March")
-	out := fc(t, "criteria")
+	out := fcx(t, "criteria")
 	if out.code != 0 {
 		t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", out.code, out.stdout, out.stderr)
 	}
@@ -39,14 +39,14 @@ func TestCriteriaPrintsTheIntentStageAnswer(t *testing.T) {
 	if strings.ContainsAny(out.stdout+out.stderr, "\x1b") {
 		t.Errorf("a control character reached the terminal: %q", out.stdout)
 	}
-	if !strings.Contains(out.stderr, "fc: intent ok") {
+	if !strings.Contains(out.stderr, "fcx: intent ok") {
 		t.Errorf("no progress on stderr:\n%s", out.stderr)
 	}
 
 	dir := criteriaDir(t, root)
 	for _, gone := range []string{"head", "base", "run-result.json", "evidence"} {
 		if _, err := os.Stat(filepath.Join(dir, gone)); err == nil {
-			t.Errorf("fc criteria wrote %s; it needs only the diff", gone)
+			t.Errorf("fcx criteria wrote %s; it needs only the diff", gone)
 		}
 	}
 	var s seen
@@ -76,7 +76,7 @@ type seen struct {
 
 func TestCriteriaFormats(t *testing.T) {
 	repo(t, manifestYAML, "fake: verified", "only March")
-	js := fc(t, "criteria", "--format", "json")
+	js := fcx(t, "criteria", "--format", "json")
 	var got struct {
 		Criteria []contract.Criterion `json:"criteria"`
 		Warnings []contract.Warning   `json:"warnings"`
@@ -88,7 +88,7 @@ func TestCriteriaFormats(t *testing.T) {
 	if len(got.Criteria) != 1 || !strings.HasSuffix(got.Criteria[0].Then, "only March") || len(got.Warnings) != 1 || got.Skipped {
 		t.Errorf("--format json: %+v", got)
 	}
-	md := fc(t, "criteria", "--format", "markdown")
+	md := fcx(t, "criteria", "--format", "markdown")
 	for _, want := range []string{"| # | Given | When | Then | Surface |", "| 1 | the app is running | a client calls it | fake: verified only March | api | medium | assumed |"} {
 		if !strings.Contains(md.stdout, want) {
 			t.Errorf("--format markdown lacks %q:\n%s", want, md.stdout)
@@ -98,11 +98,11 @@ func TestCriteriaFormats(t *testing.T) {
 
 func TestCriteriaForASkippedChange(t *testing.T) {
 	repo(t, manifestYAML, "fake: docs", "")
-	out := fc(t, "criteria")
+	out := fcx(t, "criteria")
 	if out.code != 0 || !strings.Contains(out.stdout, "No criteria: intake classed the change as docs only") {
 		t.Errorf("exit %d, stdout %q", out.code, out.stdout)
 	}
-	js := fc(t, "criteria", "--format", "json")
+	js := fcx(t, "criteria", "--format", "json")
 	for _, want := range []string{`"skipped": true`, `"reason": "docs_only"`, `"criteria": []`, `"warnings": []`} {
 		if !strings.Contains(js.stdout, want) {
 			t.Errorf("--format json lacks %s: %s", want, js.stdout)
@@ -110,20 +110,20 @@ func TestCriteriaForASkippedChange(t *testing.T) {
 	}
 }
 
-// Each fc criteria starts its folder clean, so a log or request left by an
+// Each fcx criteria starts its folder clean, so a log or request left by an
 // earlier look is never read as this one's.
 func TestCriteriaStartsItsFolderClean(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "only March")
-	if out := fc(t, "criteria"); out.code != 0 {
+	if out := fcx(t, "criteria"); out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
 	stale := filepath.Join(criteriaDir(t, root), "stale.txt")
 	writeFile(t, stale, "from an earlier look\n")
-	if out := fc(t, "criteria"); out.code != 0 {
+	if out := fcx(t, "criteria"); out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
 	if _, err := os.Stat(stale); err == nil {
-		t.Error("fc criteria kept a file from an earlier look")
+		t.Error("fcx criteria kept a file from an earlier look")
 	}
 }
 
@@ -142,7 +142,7 @@ func TestCriteriaThatCannotRun(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			repo(t, c.manifest, c.title, "")
-			out := fc(t, append([]string{"criteria"}, c.args...)...)
+			out := fcx(t, append([]string{"criteria"}, c.args...)...)
 			if out.code != c.code || !strings.Contains(out.stderr, c.want) {
 				t.Errorf("exit %d, stderr %q, want %d naming %q", out.code, out.stderr, c.code, c.want)
 			}

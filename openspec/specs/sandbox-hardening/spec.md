@@ -10,7 +10,7 @@ Decisions: ADR 0003 and ADR 0005.
 
 ### Requirement: The runner and sandbox hold no forge secrets
 
-`fc` SHALL start `fc-runner` with an allowlisted environment: the
+`fcx` SHALL start `fc-runner` with an allowlisted environment: the
 credentials of the configured `model.provider` only (for `bedrock`, the
 AWS credential chain's variables, including `AWS_SESSION_TOKEN`), the
 runtime's own settings and the container runtime socket. Every other

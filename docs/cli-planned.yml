@@ -1,4 +1,4 @@
-# The fc commands that are planned but not built yet. docs/generate_reference.py
+# The fcx commands that are planned but not built yet. docs/generate_reference.py
 # renders them into docs/reference/cli.md after the built commands, which come
 # from docs/cli-tree.json, a dump of the Cobra tree. When a command is built,
 # delete its entry here: internal/host/cli/surface_test.go fails while a
@@ -9,10 +9,10 @@
 # behaviour.
 
 commands:
-  - name: fc drive
+  - name: fcx drive
     task: later
     summary: Boot the app in the sandbox and hand you an interactive browser.
-    usage: fc drive [flags]
+    usage: fcx drive [flags]
     description: >-
       For debugging a manifest or a failed criterion. The browser keeps the
       same origin lock as a run. Where the browser runs is open question 25,
@@ -23,26 +23,26 @@ commands:
         default: ""
         description: Log in as this manifest role first.
 
-  - name: fc map refresh
+  - name: fcx map refresh
     task: later
     summary: Propose Feature Map updates for routes the map does not cover.
-    usage: fc map refresh
+    usage: fcx map refresh
     description: >-
       Prints a patch. It never edits the map in place.
     flags: []
 
-  - name: fc mcp
+  - name: fcx mcp
     task: later
     summary: Serve verify_changes over MCP stdio for coding agents.
-    usage: fc mcp
+    usage: fcx mcp
     description: >-
-      The same pipeline as fc verify, exposed as one MCP tool.
+      The same pipeline as fcx verify, exposed as one MCP tool.
     flags: []
 
-  - name: fc github verify
+  - name: fcx github verify
     task: later
     summary: The GitHub Action's verify job.
-    usage: fc github verify [flags]
+    usage: fcx github verify [flags]
     description: >-
       Runs on pull_request with a read-only token and posts nothing. Reads
       the manifest from the base checkout.
@@ -60,10 +60,10 @@ commands:
         default: fc-out
         description: Folder uploaded as the artifact.
 
-  - name: fc github post
+  - name: fcx github post
     task: later
     summary: The GitHub Action's post job.
-    usage: fc github post [flags]
+    usage: fcx github post [flags]
     description: >-
       Runs on workflow_run. Validates the artifact, re-runs the verdict
       rules, re-renders the report and posts it.
@@ -81,19 +81,19 @@ commands:
         default: ""
         description: The head the result must match.
 
-  - name: fc github comment
+  - name: fcx github comment
     task: later
     summary: Handle a /fc slash command from an issue_comment event.
-    usage: fc github comment
+    usage: fcx github comment
     description: >-
       Acts only on created events from users with write access, checked
       fail-closed.
     flags: []
 
-  - name: fc gitlab-ci verify
+  - name: fcx gitlab-ci verify
     task: later
     summary: The GitLab verify job.
-    usage: fc gitlab-ci verify [flags]
+    usage: fcx gitlab-ci verify [flags]
     description: Reads the manifest from the target branch with git show.
     flags:
       - name: --output
@@ -101,10 +101,10 @@ commands:
         default: fc-out
         description: Folder kept as the job artifact.
 
-  - name: fc gitlab-ci post
+  - name: fcx gitlab-ci post
     task: later
     summary: The GitLab post job.
-    usage: fc gitlab-ci post [flags]
+    usage: fcx gitlab-ci post [flags]
     description: Validates the verify job's artifact and posts the result to the merge request.
     flags:
       - name: --input

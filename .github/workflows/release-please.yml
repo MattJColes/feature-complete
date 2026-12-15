@@ -6,7 +6,7 @@ name: release-please
 # open one, so docs, spec and chore commits never cut a release.
 #
 # When a release is created, the release job calls release.yml: GoReleaser
-# builds fc and fc-runner for Linux, macOS and Windows, uploads them, pushes
+# builds fcx and fc-runner for Linux, macOS and Windows, uploads them, pushes
 # the image to GHCR and attests both.
 on:
   push:

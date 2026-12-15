@@ -82,12 +82,12 @@ func (o Options) withDefaults() Options {
 	return o
 }
 
-// docker runs the docker CLI with fc's environment, so DOCKER_HOST and the
+// docker runs the docker CLI with fcx's environment, so DOCKER_HOST and the
 // current context apply as they do for the runner.
 func docker(ctx context.Context, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, dockerTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput() //nolint:gosec // fixed docker subcommands with fc's own arguments
+	out, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput() //nolint:gosec // fixed docker subcommands with fcx's own arguments
 	if err != nil {
 		return out, fmt.Errorf("docker %s: %w", args[0], err)
 	}
@@ -148,9 +148,9 @@ func boot(ctx context.Context, o Options, m *contract.Manifest, needs map[string
 
 func checkManifest(dir string) (*contract.Manifest, Check) {
 	c := Check{Name: CheckManifest}
-	data, err := os.ReadFile(filepath.Join(dir, config.ManifestFile)) //nolint:gosec // the manifest at the repo root fc doctor was run in
+	data, err := os.ReadFile(filepath.Join(dir, config.ManifestFile)) //nolint:gosec // the manifest at the repo root fcx doctor was run in
 	if errors.Is(err, fs.ErrNotExist) {
-		c.Status, c.Detail, c.Fix = Fail, "no "+config.ManifestFile+" here", "run fc init to draft one"
+		c.Status, c.Detail, c.Fix = Fail, "no "+config.ManifestFile+" here", "run fcx init to draft one"
 		return nil, c
 	}
 	if err != nil {
@@ -165,7 +165,7 @@ func checkManifest(dir string) (*contract.Manifest, Check) {
 		} else {
 			c.Detail = err.Error()
 		}
-		c.Status, c.Fix = Fail, "fix the fields named, then run fc doctor again"
+		c.Status, c.Fix = Fail, "fix the fields named, then run fcx doctor again"
 		return nil, c
 	}
 	c.Status, c.Detail = Pass, config.ManifestFile+" is valid"
@@ -175,7 +175,7 @@ func checkManifest(dir string) (*contract.Manifest, Check) {
 func checkRunner(o Options) Check {
 	path, err := o.FindRunner()
 	if err != nil {
-		return Check{Name: CheckRunner, Status: Fail, Detail: err.Error(), Fix: "install fc-runner next to fc or on PATH"}
+		return Check{Name: CheckRunner, Status: Fail, Detail: err.Error(), Fix: "install fc-runner next to fcx or on PATH"}
 	}
 	return Check{Name: CheckRunner, Status: Pass, Detail: path}
 }
@@ -241,7 +241,7 @@ func Print(w io.Writer, checks []Check) {
 			fmt.Fprintf(w, "      fix: %s\n", plain(c.Fix))
 		}
 	}
-	fmt.Fprintf(w, "fc doctor: %d passed, %d failed, %d skipped\n", counts[Pass], counts[Fail], counts[Skip])
+	fmt.Fprintf(w, "fcx doctor: %d passed, %d failed, %d skipped\n", counts[Pass], counts[Fail], counts[Skip])
 }
 
 // plain keeps text that may quote the app on one line: control and bidi
