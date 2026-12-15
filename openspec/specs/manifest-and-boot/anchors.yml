@@ -29,3 +29,17 @@ manifest-and-boot.test-users:
     kind: method_declaration
     has: { field: name, regex: '^Password$' }
   files: [internal/runner/sandbox/*.go]
+
+manifest-and-boot.init:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Draft$' }
+  files: [internal/host/scaffold/*.go]
+
+manifest-and-boot.doctor:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Run$' }
+  files: [internal/host/doctor/*.go]

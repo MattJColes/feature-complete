@@ -1,0 +1,17 @@
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    depends_on: [db, redis]
+  worker:
+    build: .
+    command: python -m app.worker
+  db:
+    image: postgres:16
+  redis:
+    image: redis:7
+  # A one-off for migrations by hand; not part of the running app.
+  migrate:
+    build: .
+    command: alembic upgrade head
+    profiles: [tools]

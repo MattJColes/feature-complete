@@ -135,16 +135,55 @@ this page walks through them in the order you need them.
     `manifest_invalid`. Secrets never go in config: `fc config set
     model.api_key ...` refuses the key and exits 3.
 
-5. **Or let fc init draft it.** `fc init` reads your compose files,
-   Dockerfile, package manifests and CI config. It writes a draft with
-   `TODO` comments where it guessed. It never runs the app, and it will not
-   overwrite a manifest without `--force`. TODO(task-21): sample `fc init`
-   output for a compose-based repo.
+5. **Or let fc init draft it.** `fc init` reads your compose file,
+   Dockerfile and package manifests (`package.json`, `pyproject.toml`,
+   `Gemfile`, `go.mod`). It writes a draft with a `TODO` comment on each
+   line it guessed. It never runs the app, and it will not overwrite a
+   manifest without `--force`.
 
-6. **Prove it boots.** Run `fc doctor`. It boots the app, logs in as every
-   role and takes one photo per role. See
+    ```bash
+    fc init
+    ```
+
+    ```text
+    Wrote .feature-complete.yml. Check each line marked TODO, then run fc doctor.
+    ```
+
+    For a FastAPI repo whose `compose.fc.yml` has `api`, `worker`, `db`,
+    `redis` and a `migrate` service under a profile, the draft starts:
+
+    ```yaml
+    version: 1
+    app:
+      build: docker compose -f compose.fc.yml build
+      start: docker compose -f compose.fc.yml up -d api worker db redis
+      health: http://api:8000/health # TODO: check the app answers 2xx here once it is up
+      base_url: http://api:8000 # TODO: check the service name and port
+    setup:
+      - docker compose -f compose.fc.yml exec -T api alembic upgrade head # TODO: check, and add your seed command
+    tests:
+      command: docker compose -f compose.fc.yml exec -T api pytest -q
+    ```
+
+    It picks the app's service as the first built service with a port. A
+    service under a profile, or named `tests`, `migrate` or `seed`, runs a
+    task and exits, so `start` leaves it out. A service named `tests` runs
+    the test command. It also lists the build hosts for Docker Hub and your
+    package registries under `egress.build`, and a commented `auth` block
+    to fill in. With no compose file, the draft shows the `compose.fc.yml`
+    to add.
+
+6. **Check your setup.** Run `fc doctor`. It checks the manifest, the
+   runner, Docker, ffmpeg and the browser image. See
    [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
-   TODO(task-21): what a passing run prints.
+   A passing run ends:
+
+    ```text
+    fc doctor: 5 passed, 0 failed, 1 skipped
+    ```
+
+    TODO(task-20): `fc doctor` also boots the app, logs in as every role
+    and takes one photo per role.
 
 7. **Merge it to the default branch first.** In CI the manifest is always
    read from the base branch with `git show`
@@ -161,11 +200,10 @@ this page walks through them in the order you need them.
 
 ## Check It Worked
 
-- `fc doctor` passes every phase: build, start, health, setup and login per
-  role.
+- `fc doctor` prints `0 failed` and exits 0. TODO(task-20): it also passes
+  build, start, health, setup and login per role.
 - A run on a pull request does not end `not_runnable` with reason
   `no_manifest` or `manifest_invalid`.
-- TODO(task-21): the `fc doctor` summary line to look for.
 
 ## Related
 

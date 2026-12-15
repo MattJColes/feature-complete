@@ -101,8 +101,9 @@ commands:
     summary: Draft a .feature-complete.yml for this repo.
     usage: fc init [flags]
     description: >-
-      Reads the repo's compose files, package manifests and CI config and
-      writes a draft manifest for you to check. It never runs the app.
+      Reads the repo's compose file, Dockerfile and package manifests and
+      writes a draft manifest, with a TODO comment on each line it guessed.
+      It never runs the app.
     flags:
       - name: --force
         type: bool
@@ -111,11 +112,12 @@ commands:
 
   - name: fc doctor
     task: 21
-    summary: Boot the app and log in as each test user, without verifying anything.
+    summary: Check this repo and machine are ready to verify a change.
     usage: fc doctor [flags]
     description: >-
-      Proves the manifest works. Reports each phase (build, start, health,
-      setup, login per role) as passed or failed, with logs.
+      Checks the manifest, fc-runner, the container runtime, ffmpeg and the
+      browser image, and prints pass or fail for each with a fix. Exits 2
+      when a check fails. It runs nothing from the repo.
     flags:
       - name: --output
         type: path

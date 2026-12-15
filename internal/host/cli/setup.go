@@ -1,0 +1,95 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/spf13/cobra"
+
+	"github.com/MattJColes/feature-complete/internal/host/config"
+	"github.com/MattJColes/feature-complete/internal/host/doctor"
+	"github.com/MattJColes/feature-complete/internal/host/scaffold"
+)
+
+// exitNotRunnable is the exit code when the setup cannot run a change: the
+// gate's code for not_runnable.
+const exitNotRunnable = 2
+
+func newInitCmd() *cobra.Command {
+	var force bool
+	cmd := &cobra.Command{
+		Use:   "init",
+		Short: "Draft a .feature-complete.yml for this repo",
+		Long: "Reads the repo's compose file, Dockerfile and package manifests and writes a draft " +
+			"manifest, with a TODO comment on each line it guessed. It never runs the app, and " +
+			"keeps an existing manifest unless --force is given.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			dir, err := os.Getwd()
+			if err != nil {
+				return fmt.Errorf("find the repo: %w", err)
+			}
+			if _, err := scaffold.Write(dir, force); err != nil {
+				return fmt.Errorf("init: %w", err)
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Wrote %s. Check each line marked TODO, then run fc doctor.\n", config.ManifestFile)
+			if err != nil {
+				return fmt.Errorf("init: %w", err)
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&force, "force", false, "Overwrite an existing manifest.")
+	return cmd
+}
+
+func newDoctorCmd() *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "doctor",
+		Short: "Check this repo and machine are ready to verify a change",
+		Long: "Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, " +
+			"and prints pass or fail for each with a fix. It exits 2 when a check fails. It " +
+			"runs nothing from the repo.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			dir, err := os.Getwd()
+			if err != nil {
+				return fmt.Errorf("find the repo: %w", err)
+			}
+			checks := doctor.Run(cmd.Context(), doctor.Options{Dir: dir})
+			if err := os.MkdirAll(output, 0o750); err != nil {
+				return fmt.Errorf("doctor: %w", err)
+			}
+			log, err := os.Create(filepath.Join(output, "doctor.log")) //nolint:gosec // the folder the user passed with --output
+			if err != nil {
+				return fmt.Errorf("doctor: %w", err)
+			}
+			doctor.Print(io.MultiWriter(cmd.OutOrStdout(), log), checks)
+			if err := log.Close(); err != nil {
+				return fmt.Errorf("doctor: %w", err)
+			}
+			if doctor.Failed(checks) {
+				n := 0
+				for _, c := range checks {
+					if c.Status == doctor.Fail {
+						n++
+					}
+				}
+				return &exitError{code: exitNotRunnable, err: fmt.Errorf("doctor: %d %s failed", n, plural(n, "check", "checks"))}
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&output, "output", filepath.Join(".fc", "doctor"), "Folder for logs and screenshots.")
+	return cmd
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
