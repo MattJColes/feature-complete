@@ -82,3 +82,16 @@ func TestTheRevertTreeRefusesAnExistingDestination(t *testing.T) {
 		t.Fatal("RevertTree wrote into a directory that already exists")
 	}
 }
+
+// The stage's work folder is not made before the revert check, so the tree
+// makes its own parents.
+func TestTheRevertTreeMakesItsParentFolders(t *testing.T) {
+	base := writeTree(t, map[string]string{"go.mod": "module m\n"})
+	dst := filepath.Join(t.TempDir(), "scratch", "test_audit", "revert")
+	if err := testaudit.RevertTree(base, base, dst, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := readTree(t, dst, "go.mod"); got != "module m\n" {
+		t.Errorf("go.mod = %q", got)
+	}
+}

@@ -1,6 +1,7 @@
 # The planned `fc` command surface. docs/generate_reference.py renders it into
-# docs/reference/cli.md. Once the Cobra tree exists (MVP task 20), the
-# reference is generated from Cobra instead and this file is deleted.
+# docs/reference/cli.md. Once every MVP command is in the Cobra tree, the
+# reference is generated from Cobra instead and this file is deleted. Until
+# then internal/host/cli/surface_test.go checks the built commands match it.
 #
 # Every entry names the MVP task that builds it, or "later" for a command
 # planned after the MVP. Flags and defaults here are the planned surface, not

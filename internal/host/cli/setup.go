@@ -86,10 +86,3 @@ func newDoctorCmd() *cobra.Command {
 	cmd.Flags().StringVar(&output, "output", filepath.Join(".fc", "doctor"), "Folder for logs and screenshots.")
 	return cmd
 }
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-	return many
-}

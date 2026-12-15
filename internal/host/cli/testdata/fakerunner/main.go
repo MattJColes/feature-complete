@@ -1,0 +1,205 @@
+// Command fakerunner stands in for fc-runner in the verify tests. It reads
+// the request and behaves as the change's title says: "fake: <verdict>"
+// writes a result with that verdict, "fake: crash" exits without one. It
+// records what it saw of the checkouts in seen.json, and counts its runs in
+// runs, so a test can check what fc prepared.
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/verdict"
+)
+
+// seen is what the fake found in the workspace.
+type seen struct {
+	HeadFiles []string          `json:"head_files"`
+	BaseFiles []string          `json:"base_files"`
+	Contents  map[string]string `json:"contents"`
+	Diff      string            `json:"diff"`
+	Env       []string          `json:"env"`
+}
+
+func main() {
+	if len(os.Args) != 4 || os.Args[1] != "run" || os.Args[2] != "--request" {
+		fmt.Fprintf(os.Stderr, "usage: fakerunner run --request <path>, got %q\n", os.Args[1:])
+		os.Exit(64)
+	}
+	raw, err := os.ReadFile(os.Args[3])
+	must(err)
+	var req contract.Request
+	must(json.Unmarshal(raw, &req))
+	dir := req.Workspace.Dir
+	count(filepath.Join(dir, "runs"))
+	record(dir, req)
+
+	mode := strings.TrimSpace(strings.TrimPrefix(req.Change.Title, "fake:"))
+	if mode == "crash" {
+		fmt.Fprintln(os.Stderr, "panic: docker: permission denied while trying to connect to the socket")
+		os.Exit(2)
+	}
+	v := contract.Verdict(mode)
+	if mode == "" || strings.Contains(mode, " ") {
+		v = contract.VerdictVerified
+	}
+	partial := verdict.Partial(req.Manifest.Partial())
+	gate, err := verdict.Gate(v, partial)
+	must(err)
+
+	seq := int64(0)
+	emit := func(data contract.EventData) {
+		seq++
+		line, err := json.Marshal(contract.Event{
+			ContractVersion: contract.Version, RunKey: req.RunKey, Seq: seq,
+			TS: time.Now().UTC(), Type: data.EventType(), Data: data,
+		})
+		must(err)
+		fmt.Println(string(line))
+	}
+	model := ""
+	if req.Model != nil {
+		model = req.Model.Model
+	}
+	emit(&contract.RunStarted{RunnerVersion: "fake", Model: model})
+	emit(&contract.StageStarted{Stage: contract.StageIntent})
+	// The criterion's Then is the change's body, so a test can put hostile
+	// text in front of the terminal.
+	then := strings.TrimSpace(req.Change.Body)
+	if then == "" {
+		then = "the change works"
+	}
+	crit := contract.Criterion{
+		ID: "ac-1", Number: 1, Given: "the app is running", When: "a client calls it", Then: then,
+		Surface: contract.SurfaceAPI, Risk: "medium", Source: "assumed",
+	}
+	emit(&contract.CriteriaProposed{Criteria: []contract.Criterion{crit}})
+	emit(&contract.StageFinished{Stage: contract.StageIntent, Outcome: "ok"})
+	emit(&contract.StageStarted{Stage: contract.StageExercise})
+	emit(&contract.AttemptStarted{CriterionID: "ac-1", Attempt: 1, SandboxEpoch: 1})
+	emit(&contract.AttemptFinished{CriterionID: "ac-1", Attempt: 1, ProposedStatus: contract.StatusVerified})
+	emit(&contract.WarningRaised{Code: "feature_map_missing", Message: "\x1b[31mred\x1b[0m warning"})
+	emit(&contract.StageFinished{Stage: contract.StageExercise, Outcome: "ok"})
+
+	status, rule, code := contract.StatusVerified, "C7", "ok"
+	switch v {
+	case contract.VerdictFailed:
+		status, rule, code = contract.StatusFailed, "C2", "check_failed"
+	case contract.VerdictPartiallyVerified, contract.VerdictNotRunnable, contract.VerdictNotApplicable:
+		status, rule, code = contract.StatusUnverified, "C1", "not_attempted"
+	}
+	evidence := []byte(`{"request":{"method":"GET","url":"/"},"response":{"status":200,"body":"ok"}}` + "\n")
+	sum := sha256.Sum256(evidence)
+	evPath := filepath.Join(dir, req.Workspace.EvidenceDir, "ac-1", "a1", "requests.json")
+	must(os.MkdirAll(filepath.Dir(evPath), 0o700))
+	must(os.WriteFile(evPath, evidence, 0o600))
+	now := time.Now().UTC()
+	one := 1
+	// "fake: stale index" leaves an evidence index from another run.
+	indexKey := req.RunKey
+	if mode == "stale index" {
+		indexKey = "fc/1/local/0000000000000000/0000000000000000000000000000000000000000/e3b0c44298fc1c14"
+	}
+	index := contract.EvidenceIndex{
+		SchemaVersion: "1.0", RunKey: indexKey, CreatedAt: now,
+		Items: []contract.EvidenceItem{{
+			ID: "ev-0001", Kind: contract.EvidenceNetwork, Subkind: "exchange", Path: "ac-1/a1/requests.json",
+			MediaType: "application/json", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(evidence)),
+			CriterionID: "ac-1", Attempt: 1, Stage: contract.StageExercise, CapturedAt: now, Source: "tool",
+			Tool: "http.request", Redaction: contract.RedactionApplied, Alt: "GET / answered 200.", RequestsCompleted: &one,
+		}},
+	}
+	res := contract.Result{
+		ContractVersion: contract.Version, RulesVersion: verdict.RulesVersion, RunKey: req.RunKey,
+		RunnerVersion: "fake", StartedAt: now, FinishedAt: now, Verdict: v, VerdictRule: "V4", Gate: gate,
+		Model: &contract.ResultModel{Provider: "anthropic", Model: cmpOr(model, "claude-sonnet-5-5")},
+		Criteria: []contract.CriterionResult{{
+			Criterion: crit, ProposedStatus: contract.StatusVerified, Status: status, Rule: rule, ReasonCode: code,
+			Reasoning: "Fake reasoning.", Attempts: 1, EvidenceIDs: []string{"ev-0001"},
+		}},
+		Findings:      []contract.Finding{},
+		EvidenceIndex: "evidence/evidence.json",
+	}
+	switch v {
+	case contract.VerdictNotRunnable:
+		res.VerdictRule, res.Reason = "V1", "boot_failed"
+	case contract.VerdictNotApplicable:
+		res.VerdictRule, res.Reason = "V2", "docs_only"
+	}
+	writeJSON(filepath.Join(dir, req.Workspace.EvidenceDir, "evidence.json"), index)
+	writeJSON(filepath.Join(dir, "run-result.json"), res)
+	emit(&contract.RunFinished{Verdict: v, ResultPath: "run-result.json"})
+}
+
+// record writes seen.json: the files of each checkout, a few contents, the
+// diff and the environment fc passed.
+func record(dir string, req contract.Request) {
+	s := seen{Contents: map[string]string{}, Env: os.Environ()}
+	list := func(root string) []string {
+		var files []string
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || p == root {
+				return nil
+			}
+			rel, _ := filepath.Rel(root, p)
+			if d.IsDir() {
+				files = append(files, rel+"/")
+				return nil
+			}
+			files = append(files, rel)
+			if b, err := os.ReadFile(p); err == nil && len(b) < 4096 {
+				s.Contents[filepath.Base(root)+"/"+rel] = string(b)
+			}
+			return nil
+		})
+		slices.Sort(files)
+		return files
+	}
+	s.HeadFiles = list(filepath.Join(dir, req.Workspace.HeadDir))
+	if req.Workspace.BaseDir != "" {
+		s.BaseFiles = list(filepath.Join(dir, req.Workspace.BaseDir))
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, req.Change.DiffPath)); err == nil {
+		s.Diff = string(b)
+	}
+	writeJSON(filepath.Join(dir, "seen.json"), s)
+}
+
+func count(path string) {
+	n := 0
+	if b, err := os.ReadFile(path); err == nil {
+		n, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+	}
+	must(os.WriteFile(path, []byte(strconv.Itoa(n+1)), 0o600))
+}
+
+func writeJSON(path string, v any) {
+	b, err := json.MarshalIndent(v, "", "  ")
+	must(err)
+	must(os.MkdirAll(filepath.Dir(path), 0o700))
+	must(os.WriteFile(path, append(b, '\n'), 0o600))
+}
+
+func cmpOr(s, fallback string) string {
+	if s == "" {
+		return fallback
+	}
+	return s
+}
+
+func must(err error) {
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fakerunner:", err)
+		os.Exit(70)
+	}
+}
