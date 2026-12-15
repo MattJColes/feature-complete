@@ -15,3 +15,17 @@ manifest-and-boot.not-runnable:
     kind: function_declaration
     has: { field: name, regex: '^RunReason$' }
   files: [internal/host/config/*.go]
+
+manifest-and-boot.boot:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Boot$' }
+  files: [internal/runner/sandbox/*.go]
+
+manifest-and-boot.test-users:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^Password$' }
+  files: [internal/runner/sandbox/*.go]

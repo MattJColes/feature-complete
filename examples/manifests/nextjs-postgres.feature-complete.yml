@@ -45,4 +45,7 @@ triggers:
   labels: [verify]
   paths: [src/**, app/**]
 egress:
-  build: [registry.npmjs.org, binaries.prisma.sh]
+  # Base image pulls go through the build proxy too, so Docker Hub is listed.
+  build:
+    [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com,
+     registry.npmjs.org, binaries.prisma.sh]

@@ -384,16 +384,20 @@ this page walks through them in the order you need them.
 ## Steps
 
 1. **Say how to build and start the app.** Create `.feature-complete.yml`
-   at the repo root with `version: 1` and an `app` block. `app.build` runs
-   in the build phase. That phase may reach only the hosts you list under
-   `egress.build`. `app.start` runs on the [sandbox](../reference/glossary.md#sandbox)'s
+   at the repo root with `version: 1` and an `app` block. Each command is a
+   `docker compose` call: `build` for `app.build`, `up` for `app.start`, and
+   `exec` or `run` for `setup`. There is no shell, so `&&`, pipes and
+   variables are refused. Every command names the same compose files.
+   `app.build` runs in the build phase. That phase may reach only the hosts
+   you list under `egress.build`, and base image pulls count, so list your
+   registry hosts too. `app.start` runs on the [sandbox](../reference/glossary.md#sandbox)'s
    internal network. `app.health` is polled until it answers 2xx or
    `app.boot_timeout` passes. `app.base_url` is the only origin the browser
    and HTTP tools may reach. Download everything in `app.build`. A step
    that fetches from the internet at start-up or in `setup` fails, because
    the run phase has no route out. The run then ends
    `not_runnable` ([verdict](../reference/glossary.md#verdict)) with reason
-   `boot_failed`, naming the step (such as `app.start`) and its
+   `boot_failed`, naming the step (such as `start`) and its
    [redacted](../reference/glossary.md#redaction) output.
 
     ```yaml
@@ -405,7 +409,7 @@ this page walks through them in the order you need them.
       base_url: http://app:3000
       boot_timeout: 180s
     egress:
-      build: [registry.npmjs.org, binaries.prisma.sh]
+      build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, registry.npmjs.org, binaries.prisma.sh]
     ```
 
 2. **Seed data and test users.** `setup` commands run in order after boot,
@@ -2785,11 +2789,35 @@ or a fresh VM. You can also check the
    ([ADR 0005](../decisions/0005-sandbox-has-no-secrets-and-closed-egress.md)).
    The limits are defaults to tune: 4 GB, 2 CPUs and 512 PIDs.
 
-3. **Check the hardening locally.** Run a verification on your own machine
-   and inspect the app container while it runs. `docker inspect` should show
-   a non-root user, `CapDrop: ALL`, a read-only root and the limits. A
-   request from inside the app container to an outside host should fail.
-   TODO(task-10): the exact commands and the fields to read.
+3. **Check the hardening locally.** Run a verification on your own machine.
+   While it runs, list the sandbox containers. Their compose project names
+   start with `fc-`:
+
+    ```bash
+    docker ps --filter label=com.docker.compose.project --format '{{.Names}}'
+    ```
+
+    Inspect the app container, putting its name in place of `fc-1a2b3c4d-app-1`:
+
+    ```bash
+    docker inspect --format '{{.Config.User}} {{.HostConfig.CapDrop}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.SecurityOpt}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}}' fc-1a2b3c4d-app-1
+    ```
+
+    With the default limits, it prints a non-root user, `[ALL]`, `true`,
+    `[no-new-privileges:true]`, `4294967296` (4 GB), `2000000000` (2 CPUs)
+    and `512`. Then check the run network has no way out. It is named after
+    the project, with `-run` on the end:
+
+    ```bash
+    docker network inspect --format '{{.Internal}}' fc-1a2b3c4d-run
+    ```
+
+    ```bash
+    docker run --rm --network fc-1a2b3c4d-run busybox wget -T 5 -O /dev/null http://example.com
+    ```
+
+    The first prints `true`. The second fails with `bad address`, because
+    nothing on that network can resolve or reach an outside host.
 
 4. **Install gVisor on the runner.** When `runsc` is installed, `fc-runner`
    uses it as the container runtime. gVisor puts a user-space kernel between
@@ -3380,14 +3408,14 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 |---|---|---|---|---|
 | `version` | `1` | yes |  | Manifest format version. Only 1 exists. |
 | `app` | object | yes |  | How to build and start the app inside the sandbox. |
-| `app.build` | string | no |  | Shell command that builds the app. Runs in the build phase, which may reach only the hosts in `egress.build`. |
-| `app.start` | string | yes |  | Shell command that starts the app and its services. Runs on the sandbox's internal network. |
-| `app.stop` | string | no |  | Shell command that stops the app. Defaults to removing every container the run started. |
+| `app.build` | string | no |  | A `docker compose ... build` command that builds the app's images. fc-runner runs it itself, without a shell, through a builder that may reach only the hosts in `egress.build`. |
+| `app.start` | string | yes |  | A `docker compose ... up` command that starts the app and its services. fc-runner checks the compose model and runs a hardened copy of it on the sandbox's internal network. Every other command must name the same compose files, profiles and env file. |
+| `app.stop` | string | no |  | Not used yet. The sandbox always removes every container, volume and network the run started. |
 | `app.health` | URL | yes |  | URL polled until it returns 2xx. Must be on the sandbox network. |
 | `app.base_url` | URL | yes |  | The app's origin. The browser and HTTP tools may reach only this origin and `extra_origins`. |
 | `app.extra_origins` | list of URL | no | `[]` | Other origins on the sandbox network the tools may reach, such as a separate API service. |
 | `app.boot_timeout` | duration | no | `"180s"` | How long to wait for the health check. A default to tune. |
-| `setup` | list of string | no | `[]` | Shell commands run in the sandbox after boot and before exercise, such as migrations and seeding test users. |
+| `setup` | list of string | no | `[]` | `docker compose ... exec` or `run` commands run in the sandbox after the health check and before exercise, such as migrations and seeding test users. |
 | `auth` | object | no |  | How the agent logs in as each seeded test user. |
 | `auth.login` | `ui` / `api` | yes |  | Log in through the UI or through an API call. |
 | `auth.login_path` | string | no |  | Path of the login page or endpoint. Helps the agent find it; the Feature Map can say the same. |
@@ -5199,6 +5227,59 @@ socket. gVisor (`runsc`) is used when it is installed. A maintainer's opt-in
 run of a fork pull request needs gVisor or an ephemeral VM runner, and ends
 `not_runnable` without one.
 
+### Compose, Never a Shell
+
+The manifest comes from the base branch, but the compose file it names comes
+from the pull request. So the runner cannot trust that file to ask for a safe
+container. It does four things instead.
+
+1. **No shell.** `app.build`, `app.start` and each `setup` command must be a
+   `docker compose` call. The runner splits it into words and refuses any
+   shell syntax, such as `;`, `|`, `$` or a glob. It accepts only `build`,
+   `up`, `exec` and `run`, each with a short list of safe flags. So
+   `exec --privileged` and `run -v /:/host` are refused.
+2. **Read the model once.** The runner asks `docker compose config` for the
+   whole compose model. Every host path in it must resolve inside the
+   repository: build contexts, Dockerfiles, bind mounts and env files. Env
+   files are checked before compose reads them.
+3. **Keep only what it knows.** Each service keeps a fixed set of keys, such
+   as `image`, `environment` and `healthcheck`. A key that could raise
+   privilege is refused, such as `privileged`, `cap_add`, `devices`,
+   `network_mode` or `security_opt`. An unknown key is refused too, so a new
+   compose feature fails closed. `ports` and `restart` are dropped with a
+   note.
+4. **Run a frozen copy.** The runner writes the hardened model outside the
+   repository and runs every later command from it alone. A container cannot
+   rewrite the compose file between steps. Bind mounts of the repository are
+   read-only. Built images and volumes get names scoped to the run, so they
+   never replace an image or volume on the host.
+
+Before any container starts, the runner reads each one back with
+`docker inspect`. If one is not hardened, boot fails.
+
+### The Build Phase
+
+Images are built by a BuildKit builder in its own container. That container
+is on an internal network whose only other member is the build proxy. The
+proxy allows the hosts in `egress.build` and nothing else. It also refuses a
+listed name that resolves to a private, loopback or link-local address, such
+as a cloud metadata service. Base image pulls go through the same proxy, so
+the registry hosts must be listed too. A direct connection from a `RUN` step
+has no route out, and a proxied one to an unlisted host gets `403`. The
+proxy's refusals go into the boot log, so an author can see what to list.
+
+The builder uses a Docker configuration of its own, with no registry logins.
+So a base image from a private registry cannot be pulled yet.
+
+### A Known Gap
+
+On Linux, a container on an `--internal` network can still reach the host
+through the network's gateway address. So a service on the host that listens
+on every interface can be reached from the sandbox. Run verifications on
+throwaway CI runners, and on your own machine bind local services to
+`127.0.0.1`
+([open question 23](../decisions/open-questions.md)).
+
 ## Fork Safety
 
 lgtmaybe runs on `pull_request_target`, which has secrets and a write token.
@@ -5877,6 +5958,14 @@ the maintainer's call.
     `infra/`, `infrastructure/`, `deploy/`, `terraform/`, `cdk/` or `k8s/`.
     A list to tune; the triage model decides what the rules miss, such as a
     stack file outside those folders.
+23. **Can the sandbox reach the host?** On Linux, a container on an
+    `--internal` network reaches the host through the network's gateway
+    address (seen with Docker 29.9.3 in task 10). Setting
+    `com.docker.network.bridge.inhibit_ipv4` closes that, but it also stops
+    the host reaching the containers, which a host-side browser needs.
+    **Default:** leave the gateway open and document it. Run verifications
+    on throwaway CI runners, and bind local services to `127.0.0.1`.
+    Revisit once task 11 settles where the browser runs.
 
 ## Closed
 

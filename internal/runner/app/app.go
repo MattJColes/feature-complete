@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
@@ -17,9 +18,12 @@ const exitToolFailure = 3
 
 // Execute runs the fc-runner command tree with args and returns the process exit code.
 func Execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	root := newRoot(stdout, stderr)
+	root := newRoot(stdout, stderr) //nolint:contextcheck // commands read ctx from ExecuteContext below
 	root.SetArgs(args)
 	if err := root.ExecuteContext(ctx); err != nil {
+		if errors.Is(err, errUnhealthy) {
+			return exitUnhealthy
+		}
 		fmt.Fprintf(stderr, "fc-runner: %v\n", err)
 		return exitToolFailure
 	}
@@ -48,5 +52,6 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 			return nil
 		},
 	})
+	root.AddCommand(helperCommands()...)
 	return root
 }

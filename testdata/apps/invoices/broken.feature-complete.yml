@@ -1,0 +1,14 @@
+# The deliberately broken variant: the second setup command fails, so boot
+# ends boot_failed naming setup[1].
+version: 1
+app:
+  build: docker compose -f compose.fc.yml build
+  start: docker compose -f compose.fc.yml up -d
+  health: http://app:8080/health
+  base_url: http://app:8080
+  boot_timeout: 60s
+setup:
+  - docker compose -f compose.fc.yml exec -T app /invoices migrate
+  - docker compose -f compose.fc.yml exec -T app /invoices seed --fail
+egress:
+  build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com]

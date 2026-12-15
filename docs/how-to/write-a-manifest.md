@@ -24,16 +24,20 @@ this page walks through them in the order you need them.
 ## Steps
 
 1. **Say how to build and start the app.** Create `.feature-complete.yml`
-   at the repo root with `version: 1` and an `app` block. `app.build` runs
-   in the build phase. That phase may reach only the hosts you list under
-   `egress.build`. `app.start` runs on the [sandbox](../reference/glossary.md#sandbox)'s
+   at the repo root with `version: 1` and an `app` block. Each command is a
+   `docker compose` call: `build` for `app.build`, `up` for `app.start`, and
+   `exec` or `run` for `setup`. There is no shell, so `&&`, pipes and
+   variables are refused. Every command names the same compose files.
+   `app.build` runs in the build phase. That phase may reach only the hosts
+   you list under `egress.build`, and base image pulls count, so list your
+   registry hosts too. `app.start` runs on the [sandbox](../reference/glossary.md#sandbox)'s
    internal network. `app.health` is polled until it answers 2xx or
    `app.boot_timeout` passes. `app.base_url` is the only origin the browser
    and HTTP tools may reach. Download everything in `app.build`. A step
    that fetches from the internet at start-up or in `setup` fails, because
    the run phase has no route out. The run then ends
    `not_runnable` ([verdict](../reference/glossary.md#verdict)) with reason
-   `boot_failed`, naming the step (such as `app.start`) and its
+   `boot_failed`, naming the step (such as `start`) and its
    [redacted](../reference/glossary.md#redaction) output.
 
     ```yaml
@@ -45,7 +49,7 @@ this page walks through them in the order you need them.
       base_url: http://app:3000
       boot_timeout: 180s
     egress:
-      build: [registry.npmjs.org, binaries.prisma.sh]
+      build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, registry.npmjs.org, binaries.prisma.sh]
     ```
 
 2. **Seed data and test users.** `setup` commands run in order after boot,

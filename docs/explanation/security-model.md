@@ -69,6 +69,59 @@ socket. gVisor (`runsc`) is used when it is installed. A maintainer's opt-in
 run of a fork pull request needs gVisor or an ephemeral VM runner, and ends
 `not_runnable` without one.
 
+### Compose, Never a Shell
+
+The manifest comes from the base branch, but the compose file it names comes
+from the pull request. So the runner cannot trust that file to ask for a safe
+container. It does four things instead.
+
+1. **No shell.** `app.build`, `app.start` and each `setup` command must be a
+   `docker compose` call. The runner splits it into words and refuses any
+   shell syntax, such as `;`, `|`, `$` or a glob. It accepts only `build`,
+   `up`, `exec` and `run`, each with a short list of safe flags. So
+   `exec --privileged` and `run -v /:/host` are refused.
+2. **Read the model once.** The runner asks `docker compose config` for the
+   whole compose model. Every host path in it must resolve inside the
+   repository: build contexts, Dockerfiles, bind mounts and env files. Env
+   files are checked before compose reads them.
+3. **Keep only what it knows.** Each service keeps a fixed set of keys, such
+   as `image`, `environment` and `healthcheck`. A key that could raise
+   privilege is refused, such as `privileged`, `cap_add`, `devices`,
+   `network_mode` or `security_opt`. An unknown key is refused too, so a new
+   compose feature fails closed. `ports` and `restart` are dropped with a
+   note.
+4. **Run a frozen copy.** The runner writes the hardened model outside the
+   repository and runs every later command from it alone. A container cannot
+   rewrite the compose file between steps. Bind mounts of the repository are
+   read-only. Built images and volumes get names scoped to the run, so they
+   never replace an image or volume on the host.
+
+Before any container starts, the runner reads each one back with
+`docker inspect`. If one is not hardened, boot fails.
+
+### The Build Phase
+
+Images are built by a BuildKit builder in its own container. That container
+is on an internal network whose only other member is the build proxy. The
+proxy allows the hosts in `egress.build` and nothing else. It also refuses a
+listed name that resolves to a private, loopback or link-local address, such
+as a cloud metadata service. Base image pulls go through the same proxy, so
+the registry hosts must be listed too. A direct connection from a `RUN` step
+has no route out, and a proxied one to an unlisted host gets `403`. The
+proxy's refusals go into the boot log, so an author can see what to list.
+
+The builder uses a Docker configuration of its own, with no registry logins.
+So a base image from a private registry cannot be pulled yet.
+
+### A Known Gap
+
+On Linux, a container on an `--internal` network can still reach the host
+through the network's gateway address. So a service on the host that listens
+on every interface can be reached from the sandbox. Run verifications on
+throwaway CI runners, and on your own machine bind local services to
+`127.0.0.1`
+([open question 23](../decisions/open-questions.md)).
+
 ## Fork Safety
 
 lgtmaybe runs on `pull_request_target`, which has secrets and a write token.

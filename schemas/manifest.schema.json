@@ -25,17 +25,17 @@
       ],
       "properties": {
         "build": {
-          "description": "Shell command that builds the app. Runs in the build phase, which may reach only the hosts in `egress.build`.",
+          "description": "A `docker compose ... build` command that builds the app's images. fc-runner runs it itself, without a shell, through a builder that may reach only the hosts in `egress.build`.",
           "type": "string",
-          "minLength": 1
+          "pattern": "^docker compose "
         },
         "start": {
-          "description": "Shell command that starts the app and its services. Runs on the sandbox's internal network.",
+          "description": "A `docker compose ... up` command that starts the app and its services. fc-runner checks the compose model and runs a hardened copy of it on the sandbox's internal network. Every other command must name the same compose files, profiles and env file.",
           "type": "string",
-          "minLength": 1
+          "pattern": "^docker compose "
         },
         "stop": {
-          "description": "Shell command that stops the app. Defaults to removing every container the run started.",
+          "description": "Not used yet. The sandbox always removes every container, volume and network the run started.",
           "type": "string",
           "minLength": 1
         },
@@ -67,11 +67,11 @@
       }
     },
     "setup": {
-      "description": "Shell commands run in the sandbox after boot and before exercise, such as migrations and seeding test users.",
+      "description": "`docker compose ... exec` or `run` commands run in the sandbox after the health check and before exercise, such as migrations and seeding test users.",
       "type": "array",
       "items": {
         "type": "string",
-        "minLength": 1
+        "pattern": "^docker compose "
       },
       "default": []
     },

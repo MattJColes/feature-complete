@@ -97,14 +97,14 @@ func TestLoadManifestUsesTheHeadOnlyLocally(t *testing.T) {
 	r := newRepo(t)
 	r.write(ManifestFile, baseManifest)
 	r.commitBase()
-	r.write(ManifestFile, strings.Replace(baseManifest, "docker compose up -d", "make up", 1))
+	r.write(ManifestFile, strings.Replace(baseManifest, "docker compose up -d", "docker compose up -d --wait", 1))
 
 	got, err := LoadManifest(context.Background(), r.dir, r.base, LoadOptions{UseHead: true})
 	if err != nil {
 		t.Fatalf("LoadManifest: %v", err)
 	}
-	if got.Manifest.App.Start != "make up" || got.Source != SourceHead {
-		t.Errorf("app.start %q from %q, want make up from head", got.Manifest.App.Start, got.Source)
+	if got.Manifest.App.Start != "docker compose up -d --wait" || got.Source != SourceHead {
+		t.Errorf("app.start %q from %q, want the head's start command", got.Manifest.App.Start, got.Source)
 	}
 
 	_, err = LoadManifest(context.Background(), r.dir, r.base, LoadOptions{UseHead: true, CI: true})

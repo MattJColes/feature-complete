@@ -1,0 +1,6 @@
+# A variant whose build tries to reach the internet.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.egress

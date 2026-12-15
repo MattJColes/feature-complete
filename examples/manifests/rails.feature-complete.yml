@@ -42,7 +42,10 @@ triggers:
   labels: [verify]
   paths: [app/**, config/routes.rb, db/migrate/**]
 egress:
-  build: [rubygems.org, index.rubygems.org, registry.npmjs.org]
+  # Base image pulls go through the build proxy too, so Docker Hub is listed.
+  build:
+    [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com,
+     rubygems.org, index.rubygems.org, registry.npmjs.org]
 viewports:
   - name: desktop
     width: 1440

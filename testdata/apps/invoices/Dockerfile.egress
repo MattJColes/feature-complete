@@ -1,0 +1,6 @@
+# A build that tries to leave the sandbox. The first step proves a direct
+# connection fails; the second goes through the build proxy to a host that
+# is not in egress.build, so the proxy refuses it and the build fails.
+FROM golang:1.26-alpine
+RUN if wget -Y off -q -T 5 -O /dev/null http://example.com/; then echo "direct egress is open"; exit 1; fi; echo "direct egress blocked"
+RUN wget -T 5 -O /dev/null http://example.com/
