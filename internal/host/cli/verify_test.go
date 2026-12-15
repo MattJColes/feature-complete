@@ -95,7 +95,12 @@ func writeFile(t *testing.T, path, content string) {
 func repo(t *testing.T, manifest, title, body string) string {
 	t.Helper()
 	runner := fakeRunnerDir(t) // before the Chdir: it builds from this package
-	dir := t.TempDir()
+	// git names the repo by its real path, and on macOS the temp folder is
+	// behind a symlink (/var is /private/var), so the test uses the real one.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	gitIn(t, dir, "init", "-q", "-b", "main")
 	if manifest != "" {
 		writeFile(t, filepath.Join(dir, ".feature-complete.yml"), manifest)
