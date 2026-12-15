@@ -1,0 +1,10 @@
+{
+  "title": "Explain the export in the README",
+  "body": "Adds a section on CSV export to the README and the how-to.",
+  "commits": [{ "sha": "1111111111111111111111111111111111111111", "message": "docs: explain the export" }],
+  "files": [
+    { "path": "README.md", "status": "modified" },
+    { "path": "docs/how-to/export.md", "status": "added" }
+  ],
+  "diff_path": "change.diff"
+}

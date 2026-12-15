@@ -36,6 +36,47 @@ parse. The criteria post as a sticky comment before the rest of the run
 finishes. The author can correct them with `/fc criteria`, and only the
 changed ones run again.
 
+### Which Changes Get Criteria
+
+Before any criteria, intake sorts the change by its file paths. A change that
+touches only docs, only repository tooling such as CI and lint settings, or
+only infrastructure as code ends `not_applicable` with the reason
+`docs_only`, `config_only` or `infra_only`. No model is asked and no
+container starts. A file that was renamed counts under its old path too, so
+moving code into `docs/` still counts as a code change.
+
+Paths cannot tell a visible change from an internal refactor. When the change
+touches code, the triage model decides. If nothing a user or client could see
+has changed, the run ends `not_applicable` with `library_internal`. A
+maintainer's `/fc verify` runs the change anyway.
+
+A change that is part code and part infrastructure still runs. The
+infrastructure files are cut out of the diff the model sees, and the result
+warns `infra_not_verified` with their names
+([What it works with](what-it-works-with.md)).
+
+### How the Model's Proposal Is Checked
+
+The model sees the pull request text, the diff, the
+[Feature Map](../reference/glossary.md#feature-map) and any
+[leads](../reference/glossary.md#lead), each
+[redacted](../reference/glossary.md#redaction) and inside its own marker block.
+Only leads about runtime behaviour, such as security or correctness, reach it.
+Leads about style, docs or tests are left out.
+
+Then fixed rules, not the model, settle each proposal:
+
+- A criterion on a [surface](../reference/glossary.md#surface) the manifest
+  turns off is dropped. The result warns `criterion_dropped` and names it.
+- A criterion stays `stated` only if its quote is really in the pull request
+  text. Case and spacing are ignored. Otherwise it becomes `assumed`.
+- A criterion that checks a lead is always `assumed`.
+- A role with no test user in the manifest is cleared.
+- The criteria that remain are numbered from 1.
+
+The runner emits the criteria as a `criteria_proposed` event the moment they
+exist, so `fc` can post them while the run goes on.
+
 ## What Counts as Evidence
 
 [Evidence](../reference/glossary.md#evidence) is any file a tool recorded

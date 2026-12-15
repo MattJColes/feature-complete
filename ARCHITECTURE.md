@@ -92,6 +92,7 @@ feature-complete/
 │       └── probe/             #   baseline checks; zap and nuclei drivers
 ├── schemas/                   # JSON Schema 2020-12, the contract's source of truth;
 │                              #   schemas.go embeds them for internal/contract
+│   └── model/                 #   schemas of model replies, sent with each call
 ├── openspec/                  # living specs and the MVP change
 ├── docs/                      # MkDocs site and ADRs
 ├── examples/                  # manifests, Feature Map, workflows, sample report

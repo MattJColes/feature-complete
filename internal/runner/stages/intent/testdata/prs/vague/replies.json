@@ -1,0 +1,28 @@
+[
+  { "class": "runtime", "reason": "Changes what the export returns." },
+  {
+    "criteria": [
+      {
+        "given": "a member on /invoices with the March 2026 filter set",
+        "when": "they click Export CSV",
+        "then": "the CSV holds only March 2026 invoices",
+        "surface": "ui",
+        "risk": "high",
+        "source": "assumed",
+        "route": "/invoices",
+        "role": "member"
+      },
+      {
+        "given": "a member on /invoices with no filter set",
+        "when": "they click Export CSV",
+        "then": "the CSV holds every invoice of their account",
+        "surface": "ui",
+        "risk": "medium",
+        "source": "stated",
+        "quote": "exports now respect the date filter",
+        "route": "/invoices",
+        "role": "member"
+      }
+    ]
+  }
+]

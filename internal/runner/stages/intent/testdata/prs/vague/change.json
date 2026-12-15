@@ -1,0 +1,8 @@
+{
+  "title": "fixes export",
+  "body": "fixes export",
+  "files": [
+    { "path": "src/server/export/query.ts", "status": "modified" }
+  ],
+  "diff_path": "change.diff"
+}

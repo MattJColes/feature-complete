@@ -18,6 +18,8 @@ model only when the rules cannot decide. Every class but `runtime` SHALL
 skip boot and end `not_applicable` with that reason. `/fc verify` MUST
 override a skip.
 
+<!-- anchor: intent-and-criteria.intake -->
+
 #### Scenario: a README change
 - **WHEN** a pull request changes only `README.md` and `docs/**`
 - **THEN** the run ends `not_applicable`, reason `docs_only`, without starting a container
@@ -39,6 +41,8 @@ cloud credentials and cannot deploy them. In a change that is part runtime
 and part infrastructure, criteria SHALL cover only the runtime part, and the
 result SHALL warn `infra_not_verified` naming the files it left out.
 
+<!-- anchor: intent-and-criteria.infra -->
+
 #### Scenario: an endpoint and the stack that hosts it
 - **WHEN** a pull request adds a route in `src/api/` and a Lambda function in `infra/lib/api-stack.ts`
 - **THEN** criteria cover the route over HTTP, none target the stack, and the result warns `infra_not_verified` naming `infra/lib/api-stack.ts`
@@ -52,6 +56,8 @@ carry the quoted words. A criterion inferred from the diff SHALL be
 `assumed`. The model's output MUST be JSON checked against the schema; prose
 is never parsed.
 
+<!-- anchor: intent-and-criteria.criteria -->
+
 #### Scenario: a pull request with a vague description
 - **WHEN** the description says "fixes export" and the diff adds a date filter to the export query
 - **THEN** at least one criterion about the date filter is `assumed`
@@ -59,6 +65,10 @@ is never parsed.
 #### Scenario: a surface the manifest turns off
 - **WHEN** the model proposes a `cli` criterion and `surfaces.cli` is false
 - **THEN** that criterion is dropped and the report names it
+
+#### Scenario: a quote the pull request never wrote
+- **WHEN** the model marks a criterion `stated` with a quote that is not in the title, body or commit messages
+- **THEN** the criterion is `assumed` and carries no quote
 
 ### Requirement: Pull request text reaches the model only inside markers
 
@@ -77,6 +87,8 @@ every family MUST be neutralised in every block.
 The intent stage SHALL turn each lead in the request's `leads` (lgtmaybe
 `--format agent` findings) that is about runtime behaviour into a criterion
 or a sweep target, marked `assumed`, and SHALL ignore the rest.
+
+<!-- anchor: intent-and-criteria.leads -->
 
 #### Scenario: a missing auth check flagged by lgtmaybe
 - **WHEN** a lead says an endpoint skips its permission check

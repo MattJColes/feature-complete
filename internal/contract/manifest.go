@@ -262,3 +262,22 @@ func (m *Manifest) FeatureMapPath() string {
 	}
 	return DefaultFeatureMap
 }
+
+// SurfaceOn reports whether criteria may target s. ui and api default to on
+// and cli to off, as the schema says.
+func (m *Manifest) SurfaceOn(s Surface) bool {
+	var sf Surfaces
+	if m.Surfaces != nil {
+		sf = *m.Surfaces
+	}
+	switch s {
+	case SurfaceUI:
+		return sf.UI == nil || *sf.UI
+	case SurfaceAPI:
+		return sf.API == nil || sf.API.Enabled
+	case SurfaceCLI:
+		return sf.CLI != nil && sf.CLI.Enabled
+	default:
+		return false
+	}
+}

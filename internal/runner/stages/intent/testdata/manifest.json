@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "app": {
+    "build": "docker compose build",
+    "start": "docker compose up -d",
+    "health": "http://app:3000/healthz",
+    "base_url": "http://app:3000"
+  },
+  "auth": {
+    "login": "form",
+    "users": [
+      { "role": "admin", "email": "admin@example.test", "password_env": "FC_ADMIN_PASSWORD" },
+      { "role": "member", "email": "member@example.test", "password_env": "FC_MEMBER_PASSWORD" }
+    ]
+  },
+  "surfaces": { "ui": true, "api": true, "cli": false }
+}

@@ -1,0 +1,15 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1,3 +1,5 @@
+ # Ledgerly
++
++Export invoices as CSV from the invoices page.
+diff --git a/docs/how-to/export.md b/docs/how-to/export.md
+new file mode 100644
+--- /dev/null
++++ b/docs/how-to/export.md
+@@ -0,0 +1,3 @@
++# Export Invoices
++
++Click Export CSV on the invoices page.
