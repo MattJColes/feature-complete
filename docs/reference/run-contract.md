@@ -154,6 +154,14 @@ version. Any other change bumps the major version. Each side refuses input
 with a different major, naming both versions. Within one major, unknown fields
 are ignored, so `fc` 1.2 accepts a result written as 1.4.
 
+Both binaries do this through the Go package
+[`internal/contract`](https://github.com/MattJColes/feature-complete/tree/main/internal/contract).
+It holds the Go types for every document on this page and embeds the schemas
+from `schemas/`. `CheckVersion` compares a version with the build's own, and
+`Validator.Validate` checks a document against its schema. A document from a
+newer minor is still checked against every rule the build knows. Only its
+unknown fields are let through.
+
 ## Paths
 
 Every path in a result or evidence index is relative and resolves inside the

@@ -90,7 +90,8 @@ feature-complete/
 │       ├── browser/           #   playwright-go client, target lock, axe injection
 │       ├── capture/           #   evidence writer, ffmpeg transcode, evidence.json
 │       └── probe/             #   baseline checks; zap and nuclei drivers
-├── schemas/                   # JSON Schema 2020-12, the contract's source of truth
+├── schemas/                   # JSON Schema 2020-12, the contract's source of truth;
+│                              #   schemas.go embeds them for internal/contract
 ├── openspec/                  # living specs and the MVP change
 ├── docs/                      # MkDocs site and ADRs
 ├── examples/                  # manifests, Feature Map, workflows, sample report
