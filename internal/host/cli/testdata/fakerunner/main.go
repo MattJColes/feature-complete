@@ -1,4 +1,7 @@
-// Command fakerunner stands in for fc-runner in the verify tests. It reads
+// Command fakerunner stands in for fc-runner in the CLI tests. For doctor
+// and map init it behaves as the manifest's app.health says: one holding
+// "broken" fails the health step, "crash" makes the tool fail. For run, it
+// stands in as the verify tests need. It reads
 // the request and behaves as the change's title says: "fake: <verdict>"
 // writes a result with that verdict, "fake: crash" exits without one. It
 // records what it saw of the checkouts in seen.json, and counts its runs in
@@ -19,6 +22,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/featuremap"
 	"github.com/MattJColes/feature-complete/internal/core/verdict"
 )
 
@@ -32,6 +36,10 @@ type seen struct {
 }
 
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "doctor" || os.Args[1] == "map") {
+		tool(os.Args[1:])
+		return
+	}
 	if len(os.Args) != 4 || os.Args[1] != "run" || os.Args[2] != "--request" {
 		fmt.Fprintf(os.Stderr, "usage: fakerunner run --request <path>, got %q\n", os.Args[1:])
 		os.Exit(64)
@@ -202,4 +210,63 @@ func must(err error) {
 		fmt.Fprintln(os.Stderr, "fakerunner:", err)
 		os.Exit(70)
 	}
+}
+
+// tool stands in for fc-runner doctor and fc-runner map init. It records
+// what it saw in seen.json next to the request, with its arguments.
+func tool(args []string) {
+	flag := func(name string) string {
+		for i := range len(args) - 1 {
+			if args[i] == name {
+				return args[i+1]
+			}
+		}
+		fmt.Fprintf(os.Stderr, "fakerunner: no %s in %q\n", name, args)
+		os.Exit(64)
+		return ""
+	}
+	raw, err := os.ReadFile(flag("--request"))
+	must(err)
+	var req contract.Request
+	must(json.Unmarshal(raw, &req))
+	dir := req.Workspace.Dir
+	record(dir, req)
+	writeJSON(filepath.Join(dir, "args.json"), args)
+	if strings.Contains(req.Manifest.App.Health, "crash") {
+		fmt.Fprintln(os.Stderr, "fc-runner: live: sandbox unavailable: no Docker")
+		os.Exit(3)
+	}
+	if args[0] == "map" {
+		draft := featuremap.Draft(featuremap.Crawl{Roles: []string{"admin"}, Pages: []featuremap.Page{
+			{Path: "/", Heading: "Invoices", Roles: []string{"admin"}},
+			{Path: "/settings/team", Heading: "Team", Roles: []string{"admin"}},
+		}})
+		must(os.WriteFile(flag("--output"), []byte(draft), 0o600))
+		fmt.Println("Drafted 2 feature entries.")
+		return
+	}
+	out := flag("--output")
+	if strings.Contains(req.Manifest.App.Health, "noreport") {
+		return
+	}
+	health := contract.DoctorCheck{Name: "health", Status: contract.DoctorPass, Detail: req.Manifest.App.Health + " answered"}
+	rest := []contract.DoctorCheck{{Name: "login", Status: contract.DoctorSkip, Detail: "no auth.users to log in"}}
+	photos := []string{}
+	if strings.Contains(req.Manifest.App.Health, "broken") {
+		health.Status, health.Detail, health.Fix = contract.DoctorFail, "exit code 7: \x1b[2Jcurl: (7) refused", "check app.health answers 2xx"
+		rest[0].Detail = "not reached"
+	} else {
+		must(os.MkdirAll(filepath.Join(out, "photos"), 0o700))
+		must(os.WriteFile(filepath.Join(out, "photos", "logged-out.png"), []byte("\x89PNG"), 0o600))
+		photos = append(photos, "photos/logged-out.png")
+		rest = append(rest, contract.DoctorCheck{Name: "photo", Status: contract.DoctorPass, Detail: "photos/logged-out.png"})
+	}
+	checks := append([]contract.DoctorCheck{
+		{Name: "build", Status: contract.DoctorPass, Detail: req.Manifest.App.Build},
+		{Name: "start", Status: contract.DoctorPass, Detail: req.Manifest.App.Start},
+		health,
+	}, rest...)
+	writeJSON(filepath.Join(out, contract.DoctorFile), contract.DoctorReport{
+		SchemaVersion: contract.DoctorSchemaVersion, Checks: checks, Photos: photos,
+	})
 }

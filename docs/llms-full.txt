@@ -449,9 +449,6 @@ channel ships both, and `fc verify` needs both.
 
 # Write a Manifest
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
-
 **Goal.** This page is for a maintainer adding feature-complete to a repo.
 At the end the repo has a valid [manifest](../reference/glossary.md#manifest),
 `.feature-complete.yml`, on its default branch, and `fc doctor` boots the
@@ -619,16 +616,14 @@ this page walks through them in the order you need them.
     to add.
 
 6. **Check your setup.** Run `fc doctor`. It checks the manifest, the
-   runner, Docker, ffmpeg and the browser image. See
+   runner, Docker, ffmpeg and the browser image. Then it boots the app in
+   the sandbox, logs in as every role and takes one photo per role. See
    [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
-   A passing run ends:
+   On the test app a passing run ends:
 
     ```text
-    fc doctor: 5 passed, 0 failed, 1 skipped
+    fc doctor: 13 passed, 0 failed, 0 skipped
     ```
-
-    TODO(task-20): `fc doctor` also boots the app, logs in as every role
-    and takes one photo per role.
 
 7. **Merge it to the default branch first.** In CI the manifest is always
    read from the base branch with `git show`
@@ -645,8 +640,8 @@ this page walks through them in the order you need them.
 
 ## Check It Worked
 
-- `fc doctor` prints `0 failed` and exits 0. TODO(task-20): it also passes
-  build, start, health, setup and login per role.
+- `fc doctor` prints `0 failed` and exits 0: build, start, health, setup
+  and login per role all pass.
 - A run on a pull request does not end `not_runnable` with reason
   `no_manifest` or `manifest_invalid`.
 
@@ -824,10 +819,10 @@ run carries on and warns `feature_map_missing`.
 
 **Goal.** This page is for anyone setting up feature-complete on a repo or a
 machine. `fc doctor` checks the repo's manifest and the tools a run needs,
-but verifies nothing. At the end every check passes, so a real run fails
-only because of the change under test, not the setup. It runs nothing from
-the repo. TODO(task-20): it also boots the app in the
-[sandbox](../reference/glossary.md#sandbox) and logs in as each test user.
+then boots the app in the [sandbox](../reference/glossary.md#sandbox) and
+logs in as each test user. It verifies nothing. At the end every check
+passes, so a real run fails only because of the change under test, not the
+setup. Nothing from the repo runs outside the sandbox.
 
 ## Before You Start
 
@@ -844,8 +839,10 @@ the repo. TODO(task-20): it also boots the app in the
     fc doctor
     ```
 
-    The output also goes to `doctor.log` in `.fc/doctor/`, or in the folder
-    you pass with `--output`.
+    It boots the repo as it is on disk, so uncommitted edits to the manifest
+    or the compose file count. The output also goes to `doctor.log` in
+    `.fc/doctor/`, or in the folder you pass with `--output`. The same
+    folder holds `runner.log`, the full boot log, and the photos.
 
 2. **Read the checks in order.** Each check prints `pass`, `fail` or
    `skip`. A failed check prints a fix under it. A passing run looks like
@@ -854,11 +851,18 @@ the repo. TODO(task-20): it also boots the app in the
     ```text
     pass  manifest           .feature-complete.yml is valid
     pass  fc-runner          /usr/local/bin/fc-runner
-    pass  container runtime  Docker 27.3.1
+    pass  container runtime  Docker 29.9.3
     pass  ffmpeg             /usr/bin/ffmpeg
     pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05...
-    skip  boot and login     not checked yet: fc doctor does not boot the app or log in. Run fc verify to see the boot.
-    fc doctor: 5 passed, 0 failed, 1 skipped
+    pass  build              docker compose -f compose.fc.yml build
+    pass  start              docker compose -f compose.fc.yml up -d app
+    pass  health             http://app:8080/health answered
+    pass  setup[0]           docker compose -f compose.fc.yml exec -T app /invoices migrate
+    pass  setup[1]           docker compose -f compose.fc.yml exec -T app /invoices seed
+    pass  login              admin, member logged in
+    pass  photo admin        http://app:8080/ answered 200, photos/admin.png
+    pass  photo member       http://app:8080/ answered 200, photos/member.png
+    fc doctor: 13 passed, 0 failed, 0 skipped
     ```
 
     The checks are:
@@ -872,9 +876,17 @@ the repo. TODO(task-20): it also boots the app in the
     - the [evidence store](../reference/glossary.md#evidence-store), when
       one is configured. TODO(phase-2): check its lifecycle rule.
 
-    TODO(task-20): `app.build`, `app.start`, `app.health` and each `setup`
-    command pass, in that order. Then each role in `auth.users` logs in, and
-    one photo of `app.base_url` is taken per role.
+    Then the boot, in the sandbox, as a run boots:
+
+    - `app.build`, `app.start`, `app.health` and each `setup` command pass,
+      in that order;
+    - each role in `auth.users` logs in;
+    - one photo of `app.base_url` is taken per role, or one logged out when
+      there are no test users.
+
+    The boot waits for the manifest, `fc-runner`, the container runtime
+    and the browser image. While one of them fails, it is skipped and says
+    what it needs.
 
 3. **Fix a container runtime failure.** If the Docker socket is unreachable,
    the check fails with the fix "start Docker" and the command exits 2:
@@ -883,6 +895,7 @@ the repo. TODO(task-20): it also boots the app in the
     fail  container runtime  Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?
           fix: start Docker
     skip  browser image      needs the container runtime
+    skip  boot and login     needs the container runtime, the browser image
     fc doctor: 3 passed, 1 failed, 2 skipped
     ```
 
@@ -891,17 +904,30 @@ the repo. TODO(task-20): it also boots the app in the
     `docker pull` command to run. A missing manifest gives "run fc init".
 
 4. **Fix a boot failure.** The output names the failing step, such as
-   `setup[1]`, its exit code and the last 200 lines of its output. A build
-   that tries to reach a host not in `egress.build` is refused, and the
-   refused host is named. Add the host, or stub the call inside the sandbox.
-   TODO(task-20): a worked example of a refused host.
+   `setup[1]`, with its exit code and the last line of its output. The
+   steps before it passed and the steps after it are skipped.
+   `runner.log` in the output folder holds the whole output. A build that
+   tries to reach a host not in `egress.build` is refused, and the fix
+   names the refused host. Here the test app's Dockerfile fetches
+   `http://example.com/`:
+
+    ```text
+    fail  build              exit code 1: failed to solve: process "/bin/sh -c wget -T 5 -O /dev/null http://example.com/" did not complete successfully: exit code: 1
+          fix: the build reached example.com, which egress.build does not allow: add it there, or stub the call inside the sandbox
+    skip  start              not reached
+    skip  health             not reached
+    skip  login              not reached
+    ```
+
+    Add the host to `egress.build`, or stub the call inside the sandbox.
 
 5. **Fix a login failure.** The output names the role that could not log in.
    It never prints the password. Check that `password_env` names a variable
    set inside the app container, and that `setup` seeds that user.
 
-6. **Look at the photos.** Open the photo for each role in the output folder.
-   Each should show the app's start page as that user sees it.
+6. **Look at the photos.** Open the photo for each role in `photos/` in the
+   output folder, such as `photos/admin.png`. Each should show the app's
+   start page as that user sees it.
 
 7. **Run it again after setup changes.** Run it whenever you change the
    manifest, the compose file or the seed scripts. You do not need it in
@@ -911,8 +937,8 @@ the repo. TODO(task-20): it also boots the app in the
 ## Check It Worked
 
 - No check prints `fail`, and `fc doctor` exits 0. The last line reads
-  `fc doctor: 5 passed, 0 failed, 1 skipped`.
-- TODO(task-20): the output folder holds one photo per role.
+  `0 failed`.
+- The output folder's `photos/` holds one photo per role.
 
 ## Related
 
@@ -3961,11 +3987,11 @@ Check this repo and machine are ready to verify a change. Built in MVP task 21.
 fc doctor [flags]
 ```
 
-Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, and prints pass or fail for each with a fix. Exits 2 when a check fails. It runs nothing from the repo.
+Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image. Then it boots the repo on disk in the sandbox, runs setup, logs in as each test user and takes one photo per role. Prints pass, fail or skip for each check, with a fix for each failure, and exits 2 when a check fails. Nothing from the repo runs outside the sandbox.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--output` | path | `.fc/doctor/` | Folder for logs and screenshots. |
+| `--output` | path | `.fc/doctor/` | Folder for doctor.log, runner.log and the photos. |
 
 ## `fc drive`
 
@@ -3989,12 +4015,14 @@ Draft a Feature Map from the running app and the code. Built in MVP task 20.
 fc map init [flags]
 ```
 
-Boots the app, crawls it as each role and writes a draft Feature Map for you to edit. The crawl only opens pages and never submits a form.
+Boots the head commit's app in the sandbox, crawls it as each role and writes a draft Feature Map for you to edit. The crawl only opens pages and never submits a form. It needs no model. The manifest comes from the base branch, as a run's does.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--output` | path | `.feature-complete/feature-map.md` | Where to write the draft. |
+| `--output` | path | `.feature-complete/feature-map.md` | Where to write the draft. The default is the manifest's feature_map, else this path. |
 | `--max-pages` | int | `50` | Most pages to open for each role. A default to tune. |
+| `--force` | bool | `false` | Replace an existing Feature Map. |
+| `--use-head-manifest` | bool | `false` | Local only. Read the manifest from your head, not the base. |
 
 ## `fc map lint`
 
@@ -4178,6 +4206,13 @@ The runner gets an allowlisted environment. Model credentials, the durable
 runtime's settings and the container runtime socket pass through. Every
 `*_TOKEN` variable, every [forge](glossary.md#forge) variable and every store
 credential is dropped. The request itself never holds a secret.
+
+`fc map init` and `fc doctor` start a tool instead: `fc-runner map init`
+or `fc-runner doctor`, with `--request` last. A tool boots the head app but
+calls no model, so it gets no model credential either. `fc-runner doctor`
+writes `doctor.json`, checked against `doctor-report.schema.json`: one
+check per boot step, login and photo, each `pass`, `fail` or `skip`. It is
+local only and never posted.
 
 Three operator settings also pass through. None of them is a secret.
 

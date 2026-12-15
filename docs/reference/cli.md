@@ -86,11 +86,11 @@ Check this repo and machine are ready to verify a change. Built in MVP task 21.
 fc doctor [flags]
 ```
 
-Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, and prints pass or fail for each with a fix. Exits 2 when a check fails. It runs nothing from the repo.
+Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image. Then it boots the repo on disk in the sandbox, runs setup, logs in as each test user and takes one photo per role. Prints pass, fail or skip for each check, with a fix for each failure, and exits 2 when a check fails. Nothing from the repo runs outside the sandbox.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--output` | path | `.fc/doctor/` | Folder for logs and screenshots. |
+| `--output` | path | `.fc/doctor/` | Folder for doctor.log, runner.log and the photos. |
 
 ## `fc drive`
 
@@ -114,12 +114,14 @@ Draft a Feature Map from the running app and the code. Built in MVP task 20.
 fc map init [flags]
 ```
 
-Boots the app, crawls it as each role and writes a draft Feature Map for you to edit. The crawl only opens pages and never submits a form.
+Boots the head commit's app in the sandbox, crawls it as each role and writes a draft Feature Map for you to edit. The crawl only opens pages and never submits a form. It needs no model. The manifest comes from the base branch, as a run's does.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--output` | path | `.feature-complete/feature-map.md` | Where to write the draft. |
+| `--output` | path | `.feature-complete/feature-map.md` | Where to write the draft. The default is the manifest's feature_map, else this path. |
 | `--max-pages` | int | `50` | Most pages to open for each role. A default to tune. |
+| `--force` | bool | `false` | Replace an existing Feature Map. |
+| `--use-head-manifest` | bool | `false` | Local only. Read the manifest from your head, not the base. |
 
 ## `fc map lint`
 

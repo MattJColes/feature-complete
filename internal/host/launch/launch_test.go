@@ -304,3 +304,69 @@ func TestAnInvalidRequestIsNotWritten(t *testing.T) {
 		t.Error("an invalid request was written")
 	}
 }
+
+func TestAToolSeesNoModelCredentialAndGetsItsArgs(t *testing.T) {
+	req, dir := setup(t, "ok", "anthropic")
+	var stdout, stderr strings.Builder
+	err := Tool(t.Context(), req, ToolOptions{
+		Runner: fakeRunner(t), Environ: environ(), Args: []string{"map", "init", "--max-pages", "3"},
+		Stdout: &stdout, Stderr: &stderr,
+	})
+	if err != nil {
+		t.Fatalf("Tool: %v\n%s", err, stderr.String())
+	}
+	got := seen(t, dir)
+	want := []string{"DOCKER_HOST", "FC_REGISTRY_CA", "FC_REGISTRY_MIRRORS", "FC_REQUIRE_GVISOR", "HOME", "PATH"}
+	if !slices.Equal(got, want) {
+		t.Errorf("the tool saw %v, want %v", got, want)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "args.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var args []string
+	if err := json.Unmarshal(raw, &args); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"map", "init", "--max-pages", "3", "--request", filepath.Join(dir, RequestFile)}; !slices.Equal(args, want) {
+		t.Errorf("args %q, want %q", args, want)
+	}
+	if stdout.String() != "tool ok\n" {
+		t.Errorf("stdout %q", stdout.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, RequestFile)); err != nil {
+		t.Errorf("the request was not written: %v", err)
+	}
+}
+
+func TestAToolThatFailsSaysWhy(t *testing.T) {
+	req, _ := setup(t, "crash", "anthropic")
+	var stderr strings.Builder
+	err := Tool(t.Context(), req, ToolOptions{Runner: fakeRunner(t), Environ: environ(), Args: []string{"doctor"}, Stderr: &stderr})
+	if err == nil || !strings.Contains(err.Error(), "sandbox unavailable: no Docker") {
+		t.Errorf("Tool error %v, want the runner's last words", err)
+	}
+	if !strings.Contains(stderr.String(), "no Docker") {
+		t.Errorf("stderr %q", stderr.String())
+	}
+}
+
+func TestAToolWithAnInvalidRequestDoesNotStart(t *testing.T) {
+	req, dir := setup(t, "ok", "anthropic")
+	req.RunKey = "not a key"
+	if err := Tool(t.Context(), req, ToolOptions{Runner: fakeRunner(t), Environ: environ(), Args: []string{"doctor"}}); err == nil {
+		t.Fatal("an invalid request was launched")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "env.json")); !os.IsNotExist(err) {
+		t.Errorf("the runner started: %v", err)
+	}
+}
+
+// A tool's last words reach fc's error and the terminal, so a key the
+// sandbox printed is redacted first.
+func TestAToolsLastWordsAreRedacted(t *testing.T) {
+	got := lastWords("booting\nfc-runner: build failed: token AKIAIOSFODNN7EXAMPLE refused\n\n")
+	if strings.Contains(got, "AKIAIOSFODNN7EXAMPLE") || !strings.Contains(got, "build failed") {
+		t.Errorf("last words %q", got)
+	}
+}

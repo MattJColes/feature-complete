@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/live"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/crawl"
@@ -58,27 +59,7 @@ func mapInit(ctx context.Context, requestPath, output string, maxPages int, stdo
 	if err != nil {
 		return err
 	}
-	getenv := deps.getenv
-	if getenv == nil {
-		getenv = os.Getenv
-	}
-	o := live.Options{
-		Request: req, Log: stderr,
-		RegistryCA:    getenv(envRegistryCA),
-		RequireGVisor: getenv(envRequireGVisor) == "1",
-		Scratch:       inRunDir(req.Workspace.Dir, filepath.Join(req.Workspace.StateDir, "scratch")),
-	}
-	for _, m := range strings.Split(getenv(envRegistryMirrors), ",") {
-		if m = strings.TrimSpace(m); m != "" {
-			o.RegistryMirrors = append(o.RegistryMirrors, m)
-		}
-	}
-	if exe, err := os.Executable(); err == nil {
-		o.Helper = exe
-	}
-	if ff, err := capture.FindFFmpeg(); err == nil {
-		o.FFmpeg = ff
-	}
+	o := toolOptions(req, stderr, deps.getenv)
 	run := deps.mapInit
 	if run == nil {
 		run = func(ctx context.Context, o live.Options, maxPages int) (string, error) {
@@ -103,6 +84,32 @@ func mapInit(ctx context.Context, requestPath, output string, maxPages int, stdo
 		return fmt.Errorf("map init: %w", err)
 	}
 	return nil
+}
+
+// toolOptions are the live options for a command that boots the app with
+// no model: map init and doctor.
+func toolOptions(req contract.Request, stderr io.Writer, getenv func(string) string) live.Options {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	o := live.Options{
+		Request: req, Log: stderr,
+		RegistryCA:    getenv(envRegistryCA),
+		RequireGVisor: getenv(envRequireGVisor) == "1",
+		Scratch:       inRunDir(req.Workspace.Dir, filepath.Join(req.Workspace.StateDir, "scratch")),
+	}
+	for _, m := range strings.Split(getenv(envRegistryMirrors), ",") {
+		if m = strings.TrimSpace(m); m != "" {
+			o.RegistryMirrors = append(o.RegistryMirrors, m)
+		}
+	}
+	if exe, err := os.Executable(); err == nil {
+		o.Helper = exe
+	}
+	if ff, err := capture.FindFFmpeg(); err == nil {
+		o.FFmpeg = ff
+	}
+	return o
 }
 
 func plural(n int, one, many string) string {

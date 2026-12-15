@@ -50,20 +50,30 @@ func newDoctorCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "doctor",
 		Short: "Check this repo and machine are ready to verify a change",
-		Long: "Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, " +
-			"and prints pass or fail for each with a fix. It exits 2 when a check fails. It " +
-			"runs nothing from the repo.",
+		Long: "Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then " +
+			"boots the app in the sandbox: build, start, health, each setup command, login as each test " +
+			"user and one photo per role. It prints pass or fail for each with a fix, and exits 2 when " +
+			"a check fails. Nothing from the repo runs outside the sandbox.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dir, err := os.Getwd()
 			if err != nil {
 				return fmt.Errorf("find the repo: %w", err)
 			}
-			checks := doctor.Run(cmd.Context(), doctor.Options{Dir: dir})
-			if err := os.MkdirAll(output, 0o750); err != nil {
+			out, err := filepath.Abs(output)
+			if err != nil {
+				return fmt.Errorf("doctor: --output: %w", err)
+			}
+			if !cmd.Flags().Changed("output") {
+				if err := ignoreRuns(dir); err != nil {
+					return fmt.Errorf("doctor: %w", err)
+				}
+			}
+			if err := os.MkdirAll(out, 0o750); err != nil {
 				return fmt.Errorf("doctor: %w", err)
 			}
-			log, err := os.Create(filepath.Join(output, "doctor.log")) //nolint:gosec // the folder the user passed with --output
+			checks := doctor.Run(cmd.Context(), doctor.Options{Dir: dir, Boot: doctorBoot(dir, out, cmd.ErrOrStderr())})
+			log, err := os.Create(filepath.Join(out, "doctor.log")) //nolint:gosec // the folder the user passed with --output
 			if err != nil {
 				return fmt.Errorf("doctor: %w", err)
 			}
@@ -83,6 +93,6 @@ func newDoctorCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&output, "output", filepath.Join(".fc", "doctor"), "Folder for logs and screenshots.")
+	cmd.Flags().StringVar(&output, "output", filepath.Join(".fc", "doctor"), "Folder for doctor.log, runner.log and the photos.")
 	return cmd
 }

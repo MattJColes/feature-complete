@@ -54,6 +54,7 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	})
 	root.AddCommand(runCommand(stdout, stderr, runDeps{}))
 	root.AddCommand(mapCommand(stdout, stderr, mapDeps{}))
+	root.AddCommand(doctorCommand(stderr, doctorDeps{}))
 	root.AddCommand(helperCommands()...)
 	return root
 }

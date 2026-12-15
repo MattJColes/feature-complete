@@ -4,9 +4,6 @@ description: Write .feature-complete.yml so feature-complete can build, start, s
 
 # Write a Manifest
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
-
 **Goal.** This page is for a maintainer adding feature-complete to a repo.
 At the end the repo has a valid [manifest](../reference/glossary.md#manifest),
 `.feature-complete.yml`, on its default branch, and `fc doctor` boots the
@@ -174,16 +171,14 @@ this page walks through them in the order you need them.
     to add.
 
 6. **Check your setup.** Run `fc doctor`. It checks the manifest, the
-   runner, Docker, ffmpeg and the browser image. See
+   runner, Docker, ffmpeg and the browser image. Then it boots the app in
+   the sandbox, logs in as every role and takes one photo per role. See
    [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
-   A passing run ends:
+   On the test app a passing run ends:
 
     ```text
-    fc doctor: 5 passed, 0 failed, 1 skipped
+    fc doctor: 13 passed, 0 failed, 0 skipped
     ```
-
-    TODO(task-20): `fc doctor` also boots the app, logs in as every role
-    and takes one photo per role.
 
 7. **Merge it to the default branch first.** In CI the manifest is always
    read from the base branch with `git show`
@@ -200,8 +195,8 @@ this page walks through them in the order you need them.
 
 ## Check It Worked
 
-- `fc doctor` prints `0 failed` and exits 0. TODO(task-20): it also passes
-  build, start, health, setup and login per role.
+- `fc doctor` prints `0 failed` and exits 0: build, start, health, setup
+  and login per role all pass.
 - A run on a pull request does not end `not_runnable` with reason
   `no_manifest` or `manifest_invalid`.
 
