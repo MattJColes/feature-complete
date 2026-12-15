@@ -1,0 +1,221 @@
+package testaudit
+
+import (
+	"fmt"
+	"path"
+	"strings"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/redact"
+)
+
+// maxNamed caps how many failing tests a finding names. A default to tune.
+const maxNamed = 20
+
+// Run is one run of the test command.
+type Run struct {
+	// Exit is the command's exit code, or -1 when it did not finish.
+	Exit   int
+	Report Report
+	// Item is the evidence item holding the run's output.
+	Item contract.EvidenceItem
+}
+
+// Suite judges the full suite's run on the head build. A failing suite is a
+// medium tests finding, never a failed run on its own: the criteria still
+// decide the verdict.
+func Suite(command string, head Run) (contract.Tests, []contract.Finding) {
+	tests := contract.Tests{Command: command, Outcome: "passed"}
+	var failed []string
+	if head.Report.Format != "" {
+		var p, f, s int
+		for _, c := range head.Report.Cases {
+			switch c.Outcome {
+			case Passed:
+				p++
+			case Failed:
+				f++
+				failed = append(failed, caseName(c))
+			case Skipped:
+				s++
+			}
+		}
+		tests.Passed, tests.Failed, tests.Skipped = &p, &f, &s
+	}
+	var title, body string
+	switch {
+	case head.Exit < 0:
+		tests.Outcome = "error"
+		title = "The test suite did not finish on the head build"
+		body = "The test command was stopped before it exited, so the suite's result is unknown."
+	case len(failed) > 0:
+		tests.Outcome = "failed"
+		title = fmt.Sprintf("%d %s on the head build", len(failed), plural(len(failed), "test fails", "tests fail"))
+		body = "Failing: " + nameList(failed) + "."
+	case len(head.Report.BuildFailed) > 0:
+		tests.Outcome = "failed"
+		title = "Tests do not build on the head build"
+		body = "These packages' tests did not compile: " + strings.Join(head.Report.BuildFailed, ", ") + "."
+	case head.Exit != 0:
+		tests.Outcome = "failed"
+		title = fmt.Sprintf("The test suite fails on the head build (exit %d)", head.Exit)
+		body = "The test command exited non-zero."
+	default:
+		return tests, nil
+	}
+	return tests, []contract.Finding{{
+		ID:          "f-1",
+		Severity:    contract.SeverityMedium,
+		Title:       title,
+		Body:        redact.Redact(body+" The criteria still decide the verdict.", nil),
+		Category:    "tests",
+		Source:      string(contract.StageTestAudit),
+		Rule:        "suite-failed",
+		Confirmed:   true,
+		EvidenceIDs: []string{head.Item.ID},
+	}}
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+func nameList(names []string) string {
+	if len(names) > maxNamed {
+		return strings.Join(names[:maxNamed], ", ") + fmt.Sprintf(" and %d more", len(names)-maxNamed)
+	}
+	return strings.Join(names, ", ")
+}
+
+func caseName(c Case) string {
+	switch {
+	case c.Package != "":
+		return c.Package + "." + c.Name
+	case c.Class != "":
+		return c.Class + "." + c.Name
+	default:
+		return c.Name
+	}
+}
+
+// Selected is a new test the head build ran: the case in its report and
+// where the test lives.
+type Selected struct {
+	File string
+	Line int
+	Case Case
+}
+
+// ID names the test as path::name.
+func (s Selected) ID() string { return s.File + "::" + s.Case.Name }
+
+// Resolve matches the new tests to the cases the head build's report holds.
+// A new test the head build never ran cannot be judged and is left out.
+func Resolve(news []NewTest, head Report) []Selected {
+	var out []Selected
+	for _, nt := range news {
+		for _, c := range head.Cases {
+			if nt.matches(c) {
+				out = append(out, Selected{File: nt.File, Line: nt.Line, Case: Case{Package: c.Package, File: c.File, Class: c.Class, Name: c.Name}})
+			}
+		}
+	}
+	return out
+}
+
+func (nt NewTest) matches(c Case) bool {
+	if c.Name == "" {
+		return false
+	}
+	if nt.Name != "" {
+		return c.Package == nt.Package && c.Name == nt.Name
+	}
+	if !inFile(c, nt.File) {
+		return false
+	}
+	if nt.Whole {
+		return true
+	}
+	for _, h := range nt.Hints {
+		if strings.Contains(h, c.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+// inFile reports whether a report places a case in file: by its file
+// attribute, absolute or relative, or by a Python-style classname.
+func inFile(c Case, file string) bool {
+	if c.File != "" {
+		return c.File == file || strings.HasSuffix(c.File, "/"+file)
+	}
+	if c.Class == "" {
+		return false
+	}
+	module := strings.ReplaceAll(strings.TrimSuffix(file, path.Ext(file)), "/", ".")
+	return c.Class == module || strings.HasPrefix(c.Class, module+".")
+}
+
+// SkipRevert is a revert check that did not run, and why.
+func SkipRevert(reason string) contract.RevertCheck {
+	return contract.RevertCheck{SkippedReason: reason}
+}
+
+// Revert judges the revert check's run: the new tests against base source.
+// A new test that still passes there does not test the change, and is a
+// medium tests finding with rule revert-check-pass. A tree that does not
+// build, or a run in which the new tests never ran, skips the check with a
+// reason and raises nothing.
+func Revert(selected []Selected, revert Run) (contract.RevertCheck, []contract.Finding) {
+	switch {
+	case len(selected) == 0:
+		return SkipRevert("no new tests ran on the head build"), nil
+	case revert.Exit < 0:
+		return SkipRevert("the run without the change did not finish"), nil
+	case len(revert.Report.BuildFailed) > 0:
+		return SkipRevert("the tree without the change does not build: " + strings.Join(revert.Report.BuildFailed, ", ")), nil
+	}
+	outcomes := map[Case]Outcome{}
+	for _, c := range revert.Report.Cases {
+		key := c
+		key.Outcome = ""
+		outcomes[key] = c.Outcome
+	}
+	ran := false
+	for _, s := range selected {
+		if _, ok := outcomes[s.Case]; ok {
+			ran = true
+		}
+	}
+	if !ran {
+		return SkipRevert(fmt.Sprintf("the new tests did not run without the change (exit %d)", revert.Exit)), nil
+	}
+	n := len(selected)
+	check := contract.RevertCheck{Ran: true, NewTests: &n}
+	var findings []contract.Finding
+	for _, s := range selected {
+		if outcomes[s.Case] != Passed {
+			continue
+		}
+		check.PassWithoutChange = append(check.PassWithoutChange, s.ID())
+		findings = append(findings, contract.Finding{
+			ID:       fmt.Sprintf("f-%d", len(findings)+1),
+			Path:     s.File,
+			Line:     s.Line,
+			Severity: contract.SeverityMedium,
+			Title:    redact.Redact(fmt.Sprintf("%s passes without the change", s.Case.Name), nil),
+			Body: redact.Redact(fmt.Sprintf("The revert check ran %s against base source, with only the new and changed tests "+
+				"from the head. It passed, so it does not test the change.", s.ID()), nil),
+			Category:    "tests",
+			Source:      string(contract.StageTestAudit),
+			Rule:        "revert-check-pass",
+			Confirmed:   true,
+			EvidenceIDs: []string{revert.Item.ID},
+		})
+	}
+	return check, findings
+}
