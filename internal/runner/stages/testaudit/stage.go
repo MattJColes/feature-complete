@@ -74,7 +74,7 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	tests, findings := Suite(deps.Tests.Command, head)
+	tests, findings := Suite(deps.HeadDir, deps.Tests.Command, head)
 
 	changed := ChangedTests(deps.Files, deps.Diff)
 	news, newsErr := FindNewTests(deps.HeadDir, changed)

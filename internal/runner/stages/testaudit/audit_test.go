@@ -23,7 +23,7 @@ func goCase(name string, o testaudit.Outcome) testaudit.Case {
 }
 
 func TestAPassingSuiteIsPassedWithItsCounts(t *testing.T) {
-	tests, findings := testaudit.Suite("go test ./...", run(0, "ev-0001",
+	tests, findings := testaudit.Suite(t.TempDir(), "go test ./...", run(0, "ev-0001",
 		goCase("TestA", testaudit.Passed), goCase("TestB", testaudit.Passed), goCase("TestC", testaudit.Skipped)))
 	if tests.Command != "go test ./..." || tests.Outcome != "passed" {
 		t.Fatalf("tests = %+v, want the command and passed", tests)
@@ -37,7 +37,7 @@ func TestAPassingSuiteIsPassedWithItsCounts(t *testing.T) {
 }
 
 func TestAFailingTestIsAMediumTestsFinding(t *testing.T) {
-	tests, findings := testaudit.Suite("go test ./...", run(1, "ev-0003",
+	tests, findings := testaudit.Suite(t.TempDir(), "go test ./...", run(1, "ev-0003",
 		goCase("TestA", testaudit.Passed), goCase("TestLeaks_ghp_abcdefghijklmnopqrstuvwxyz0123456789", testaudit.Failed)))
 	if tests.Outcome != "failed" || *tests.Failed != 1 {
 		t.Fatalf("tests = %+v, want failed with one failure", tests)
@@ -63,7 +63,7 @@ func TestAFindingNamesAtMostTwentyFailingTests(t *testing.T) {
 	for i := range 25 {
 		cases = append(cases, goCase(fmt.Sprintf("TestN%02d", i), testaudit.Failed))
 	}
-	_, findings := testaudit.Suite("go test ./...", run(1, "ev-0001", cases...))
+	_, findings := testaudit.Suite(t.TempDir(), "go test ./...", run(1, "ev-0001", cases...))
 	body := findings[0].Body
 	if !strings.Contains(body, "TestN19") || strings.Contains(body, "TestN20") || !strings.Contains(body, "and 5 more") {
 		t.Fatalf("body = %q, want twenty names and a count of the rest", body)
@@ -75,14 +75,14 @@ func TestAJUnitFailureIsNamedByItsClass(t *testing.T) {
 		{Class: "tests.test_export", Name: "test_rows", Outcome: testaudit.Failed},
 		{File: "web/export.test.ts", Name: "writes headers", Outcome: testaudit.Failed},
 	}}}
-	_, findings := testaudit.Suite("pytest", r)
+	_, findings := testaudit.Suite(t.TempDir(), "pytest", r)
 	if !strings.Contains(findings[0].Body, "tests.test_export.test_rows, writes headers.") {
 		t.Fatalf("body = %q, want the class-qualified name, then the bare name", findings[0].Body)
 	}
 }
 
 func TestAFailedExitWithoutAReportIsStillFailed(t *testing.T) {
-	tests, findings := testaudit.Suite("npm test", run(2, "ev-0001"))
+	tests, findings := testaudit.Suite(t.TempDir(), "npm test", run(2, "ev-0001"))
 	if tests.Outcome != "failed" || tests.Passed != nil || tests.Failed != nil || tests.Skipped != nil {
 		t.Fatalf("tests = %+v, want failed with no counts", tests)
 	}
@@ -92,7 +92,7 @@ func TestAFailedExitWithoutAReportIsStillFailed(t *testing.T) {
 }
 
 func TestAPassingExitWithAFailedCaseIsFailed(t *testing.T) {
-	tests, findings := testaudit.Suite("go test ./... || true", run(0, "ev-0001", goCase("TestA", testaudit.Failed)))
+	tests, findings := testaudit.Suite(t.TempDir(), "go test ./... || true", run(0, "ev-0001", goCase("TestA", testaudit.Failed)))
 	if tests.Outcome != "failed" || len(findings) != 1 {
 		t.Fatalf("tests = %+v, findings = %+v, want failed with a finding", tests, findings)
 	}
@@ -101,14 +101,14 @@ func TestAPassingExitWithAFailedCaseIsFailed(t *testing.T) {
 func TestABuildFailureFailsTheSuite(t *testing.T) {
 	r := run(0, "ev-0001", goCase("TestA", testaudit.Passed))
 	r.Report.BuildFailed = []string{"m/broken"}
-	tests, findings := testaudit.Suite("go test ./...", r)
+	tests, findings := testaudit.Suite(t.TempDir(), "go test ./...", r)
 	if tests.Outcome != "failed" || len(findings) != 1 || !strings.Contains(findings[0].Body, "m/broken") {
 		t.Fatalf("tests = %+v, findings = %+v, want failed naming the package", tests, findings)
 	}
 }
 
 func TestASuiteThatDidNotFinishIsAnError(t *testing.T) {
-	tests, findings := testaudit.Suite("go test ./...", run(-1, "ev-0001"))
+	tests, findings := testaudit.Suite(t.TempDir(), "go test ./...", run(-1, "ev-0001"))
 	if tests.Outcome != "error" || len(findings) != 1 || !strings.Contains(findings[0].Title, "did not finish") {
 		t.Fatalf("tests = %+v, findings = %+v, want error with a finding", tests, findings)
 	}

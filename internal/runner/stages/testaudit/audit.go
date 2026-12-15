@@ -23,8 +23,9 @@ type Run struct {
 
 // Suite judges the full suite's run on the head build. A failing suite is a
 // medium tests finding, never a failed run on its own: the criteria still
-// decide the verdict.
-func Suite(command string, head Run) (contract.Tests, []contract.Finding) {
+// decide the verdict. The finding points at the first failing test found in
+// the head checkout, else at the manifest's tests.command.
+func Suite(headDir, command string, head Run) (contract.Tests, []contract.Finding) {
 	tests := contract.Tests{Command: command, Outcome: "passed"}
 	var failed []string
 	if head.Report.Format != "" {
@@ -63,8 +64,11 @@ func Suite(command string, head Run) (contract.Tests, []contract.Finding) {
 	default:
 		return tests, nil
 	}
+	at, line := suiteLocation(headDir, head.Report.Cases)
 	return tests, []contract.Finding{{
 		ID:          "f-1",
+		Path:        at,
+		Line:        line,
 		Severity:    contract.SeverityMedium,
 		Title:       title,
 		Body:        redact.Redact(body+" The criteria still decide the verdict.", nil),

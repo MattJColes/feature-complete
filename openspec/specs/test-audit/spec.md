@@ -21,9 +21,18 @@ suite SHALL be a `tests` finding, not a failed run on its own.
 `app.start` names, checked before the sandbox boots. The whole output is
 kept as a `log` transcript beside the report.
 
+The finding points at the first failing test the head checkout holds: a Go
+test by its package and function, a JUnit case by its `file` attribute, a
+pytest case by its module. When none is found it points at the line of
+`tests.command` in `.feature-complete.yml`, so it always has a location.
+
 #### Scenario: a failing test
 - **WHEN** one test fails on head
-- **THEN** a `tests` finding cites the test result item and the criteria still decide the verdict
+- **THEN** a `tests` finding cites the test result item, points at the failing test and the criteria still decide the verdict
+
+#### Scenario: a failing suite with no test to point at
+- **WHEN** the test command exits non-zero with no report the audit can read
+- **THEN** the `tests` finding points at the `tests.command` line of `.feature-complete.yml`
 
 ### Requirement: New and changed tests are found from the diff
 

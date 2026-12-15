@@ -5731,7 +5731,9 @@ request's own tests prove the change. It runs `tests.command` in the sandbox
 on the head build. The runner keeps the whole output as a transcript, and the
 report on its own when it can read one. It reads `go test -json` and JUnit
 XML. A failing suite is a `tests` finding at `medium`, but the criteria still
-decide the verdict.
+decide the verdict. The finding points at the first failing test the runner
+can find in the checkout. When it finds none, the finding points at the
+`tests.command` line of the manifest instead.
 
 Next the audit finds the new tests. A Go test is new when the change adds a
 line inside its function, so the old tests in a changed file do not count.
