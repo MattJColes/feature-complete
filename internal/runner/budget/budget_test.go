@@ -1,0 +1,111 @@
+package budget_test
+
+import (
+	"math"
+	"testing"
+	"time"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/budget"
+	"github.com/MattJColes/feature-complete/internal/runner/model"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime"
+)
+
+func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+
+func TestPricesFollowTheModelWhateverThePlatformCallsIt(t *testing.T) {
+	for _, name := range []string{
+		"claude-opus-5-5", "anthropic.claude-opus-5-5", "us.anthropic.claude-opus-5-5",
+		"global.anthropic.claude-opus-5-5", "claude-opus-5-5@20260401", "claude-opus-5-5-20260401",
+	} {
+		p, known := budget.PriceOf(name)
+		if !known || p.Input != 4 || p.Output != 20 {
+			t.Errorf("PriceOf(%q) = %+v, %v; want 4/20, known", name, p, known)
+		}
+	}
+	if p, _ := budget.PriceOf("claude-sonnet-4-6"); p.Input != 3 || p.Output != 15 {
+		t.Errorf("claude-sonnet-4-6 = %+v", p)
+	}
+	if p, _ := budget.PriceOf("claude-fable-5-2"); p.Input != 8 || p.Output != 40 {
+		t.Errorf("claude-fable-5-2 = %+v", p)
+	}
+	if p, _ := budget.PriceOf("claude-fable-5"); p.Input != 10 || p.Output != 50 {
+		t.Errorf("claude-fable-5 = %+v", p)
+	}
+	if p, _ := budget.PriceOf("claude-haiku-5-5"); p.Input != 0.10 || p.Output != 0.50 {
+		t.Errorf("claude-haiku-5-5 = %+v", p)
+	}
+	// A name that only starts like a known one is not that model.
+	for _, name := range []string{
+		"claude-opus-5-55", "claude-opus-5-5-2026abcd", "claude-opus-5-5-202604011", "claude-opus-5-20260401-5", "gpt-5", "deepseek/deepseek-chat", "",
+	} {
+		p, known := budget.PriceOf(name)
+		if known || p != budget.UnknownPrice() {
+			t.Errorf("PriceOf(%q) = %+v, %v; want the unknown price", name, p, known)
+		}
+	}
+	// An unknown model costs at least as much as any known one, so the
+	// budget stops it early rather than late.
+	for _, name := range []string{"claude-fable-5-1", "claude-opus-4-8", "claude-sonnet-5-5"} {
+		if p, _ := budget.PriceOf(name); p.Input > budget.UnknownPrice().Input || p.Output > budget.UnknownPrice().Output {
+			t.Errorf("%s costs more than an unknown model", name)
+		}
+	}
+}
+
+func TestCostEstimatesSpendFromTokens(t *testing.T) {
+	u := budget.Cost("claude-opus-5-5", model.Usage{
+		InputTokens: 1_000_000, OutputTokens: 500_000, CacheReadTokens: 2_000_000, CacheWriteTokens: 1_000_000,
+	}, 3)
+	// 4 + 10 + 2*0.4 + 5
+	if !near(u.CostUSD, 19.8) || u.InputTokens != 4_000_000 || u.OutputTokens != 500_000 || u.ModelCalls != 3 {
+		t.Errorf("Cost = %+v", u)
+	}
+	if u := budget.Cost("claude-opus-5-5", model.Usage{}, 0); u != (runtime.Usage{}) {
+		t.Errorf("no usage costs %+v", u)
+	}
+}
+
+func TestOfPrefersTheRequestThenTheManifest(t *testing.T) {
+	req := contract.Request{Budget: &contract.Budget{MaxMinutes: 10, MaxUSD: 1.5, MaxTurns: 5}}
+	if b := budget.Of(req); b.MaxMinutes != 10 || b.MaxUSD != 1.5 {
+		t.Errorf("from the request: %+v", b)
+	}
+	mins, usd := 7, 0.25
+	req = contract.Request{Manifest: contract.Manifest{Budget: &contract.BudgetConfig{MaxMinutes: &mins, MaxUSD: &usd}}}
+	if b := budget.Of(req); b.MaxMinutes != 7 || b.MaxUSD != 0.25 {
+		t.Errorf("from the manifest: %+v", b)
+	}
+	if b := budget.Of(contract.Request{}); b.MaxMinutes != contract.DefaultMaxMinutes || b.MaxUSD != contract.DefaultMaxUSD {
+		t.Errorf("defaults: %+v", b)
+	}
+}
+
+func TestCheckStopsAtEitherLimit(t *testing.T) {
+	b := budget.Budget{MaxMinutes: 25, MaxUSD: 5}
+	used, stop := b.Check(24.5, runtime.Usage{CostUSD: 4.99})
+	if stop != "" || used.Exhausted != nil || used.MinutesUsed != 24.5 || used.USDUsed != 4.99 {
+		t.Errorf("under both: %+v, %q", used, stop)
+	}
+	used, stop = b.Check(3, runtime.Usage{CostUSD: 5})
+	if stop == "" || used.Exhausted == nil || !*used.Exhausted {
+		t.Errorf("at max_usd: %+v, %q", used, stop)
+	}
+	if want := "the run reached its estimated model spend limit of $5.00 (budget.max_usd)"; stop != want {
+		t.Errorf("money message %q, want %q", stop, want)
+	}
+	_, stop = b.Check(25, runtime.Usage{})
+	if want := "the run reached its time limit of 25 minutes (budget.max_minutes)"; stop != want {
+		t.Errorf("time message %q, want %q", stop, want)
+	}
+	if _, stop := (budget.Budget{}).Check(1e6, runtime.Usage{CostUSD: 1e6}); stop != "" {
+		t.Errorf("a zero budget has no limit, got %q", stop)
+	}
+}
+
+func TestResultUsageRecordsSpendForTheOperator(t *testing.T) {
+	u := budget.ResultUsage(90*time.Second, runtime.Usage{InputTokens: 10, OutputTokens: 4, CostUSD: 0.25, ModelCalls: 2})
+	if u.Minutes == nil || *u.Minutes != 1.5 || *u.ModelCalls != 2 || *u.InputTokens != 10 || *u.OutputTokens != 4 || *u.EstimatedUSD != 0.25 {
+		t.Errorf("ResultUsage = %+v", u)
+	}
+}

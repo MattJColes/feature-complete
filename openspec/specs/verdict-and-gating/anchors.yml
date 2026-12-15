@@ -36,3 +36,10 @@ verdict-and-gating.gate:
     kind: function_declaration
     has: { field: name, regex: '^Gate$' }
   files: [internal/core/verdict/*.go]
+
+verdict-and-gating.facts:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Decide$' }
+  files: [internal/runner/stages/verdict/*.go]

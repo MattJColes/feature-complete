@@ -31,6 +31,23 @@ the evidence it has, mark unstarted criteria `not_attempted`, and warn
 - **WHEN** spend reaches `max_usd` after criterion 3 of 5
 - **THEN** criteria 4 and 5 are `unverified` by rule C1 and the report says the budget ran out
 
+### Requirement: Spend is estimated from tokens and list prices
+
+The runner SHALL estimate each model call's spend from its input, output and
+cache tokens and the model's list price per million tokens. A model it has no
+price for MUST be priced at the highest price it knows, so a budget stops an
+unknown model early rather than late.
+
+<!-- anchor: cost-and-budget.estimate -->
+
+The prices are Anthropic's first-party list prices and are defaults to tune.
+Bedrock and Vertex names map to the model they serve. Cache reads count at a
+tenth of the input price and cache writes at a quarter more.
+
+#### Scenario: a model from another provider
+- **WHEN** the run uses a model the price table does not list
+- **THEN** its calls are priced at the highest known price, and a budget that would let a known model finish may stop it sooner
+
 ### Requirement: Model tiers send cheap work to a cheap model
 
 Intake classification and sweep summaries SHALL use `model.triage_model` when

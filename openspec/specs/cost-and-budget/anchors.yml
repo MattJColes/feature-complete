@@ -8,3 +8,10 @@ cost-and-budget.base-photos:
     kind: function_declaration
     has: { field: name, regex: '^Visual$' }
   files: [internal/runner/stages/sweep/visual.go]
+
+cost-and-budget.estimate:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Cost$' }
+  files: [internal/runner/budget/price.go]

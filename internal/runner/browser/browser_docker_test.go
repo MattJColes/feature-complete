@@ -204,10 +204,28 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 		}
 	})
 
+	// An uncaught error, for the verdict rules' runtime error check (C6).
+	if err := attempt.Do(t.Context(), func(p playwright.Page) error {
+		_, err := p.Evaluate(`() => new Promise(done => { setTimeout(() => { throw new Error("fc-uncaught-7c1e") }, 0); setTimeout(done, 200) })`)
+		return err
+	}); err != nil {
+		t.Fatalf("throw in the page: %v", err)
+	}
+
 	rec, err := attempt.Close(t.Context())
 	if err != nil {
 		t.Fatalf("Close: %v", err)
 	}
+
+	t.Run("the trace records the uncaught error", func(t *testing.T) {
+		errs, err := browser.TracePageErrors(rec.Trace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(errs) != 1 || errs[0] != "Error: fc-uncaught-7c1e" {
+			t.Fatalf("TracePageErrors = %q, want the one uncaught error", errs)
+		}
+	})
 
 	t.Run("the video is a non-empty WebM", func(t *testing.T) {
 		b, err := os.ReadFile(rec.Video)

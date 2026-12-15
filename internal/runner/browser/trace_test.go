@@ -2,8 +2,10 @@ package browser_test
 
 import (
 	"archive/zip"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,7 +20,9 @@ func writeTrace(t *testing.T, files map[string]string) string {
 		t.Fatal(err)
 	}
 	z := zip.NewWriter(f)
-	for name, body := range files {
+	names := slices.Sorted(maps.Keys(files)) // a fixed order, so a test can put a decoy first
+	for _, name := range names {
+		body := files[name]
 		w, err := z.Create(name)
 		if err != nil {
 			t.Fatal(err)
@@ -51,5 +55,32 @@ func TestTraceActionsCountsBeforeEvents(t *testing.T) {
 	}
 	if _, err := browser.TraceActions(filepath.Join(t.TempDir(), "missing.zip")); err == nil {
 		t.Error("a missing trace is an error")
+	}
+}
+
+func TestTracePageErrorsListsUncaughtErrors(t *testing.T) {
+	// The shape a real trace records, seen with Playwright 1.6x.
+	events := strings.Join([]string{
+		`{"type":"before","callId":"c1","method":"evaluateExpression"}`,
+		`{"type":"console","messageType":"error","text":"a console error is not uncaught"}`,
+		`{"type":"event","class":"BrowserContext","method":"pageError","params":{"error":{"error":{"message":"boom","name":"Error"}}}}`,
+		`{"type":"event","class":"BrowserContext","method":"page","params":{}}`,
+		`{"type":"before","class":"BrowserContext","method":"pageError","params":{"error":{"value":"not an event"}}}`,
+		`{"type":"event","class":"Worker","method":"pageError","params":{"error":{"value":"not the context"}}}`,
+		`{"type":"event","class":"BrowserContext","method":"pageError","params":{"error":{"value":"thrown string"}}}`,
+	}, "\n")
+	got, err := browser.TracePageErrors(writeTrace(t, map[string]string{"trace.trace": events}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got, "|") != "Error: boom|thrown string" {
+		t.Errorf("TracePageErrors = %q", got)
+	}
+	none, err := browser.TracePageErrors(writeTrace(t, map[string]string{"trace.trace": `{"type":"before"}`}))
+	if err != nil || len(none) != 0 {
+		t.Errorf("a clean trace gave %q, %v", none, err)
+	}
+	if _, err := browser.TracePageErrors(writeTrace(t, map[string]string{"other": "x"})); err == nil {
+		t.Error("a zip with no trace.trace is an error")
 	}
 }
