@@ -78,6 +78,13 @@ are defaults to tune, not measurements:
 | `budget.max_usd` | 5 | model spend, estimated from token counts |
 | `budget.max_turns` | 40 | agent turns per criterion attempt |
 
+The runner estimates spend from each call's tokens and the model's list
+price. The prices are Anthropic's first-party list prices, a default to
+tune; Bedrock, Vertex and your own contract may differ. A model the runner
+has no price for, such as one from another provider, is priced at the
+highest price it knows. So `max_usd` stops an unknown model early, never
+late. Raise `max_usd` if that stops your runs too soon.
+
 When the time or money budget runs out, the runner stops starting new work. It
 finishes the verdict with the evidence it has. Criteria it never started end
 `unverified` with reason `not_attempted`, and the report warns

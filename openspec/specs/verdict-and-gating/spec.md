@@ -68,6 +68,28 @@ stated ones.
 - **WHEN** every criterion is verified and a confirmed `high` IDOR finding exists with `fail_on: high`
 - **THEN** the verdict is `failed` by V4
 
+### Requirement: The verdict stage gathers the facts the rules read
+
+The runner's verdict stage SHALL measure the SHA-256 and size of every
+indexed file, and SHALL count a runtime error in an attempt when its trace
+holds an uncaught page error or its HAR or http exchanges hold a 5xx from the
+sandbox origin. Only the attempt whose proposal stands SHALL count. It SHALL
+number findings from every stage `f-1` onwards before applying the rules.
+
+<!-- anchor: verdict-and-gating.facts -->
+
+A file that is gone is left out of the measure, so its item does not count.
+An item that is a link, or an exchange over its cap, stops the stage with an
+error: the runner wrote neither, so the evidence folder cannot be trusted.
+
+#### Scenario: an uncaught error behind a passing claim
+- **WHEN** the model proposes `verified` with sufficient evidence and the attempt's trace records a `pageError` event
+- **THEN** the status is `unverified` by rule C6 with reason `runtime_errors`
+
+#### Scenario: a 500 in a stale attempt
+- **WHEN** attempt 1 saw a 500 and went stale, and attempt 2 passed cleanly
+- **THEN** the 500 does not count against the criterion
+
 ### Requirement: The gate maps the verdict to exit codes and statuses
 
 The verdict SHALL map to exit code, check conclusion and commit status as

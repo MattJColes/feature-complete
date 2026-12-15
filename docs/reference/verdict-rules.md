@@ -62,6 +62,12 @@ The first rule that matches decides.
 
 C2 comes before C7. A failed tool check beats anything the model says.
 
+For C6 the runner reads only the attempt whose proposal stands. It counts an
+uncaught page error from the attempt's Playwright trace, and any 5xx response
+from the sandbox origin in its HAR or its `http` exchanges. A 4xx is not a
+runtime error: a criterion may well expect a `404` or a `422`. An earlier
+attempt that went stale does not count, even if it saw a 500.
+
 ## Run Verdict
 
 The first rule that matches decides.
