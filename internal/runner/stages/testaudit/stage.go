@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
 )
 
@@ -50,6 +52,8 @@ type Result struct {
 	Findings []contract.Finding
 	Mapping  Mapping
 	Usage    model.Usage
+	// Spend is Usage priced for the model that mapped the tests.
+	Spend runtime.Usage
 }
 
 // Audit is the test audit: the suite on the head build, the revert check on
@@ -82,16 +86,22 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 	tests.RevertCheck = &check
 	findings = append(findings, revertFindings...)
 
-	mapping, weak, usage, err := Map(ctx, MapDeps{Model: deps.Model, ModelName: deps.ModelName, Criteria: deps.Criteria, HeadDir: deps.HeadDir}, Refs(news, selected))
+	refs := Refs(news, selected)
+	mapping, weak, usage, err := Map(ctx, MapDeps{Model: deps.Model, ModelName: deps.ModelName, Criteria: deps.Criteria, HeadDir: deps.HeadDir}, refs)
+	calls := 0
+	if len(refs) > 0 {
+		calls = 1 // Map asks the model only when there are tests to map
+	}
+	spend := budget.Cost(deps.ModelName, usage, calls)
 	if err != nil {
-		return Result{Usage: usage}, err
+		return Result{Usage: usage, Spend: spend}, err
 	}
 	tests.UntestedCriteria = mapping.Untested
 	findings = append(findings, weak...)
 	for i := range findings {
 		findings[i].ID = fmt.Sprintf("f-%d", i+1)
 	}
-	return Result{Tests: tests, Findings: findings, Mapping: mapping, Usage: usage}, nil
+	return Result{Tests: tests, Findings: findings, Mapping: mapping, Usage: usage, Spend: spend}, nil
 }
 
 // revertCheck builds the revert tree, boots it build-only and runs the new

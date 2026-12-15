@@ -1,0 +1,564 @@
+package run
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/redact"
+	"github.com/MattJColes/feature-complete/internal/runner/agent"
+	"github.com/MattJColes/feature-complete/internal/runner/budget"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime"
+	"github.com/MattJColes/feature-complete/internal/runner/stages/intent"
+	"github.com/MattJColes/feature-complete/internal/runner/stages/testaudit"
+	"github.com/MattJColes/feature-complete/internal/runner/stages/verdict"
+)
+
+// ResultFile is run-result.json, written in the run directory.
+const ResultFile = "run-result.json"
+
+// Stages are the stages the workflow drives. The real ones boot the
+// sandbox and call the model; tests use fakes.
+type Stages interface {
+	// Intent classifies the change and states the criteria. It emits
+	// criteria_proposed as soon as they exist.
+	Intent(ctx context.Context, events intent.Emitter) (intent.Outcome, error)
+	// Boot builds and starts the app. An error with a Reason method, such
+	// as *sandbox.BootError, ends the run not_runnable with that reason.
+	Boot(ctx context.Context) (Session, error)
+}
+
+// Session is a booted app and what runs against it.
+type Session interface {
+	// Epoch names the sandbox the app runs in now.
+	Epoch() string
+	Sweep(ctx context.Context, criteria []contract.Criterion) (SweepOutcome, error)
+	// Attempt is the body of one attempt's child workflow.
+	Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string) (agent.AttemptResult, error)
+	Tests(ctx context.Context, criteria []contract.Criterion) (testaudit.Result, error)
+	Close(ctx context.Context) error
+}
+
+// SweepOutcome is what the baseline sweep and the visual comparison found.
+type SweepOutcome struct {
+	Sweep    *contract.Sweep
+	Findings []contract.Finding
+	Warnings []contract.Warning
+	// Usage is the triage model's spend on sweep summaries.
+	Usage runtime.Usage
+}
+
+// Evidence is the run's evidence index.
+type Evidence interface {
+	Index() contract.EvidenceIndex
+	WriteIndex() error
+}
+
+// Deps is what a run needs.
+type Deps struct {
+	Request       contract.Request
+	Stages        Stages
+	Events        *Stream
+	Evidence      Evidence
+	RunnerVersion string
+	// Now is the clock; nil means time.Now.
+	Now func() time.Time
+	// MaxAttempts is how many times a criterion is started on a fresh
+	// sandbox. Zero means agent.DefaultMaxAttempts.
+	MaxAttempts int
+	// Log receives what the run tells the operator. Nil discards it.
+	Log io.Writer
+}
+
+// Runner runs one request.
+type Runner struct {
+	d Deps
+
+	mu      sync.Mutex
+	rt      runtime.Runtime
+	session Session
+	boots   int
+}
+
+// New returns a runner for d.
+func New(d Deps) *Runner {
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	if d.MaxAttempts == 0 {
+		d.MaxAttempts = agent.DefaultMaxAttempts
+	}
+	if d.Log == nil {
+		d.Log = io.Discard
+	}
+	return &Runner{d: d}
+}
+
+// Workflows are the run and attempt bodies the runtime must be built with.
+func (r *Runner) Workflows() runtime.Workflows {
+	return runtime.Workflows{Run: r.workflow, Attempt: r.attempt}
+}
+
+// attemptInput is one attempt's child workflow input.
+type attemptInput struct {
+	Criterion contract.Criterion `json:"criterion"`
+	Attempt   int                `json:"attempt"`
+	Epoch     string             `json:"epoch"`
+}
+
+// Run runs the request under its run key on rt, built with r.Workflows(),
+// then writes the evidence index and run-result.json and emits
+// run_finished. A run that could not boot still ends with a result; an
+// error means the runner itself failed.
+func (r *Runner) Run(ctx context.Context, rt runtime.Runtime) (contract.Result, error) {
+	if err := r.d.Events.Emit(ctx, &contract.RunStarted{RunnerVersion: r.d.RunnerVersion, Model: modelName(r.d.Request)}); err != nil {
+		return contract.Result{}, err
+	}
+	r.mu.Lock()
+	r.rt = rt
+	r.mu.Unlock()
+	out, err := rt.Start(ctx, r.d.Request.RunKey, nil)
+	if err != nil {
+		return contract.Result{}, fmt.Errorf("run: %w", err)
+	}
+	var res contract.Result
+	if err := json.Unmarshal(out.Output, &res); err != nil {
+		return contract.Result{}, fmt.Errorf("run: read the result: %w", err)
+	}
+	if err := r.d.Evidence.WriteIndex(); err != nil {
+		return contract.Result{}, fmt.Errorf("run: %w", err)
+	}
+	if err := writeResult(filepath.Join(r.d.Request.Workspace.Dir, ResultFile), res); err != nil {
+		return contract.Result{}, err
+	}
+	if err := r.d.Events.Emit(ctx, &contract.RunFinished{Verdict: res.Verdict, ResultPath: ResultFile}); err != nil {
+		return contract.Result{}, err
+	}
+	return res, nil
+}
+
+// state is what the stages have left for the verdict.
+type state struct {
+	in        verdict.Input
+	criteria  []contract.Criterion
+	exhausted string
+}
+
+// workflow is the run's body. Each stage that is not tied to this process
+// is a recorded step, so a resumed run picks up where it stopped.
+func (r *Runner) workflow(ctx context.Context, _ []byte) ([]byte, error) {
+	req := r.d.Request
+	started, err := r.clockStep(ctx, "started")
+	if err != nil {
+		return nil, err
+	}
+	s := &state{in: verdict.Input{
+		Request: req, RunnerVersion: r.d.RunnerVersion, StartedAt: started,
+		Warnings: configWarnings(req),
+	}}
+	b := budget.Of(req)
+
+	if err := r.intentStage(ctx, s); err != nil {
+		return nil, err
+	}
+	if s.in.Reason == "" {
+		if err := r.runtimeStages(ctx, s, b, started); err != nil {
+			return nil, err
+		}
+	}
+	return r.verdictStage(ctx, s, started)
+}
+
+// intentStage states the criteria, or decides there is nothing to run.
+func (r *Runner) intentStage(ctx context.Context, s *state) error {
+	t0 := r.d.Now()
+	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageIntent}); err != nil {
+		return err
+	}
+	raw, err := r.stepped(ctx, "intent", func(ctx context.Context) ([]byte, runtime.Usage, error) {
+		out, err := r.d.Stages.Intent(ctx, r.d.Events)
+		if err != nil {
+			return nil, runtime.Usage{}, err
+		}
+		b, err := json.Marshal(out)
+		return b, out.Spend, err
+	})
+	if err != nil {
+		return r.failStage(ctx, contract.StageIntent, t0, err)
+	}
+	var out intent.Outcome
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return fmt.Errorf("run: intent: %w", err)
+	}
+	s.criteria = out.Criteria
+	s.in.Warnings = append(s.in.Warnings, out.Warnings...)
+	for _, c := range out.Criteria {
+		s.in.Criteria = append(s.in.Criteria, verdict.CriterionRun{Criterion: c})
+	}
+	if out.Skip {
+		s.in.Reason = out.Reason
+		return r.finishStage(ctx, contract.StageIntent, t0, "ok", out.Reason)
+	}
+	return r.finishStage(ctx, contract.StageIntent, t0, "ok", "")
+}
+
+// runtimeStages boots the app, sweeps it, exercises each criterion while
+// the budget lasts and audits the tests. The session is closed however
+// they end.
+func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, started time.Time) (err error) {
+	t0 := r.d.Now()
+	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageBoot}); err != nil {
+		return err
+	}
+	session, err := r.d.Stages.Boot(ctx)
+	var reasoned interface{ Reason() string }
+	switch {
+	case errors.As(err, &reasoned):
+		s.in.Reason = reasoned.Reason()
+		fmt.Fprintf(r.d.Log, "fc-runner: %s\n", redact.Redact(err.Error(), nil))
+		return r.finishStage(ctx, contract.StageBoot, t0, "failed", redact.Redact(err.Error(), nil))
+	case err != nil:
+		return r.failStage(ctx, contract.StageBoot, t0, err)
+	}
+	r.setSession(session)
+	defer func() {
+		if cerr := session.Close(context.WithoutCancel(ctx)); cerr != nil && err == nil {
+			err = fmt.Errorf("run: close the sandbox: %w", cerr)
+		}
+		r.setSession(nil)
+	}()
+	if err := r.finishStage(ctx, contract.StageBoot, t0, "ok", ""); err != nil {
+		return err
+	}
+
+	if err := r.sweepStage(ctx, s, session); err != nil {
+		return err
+	}
+	if err := r.exerciseStage(ctx, s, b, started, session); err != nil {
+		return err
+	}
+	return r.testStage(ctx, s, session)
+}
+
+func (r *Runner) sweepStage(ctx context.Context, s *state, session Session) error {
+	t0 := r.d.Now()
+	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageSweep}); err != nil {
+		return err
+	}
+	raw, err := r.stepped(ctx, "sweep", func(ctx context.Context) ([]byte, runtime.Usage, error) {
+		out, err := session.Sweep(ctx, s.criteria)
+		if err != nil {
+			return nil, runtime.Usage{}, err
+		}
+		b, err := json.Marshal(out)
+		return b, out.Usage, err
+	})
+	if err != nil {
+		return r.failStage(ctx, contract.StageSweep, t0, err)
+	}
+	var out SweepOutcome
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return fmt.Errorf("run: sweep: %w", err)
+	}
+	s.in.Sweep = out.Sweep
+	s.in.Findings = append(s.in.Findings, out.Findings...)
+	s.in.Warnings = append(s.in.Warnings, out.Warnings...)
+	return r.finishStage(ctx, contract.StageSweep, t0, "ok", "")
+}
+
+// exerciseStage runs each criterion's attempts in turn, checking the
+// budget before each, and stops starting new ones once it runs out.
+func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, started time.Time, session Session) error {
+	t0 := r.d.Now()
+	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageExercise}); err != nil {
+		return err
+	}
+	for i := range s.in.Criteria {
+		if stop, err := r.checkBudget(ctx, b, started); err != nil || stop != "" {
+			s.exhausted = stop
+			if err != nil {
+				return err
+			}
+			break
+		}
+		cr := &s.in.Criteria[i]
+		run, err := r.criterion(ctx, cr.Criterion, session)
+		if err != nil {
+			return r.failStage(ctx, contract.StageExercise, t0, err)
+		}
+		cr.Attempt = run
+	}
+	if s.exhausted == "" {
+		// Check once more, so a run that spent its budget on the last
+		// criterion still says so and skips the test audit.
+		stop, err := r.checkBudget(ctx, b, started)
+		if err != nil {
+			return err
+		}
+		s.exhausted = stop
+	}
+	if s.exhausted != "" {
+		if err := r.emit(ctx, &contract.WarningRaised{Code: "budget_exhausted", Message: s.exhausted}); err != nil {
+			return err
+		}
+	}
+	return r.finishStage(ctx, contract.StageExercise, t0, "ok", "")
+}
+
+// checkBudget emits a budget event and returns why the run must stop, if
+// it must.
+func (r *Runner) checkBudget(ctx context.Context, b budget.Budget, started time.Time) (string, error) {
+	used, stop := b.Check(r.d.Now().Sub(started).Minutes(), r.runtime().Usage())
+	return stop, r.emit(ctx, &used)
+}
+
+// criterion runs one criterion's attempts as child workflows, between
+// two recorded times that bound its evidence.
+func (r *Runner) criterion(ctx context.Context, c contract.Criterion, session Session) (*verdict.AttemptRun, error) {
+	start, err := r.clockStep(ctx, fmt.Sprintf("c/%d/start", c.Number))
+	if err != nil {
+		return nil, err
+	}
+	epoch, boots := session.Epoch(), r.bootCount()
+	res, err := agent.Attempts(ctx, r.runtime(), c.Number, r.d.MaxAttempts, func(k int) ([]byte, error) {
+		if err := r.emit(ctx, &contract.AttemptStarted{CriterionID: c.ID, Attempt: k, SandboxEpoch: boots}); err != nil {
+			return nil, err
+		}
+		return json.Marshal(attemptInput{Criterion: c, Attempt: k, Epoch: epoch})
+	})
+	if err != nil {
+		return nil, err
+	}
+	end, err := r.clockStep(ctx, fmt.Sprintf("c/%d/end", c.Number))
+	if err != nil {
+		return nil, err
+	}
+	run := &verdict.AttemptRun{Number: res.Attempt, Count: res.Attempt, Start: start, End: end}
+	if out := res.Outcome; out != nil {
+		run.Proposed, run.Reasoning, run.Interrupted = out.Proposal.Status, out.Proposal.Reasoning, out.Interrupted
+		for _, it := range out.Items {
+			ev := contract.EvidenceRecorded(it)
+			if err := r.emit(ctx, &ev); err != nil {
+				return nil, err
+			}
+		}
+	}
+	finished := &contract.AttemptFinished{CriterionID: c.ID, Attempt: res.Attempt, ProposedStatus: run.Proposed, InterruptedTools: run.Interrupted}
+	if finished.ProposedStatus == "" {
+		finished.ProposedStatus = contract.StatusUnverified
+	}
+	return run, r.emit(ctx, finished)
+}
+
+// attempt is the body of one attempt's child workflow.
+func (r *Runner) attempt(ctx context.Context, input []byte) ([]byte, error) {
+	var in attemptInput
+	if err := json.Unmarshal(input, &in); err != nil {
+		return nil, fmt.Errorf("run: attempt input: %w", err)
+	}
+	session := r.currentSession()
+	if session == nil {
+		return nil, errors.New("run: an attempt started with no sandbox")
+	}
+	res, err := session.Attempt(ctx, r.runtime(), in.Criterion, in.Attempt, in.Epoch)
+	if err != nil {
+		return nil, err
+	}
+	out, err := json.Marshal(res)
+	if err != nil {
+		return nil, fmt.Errorf("run: attempt result: %w", err)
+	}
+	return out, nil
+}
+
+func (r *Runner) testStage(ctx context.Context, s *state, session Session) error {
+	t0 := r.d.Now()
+	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageTestAudit}); err != nil {
+		return err
+	}
+	if s.exhausted != "" {
+		return r.finishStage(ctx, contract.StageTestAudit, t0, "skipped", "budget_exhausted")
+	}
+	raw, err := r.stepped(ctx, "test_audit", func(ctx context.Context) ([]byte, runtime.Usage, error) {
+		out, err := session.Tests(ctx, s.criteria)
+		if err != nil {
+			return nil, runtime.Usage{}, err
+		}
+		b, err := json.Marshal(out)
+		return b, out.Spend, err
+	})
+	if err != nil {
+		return r.failStage(ctx, contract.StageTestAudit, t0, err)
+	}
+	var out testaudit.Result
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return fmt.Errorf("run: test audit: %w", err)
+	}
+	s.in.Tests = &out.Tests
+	s.in.Findings = append(s.in.Findings, out.Findings...)
+	return r.finishStage(ctx, contract.StageTestAudit, t0, "ok", "")
+}
+
+// verdictStage applies the rules to what the stages left. Its result is
+// recorded, so a resumed run that already decided returns the same one.
+func (r *Runner) verdictStage(ctx context.Context, s *state, started time.Time) ([]byte, error) {
+	t0 := r.d.Now()
+	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageVerdict}); err != nil {
+		return nil, err
+	}
+	rt := r.runtime()
+	raw, err := r.stepped(ctx, "verdict", func(ctx context.Context) ([]byte, runtime.Usage, error) {
+		finished := r.d.Now()
+		in := s.in
+		in.FinishedAt = finished
+		in.BudgetExhausted = s.exhausted
+		in.Usage = budget.ResultUsage(finished.Sub(started), rt.Usage())
+		in.Index = r.d.Evidence.Index()
+		in.EvidenceDir = evidenceDir(r.d.Request)
+		res, err := verdict.Decide(in)
+		if err != nil {
+			return nil, runtime.Usage{}, err
+		}
+		b, err := json.Marshal(res)
+		return b, runtime.Usage{}, err
+	})
+	if err != nil {
+		return nil, r.failStage(ctx, contract.StageVerdict, t0, err)
+	}
+	var res contract.Result
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return nil, fmt.Errorf("run: verdict: %w", err)
+	}
+	for _, f := range res.Findings {
+		ev := contract.FindingRecorded(f)
+		if err := r.emit(ctx, &ev); err != nil {
+			return nil, err
+		}
+	}
+	return raw, r.finishStage(ctx, contract.StageVerdict, t0, "ok", "")
+}
+
+// stepped runs fn as a recorded, replay-safe step of the run.
+func (r *Runner) stepped(ctx context.Context, name string, fn runtime.StepFunc) ([]byte, error) {
+	out, err := r.runtime().Step(ctx, name, runtime.Safe, fn)
+	if err != nil {
+		return nil, fmt.Errorf("run: %s: %w", name, err)
+	}
+	return out, nil
+}
+
+// clockStep records the time once, so a resumed run reads the same time.
+func (r *Runner) clockStep(ctx context.Context, name string) (time.Time, error) {
+	raw, err := r.stepped(ctx, name, func(context.Context) ([]byte, runtime.Usage, error) {
+		b, err := r.d.Now().UTC().MarshalText()
+		return b, runtime.Usage{}, err
+	})
+	if err != nil {
+		return time.Time{}, err
+	}
+	var t time.Time
+	if err := t.UnmarshalText(raw); err != nil {
+		return time.Time{}, fmt.Errorf("run: %s: %w", name, err)
+	}
+	return t, nil
+}
+
+func (r *Runner) emit(ctx context.Context, data contract.EventData) error {
+	return r.d.Events.Emit(ctx, data)
+}
+
+func (r *Runner) finishStage(ctx context.Context, stage contract.Stage, t0 time.Time, outcome, reason string) error {
+	ms := r.d.Now().Sub(t0).Milliseconds()
+	return r.emit(ctx, &contract.StageFinished{Stage: stage, Outcome: outcome, Reason: reason, DurationMS: &ms})
+}
+
+// failStage reports a stage that failed, then returns its error.
+func (r *Runner) failStage(ctx context.Context, stage contract.Stage, t0 time.Time, err error) error {
+	if eerr := r.finishStage(ctx, stage, t0, "failed", redact.Redact(err.Error(), nil)); eerr != nil {
+		return errors.Join(err, eerr)
+	}
+	return err
+}
+
+// setSession makes s the session attempts run against. Each new session
+// is a new sandbox epoch.
+func (r *Runner) setSession(s Session) {
+	r.mu.Lock()
+	r.session = s
+	if s != nil {
+		r.boots++
+	}
+	r.mu.Unlock()
+}
+
+func (r *Runner) bootCount() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.boots
+}
+
+func (r *Runner) runtime() runtime.Runtime {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.rt
+}
+
+func (r *Runner) currentSession() Session {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.session
+}
+
+// modelName is the main model: the request's choice after flags, else the
+// manifest's.
+func modelName(req contract.Request) string {
+	if req.Model != nil && req.Model.Model != "" {
+		return req.Model.Model
+	}
+	if req.Manifest.Model != nil {
+		return req.Manifest.Model.Model
+	}
+	return ""
+}
+
+// configWarnings warns when the pull request changed the manifest or the
+// Feature Map, which the run read from the base branch instead.
+func configWarnings(req contract.Request) []contract.Warning {
+	if req.ConfigChanged == nil || !*req.ConfigChanged {
+		return nil
+	}
+	return []contract.Warning{{Code: "config_changed", Message: "The pull request changes the manifest or the Feature Map. This run used the base branch's copies."}}
+}
+
+// evidenceDir is the evidence folder, which the request may give relative
+// to the run directory.
+func evidenceDir(req contract.Request) string {
+	if filepath.IsAbs(req.Workspace.EvidenceDir) {
+		return req.Workspace.EvidenceDir
+	}
+	return filepath.Join(req.Workspace.Dir, req.Workspace.EvidenceDir)
+}
+
+// writeResult writes the result next to a temporary file and renames it,
+// so fc never reads half a result.
+func writeResult(path string, res contract.Result) error {
+	raw, err := json.MarshalIndent(res, "", "  ")
+	if err != nil {
+		return fmt.Errorf("run: encode the result: %w", err)
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
+		return fmt.Errorf("run: write the result: %w", err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return fmt.Errorf("run: write the result: %w", err)
+	}
+	return nil
+}

@@ -39,8 +39,23 @@ carry a label, touch a listed path, or get a `/fc verify` comment.
    spend limit is reached, the run stops starting new work. It finishes the
    [verdict](../reference/glossary.md#verdict) with the evidence it has.
    Criteria it never started end `unverified` by rule C1, and the report
-   warns `budget_exhausted`. TODO(task-18): a sample report line and the
-   `budget` events a run emits.
+   warns `budget_exhausted`. The warning names the limit and what was left:
+
+    ```text
+    budget_exhausted: The run reached its estimated model spend limit of $1.00 (budget.max_usd). Criteria ac-4 and ac-5 were not attempted.
+    ```
+
+    The runner checks the budget before it starts each criterion and once
+    after the last. Each check emits a `budget` event in the runner's
+    [NDJSON](../reference/glossary.md#ndjson) event stream. The check that
+    stops the run also sets `exhausted`:
+
+    ```json
+    {"type": "budget", "data": {"minutes_used": 4.4, "usd_used": 1.02, "exhausted": true}}
+    ```
+
+    A criterion already running when the money runs out finishes, so a run
+    can spend a little past `max_usd`. Leave headroom for one criterion.
 
 3. **Send cheap work to a cheap model.** Set `model.triage_model` for intake
    and sweep summaries. Intent, exercise and verdict proposals use
@@ -49,8 +64,14 @@ carry a label, touch a listed path, or get a `/fc verify` comment.
 
 4. **Know where spend shows.** The run result records usage for you and the
    budget. No posted comment, check run or report shows a cost; they name
-   the model only. TODO(task-18): where to read the usage in
-   `run-result.json`.
+   the model only. Read the usage in the `usage` block of `run-result.json`:
+
+    ```json
+    "usage": {"minutes": 12.7, "model_calls": 38, "input_tokens": 412000, "output_tokens": 18300, "estimated_usd": 2.31}
+    ```
+
+    `estimated_usd` is an estimate from list prices, not a bill. See
+    [Trust and cost](../explanation/trust-and-cost.md#budgets).
 
 5. **Choose the triggers.** CI never verifies every push by default. A run
    starts only when one of these holds:
