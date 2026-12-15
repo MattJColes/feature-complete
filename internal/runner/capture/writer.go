@@ -72,16 +72,18 @@ func (c Caps) of(kind contract.EvidenceKind) int64 {
 // Meta describes an evidence file. The writer fills in the ID, path, hash,
 // size, capture time and redaction state.
 type Meta struct {
-	Kind              contract.EvidenceKind
-	Subkind           string
-	MediaType         string
-	CriterionID       string
-	Attempt           int
-	Stage             contract.Stage
-	Source            string
-	Tool              string
-	Alt               string
-	Viewport          *contract.Viewport
+	Kind        contract.EvidenceKind
+	Subkind     string
+	MediaType   string
+	CriterionID string
+	Attempt     int
+	Stage       contract.Stage
+	Source      string
+	Tool        string
+	Alt         string
+	Viewport    *contract.Viewport
+	// Variant is base, head or diff for a visual comparison photo.
+	Variant           string
 	Actions           *int
 	AfterLastAction   *bool
 	RequestsCompleted *int
@@ -390,6 +392,7 @@ func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contrac
 		Redaction:         state,
 		Alt:               meta.Alt,
 		Viewport:          meta.Viewport,
+		Variant:           meta.Variant,
 		Actions:           meta.Actions,
 		AfterLastAction:   meta.AfterLastAction,
 		RequestsCompleted: meta.RequestsCompleted,

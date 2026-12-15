@@ -32,7 +32,7 @@ const idLength = 16
 // diff.noprefix, colour, external diff or textconv settings cannot change
 // what fc reads.
 func diffArgs(extra ...string) []string {
-	return append([]string{"diff", "--no-color", "--no-ext-diff", "--no-textconv", //nolint:misspell // git's flag
+	return append([]string{"diff", "--no-color", "--no-ext-diff", "--no-textconv",
 		"--src-prefix=a/", "--dst-prefix=b/"}, extra...)
 }
 
