@@ -434,3 +434,120 @@ func TestReadReturnsTheRedactedFile(t *testing.T) {
 		t.Error("an unknown ID must be an error")
 	}
 }
+
+// reopen is a writer on dir as a resumed process opens it.
+func reopen(t *testing.T, dir string) *Writer {
+	t.Helper()
+	w, err := NewWriter(dir, testRunKey, []string{testPassword}, DefaultCaps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	return w
+}
+
+func TestCommittedItemsSurviveAResume(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	kept, err := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte("kept\n"), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lost, err := w.Write(t.Context(), "ac-1/a1/t02-c1-shell.txt", []byte("lost\n"), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Commit([]contract.EvidenceItem{kept}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Commit([]contract.EvidenceItem{kept}); err != nil {
+		t.Errorf("committing twice is a no-op: %v", err)
+	}
+
+	// The process dies here. Only the committed item comes back.
+	r := reopen(t, dir)
+	idx := r.Index()
+	if len(idx.Items) != 1 || idx.Items[0].ID != kept.ID || idx.Items[0].SHA256 != kept.SHA256 {
+		t.Fatalf("resumed index = %+v", idx.Items)
+	}
+	removed, err := r.RemoveUnindexed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 1 || removed[0] != lost.Path {
+		t.Errorf("removed %v, want only the uncommitted %s", removed, lost.Path)
+	}
+	next, err := r.Write(t.Context(), "ac-1/a2/t01-c1-shell.txt", []byte("next\n"), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.ID != "ev-0002" {
+		t.Errorf("a resumed writer numbers on from its committed items, got %s", next.ID)
+	}
+}
+
+func TestCommitAdoptsAReplayedItem(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	first, _ := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte("one\n"), logMeta())
+	second, _ := w.Write(t.Context(), "ac-1/a1/t02-c1-shell.txt", []byte("two\n"), logMeta())
+	if err := w.Commit([]contract.EvidenceItem{first}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The step that wrote second was recorded, but the process died before
+	// it was committed. On replay the step's recorded result brings it back.
+	r := reopen(t, dir)
+	if err := r.Commit([]contract.EvidenceItem{first, second}); err != nil {
+		t.Fatal(err)
+	}
+	if _, data, err := r.Read(second.ID); err != nil || string(data) != "two\n" {
+		t.Errorf("Read(%s) = %q, %v", second.ID, data, err)
+	}
+	if next, _ := r.Write(t.Context(), "ac-1/a1/t03-c1-shell.txt", []byte("three\n"), logMeta()); next.ID != "ev-0003" {
+		t.Errorf("next ID = %s, want ev-0003", next.ID)
+	}
+	if again := reopen(t, dir); len(again.Index().Items) != 2 {
+		t.Errorf("an adopted item is committed too: %+v", again.Index().Items)
+	}
+}
+
+func TestCommitRefusesEvidenceThatDoesNotMatch(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	item, _ := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte("one\n"), logMeta())
+
+	changed := item
+	changed.SHA256 = strings.Repeat("0", 64)
+	if err := w.Commit([]contract.EvidenceItem{changed}); err == nil {
+		t.Error("an item whose hash differs from the indexed one is an error")
+	}
+	missing := item
+	missing.ID, missing.Path = "ev-0007", "ac-1/a1/gone.txt"
+	if err := w.Commit([]contract.EvidenceItem{missing}); err == nil {
+		t.Error("adopting an item whose file is gone is an error")
+	}
+	if err := w.Commit([]contract.EvidenceItem{item}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, item.Path), []byte("tampered\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewWriter(dir, testRunKey, nil, DefaultCaps()); err == nil {
+		t.Error("a committed file that changed on disk is an error on resume")
+	}
+}
+
+func TestWriteIndexEndsTheJournal(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	item, _ := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte("one\n"), logMeta())
+	if err := w.Commit([]contract.EvidenceItem{item}); err != nil {
+		t.Fatal(err)
+	}
+	if removed, _ := w.RemoveUnindexed(); len(removed) != 0 {
+		t.Errorf("the journal is not unindexed evidence: removed %v", removed)
+	}
+	if err := w.WriteIndex(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, JournalFile)); !os.IsNotExist(err) {
+		t.Errorf("the journal must not ship with the evidence: %v", err)
+	}
+}

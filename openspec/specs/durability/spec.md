@@ -70,6 +70,8 @@ the current sandbox, and started again as the next attempt number after a
 fresh boot, because sandbox state is not durable. Its partial evidence SHALL
 be kept, outside the new attempt's window.
 
+<!-- anchor: durability.stale-sandbox -->
+
 #### Scenario: a new CI machine
 - **WHEN** a retried CI job resumes a run whose sandbox died with the old machine
 - **THEN** the app boots again and the interrupted criterion's attempt 2 starts
