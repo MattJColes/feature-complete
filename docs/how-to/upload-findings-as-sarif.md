@@ -40,6 +40,7 @@ port of lgtmaybe's.
 
     | SARIF field | Holds |
     | --- | --- |
+    | `tool.driver.version` | The version of `fc-runner` that found the findings, from the result's `runner_version` |
     | `tool.driver.rules` | One rule per finding category, such as `security` or `tests`, sorted |
     | `ruleId` | The finding's category |
     | `level` | `error` for `critical` and `high`, `warning` for `medium`, `note` for `low` and `info`. An unconfirmed finding is always `note` |

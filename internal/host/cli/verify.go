@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -68,9 +67,10 @@ func newVerifyCmd(configPath *string, quiet, noColour *bool) *cobra.Command {
 
 // check refuses flags that cannot run, before any work: exit 3.
 func (o verifyOptions) check(ci bool) error {
+	if err := (outputOptions{format: o.format}).check(); err != nil {
+		return err
+	}
 	switch {
-	case !slices.Contains(formats(), o.format):
-		return fmt.Errorf("--format %q is not one of %s", o.format, strings.Join(formats(), ", "))
 	case o.pr != "":
 		return errors.New("--pr needs a forge adapter, which arrives in phase 2; check out the branch and run fc verify instead")
 	case o.post:
@@ -420,78 +420,17 @@ func (r *run) notRunnable(reason string) (*contract.Result, error) {
 // report renders report.md and report.html next to the result, prints the
 // chosen format and ends with the gate's exit code.
 func (r *run) report(res *contract.Result, wd string) error {
-	idx, err := r.index()
+	idx, err := readIndex(r.dir, r.key)
 	if err != nil {
 		return err
 	}
-	md := render.Markdown(*res, idx, render.MarkdownOptions{})
-	html, err := render.HTML(*res, idx, render.HTMLOptions{Title: r.pr.Title, HeadSHA: r.pr.Head.SHA})
-	if err != nil {
+	h := render.HTMLOptions{Title: r.pr.Title, HeadSHA: r.pr.Head.SHA}
+	o := outputOptions{format: r.o.format, sarif: r.o.sarif, colour: r.o.colour}
+	if err := present(r.dir, wd, res, idx, h, o, r.stdout); err != nil {
 		return err
-	}
-	if err := writeIn(r.dir, reportMD, []byte(md)); err != nil {
-		return err
-	}
-	if err := writeIn(r.dir, reportHTML, html); err != nil {
-		return err
-	}
-	var out []byte
-	switch r.o.format {
-	case "json":
-		if out, err = render.JSON(*res); err != nil {
-			return err
-		}
-	case "markdown":
-		out = []byte(md)
-	case "agent":
-		out = []byte(render.Agent(*res, idx))
-	default:
-		out = []byte(render.Human(*res, idx, render.HumanOptions{
-			Colour: r.o.colour, ReportPath: relative(wd, filepath.Join(r.dir, reportHTML)),
-		}))
-	}
-	if r.o.sarif != "" {
-		sarif, err := render.SARIF(*res, idx, render.SARIFOptions{ToolVersion: buildinfo.Version()})
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(r.o.sarif, sarif, 0o644); err != nil { //nolint:gosec // a path the developer chose; SARIF is meant to be shared
-			return fmt.Errorf("write --sarif: %w", err)
-		}
-	}
-	if _, err := r.stdout.Write(out); err != nil {
-		return fmt.Errorf("write the result: %w", err)
 	}
 	fmt.Fprintf(r.progress, "fc: %s\n", res.Verdict)
-	// The result passed its schema, so the code is 0, 1 or 2.
-	if res.Gate.ExitCode == 0 {
-		return nil
-	}
-	// The result is printed, so the exit carries no message.
-	return &exitError{code: res.Gate.ExitCode}
-}
-
-// index reads and checks the evidence index the run wrote.
-func (r *run) index() (contract.EvidenceIndex, error) {
-	var idx contract.EvidenceIndex
-	raw, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(launch.EvidenceFile)))
-	if err != nil {
-		return idx, fmt.Errorf("read %s: %w", launch.EvidenceFile, err)
-	}
-	v, err := contract.NewValidator()
-	if err != nil {
-		return idx, err
-	}
-	if err := v.Validate(contract.KindEvidenceIndex, raw); err != nil {
-		return idx, fmt.Errorf("%s is invalid: %w", launch.EvidenceFile, err)
-	}
-	if err := json.Unmarshal(raw, &idx); err != nil {
-		return idx, fmt.Errorf("decode %s: %w", launch.EvidenceFile, err)
-	}
-	if idx.RunKey != r.key {
-		return idx, fmt.Errorf("%s is for run key %q, not %q", launch.EvidenceFile, idx.RunKey, r.key)
-	}
-	return idx, nil
+	return gateExit(res)
 }
 
 // writeIn writes name, a slash path that must stay inside dir.
