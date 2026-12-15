@@ -51,7 +51,7 @@ One JSON object. The main fields:
 
 | Field | What it holds |
 |---|---|
-| `contract_version` | `MAJOR.MINOR`, currently `1.1` |
+| `contract_version` | `MAJOR.MINOR`, currently `1.2` |
 | `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `1` |
 | `run_key` | The [run key](glossary.md#run-key) that names this run |
 | `mode` | `local` for a worktree, `ci` for a pull request |
@@ -74,7 +74,7 @@ One JSON object. The main fields:
 stderr, never stdout. Each event has an envelope:
 
 ```json
-{"contract_version": "1.1", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+{"contract_version": "1.2", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
 ```
 
 `seq` goes up by one per event. After a resume it carries on from the last
@@ -86,7 +86,7 @@ The event types are:
 | `run_started`, `run_resumed` | At the start, or after recovering from a crash |
 | `stage_started`, `stage_finished` | Around each stage: intent, boot, exercise, sweep, test audit, probe, verdict |
 | `criteria_proposed` | When the intent stage has the criteria, before any exercise event |
-| `attempt_started`, `attempt_finished` | Around each attempt at one criterion |
+| `attempt_started`, `attempt_finished` | Around each attempt at one criterion. `attempt_finished` lists the [Feature Map](glossary.md#feature-map) entries the agent was given as `feature_entries` |
 | `evidence_recorded`, `finding_recorded` | As each item lands |
 | `budget` | When spend crosses a threshold |
 | `warning` | Something the result will also list, such as `config_changed` |

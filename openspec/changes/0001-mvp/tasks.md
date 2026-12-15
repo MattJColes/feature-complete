@@ -292,9 +292,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** the example map lints clean; removing a `Gotchas` section gives one warning; a crawl of the invoices app drafts entries for its pages and the app's submission count stays 0.
 - **Docs:** `docs/how-to/write-a-feature-map.md`.
 
-- [ ] 22.1 Red
-- [ ] 22.2 Green
-- [ ] 22.3 Docs
+- [x] 22.1 Red
+- [x] 22.2 Green
+- [x] 22.3 Docs
 
 ## 23. fc report, fc criteria and fc drive
 

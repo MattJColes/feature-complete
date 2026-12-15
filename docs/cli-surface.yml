@@ -138,17 +138,31 @@ commands:
         description: Log in as this manifest role first.
 
   - name: fc map init
-    task: 22
+    task: 20
     summary: Draft a Feature Map from the running app and the code.
     usage: fc map init [flags]
     description: >-
       Boots the app, crawls it as each role and writes a draft Feature Map
-      for you to edit.
+      for you to edit. The crawl only opens pages and never submits a form.
     flags:
       - name: --output
         type: path
         default: .feature-complete/feature-map.md
         description: Where to write the draft.
+      - name: --max-pages
+        type: int
+        default: "50"
+        description: Most pages to open for each role. A default to tune.
+
+  - name: fc map lint
+    task: 22
+    summary: Check a Feature Map against the feature entry contract.
+    usage: fc map lint [path]
+    description: >-
+      Prints a feature_map_invalid warning for each feature that breaks the
+      contract and exits 1 when there is one. Reads
+      .feature-complete/feature-map.md when no path is given.
+    flags: []
 
   - name: fc map refresh
     task: later

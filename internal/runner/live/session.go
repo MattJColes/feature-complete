@@ -26,6 +26,9 @@ type session struct {
 	client  *http.Client
 	states  map[string]*playwright.StorageState
 	firstUI string
+	// secrets are the test users' passwords, for redacting anything the
+	// session writes outside the evidence writer.
+	secrets []string
 }
 
 var _ run.Session = (*session)(nil)
@@ -90,7 +93,10 @@ func (s *session) login(ctx context.Context, sb *sandbox.Sandbox, br *browser.Br
 		if err != nil {
 			return &sandbox.BootError{Step: "login", ExitCode: -1, Err: fmt.Errorf("read %s's password: %w", u.Role, err)}
 		}
-		s.st.o.Evidence.AddSecrets(pw)
+		s.secrets = append(s.secrets, pw)
+		if s.st.o.Evidence != nil {
+			s.st.o.Evidence.AddSecrets(pw)
+		}
 		state, err := br.Login(ctx, browser.LoginOptions{Role: u.Role, Mode: auth.Login, URL: s.base + path, Email: u.Email, Password: pw})
 		if err != nil {
 			return &sandbox.BootError{Step: "login", ExitCode: -1, Err: err}

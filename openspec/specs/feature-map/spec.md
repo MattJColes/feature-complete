@@ -18,6 +18,8 @@ order: `Sub-features`, `How to Get to It (User POV)`, `Driving It with
 feature-complete` (starting with `Preconditions:`) and `Gotchas`. `fc` SHALL
 lint the map and report each break as a warning, never a failed run.
 
+<!-- anchor: feature-map.lint -->
+
 #### Scenario: a feature misses its gotchas
 - **WHEN** a feature H2 has only three H3 sections
 - **THEN** the run warns `feature_map_invalid` naming the feature and carries on
@@ -48,9 +50,12 @@ carry on and warn `feature_map_missing`.
 ### Requirement: fc map init drafts a map by crawling
 
 `fc map init` SHALL boot the app, log in as each role, follow same-origin
-links and forms breadth-first up to `--max-pages` (default 50, a default to
-tune), and draft one feature entry per distinct page group, with `TODO` where
-it could not tell. It MUST NOT submit forms while crawling.
+links breadth-first up to `--max-pages` for each role (default 50, a default
+to tune), record the forms it sees, and draft one feature entry per distinct
+page group, with `TODO` where it could not tell. It MUST NOT submit forms
+while crawling, and the browser refuses any request other than GET or HEAD.
+
+<!-- anchor: feature-map.crawl -->
 
 #### Scenario: a crawl meets a delete button
 - **WHEN** the crawler finds a form whose submit is labelled `Delete`

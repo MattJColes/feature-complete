@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/featuremap"
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
@@ -100,6 +101,14 @@ func Run(ctx context.Context, s Stage, req contract.Request, opts Options) (Outc
 			if class != Runtime {
 				return skip(out, class), nil
 			}
+		}
+	}
+
+	// A map that breaks the feature entry contract is still used; each
+	// break is a warning, never a failed run.
+	if in.featureMap != "" {
+		for _, p := range featuremap.Lint(in.featureMap) {
+			out.Warnings = append(out.Warnings, p.Warning())
 		}
 	}
 

@@ -8,3 +8,17 @@ feature-map.consume:
     kind: function_declaration
     has: { field: name, regex: '^ForCriterion$' }
   files: [internal/core/featuremap/featuremap.go]
+
+feature-map.lint:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Lint$' }
+  files: [internal/core/featuremap/lint.go]
+
+feature-map.crawl:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Run$' }
+  files: [internal/runner/stages/crawl/crawl.go]
