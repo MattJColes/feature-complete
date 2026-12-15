@@ -416,3 +416,21 @@ func TestImportRedactsTextKinds(t *testing.T) {
 		t.Error("the hash is not of the redacted file")
 	}
 }
+
+func TestReadReturnsTheRedactedFile(t *testing.T) {
+	w, _ := newTestWriter(t, DefaultCaps())
+	item, err := w.Write(t.Context(), "ac-1/a1/t.txt", []byte("password "+testPassword+"\n"), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, data, err := w.Read(item.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != item.ID || got.Path != item.Path || strings.Contains(string(data), testPassword) {
+		t.Errorf("Read = %+v %q", got, data)
+	}
+	if _, _, err := w.Read("ev-9999"); err == nil {
+		t.Error("an unknown ID must be an error")
+	}
+}

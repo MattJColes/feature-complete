@@ -451,3 +451,23 @@ func (w *Writer) RemoveUnindexed() ([]string, error) {
 	}
 	return removed, nil
 }
+
+// Read returns an indexed item and its file as written, after redaction. An
+// ID the index does not hold is an error.
+func (w *Writer) Read(id string) (contract.EvidenceItem, []byte, error) {
+	w.mu.Lock()
+	i := slices.IndexFunc(w.items, func(it contract.EvidenceItem) bool { return it.ID == id })
+	var item contract.EvidenceItem
+	if i >= 0 {
+		item = w.items[i]
+	}
+	w.mu.Unlock()
+	if i < 0 {
+		return contract.EvidenceItem{}, nil, fmt.Errorf("no evidence item %s", id)
+	}
+	data, err := w.root.ReadFile(item.Path)
+	if err != nil {
+		return contract.EvidenceItem{}, nil, fmt.Errorf("read evidence %s: %w", id, err)
+	}
+	return item, data, nil
+}
