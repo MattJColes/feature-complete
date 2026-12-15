@@ -106,7 +106,7 @@ Some pages are generated. Edit the source, never the page.
 | Page | Source | Command |
 |---|---|---|
 | `docs/reference/manifest.md` | `schemas/manifest.schema.json` | `uv run python docs/generate_reference.py` |
-| `docs/reference/cli.md` | `docs/cli-surface.yml`, later the Cobra command tree | `uv run python docs/generate_reference.py` |
+| `docs/reference/cli.md` | `docs/cli-tree.json`, dumped from the Cobra command tree, and `docs/cli-planned.yml` | `FC_UPDATE_GOLDEN=1 go test ./internal/host/cli -run TestCLITreeIsCurrent`, then `uv run python docs/generate_reference.py` |
 | `docs/llms.txt`, `docs/llms-full.txt` | The nav and every page | `uv run python docs/generate_llms_txt.py` |
 | The changelog page and the homepage's What's New list | `CHANGELOG.md`, at build time | none |
 

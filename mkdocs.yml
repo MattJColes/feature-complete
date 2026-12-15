@@ -13,7 +13,8 @@ exclude_docs: |
   generate_llms_txt.py
   whats_new.py
   redirects.py
-  cli-surface.yml
+  cli-planned.yml
+  cli-tree.json
 
 # Builds the homepage's What's New list and the Changelog page from
 # CHANGELOG.md at build time, so a release never leaves them stale, and keeps

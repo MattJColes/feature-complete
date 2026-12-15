@@ -28,7 +28,7 @@ written from it. This repo differs from both in these places.
 | Spike folder | "Pi Durable evidence spike" | `spikes/pi-durable-evidence/` | `spikes/durable-evidence/` | the spike tests DBOS, so the old name would mislead |
 | Distribution | PyPI and npm | PyPI and npm or a bundled binary | GitHub Releases (GoReleaser), GHCR, Homebrew, composite Action, GitLab template | Go binaries |
 | Manifest model keys | `model.provider`, `model.model` | not stated | spec's keys, plus optional `model.triage_model` | ADR 0011 first used `model.main` and `model.triage`; aligned to the spec |
-| CLI reference source | Click command tree | Click command tree | `docs/cli-surface.yml`, later checked against Cobra | no code yet ([0010](0010-go-for-both-binaries.md)) |
+| CLI reference source | Click command tree | Click command tree | the Cobra tree, dumped to `docs/cli-tree.json`, plus `docs/cli-planned.yml` for commands not built yet | Go has no Click ([0010](0010-go-for-both-binaries.md)) |
 
 The product spec doc itself still says Python and TypeScript. Updating it is
 the maintainer's call.
@@ -133,6 +133,19 @@ the maintainer's call.
     for a second pull request on the same base. Image reuse may come back
     keyed by the whole build context, measured against the build time it
     saves.
+25. **Where does `fc drive`'s headed browser run?** `fc drive` hands a
+    developer a browser on the booted app. [ADR 0012](0012-browser-automation.md)
+    dropped the host browser and keeps the browser in the closed run network,
+    so the app's own pages never run on the host. There are three ways to
+    show a browser from the run network on a host display. Mounting the
+    host's X or Wayland socket into the browser container lets that
+    container read and type into every window on the desktop. A VNC or
+    noVNC server in the image, published on loopback, needs a new image
+    layer. A host browser behind a loopback proxy locked to the sandbox
+    origin runs the pull request's page code on the host, inside Chromium's
+    own sandbox.
+    **Default:** none yet. `fc drive` is hidden; it checks the display, the
+    manifest and `--role`, then says it cannot open the browser.
 
 ## Closed
 

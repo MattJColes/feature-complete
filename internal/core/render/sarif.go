@@ -31,7 +31,8 @@ const (
 
 // SARIFOptions carry what the log names that the result does not hold.
 type SARIFOptions struct {
-	// ToolVersion is fc's own version, written as the driver's version.
+	// ToolVersion is the version of feature-complete that found the
+	// findings, the result's runner_version, written as the driver's version.
 	ToolVersion string
 }
 

@@ -46,10 +46,11 @@ The docs tooling stays Python (MkDocs Material and the ported gate scripts,
 run with `uv`), because it is copied from lgtmaybe and never ships to users.
 
 **CLI library.** Cobra (`github.com/spf13/cobra`). It generates shell
-completion and a command tree the docs generator can walk. Until code exists,
-the CLI surface lives in `docs/cli-surface.yml`, which
-`docs/generate_reference.py` turns into the CLI reference. Once `cmd/fc`
-exists, a test asserts the Cobra tree matches that file.
+completion and a command tree the docs generator can walk. Before code
+existed, the CLI surface lived in `docs/cli-surface.yml`. Since MVP task 23 a
+Go test dumps the Cobra tree to `docs/cli-tree.json`, and
+`docs/generate_reference.py` turns it into the CLI reference. Commands not
+built yet stay in `docs/cli-planned.yml`.
 
 **Minimum Go version.** 1.26, set by DBOS v1.10.0 and openai-go v4.8.0.
 

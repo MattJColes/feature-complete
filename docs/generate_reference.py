@@ -4,9 +4,10 @@ Run with:
     uv run python docs/generate_reference.py
 
 manifest.md comes from schemas/manifest.schema.json, so the page and the
-validator can never disagree. cli.md comes from docs/cli-surface.yml, the
-planned command surface; once the Cobra tree exists (MVP task 20) it is
-generated from Cobra instead.
+validator can never disagree. cli.md comes from docs/cli-tree.json, a dump
+of fc's Cobra tree that a Go test keeps fresh, then from docs/cli-planned.yml
+for the commands not built yet. Refresh the dump first with
+    FC_UPDATE_GOLDEN=1 go test ./internal/host/cli -run TestCLITreeIsCurrent
 
 The output is deterministic, so CI can detect drift with a byte-for-byte
 comparison (see tests/docs/test_reference_fresh.py).
@@ -24,7 +25,8 @@ DOCS = Path(__file__).parent
 ROOT = DOCS.parent
 SCHEMA_DIR = ROOT / "schemas"
 SCHEMA_PATH = SCHEMA_DIR / "manifest.schema.json"
-CLI_SURFACE_PATH = DOCS / "cli-surface.yml"
+CLI_TREE_PATH = DOCS / "cli-tree.json"
+CLI_PLANNED_PATH = DOCS / "cli-planned.yml"
 MANIFEST_OUT = DOCS / "reference" / "manifest.md"
 CLI_OUT = DOCS / "reference" / "cli.md"
 
@@ -173,50 +175,76 @@ def _lookup_default(schema: dict[str, Any], defs: dict[str, Any], key: str) -> A
 
 def generate_cli() -> str:
     """Return the content of docs/reference/cli.md."""
-    surface = yaml.safe_load(CLI_SURFACE_PATH.read_text(encoding="utf-8"))
+    tree = json.loads(CLI_TREE_PATH.read_text(encoding="utf-8"))
+    planned = yaml.safe_load(CLI_PLANNED_PATH.read_text(encoding="utf-8"))
     parts: list[str] = [
         "---",
-        "description: Every planned fc command and flag, generated from docs/cli-surface.yml"
-        " until the Cobra tree exists.",
+        "description: Every fc command and flag, generated from the Cobra command tree,"
+        " then the commands still planned.",
         "---",
         "",
-        _BANNER.format(source="docs/cli-surface.yml"),
+        _BANNER.format(source="docs/cli-tree.json and docs/cli-planned.yml"),
         "# CLI Reference",
         "",
-        '!!! note "Planned surface"',
-        "    Nothing is implemented yet. This page lists the commands the MVP builds",
-        "    and the MVP task that builds each one. Flags may change until that task",
-        "    lands. From task 20 this page is generated from the Cobra command tree.",
+        "The built commands come from `fc`'s own command tree, so this page matches",
+        "`fc <command> --help`. The [planned commands](#planned-commands) follow,",
+        "each with the MVP task that builds it.",
         "",
         "Every command that produces a verdict exits with the gate's code, listed in",
         "[Exit codes](exit-codes.md).",
         "",
         "## Global Flags",
         "",
+        *_flag_table(tree["global_flags"]),
+    ]
+    for cmd in tree["commands"]:
+        parts += _command(cmd["name"], _sentence(cmd["summary"]), cmd["usage"], cmd["description"])
+        if cmd["flags"]:
+            parts += ["", *_flag_table(cmd["flags"])]
+    parts += [
+        "",
+        "## Planned Commands",
+        "",
+        "These commands are not built yet. Their flags may change when they are.",
+    ]
+    for cmd in planned["commands"]:
+        task = cmd["task"]
+        built = f"Planned for MVP task {task}." if task != "later" else "Planned for a later phase."
+        parts += _command(
+            cmd["name"], f"{cmd['summary']} {built}", cmd["usage"], cmd["description"], level="###"
+        )
+        if cmd.get("flags"):
+            parts += ["", *_flag_table(cmd["flags"])]
+    return "\n".join(parts).rstrip("\n") + "\n"
+
+
+def _command(name: str, summary: str, usage: str, description: str, level: str = "##") -> list[str]:
+    parts = ["", f"{level} `{name}`", "", summary, "", "```text", usage, "```"]
+    if description:
+        parts += ["", _angles(" ".join(str(description).split()))]
+    return parts
+
+
+def _sentence(text: str) -> str:
+    """Capitalise Cobra help text and end it with a full stop."""
+    text = " ".join(text.split())
+    if not text:
+        return text
+    text = text[0].upper() + text[1:]
+    return text if text.endswith((".", "?", "!")) else text + "."
+
+
+def _angles(text: str) -> str:
+    """Keep a placeholder such as <run id> from reading as an HTML tag."""
+    return text.replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _flag_table(flags: list[dict[str, Any]]) -> list[str]:
+    return [
         "| Flag | Type | Default | Description |",
         "|---|---|---|---|",
+        *(_flag_row(f) for f in flags),
     ]
-    for flag in surface["global_flags"]:
-        parts.append(_flag_row(flag))
-    for cmd in surface["commands"]:
-        task = cmd["task"]
-        built = f"MVP task {task}" if task != "later" else "a later phase"
-        parts += [
-            "",
-            f"## `{cmd['name']}`",
-            "",
-            f"{cmd['summary']} Built in {built}.",
-            "",
-            "```text",
-            cmd["usage"],
-            "```",
-            "",
-            " ".join(str(cmd["description"]).split()),
-        ]
-        if cmd.get("flags"):
-            parts += ["", "| Flag | Type | Default | Description |", "|---|---|---|---|"]
-            parts += [_flag_row(flag) for flag in cmd["flags"]]
-    return "\n".join(parts).rstrip("\n") + "\n"
 
 
 def _flag_row(flag: dict[str, Any]) -> str:
@@ -224,7 +252,7 @@ def _flag_row(flag: dict[str, Any]) -> str:
     default_cell = f"`{default}`" if default else ""
     return (
         f"| `{flag['name']}` | {_cell(str(flag['type']))} | {default_cell} "
-        f"| {_cell(flag['description'])} |"
+        f"| {_angles(_cell(_sentence(flag['description'])))} |"
     )
 
 

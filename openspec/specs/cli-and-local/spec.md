@@ -70,12 +70,13 @@ SARIF 2.1.0. The HTML report is always written.
 ### Requirement: Supporting commands exist for the manifest and map
 
 `fc` SHALL provide `init` (draft a manifest), `doctor` (boot and log in
-without verifying), `drive` (boot the app and hand an interactive browser to
-the developer), `criteria` (print the criteria for a change without running
-it), `map init` and `map refresh` (the Feature Map), `report` (re-render a
-report from a result folder) and `mcp` (serve `verify_changes` over MCP
-stdio). Each command's flags are listed in `docs/cli-surface.yml` until the
-Cobra tree exists.
+without verifying), `drive` (boot the app and hand the developer a browser),
+`criteria` (print a change's criteria without running it), `map init` and
+`map refresh` (the Feature Map), `report` (re-render a result folder) and
+`mcp` (serve `verify_changes` over MCP stdio). The CLI reference comes from
+the Cobra tree, plus `docs/cli-planned.yml`.
+
+<!-- anchor: cli-and-local.supporting-commands -->
 
 #### Scenario: re-render an old run
 - **WHEN** a developer runs `fc report .fc/runs/abc123`

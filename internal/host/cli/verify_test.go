@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
-	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
 	"github.com/MattJColes/feature-complete/internal/core/render"
 )
 
@@ -85,7 +84,7 @@ func writeFile(t *testing.T, path, content string) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil { //nolint:gosec // a test writing in its own temp folder
 		t.Fatal(err)
 	}
 }
@@ -162,7 +161,7 @@ func readResult(t *testing.T, dir string) contract.Result {
 	return r
 }
 
-func readIndex(t *testing.T, dir string) contract.EvidenceIndex {
+func readIndexFile(t *testing.T, dir string) contract.EvidenceIndex {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(dir, "evidence", "evidence.json"))
 	if err != nil {
@@ -424,7 +423,7 @@ func TestVerifyAgentFormatAndSARIF(t *testing.T) {
 	}
 	dir := runDir(t, root)
 	res := readResult(t, dir)
-	idx := readIndex(t, dir)
+	idx := readIndexFile(t, dir)
 	if want := render.Agent(res, idx); out.stdout != want {
 		t.Errorf("--format agent is not the agent text:\n%s\nwant:\n%s", out.stdout, want)
 	}
@@ -432,7 +431,7 @@ func TestVerifyAgentFormatAndSARIF(t *testing.T) {
 	if err != nil {
 		t.Fatalf("--sarif wrote nothing: %v", err)
 	}
-	want, err := render.SARIF(res, idx, render.SARIFOptions{ToolVersion: buildinfo.Version()})
+	want, err := render.SARIF(res, idx, render.SARIFOptions{ToolVersion: res.RunnerVersion})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -453,7 +452,7 @@ func TestVerifyHumanFormatIsPlainOffATerminal(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: failed", "")
 	out := fc(t, "verify")
 	dir := runDir(t, root)
-	want := render.Human(readResult(t, dir), readIndex(t, dir), render.HumanOptions{
+	want := render.Human(readResult(t, dir), readIndexFile(t, dir), render.HumanOptions{
 		ReportPath: filepath.Join(".fc", "runs", filepath.Base(dir), "report.html"),
 	})
 	if out.stdout != want {

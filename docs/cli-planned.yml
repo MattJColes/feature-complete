@@ -1,0 +1,113 @@
+# The fc commands that are planned but not built yet. docs/generate_reference.py
+# renders them into docs/reference/cli.md after the built commands, which come
+# from docs/cli-tree.json, a dump of the Cobra tree. When a command is built,
+# delete its entry here: internal/host/cli/surface_test.go fails while a
+# command is in both.
+#
+# Every entry names the MVP task that builds it, or "later" for a command
+# planned after the MVP. Flags and defaults here are the plan, not shipped
+# behaviour.
+
+commands:
+  - name: fc drive
+    task: later
+    summary: Boot the app in the sandbox and hand you an interactive browser.
+    usage: fc drive [flags]
+    description: >-
+      For debugging a manifest or a failed criterion. The browser keeps the
+      same origin lock as a run. Where the browser runs is open question 25,
+      so the command is hidden until that question closes.
+    flags:
+      - name: --role
+        type: string
+        default: ""
+        description: Log in as this manifest role first.
+
+  - name: fc map refresh
+    task: later
+    summary: Propose Feature Map updates for routes the map does not cover.
+    usage: fc map refresh
+    description: >-
+      Prints a patch. It never edits the map in place.
+    flags: []
+
+  - name: fc mcp
+    task: later
+    summary: Serve verify_changes over MCP stdio for coding agents.
+    usage: fc mcp
+    description: >-
+      The same pipeline as fc verify, exposed as one MCP tool.
+    flags: []
+
+  - name: fc github verify
+    task: later
+    summary: The GitHub Action's verify job.
+    usage: fc github verify [flags]
+    description: >-
+      Runs on pull_request with a read-only token and posts nothing. Reads
+      the manifest from the base checkout.
+    flags:
+      - name: --base-path
+        type: path
+        default: base
+        description: Checkout of the base branch.
+      - name: --head-path
+        type: path
+        default: head
+        description: Checkout of the pull request head. Never executed on the runner.
+      - name: --output
+        type: path
+        default: fc-out
+        description: Folder uploaded as the artifact.
+
+  - name: fc github post
+    task: later
+    summary: The GitHub Action's post job.
+    usage: fc github post [flags]
+    description: >-
+      Runs on workflow_run. Validates the artifact, re-runs the verdict
+      rules, re-renders the report and posts it.
+    flags:
+      - name: --input
+        type: path
+        default: fc-in
+        description: The downloaded artifact.
+      - name: --run-id
+        type: number
+        default: ""
+        description: The verify workflow run, taken from the event, never from the artifact.
+      - name: --head-sha
+        type: sha
+        default: ""
+        description: The head the result must match.
+
+  - name: fc github comment
+    task: later
+    summary: Handle a /fc slash command from an issue_comment event.
+    usage: fc github comment
+    description: >-
+      Acts only on created events from users with write access, checked
+      fail-closed.
+    flags: []
+
+  - name: fc gitlab-ci verify
+    task: later
+    summary: The GitLab verify job.
+    usage: fc gitlab-ci verify [flags]
+    description: Reads the manifest from the target branch with git show.
+    flags:
+      - name: --output
+        type: path
+        default: fc-out
+        description: Folder kept as the job artifact.
+
+  - name: fc gitlab-ci post
+    task: later
+    summary: The GitLab post job.
+    usage: fc gitlab-ci post [flags]
+    description: Validates the verify job's artifact and posts the result to the merge request.
+    flags:
+      - name: --input
+        type: path
+        default: fc-out
+        description: The verify job's artifact.

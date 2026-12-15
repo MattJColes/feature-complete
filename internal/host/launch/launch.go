@@ -86,17 +86,125 @@ func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, 
 	if err != nil {
 		return nil, err
 	}
+	started := time.Now().UTC()
+	ran, err := start(ctx, v, req, opts, "run")
+	var unavailable *unavailableError
+	if errors.As(err, &unavailable) {
+		return synthesise(v, req, started, unavailable.detail)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if ran.streamErr != nil {
+		return nil, ran.streamErr
+	}
+	dir := req.Workspace.Dir
+	raw, readErr := os.ReadFile(filepath.Join(dir, ResultFile)) //nolint:gosec // inside the run directory fc made
+	switch {
+	case errors.Is(readErr, os.ErrNotExist) && ran.waitErr != nil:
+		return synthesise(v, req, started,
+			fmt.Sprintf("fc-runner failed without a result (%v): %s", ran.waitErr, ran.tail))
+	case errors.Is(readErr, os.ErrNotExist):
+		return nil, fmt.Errorf("fc-runner exited 0 without writing %s", ResultFile)
+	case readErr != nil:
+		return nil, fmt.Errorf("read %s: %w", ResultFile, readErr)
+	}
+	result, err := readResult(v, raw, req.RunKey)
+	if err != nil {
+		return nil, err
+	}
+	return &Outcome{Result: result}, nil
+}
+
+// CriteriaOutcome is what the intent stage decided for fc criteria.
+type CriteriaOutcome struct {
+	Criteria []contract.Criterion
+	// Warnings are the stage's warnings, such as infra_not_verified.
+	Warnings []contract.Warning
+	// Skipped is true when intake found nothing to run, for Reason. A full
+	// run would end not_applicable.
+	Skipped bool
+	Reason  string
+}
+
+// Criteria writes the request into req.Workspace.Dir and starts `fc-runner
+// criteria` with the same allowlisted environment as a run. It checks every
+// event as Launch does and collects the intent stage's answer from them.
+// Nothing is synthesised: a runner that fails, or ends without finishing
+// the stage, is an error naming the end of its stderr, redacted.
+func Criteria(ctx context.Context, req contract.Request, opts Options) (*CriteriaOutcome, error) {
+	v, err := contract.NewValidator()
+	if err != nil {
+		return nil, err
+	}
+	out := &CriteriaOutcome{}
+	var finished *contract.StageFinished
+	onEvent := opts.OnEvent
+	opts.OnEvent = func(e contract.Event) {
+		switch d := e.Data.(type) {
+		case *contract.CriteriaProposed:
+			out.Criteria = d.Criteria
+		case *contract.WarningRaised:
+			out.Warnings = append(out.Warnings, contract.Warning{Code: d.Code, Message: d.Message})
+		case *contract.StageFinished:
+			if d.Stage == contract.StageIntent {
+				finished = d
+			}
+		}
+		if onEvent != nil {
+			onEvent(e)
+		}
+	}
+	ran, err := start(ctx, v, req, opts, "criteria")
+	var unavailable *unavailableError
+	if errors.As(err, &unavailable) {
+		return nil, errors.New(redact.Redact(unavailable.detail, nil))
+	}
+	if err != nil {
+		return nil, err
+	}
+	if ran.streamErr != nil {
+		return nil, ran.streamErr
+	}
+	switch {
+	case ran.waitErr != nil:
+		return nil, fmt.Errorf("fc-runner criteria failed (%w): %s", ran.waitErr, redact.Redact(ran.tail, nil))
+	case finished == nil:
+		return nil, errors.New("fc-runner criteria exited without finishing the intent stage")
+	case finished.Outcome == "failed":
+		return nil, fmt.Errorf("the intent stage failed: %s", redact.Redact(finished.Reason, nil))
+	case finished.Outcome == "skipped":
+		out.Skipped, out.Reason = true, finished.Reason
+	}
+	return out, nil
+}
+
+// ran is how a runner process ended.
+type ran struct {
+	streamErr, waitErr error
+	// tail is the end of its stderr, unredacted.
+	tail string
+}
+
+// unavailableError is a runner fc could not find or start.
+type unavailableError struct{ detail string }
+
+func (e *unavailableError) Error() string { return e.detail }
+
+// start writes the request, starts `fc-runner <sub> --request` with the
+// allowlisted environment, checks every event it streams and waits for it.
+func start(ctx context.Context, v *contract.Validator, req contract.Request, opts Options, sub string) (ran, error) {
 	dir := req.Workspace.Dir
 	if !filepath.IsAbs(dir) {
-		return nil, fmt.Errorf("workspace dir %q is not absolute", dir)
+		return ran{}, fmt.Errorf("workspace dir %q is not absolute", dir)
 	}
 	reqPath, err := writeRequest(v, dir, req)
 	if err != nil {
-		return nil, err
+		return ran{}, err
 	}
 	provider, err := providerOf(req)
 	if err != nil {
-		return nil, err
+		return ran{}, err
 	}
 	environ := opts.Environ
 	if environ == nil {
@@ -104,19 +212,18 @@ func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, 
 	}
 	env, err := Environ(provider, environ)
 	if err != nil {
-		return nil, err
+		return ran{}, err
 	}
 	runner := opts.Runner
-	started := time.Now().UTC()
 	if runner == "" {
 		if runner, err = FindRunner(); err != nil {
-			return synthesise(v, req, started, err.Error())
+			return ran{}, &unavailableError{detail: err.Error()}
 		}
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, runner, "run", "--request", reqPath) //nolint:gosec // our own runner binary, fixed arguments
+	cmd := exec.CommandContext(ctx, runner, sub, "--request", reqPath) //nolint:gosec // our own runner binary, fixed arguments
 	cmd.Env = env
 	cmd.Dir = dir
 	cmd.WaitDelay = waitDelay
@@ -128,10 +235,10 @@ func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, 
 	cmd.Stderr = logs
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, fmt.Errorf("fc-runner stdout: %w", err)
+		return ran{}, fmt.Errorf("fc-runner stdout: %w", err)
 	}
 	if err := cmd.Start(); err != nil {
-		return synthesise(v, req, started, fmt.Sprintf("start %s: %v", runner, err))
+		return ran{}, &unavailableError{detail: fmt.Sprintf("start %s: %v", runner, err)}
 	}
 	streamErr := readEvents(v, stdout, req.RunKey, opts.OnEvent)
 	if streamErr != nil {
@@ -139,25 +246,7 @@ func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, 
 		_, _ = io.Copy(io.Discard, stdout)
 	}
 	waitErr := cmd.Wait()
-	if streamErr != nil {
-		return nil, streamErr
-	}
-
-	raw, readErr := os.ReadFile(filepath.Join(dir, ResultFile)) //nolint:gosec // inside the run directory fc made
-	switch {
-	case errors.Is(readErr, os.ErrNotExist) && waitErr != nil:
-		return synthesise(v, req, started,
-			fmt.Sprintf("fc-runner failed without a result (%v): %s", waitErr, tail.String()))
-	case errors.Is(readErr, os.ErrNotExist):
-		return nil, fmt.Errorf("fc-runner exited 0 without writing %s", ResultFile)
-	case readErr != nil:
-		return nil, fmt.Errorf("read %s: %w", ResultFile, readErr)
-	}
-	result, err := readResult(v, raw, req.RunKey)
-	if err != nil {
-		return nil, err
-	}
-	return &Outcome{Result: result}, nil
+	return ran{streamErr: streamErr, waitErr: waitErr, tail: tail.String()}, nil
 }
 
 // writeRequest checks req against the schema and writes it, so the runner

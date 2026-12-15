@@ -76,11 +76,15 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 			return nil
 		},
 	})
+	annotate(root.PersistentFlags(), "config", "path", "~/.config/feature-complete/config.yml")
 	quiet := root.PersistentFlags().Bool("quiet", false, "print only the result and errors, no progress")
 	noColour := root.PersistentFlags().Bool("no-color", false, "turn off colour in human output; also off when stdout is not a terminal or NO_COLOR is set")
 	root.AddCommand(newConfigCmd(configPath))
 	root.AddCommand(newInitCmd(), newDoctorCmd())
 	root.AddCommand(newMapCmd())
 	root.AddCommand(newVerifyCmd(configPath, quiet, noColour))
+	root.AddCommand(newReportCmd(noColour))
+	root.AddCommand(newCriteriaCmd(configPath, quiet))
+	root.AddCommand(newDriveCmd())
 	return root
 }

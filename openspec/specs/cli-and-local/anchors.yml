@@ -22,3 +22,10 @@ cli-and-local.exit-codes:
     kind: method_declaration
     has: { field: name, regex: '^report$' }
   files: [internal/host/cli/verify.go]
+
+cli-and-local.supporting-commands:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^rerender$' }
+  files: [internal/host/cli/*.go]

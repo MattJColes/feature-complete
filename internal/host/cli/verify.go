@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -63,14 +62,20 @@ func newVerifyCmd(configPath *string, quiet, noColour *bool) *cobra.Command {
 	f.StringVar(&o.model, "model", "", "override model.model for this run")
 	f.StringVar(&o.leads, "leads", "", "lgtmaybe findings to turn into assumed criteria (phase 2)")
 	f.BoolVar(&o.useHead, "use-head-manifest", false, "local only: read the manifest and Feature Map from your head, not the base")
+	annotate(f, "base", "ref", "")
+	annotate(f, "pr", "url or number", "")
+	annotate(f, "output", "path", "")
+	annotate(f, "sarif", "path", "")
+	annotate(f, "leads", "path", "")
 	return cmd
 }
 
 // check refuses flags that cannot run, before any work: exit 3.
 func (o verifyOptions) check(ci bool) error {
+	if err := (outputOptions{format: o.format}).check(); err != nil {
+		return err
+	}
 	switch {
-	case !slices.Contains(formats(), o.format):
-		return fmt.Errorf("--format %q is not one of %s", o.format, strings.Join(formats(), ", "))
 	case o.pr != "":
 		return errors.New("--pr needs a forge adapter, which arrives in phase 2; check out the branch and run fc verify instead")
 	case o.post:
@@ -189,45 +194,12 @@ func validResult(raw []byte) (*contract.Result, error) {
 // fc-runner and returns its result. A change that cannot run gives a
 // not_runnable result fc writes itself.
 func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contract.Result, error) {
-	root := r.gw.Root()
-	loaded, err := config.LoadManifest(ctx, root, r.pr.Base.SHA, config.LoadOptions{UseHead: r.o.useHead, CI: ci})
+	req, reason, err := r.request(ctx, configPath, ci)
 	if err != nil {
-		reason := config.RunReason(err)
-		if reason == "" {
-			return nil, err
-		}
-		fmt.Fprintf(r.stderr, "fc: %v\n", err)
+		return nil, err
+	}
+	if reason != "" {
 		return r.notRunnable(reason)
-	}
-	m := loaded.Manifest
-	switch {
-	case r.o.useHead:
-		fmt.Fprintln(r.stderr, "fc: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's")
-	case loaded.ConfigChanged:
-		fmt.Fprintln(r.stderr, "fc: warning config_changed: your change edits "+config.ManifestFile+
-			"; this run uses the base branch's copy. Try the edit with --use-head-manifest.")
-	}
-
-	user, err := os.ReadFile(configPath) //nolint:gosec // the user's own config file
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("read %s: %w", configPath, err)
-	}
-	flags := map[string]string{}
-	if r.o.model != "" {
-		flags["model.model"] = r.o.model
-	}
-	settings, err := config.Resolve(user, m, flags)
-	if err != nil {
-		return nil, err
-	}
-	req, err := buildRequest(r.key, r.pr, loaded, settings, r.dir)
-	if errors.Is(err, errNoModel) {
-		fmt.Fprintln(r.stderr, "fc: no model named: set model.provider and model.model in "+config.ManifestFile+
-			" or with fc config set")
-		return r.notRunnable("no_model_credentials")
-	}
-	if err != nil {
-		return nil, err
 	}
 	removeCheckouts(r.dir, r.stderr)
 	err = prepareWorkspace(ctx, &req, workspaceSource{
@@ -244,6 +216,53 @@ func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contrac
 		fmt.Fprintf(r.stderr, "fc: fc-runner failed without a result: %s\nfc: its log is in %s\n", terminal(out.Detail), filepath.Join(r.dir, runnerLog))
 	}
 	return out.Result, nil
+}
+
+// request loads the manifest the base branch holds and the settings, and
+// builds the run request. A change that cannot run gives the reason a
+// not_runnable result would name, after saying why on stderr.
+func (r *run) request(ctx context.Context, configPath string, ci bool) (contract.Request, string, error) {
+	root := r.gw.Root()
+	loaded, err := config.LoadManifest(ctx, root, r.pr.Base.SHA, config.LoadOptions{UseHead: r.o.useHead, CI: ci})
+	if err != nil {
+		reason := config.RunReason(err)
+		if reason == "" {
+			return contract.Request{}, "", err
+		}
+		fmt.Fprintf(r.stderr, "fc: %v\n", err)
+		return contract.Request{}, reason, nil
+	}
+	m := loaded.Manifest
+	switch {
+	case r.o.useHead:
+		fmt.Fprintln(r.stderr, "fc: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's")
+	case loaded.ConfigChanged:
+		fmt.Fprintln(r.stderr, "fc: warning config_changed: your change edits "+config.ManifestFile+
+			"; this run uses the base branch's copy. Try the edit with --use-head-manifest.")
+	}
+
+	user, err := os.ReadFile(configPath) //nolint:gosec // the user's own config file
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return contract.Request{}, "", fmt.Errorf("read %s: %w", configPath, err)
+	}
+	flags := map[string]string{}
+	if r.o.model != "" {
+		flags["model.model"] = r.o.model
+	}
+	settings, err := config.Resolve(user, m, flags)
+	if err != nil {
+		return contract.Request{}, "", err
+	}
+	req, err := buildRequest(r.key, r.pr, loaded, settings, r.dir)
+	if errors.Is(err, errNoModel) {
+		fmt.Fprintln(r.stderr, "fc: no model named: set model.provider and model.model in "+config.ManifestFile+
+			" or with fc config set")
+		return contract.Request{}, "no_model_credentials", nil
+	}
+	if err != nil {
+		return contract.Request{}, "", err
+	}
+	return req, "", nil
 }
 
 // errNoModel is buildRequest's answer when no settings layer names a model.
@@ -318,6 +337,15 @@ func prepareWorkspace(ctx context.Context, req *contract.Request, src workspaceS
 	} else if err := checkout(ctx, src.Repo, req.Head.SHA, head); err != nil {
 		return err
 	}
+	return writeChange(ctx, req, src)
+}
+
+// writeChange writes the diff and the Feature Map into req's run folder,
+// and sets req.FeatureMapPath when there is a map. With MapFromHead the map
+// is read from the head checkout, which must exist.
+func writeChange(ctx context.Context, req *contract.Request, src workspaceSource) error {
+	dir := req.Workspace.Dir
+	head := filepath.Join(dir, req.Workspace.HeadDir)
 	if err := writeIn(dir, req.Change.DiffPath, []byte(src.Diff)); err != nil {
 		return err
 	}
@@ -420,78 +448,17 @@ func (r *run) notRunnable(reason string) (*contract.Result, error) {
 // report renders report.md and report.html next to the result, prints the
 // chosen format and ends with the gate's exit code.
 func (r *run) report(res *contract.Result, wd string) error {
-	idx, err := r.index()
+	idx, err := readIndex(r.dir, r.key)
 	if err != nil {
 		return err
 	}
-	md := render.Markdown(*res, idx, render.MarkdownOptions{})
-	html, err := render.HTML(*res, idx, render.HTMLOptions{Title: r.pr.Title, HeadSHA: r.pr.Head.SHA})
-	if err != nil {
+	h := render.HTMLOptions{Title: r.pr.Title, HeadSHA: r.pr.Head.SHA}
+	o := outputOptions{format: r.o.format, sarif: r.o.sarif, colour: r.o.colour}
+	if err := present(r.dir, wd, res, idx, h, o, r.stdout); err != nil {
 		return err
-	}
-	if err := writeIn(r.dir, reportMD, []byte(md)); err != nil {
-		return err
-	}
-	if err := writeIn(r.dir, reportHTML, html); err != nil {
-		return err
-	}
-	var out []byte
-	switch r.o.format {
-	case "json":
-		if out, err = render.JSON(*res); err != nil {
-			return err
-		}
-	case "markdown":
-		out = []byte(md)
-	case "agent":
-		out = []byte(render.Agent(*res, idx))
-	default:
-		out = []byte(render.Human(*res, idx, render.HumanOptions{
-			Colour: r.o.colour, ReportPath: relative(wd, filepath.Join(r.dir, reportHTML)),
-		}))
-	}
-	if r.o.sarif != "" {
-		sarif, err := render.SARIF(*res, idx, render.SARIFOptions{ToolVersion: buildinfo.Version()})
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(r.o.sarif, sarif, 0o644); err != nil { //nolint:gosec // a path the developer chose; SARIF is meant to be shared
-			return fmt.Errorf("write --sarif: %w", err)
-		}
-	}
-	if _, err := r.stdout.Write(out); err != nil {
-		return fmt.Errorf("write the result: %w", err)
 	}
 	fmt.Fprintf(r.progress, "fc: %s\n", res.Verdict)
-	// The result passed its schema, so the code is 0, 1 or 2.
-	if res.Gate.ExitCode == 0 {
-		return nil
-	}
-	// The result is printed, so the exit carries no message.
-	return &exitError{code: res.Gate.ExitCode}
-}
-
-// index reads and checks the evidence index the run wrote.
-func (r *run) index() (contract.EvidenceIndex, error) {
-	var idx contract.EvidenceIndex
-	raw, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(launch.EvidenceFile)))
-	if err != nil {
-		return idx, fmt.Errorf("read %s: %w", launch.EvidenceFile, err)
-	}
-	v, err := contract.NewValidator()
-	if err != nil {
-		return idx, err
-	}
-	if err := v.Validate(contract.KindEvidenceIndex, raw); err != nil {
-		return idx, fmt.Errorf("%s is invalid: %w", launch.EvidenceFile, err)
-	}
-	if err := json.Unmarshal(raw, &idx); err != nil {
-		return idx, fmt.Errorf("decode %s: %w", launch.EvidenceFile, err)
-	}
-	if idx.RunKey != r.key {
-		return idx, fmt.Errorf("%s is for run key %q, not %q", launch.EvidenceFile, idx.RunKey, r.key)
-	}
-	return idx, nil
+	return gateExit(res)
 }
 
 // writeIn writes name, a slash path that must stay inside dir.
@@ -501,7 +468,7 @@ func writeIn(dir, name string, data []byte) error {
 		return fmt.Errorf("write %s: the path leaves the run folder", name)
 	}
 	p := filepath.Join(dir, rel)
-	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil { //nolint:gosec // checked local above
+	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 		return fmt.Errorf("write %s: %w", name, err)
 	}
 	if err := os.WriteFile(p, data, 0o600); err != nil { //nolint:gosec // checked local above

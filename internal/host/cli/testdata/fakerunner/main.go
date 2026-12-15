@@ -1,11 +1,12 @@
 // Command fakerunner stands in for fc-runner in the CLI tests. For doctor
 // and map init it behaves as the manifest's app.health says: one holding
-// "broken" fails the health step, "crash" makes the tool fail. For run, it
-// stands in as the verify tests need. It reads
-// the request and behaves as the change's title says: "fake: <verdict>"
-// writes a result with that verdict, "fake: crash" exits without one. It
-// records what it saw of the checkouts in seen.json, and counts its runs in
-// runs, so a test can check what fc prepared.
+// "broken" fails the health step, "crash" makes the tool fail. For run and
+// criteria it reads the request and behaves as the change's title says:
+// "fake: <verdict>" writes a result with that verdict, "fake: crash" exits
+// without one. Started as `criteria`, it runs only a fake intent stage, and
+// "fake: docs" skips the change. It records what it saw of the checkouts in
+// seen.json, and counts its runs in runs, so a test can check what fc
+// prepared.
 package main
 
 import (
@@ -40,8 +41,8 @@ func main() {
 		tool(os.Args[1:])
 		return
 	}
-	if len(os.Args) != 4 || os.Args[1] != "run" || os.Args[2] != "--request" {
-		fmt.Fprintf(os.Stderr, "usage: fakerunner run --request <path>, got %q\n", os.Args[1:])
+	if len(os.Args) != 4 || (os.Args[1] != "run" && os.Args[1] != "criteria") || os.Args[2] != "--request" {
+		fmt.Fprintf(os.Stderr, "usage: fakerunner run|criteria --request <path>, got %q\n", os.Args[1:])
 		os.Exit(64)
 	}
 	raw, err := os.ReadFile(os.Args[3])
@@ -53,6 +54,10 @@ func main() {
 	record(dir, req)
 
 	mode := strings.TrimSpace(strings.TrimPrefix(req.Change.Title, "fake:"))
+	if os.Args[1] == "criteria" {
+		criteria(req, mode)
+		return
+	}
 	if mode == "crash" {
 		fmt.Fprintln(os.Stderr, "panic: docker: permission denied while trying to connect to the socket")
 		os.Exit(2)
@@ -147,6 +152,41 @@ func main() {
 	writeJSON(filepath.Join(dir, req.Workspace.EvidenceDir, "evidence.json"), index)
 	writeJSON(filepath.Join(dir, "run-result.json"), res)
 	emit(&contract.RunFinished{Verdict: v, ResultPath: "run-result.json"})
+}
+
+// criteria is the fake intent stage: one criterion whose Then is the
+// change's body, and a warning.
+func criteria(req contract.Request, mode string) {
+	seq := int64(0)
+	emit := func(data contract.EventData) {
+		line, err := json.Marshal(contract.Event{
+			ContractVersion: contract.Version, RunKey: req.RunKey, Seq: seq,
+			TS: time.Now().UTC(), Type: data.EventType(), Data: data,
+		})
+		must(err)
+		seq++
+		fmt.Println(string(line))
+	}
+	emit(&contract.StageStarted{Stage: contract.StageIntent})
+	switch mode {
+	case "crash":
+		fmt.Fprintln(os.Stderr, "fc-runner: anthropic needs an API key: set ANTHROPIC_API_KEY")
+		emit(&contract.StageFinished{Stage: contract.StageIntent, Outcome: "failed", Reason: "no key"})
+		os.Exit(3)
+	case "docs":
+		emit(&contract.StageFinished{Stage: contract.StageIntent, Outcome: "skipped", Reason: "docs_only"})
+		return
+	}
+	then := strings.TrimSpace(req.Change.Body)
+	if then == "" {
+		then = "the change works"
+	}
+	emit(&contract.CriteriaProposed{Criteria: []contract.Criterion{{
+		ID: "ac-1", Number: 1, Given: "the app is running", When: "a client calls it", Then: then,
+		Surface: contract.SurfaceAPI, Risk: "medium", Source: "assumed", Route: "/api/thing",
+	}}})
+	emit(&contract.WarningRaised{Code: "infra_not_verified", Message: "infra/\x1b[31mmain.tf\x1b[0m got no criteria"})
+	emit(&contract.StageFinished{Stage: contract.StageIntent, Outcome: "ok"})
 }
 
 // record writes seen.json: the files of each checkout, a few contents, the

@@ -181,7 +181,9 @@ us, and what we probe for in the app.
   a broken link or anchor.
 - **Generated docs: regenerate, never hand-edit.** `docs/reference/manifest.md`
   comes from `schemas/manifest.schema.json`, `docs/reference/cli.md` from
-  `docs/cli-surface.yml` (later from the Cobra tree), and `docs/llms.txt` and
+  the Cobra tree (dumped to `docs/cli-tree.json` by
+  `FC_UPDATE_GOLDEN=1 go test ./internal/host/cli -run TestCLITreeIsCurrent`)
+  and `docs/cli-planned.yml`, and `docs/llms.txt` and
   `docs/llms-full.txt` from the nav. Run `uv run python docs/generate_reference.py`
   and `uv run python docs/generate_llms_txt.py`; freshness tests fail when
   you forget.
