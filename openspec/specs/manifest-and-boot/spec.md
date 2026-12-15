@@ -88,7 +88,7 @@ overwrite an existing manifest without `--force`.
 
 #### Scenario: a Next.js repo with compose
 - **WHEN** `fc init` runs in a repo with `compose.yml` and `package.json`
-- **THEN** the draft uses `docker compose` for build and start and `npm test --` for tests
+- **THEN** the draft uses `docker compose` for build and start, and runs `npm test --` in the main service with `docker compose exec` for tests
 
 ### Requirement: fc doctor proves the manifest works
 

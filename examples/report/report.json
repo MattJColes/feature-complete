@@ -221,7 +221,7 @@
     }
   ],
   "tests": {
-    "command": "npm test --",
+    "command": "docker compose -f compose.fc.yml exec -T app npm test --",
     "outcome": "passed",
     "passed": 3,
     "failed": 0,

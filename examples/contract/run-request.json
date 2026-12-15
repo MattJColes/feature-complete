@@ -101,7 +101,7 @@
       "cli": false
     },
     "tests": {
-      "command": "npm test --",
+      "command": "docker compose -f compose.fc.yml exec -T app npm test --",
       "revert_check": true
     },
     "security": {

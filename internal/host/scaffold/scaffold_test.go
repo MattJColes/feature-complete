@@ -115,7 +115,8 @@ func write(t *testing.T, dir string, files map[string]string) {
 }
 
 // TestNextJSWithComposeYml is the spec scenario: compose.yml and
-// package.json give docker compose build and start, and npm test --.
+// package.json give docker compose build and start, and npm test -- run in
+// the main service.
 func TestNextJSWithComposeYml(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, map[string]string{
@@ -126,13 +127,13 @@ func TestNextJSWithComposeYml(t *testing.T) {
 	if m.App.Build != "docker compose -f compose.yml build" || m.App.Start != "docker compose -f compose.yml up -d" {
 		t.Errorf("build %q, start %q", m.App.Build, m.App.Start)
 	}
-	if draftTests(m) != "npm test --" {
+	// fc-runner runs only docker compose commands, so npm test runs in the
+	// main service.
+	if draftTests(m) != "docker compose -f compose.yml exec -T web npm test --" {
 		t.Errorf("tests %q", draftTests(m))
 	}
-	// fc-runner refuses any command that is not docker compose, so the
-	// draft says how to wrap the bare one.
-	if d := draft(t, dir); !strings.Contains(d, "  # docker compose -f compose.yml exec -T web npm test --\n") {
-		t.Errorf("the draft does not say how to wrap npm test:\n%s", d)
+	if d := draft(t, dir); strings.Contains(d, "needs to become") {
+		t.Errorf("the draft still asks to wrap the test command:\n%s", d)
 	}
 	if m.App.BaseURL != "http://web:4000" {
 		t.Errorf("base_url %q, want the long-syntax target port", m.App.BaseURL)

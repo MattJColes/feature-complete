@@ -2699,7 +2699,8 @@ report:
    failed criterion both make the run `failed`.
 5. **Read the tests line.** It reports the
    [test audit](../reference/glossary.md#test-audit). First comes the test
-   command and its counts: `npm test --` passed, 3 passed. Then the
+   command and its counts: `npm test --` in the `app` service passed, 3
+   passed. Then the
    [revert check](../reference/glossary.md#revert-check), which runs each
    new test without the change. Here 2 of 3 new tests fail without it, as
    they should. `test_export_headers` passes without it, so it does not
