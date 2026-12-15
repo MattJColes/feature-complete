@@ -31,3 +31,8 @@ extend-exclude = ["spikes"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# Fixture inputs are long literal strings (PEM blocks, tokens); wrapping them
+# would hide what each case tests.
+"scripts/gen_redact_fixtures.py" = ["E501"]
