@@ -27,8 +27,16 @@ or on edits you have not committed, and you have a local report with a
 1. **Check which base you compare against.** By default `fc verify`
    compares your committed changes with `origin/HEAD`. If that is missing it
    tries `origin/main`, `origin/master`, `main`, then `master`. Pass
-   `--base` to choose. TODO(task-7): show how `fc` reports the base it
-   resolved.
+   `--base` to choose. The change is measured from the merge base, the
+   commit where your branch left the base. A commit that landed on the base
+   after you branched does not show up as a change of yours. `fc` prints
+   what it resolved before it starts:
+
+    ```text
+    fc: base origin/main at 4b1d7e2c9a0f
+    fc: head feat/export-csv at 9f3c2a71d4e8, 4 files changed
+    fc: run key fc/1/local/2958cd35b45e63fe/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253/e3b0c44298fc1c14
+    ```
 
 2. **Verify your commits.**
 
@@ -51,8 +59,12 @@ or on edits you have not committed, and you have a local report with a
    [run key](../reference/glossary.md#run-key). Locally it is built from a
    repo ID, the head commit and a digest of your uncommitted files. Running
    again with the same key resumes or returns the earlier run; it does not
-   start over. Any new edit or new file changes the digest, so it starts a
-   fresh run. TODO(task-7): show where the run key appears in the output.
+   start over. With `--working`, any new edit or new file changes the
+   digest, so it starts a fresh run. Staging a file does not, because the
+   run reads your files, not the index. Without `--working` the run reads
+   only commits, so the digest is always `e3b0c44298fc1c14`, the digest of
+   no changes. The key is the last of the lines `fc` prints at the start,
+   shown in step 1.
 
 5. **Test a manifest change.** The manifest comes from the base branch, even
    locally. `--use-head-manifest` reads it from your head instead, so you

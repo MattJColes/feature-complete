@@ -97,9 +97,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** each fixture gives the expected base, file list and run key; adding an untracked file changes the digest (the spike's finding 8).
 - **Docs:** `docs/how-to/verify-before-you-push.md`.
 
-- [ ] 7.1 Red: fixture tests
-- [ ] 7.2 Green
-- [ ] 7.3 Docs
+- [x] 7.1 Red: fixture tests
+- [x] 7.2 Green
+- [x] 7.3 Docs
 
 ## 8. Launching the Runner
 
