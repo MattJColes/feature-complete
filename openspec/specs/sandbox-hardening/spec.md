@@ -17,6 +17,8 @@ runtime's own settings and the container runtime socket. Every other
 `*_TOKEN`, forge variable and store credential MUST be dropped. No credential
 of any kind SHALL be passed into a sandbox container.
 
+<!-- anchor: sandbox-hardening.runner-env -->
+
 #### Scenario: cloud credentials for a different purpose
 - **WHEN** `model.provider` is `anthropic` and `AWS_SECRET_ACCESS_KEY` is set for an S3 evidence store
 - **THEN** `fc-runner` receives `ANTHROPIC_API_KEY` and no AWS variable

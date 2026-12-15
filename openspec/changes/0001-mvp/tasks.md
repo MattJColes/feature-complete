@@ -110,9 +110,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** with `model.provider: anthropic` and `GITHUB_TOKEN`, `AWS_SECRET_ACCESS_KEY` and `ANTHROPIC_API_KEY` set, the fake runner sees only `ANTHROPIC_API_KEY`; with `model.provider: bedrock` it sees the `AWS_*` variables, `AWS_SESSION_TOKEN` included, and still no `GITHUB_TOKEN`; a non-JSON stdout line fails the run with a clear error; a runner that exits non-zero with no result gives `not_runnable`, reason `sandbox_unavailable`.
 - **Docs:** `docs/explanation/how-a-run-works.md` (process diagram).
 
-- [ ] 8.1 Red: allowlist, stream and exit tests
-- [ ] 8.2 Green
-- [ ] 8.3 Docs
+- [x] 8.1 Red: allowlist, stream and exit tests
+- [x] 8.2 Green
+- [x] 8.3 Docs
 
 ## 9. Durable Runtime on DBOS
 
