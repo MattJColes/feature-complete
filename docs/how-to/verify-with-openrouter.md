@@ -40,9 +40,9 @@ machine, and your CI verify job gets the OpenRouter key as its only secret.
 
 3. **Put the key in your environment, never in a file.** The manifest has no
    key field, and `fc config set` refuses any key or token with exit code 3.
-   lgtmaybe's credential chain, which `fc-runner` ports, reads
-   `OPENROUTER_API_KEY`. TODO(task-13): confirm the variable name the port
-   reads.
+   `fc-runner` reads `OPENROUTER_API_KEY`, as lgtmaybe's credential chain
+   does. A missing key stops the run before any model call with
+   `openrouter needs an API key: set OPENROUTER_API_KEY`.
 
     ```bash
     export OPENROUTER_API_KEY=...
@@ -56,7 +56,12 @@ machine, and your CI verify job gets the OpenRouter key as its only secret.
 5. **Try the intent stage, then a full run.** `fc criteria` prints the
    [criteria](../reference/glossary.md#criterion) without booting anything.
    `fc verify --model <slug>` lets you try another slug without editing the
-   manifest. TODO(task-13): show a run with a recorded OpenRouter fixture.
+   manifest. The adapter is tested against a recorded OpenRouter exchange
+   (`internal/runner/model/testdata/replay/openrouter`): one agent turn with
+   a tool call, sent to `https://openrouter.ai/api/v1/chat/completions`
+   with the key as a bearer token. A key OpenRouter rejects stops the run
+   with `openrouter rejected the credential (HTTP 401): check
+   OPENROUTER_API_KEY`.
 6. **Add the key to CI.** Pass it to the verify step only, as in
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml),
    with `OPENROUTER_API_KEY` in place of `ANTHROPIC_API_KEY`. The post job

@@ -27,18 +27,21 @@ speaks the OpenAI API.
    and every reply must match a JSON schema. A small model that cannot follow
    a plan over many tool calls will leave
    [criteria](../reference/glossary.md#criterion) `unverified`. See
-   [Choose a model](choose-a-model.md). TODO(task-13): name a local model
-   that passes the ollama fixture.
+   [Choose a model](choose-a-model.md). The adapter's ollama fixture uses
+   `qwen3:8b`, which supports tools. That fixture checks the wire format
+   only. Which local models drive a run well has not been measured yet.
 2. **Start the server and pull the model.** With ollama,
    `ollama pull <model>` fetches it. The server listens on
    `http://localhost:11434` by default.
-3. **Point the manifest at it.** ollama needs `model.api_base`. No key is
-   needed.
+3. **Point the manifest at it.** No key is needed, and none is sent.
+   Without `model.api_base`, `fc-runner` uses `OLLAMA_HOST` if it is set,
+   and `http://localhost:11434` if not. Give ollama's own address; the
+   `/v1` path is added for you.
 
     ```yaml
     model:
       provider: ollama
-      model: <ollama model name>
+      model: qwen3:8b
       api_base: http://localhost:11434
     ```
 
@@ -50,8 +53,12 @@ speaks the OpenAI API.
    [sandbox](../reference/glossary.md#sandbox) cannot, because its network
    has no route out. On Linux, `fc-runner` may run on the host, so
    `localhost` works. On macOS and Windows it runs inside the release image
-   ([open question 10](../decisions/open-questions.md)).
-   TODO(task-13): say which address reaches a host model server from there.
+   ([open question 10](../decisions/open-questions.md)). From inside the
+   image, the host is `host.docker.internal`, so set
+   `api_base: http://host.docker.internal:11434`. Plain HTTP works because
+   no key is sent. An `openai-compatible` server that needs a key must use
+   HTTPS unless it is on `localhost`: the SDK refuses to send a key over
+   plain HTTP to another host.
 5. **Run the intent stage, then a full run.** `fc criteria` prints the
    criteria without booting anything, which is a quick test of the model.
    Then run `fc verify`.

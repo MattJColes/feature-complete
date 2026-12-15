@@ -1,0 +1,86 @@
+{
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 1024,
+  "system": [
+    {
+      "type": "text",
+      "text": "You drive a browser to check one acceptance criterion."
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Check ac-1: the invoice export honours the date filter."
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Opening the invoices page."
+        },
+        {
+          "type": "tool_use",
+          "id": "call_01",
+          "name": "browser_goto",
+          "input": {
+            "path": "/invoices"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_01",
+          "content": [
+            {
+              "type": "text",
+              "text": "Navigation timed out after 30s"
+            }
+          ],
+          "is_error": true
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "browser_goto",
+      "description": "Open a path on the app under test.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "browser_click",
+      "description": "Click the element a CSS selector names.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector"
+        ]
+      }
+    }
+  ]
+}

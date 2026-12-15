@@ -1,0 +1,113 @@
+package model
+
+import (
+	"context"
+	"encoding/json"
+)
+
+// Client is the port every model provider sits behind. One call is one
+// request and one reply; the agent loop lives above it.
+type Client interface {
+	Complete(ctx context.Context, req Request) (Response, error)
+}
+
+// Role is who said a message.
+type Role string
+
+// The roles. Tool results travel in a user message, as both APIs allow.
+const (
+	RoleUser      Role = "user"
+	RoleAssistant Role = "assistant"
+)
+
+// Message is one turn. A user message carries text or tool results; an
+// assistant message carries text and the tool calls it made.
+type Message struct {
+	Role        Role
+	Text        string
+	ToolCalls   []ToolCall
+	ToolResults []ToolResult
+}
+
+// Tool is a function the model may call. InputSchema is a JSON Schema.
+type Tool struct {
+	Name        string
+	Description string
+	InputSchema json.RawMessage
+}
+
+// ToolCall is one call the model asked for. Input is a JSON object.
+type ToolCall struct {
+	ID    string
+	Name  string
+	Input json.RawMessage
+}
+
+// ToolResult answers one tool call.
+type ToolResult struct {
+	CallID  string
+	Content string
+	IsError bool
+}
+
+// Output asks for a reply that is JSON matching Schema. Each adapter uses
+// its provider's way of asking; CompleteJSON checks the answer.
+type Output struct {
+	Name   string
+	Schema json.RawMessage
+}
+
+// Request is one model call.
+type Request struct {
+	Model     string
+	System    string
+	Messages  []Message
+	Tools     []Tool
+	MaxTokens int64
+	// Output, when set, asks for structured JSON. Tools are not offered
+	// with it.
+	Output *Output
+}
+
+// StopReason says why the model stopped.
+type StopReason string
+
+// The stop reasons, mapped from each provider's own.
+const (
+	StopEnd       StopReason = "end"
+	StopToolUse   StopReason = "tool_use"
+	StopMaxTokens StopReason = "max_tokens"
+	StopOther     StopReason = "other"
+)
+
+// Usage counts tokens. It never carries a price: posted output names the
+// model, never a cost.
+type Usage struct {
+	InputTokens      int64
+	OutputTokens     int64
+	CacheReadTokens  int64
+	CacheWriteTokens int64
+}
+
+// Add sums usage across calls.
+func (u Usage) Add(o Usage) Usage {
+	return Usage{
+		InputTokens:      u.InputTokens + o.InputTokens,
+		OutputTokens:     u.OutputTokens + o.OutputTokens,
+		CacheReadTokens:  u.CacheReadTokens + o.CacheReadTokens,
+		CacheWriteTokens: u.CacheWriteTokens + o.CacheWriteTokens,
+	}
+}
+
+// Response is one reply.
+type Response struct {
+	// Model is the model that answered, as the provider names it.
+	Model      string
+	Text       string
+	ToolCalls  []ToolCall
+	StopReason StopReason
+	Usage      Usage
+	// JSON is the structured reply when the request set Output. It is not
+	// checked here; CompleteJSON checks it.
+	JSON json.RawMessage
+}

@@ -1,0 +1,40 @@
+{
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 1024,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Restate this pull request as criteria: adds a date filter to the invoice export."
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "criteria",
+      "description": "Give your reply as this tool's input. It must match the input schema.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "criteria"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "tool_choice": {
+    "type": "tool",
+    "name": "criteria"
+  }
+}

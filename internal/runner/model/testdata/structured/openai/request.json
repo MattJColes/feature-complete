@@ -1,0 +1,32 @@
+{
+  "model": "gpt-5",
+  "max_completion_tokens": 1024,
+  "messages": [
+    {
+      "role": "user",
+      "content": "Restate this pull request as criteria: adds a date filter to the invoice export."
+    }
+  ],
+  "response_format": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "criteria",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "criteria"
+        ],
+        "additionalProperties": false
+      },
+      "strict": false
+    }
+  }
+}
