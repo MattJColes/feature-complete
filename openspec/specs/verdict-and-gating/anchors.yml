@@ -1,0 +1,38 @@
+# ast-grep rules binding each anchored requirement in spec.md to its code.
+# Each rule must match exactly one place (tests/specs/test_anchors.py).
+# A requirement gets an anchor when the task that builds it lands.
+
+verdict-and-gating.valid-evidence:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^ValidEvidence$' }
+  files: [internal/core/verdict/*.go]
+
+verdict-and-gating.surfaces:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Sufficient$' }
+  files: [internal/core/verdict/*.go]
+
+verdict-and-gating.criterion-rules:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^CriterionRule$' }
+  files: [internal/core/verdict/*.go]
+
+verdict-and-gating.run-rules:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^RunRule$' }
+  files: [internal/core/verdict/*.go]
+
+verdict-and-gating.gate:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Gate$' }
+  files: [internal/core/verdict/*.go]
