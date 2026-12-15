@@ -22,7 +22,7 @@ Every command that produces a verdict exits with the gate's code, listed in
 |---|---|---|---|
 | `--config` | path | `~/.config/feature-complete/config.yml` | User config file. Settings resolve as defaults, then this file, then the manifest, then flags. |
 | `--quiet` | bool | `false` | Print only the result. Progress lines on stderr are dropped. |
-| `--no-color` | bool | `false` | Turn off colour in human output. Also off when stdout is not a terminal. |
+| `--no-color` | bool | `false` | Turn off colour in human output. Also off when stdout is not a terminal or `NO_COLOR` is set. |
 
 ## `fc verify`
 

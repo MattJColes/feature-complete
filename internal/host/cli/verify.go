@@ -30,10 +30,10 @@ func formats() []string { return []string{"human", "json", "markdown", "agent"} 
 
 type verifyOptions struct {
 	base, pr, output, format, sarif, model, leads string
-	working, post, useHead                        bool
+	working, post, useHead, colour                bool
 }
 
-func newVerifyCmd(configPath *string, quiet *bool) *cobra.Command {
+func newVerifyCmd(configPath *string, quiet, noColour *bool) *cobra.Command {
 	var o verifyOptions
 	cmd := &cobra.Command{
 		Use:   "verify",
@@ -48,6 +48,7 @@ func newVerifyCmd(configPath *string, quiet *bool) *cobra.Command {
 			if *quiet {
 				progressOut = io.Discard
 			}
+			o.colour = colour(*noColour, os.Getenv("NO_COLOR"), cmd.OutOrStdout())
 			return verify(cmd.Context(), o, *configPath, cmd.OutOrStdout(), cmd.ErrOrStderr(), progressOut)
 		},
 	}
@@ -70,10 +71,6 @@ func (o verifyOptions) check(ci bool) error {
 	switch {
 	case !slices.Contains(formats(), o.format):
 		return fmt.Errorf("--format %q is not one of %s", o.format, strings.Join(formats(), ", "))
-	case o.format == "agent":
-		return errors.New("--format agent is not built yet; it arrives with the agent renderer, MVP task 19")
-	case o.sarif != "":
-		return errors.New("--sarif is not built yet; it arrives with the SARIF renderer, MVP task 19")
 	case o.pr != "":
 		return errors.New("--pr needs a forge adapter, which arrives in phase 2; check out the branch and run fc verify instead")
 	case o.post:
@@ -446,8 +443,21 @@ func (r *run) report(res *contract.Result, wd string) error {
 		}
 	case "markdown":
 		out = []byte(md)
+	case "agent":
+		out = []byte(render.Agent(*res, idx))
 	default:
-		out = []byte(summary(*res, relative(wd, filepath.Join(r.dir, reportHTML))))
+		out = []byte(render.Human(*res, idx, render.HumanOptions{
+			Colour: r.o.colour, ReportPath: relative(wd, filepath.Join(r.dir, reportHTML)),
+		}))
+	}
+	if r.o.sarif != "" {
+		sarif, err := render.SARIF(*res, idx, render.SARIFOptions{ToolVersion: buildinfo.Version()})
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(r.o.sarif, sarif, 0o644); err != nil { //nolint:gosec // a path the developer chose; SARIF is meant to be shared
+			return fmt.Errorf("write --sarif: %w", err)
+		}
 	}
 	if _, err := r.stdout.Write(out); err != nil {
 		return fmt.Errorf("write the result: %w", err)

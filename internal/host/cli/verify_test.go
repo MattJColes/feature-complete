@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
 	"github.com/MattJColes/feature-complete/internal/core/render"
 )
 
@@ -159,6 +160,19 @@ func readResult(t *testing.T, dir string) contract.Result {
 		t.Fatal(err)
 	}
 	return r
+}
+
+func readIndex(t *testing.T, dir string) contract.EvidenceIndex {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(dir, "evidence", "evidence.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var idx contract.EvidenceIndex
+	if err := json.Unmarshal(raw, &idx); err != nil {
+		t.Fatal(err)
+	}
+	return idx
 }
 
 func readRequest(t *testing.T, dir string) contract.Request {
@@ -399,14 +413,60 @@ func TestVerifyFormats(t *testing.T) {
 	}
 }
 
+// TestVerifyAgentFormatAndSARIF checks --format agent prints the agent text
+// and --sarif writes the SARIF log, both rendered from the run's result.
+func TestVerifyAgentFormatAndSARIF(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: failed", "")
+	sarifPath := filepath.Join(t.TempDir(), "out.sarif")
+	out := fc(t, "verify", "--format", "agent", "--sarif", sarifPath)
+	if out.code != 1 {
+		t.Fatalf("exit %d, want 1\nstdout:\n%s\nstderr:\n%s", out.code, out.stdout, out.stderr)
+	}
+	dir := runDir(t, root)
+	res := readResult(t, dir)
+	idx := readIndex(t, dir)
+	if want := render.Agent(res, idx); out.stdout != want {
+		t.Errorf("--format agent is not the agent text:\n%s\nwant:\n%s", out.stdout, want)
+	}
+	got, err := os.ReadFile(sarifPath)
+	if err != nil {
+		t.Fatalf("--sarif wrote nothing: %v", err)
+	}
+	want, err := render.SARIF(res, idx, render.SARIFOptions{ToolVersion: buildinfo.Version()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("--sarif is not the SARIF log:\n%s", got)
+	}
+	var log struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(got, &log); err != nil || log.Version != "2.1.0" {
+		t.Errorf("--sarif is not SARIF 2.1.0 (version %q): %v", log.Version, err)
+	}
+}
+
+// TestVerifyHumanFormatIsPlainOffATerminal checks the human format carries
+// no colour codes when stdout is not a terminal, even with no flag set.
+func TestVerifyHumanFormatIsPlainOffATerminal(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: failed", "")
+	out := fc(t, "verify")
+	dir := runDir(t, root)
+	want := render.Human(readResult(t, dir), readIndex(t, dir), render.HumanOptions{
+		ReportPath: filepath.Join(".fc", "runs", filepath.Base(dir), "report.html"),
+	})
+	if out.stdout != want {
+		t.Errorf("the human format is not render.Human without colour:\n%q\nwant:\n%q", out.stdout, want)
+	}
+}
+
 func TestVerifyRefusesBadFlagsWithExitThree(t *testing.T) {
 	for name, c := range map[string]struct {
 		args []string
 		want string
 	}{
 		"unknown format":      {[]string{"--format", "yaml"}, "human, json, markdown, agent"},
-		"agent format":        {[]string{"--format", "agent"}, "task 19"},
-		"sarif":               {[]string{"--sarif", "out.sarif"}, "task 19"},
 		"pr":                  {[]string{"--pr", "482"}, "phase 2"},
 		"post":                {[]string{"--post"}, "--pr"},
 		"leads":               {[]string{"--leads", "leads.txt"}, "phase 2"},

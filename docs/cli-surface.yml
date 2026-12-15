@@ -19,7 +19,7 @@ global_flags:
   - name: --no-color
     type: bool
     default: "false"
-    description: Turn off colour in human output. Also off when stdout is not a terminal.
+    description: Turn off colour in human output. Also off when stdout is not a terminal or `NO_COLOR` is set.
 
 commands:
   - name: fc verify
