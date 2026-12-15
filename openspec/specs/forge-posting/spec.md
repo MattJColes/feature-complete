@@ -60,7 +60,11 @@ get a sticky comment with links and a commit status where supported.
 
 Model text, page text and app output that reach a comment SHALL pass through
 lgtmaybe's `defang_fences` and `strip_markers` ports, and links SHALL point
-only at the evidence store, the artifact or the forge itself.
+only at the evidence store, the artifact or the forge itself. Prose from the
+result SHALL be escaped onto one line, with mentions, issue references and
+autolinks broken.
+
+<!-- anchor: forge-posting.defang -->
 
 #### Scenario: an app returns Markdown
 - **WHEN** a response body containing a Markdown image to an outside host is quoted in a finding

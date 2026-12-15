@@ -8,17 +8,17 @@
 | 4 | The response is 403 | verified | request log |
 | 5 | An empty state reads 'No invoices yet' | unverified (assumed) - no evidence | photo |
 
-**Tests:** 2 of 3 new tests fail without the change (good). `test_export_headers` passes without it and does not test the change.
+**Tests:** `npm test --` passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. `test_export_headers` passes without it, so it does not test the change. No new test covers criterion 5.
 
-**Security (baseline):** 1 high - `GET /api/invoices/export`: export returns another account's invoices
+**Security (baseline):** 1 high confirmed. Worst: `GET /api/invoices/export`, Export returns another account's invoices.
 
-**Runtime:** 0 console errors, no 5xx, 1 axe violation (button missing a name), 1 visual change on `/invoices`.
+**Runtime:** 1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 
 <details><summary>Findings (4)</summary>
 
-- **[HIGH · security] Export returns another account's invoices** (`src/app/api/invoices/export/route.ts:14`). The export endpoint trusts the account_id query parameter. A member of Acme exported Globex's invoices by changing it, and a replay gave the same result.
+- **[HIGH · security] Export returns another account's invoices** (`src/app/api/invoices/export/route.ts:14`). The export endpoint trusts the account\_id query parameter. A member of Acme exported Globex's invoices by changing it, and a replay gave the same result.
 - **[MEDIUM · runtime] Export ignores the active date filter** (`src/app/invoices/ExportButton.tsx:22`). The button calls the export endpoint without the from and to parameters, so the CSV always holds every invoice.
-- **[MEDIUM · tests] test_export_headers does not test this change** (`tests/export.test.ts:31`). It still passes with the source change reverted, so it would not catch a regression in the export.
+- **[MEDIUM · tests] test\_export\_headers does not test this change** (`tests/export.test.ts:31`). It still passes with the source change reverted, so it would not catch a regression in the export.
 - **[LOW · accessibility] 'More' button has no accessible name** (`GET /invoices`). The ⋯ button above the invoices table has only a title attribute. Screen readers announce it as 'button'.
 
 </details>

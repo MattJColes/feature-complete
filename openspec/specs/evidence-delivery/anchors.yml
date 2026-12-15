@@ -15,3 +15,10 @@ evidence-delivery.caps:
     kind: function_declaration
     has: { field: name, regex: '^DefaultCaps$' }
   files: [internal/runner/capture/*.go]
+
+evidence-delivery.markdown:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Markdown$' }
+  files: [internal/core/render/*.go]
