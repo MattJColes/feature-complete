@@ -32,26 +32,45 @@ flowchart TD
 
 ## The Two Processes
 
-`fc` starts `fc-runner` with an allowlisted environment: model credentials,
-runtime settings and the container socket. Every token,
-[forge](../reference/glossary.md#forge) variable and store credential is
-dropped.
+`fc` starts `fc-runner` with an allowlisted environment. The runner gets the
+credentials of the configured `model.provider` and nothing else: with
+`anthropic` that is `ANTHROPIC_API_KEY`, and with `bedrock` it is the AWS
+credential chain, `AWS_SESSION_TOKEN` included. It also gets the basics a
+process needs (`PATH`, `HOME`, proxy and CA settings) and the container
+runtime's `DOCKER_HOST`. Every token, [forge](../reference/glossary.md#forge)
+variable and store credential is dropped, and so is `DOCKER_CONFIG`, which
+holds registry logins.
 
 ```mermaid
 sequenceDiagram
   participant fc as fc (forge tokens)
   participant runner as fc-runner (model credentials)
   participant sandbox as Sandbox (no secrets)
-  fc->>fc: write run-request.json
-  fc->>runner: start with allowlisted environment
+  fc->>fc: check run-request.json against its schema, then write it
+  fc->>runner: fc-runner run --request run-request.json, allowlisted environment
   runner->>sandbox: build, start, drive
-  runner-->>fc: NDJSON events on stdout
-  runner-->>fc: run-result.json and evidence/
-  fc->>fc: validate, re-run rules, render, post
+  loop every stdout line
+    runner-->>fc: one NDJSON event
+    fc->>fc: check schema, run key and seq
+  end
+  alt a line fails a check
+    fc->>runner: stop the runner
+    fc->>fc: fail the run, naming the line
+  else runner exits non-zero with no result
+    fc->>fc: write not_runnable, reason sandbox_unavailable
+  else runner writes its result
+    runner-->>fc: run-result.json and evidence/
+    fc->>fc: check the result, re-run rules, render, post
+  end
 ```
 
-Events are progress only; `fc` reads the verdict from the result file. The
-[run contract](../reference/run-contract.md) has the file formats.
+Events are progress only; `fc` reads the verdict from the result file. A line
+on stdout that is not a valid event means the runner broke the contract, so
+`fc` stops it and fails the run with an error that quotes the line. Logs
+belong on stderr, which `fc` passes through. A runner that crashes before it
+writes a result gives a `not_runnable` result with reason
+`sandbox_unavailable`, and the last lines of its stderr, redacted, say why.
+The [run contract](../reference/run-contract.md) has the file formats.
 
 ## Intake and Triage
 
