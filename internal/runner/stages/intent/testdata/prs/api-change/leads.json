@@ -1,0 +1,23 @@
+[
+  {
+    "id": "f-1",
+    "path": "src/api/invoices/void.ts",
+    "line": 2,
+    "severity": "high",
+    "title": "The void endpoint skips the permission check",
+    "body": "Any signed-in user can void any invoice; the handler never checks the role.",
+    "category": "security",
+    "source": "lgtmaybe",
+    "confirmed": false
+  },
+  {
+    "id": "f-2",
+    "path": "README.md",
+    "severity": "low",
+    "title": "The README does not mention voiding",
+    "body": "Document the new endpoint.",
+    "category": "documentation",
+    "source": "lgtmaybe",
+    "confirmed": false
+  }
+]

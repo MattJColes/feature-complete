@@ -1,0 +1,10 @@
+{
+  "title": "Let admins void an invoice",
+  "body": "Adds POST /api/invoices/:id/void for admins, and the Lambda that serves it.",
+  "commits": [{ "sha": "3333333333333333333333333333333333333333", "message": "feat: void an invoice" }],
+  "files": [
+    { "path": "src/api/invoices/void.ts", "status": "added" },
+    { "path": "infra/lib/api-stack.ts", "status": "modified" }
+  ],
+  "diff_path": "change.diff"
+}

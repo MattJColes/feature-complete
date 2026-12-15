@@ -1,0 +1,33 @@
+diff --git a/src/app/invoices/page.tsx b/src/app/invoices/page.tsx
+--- a/src/app/invoices/page.tsx
++++ b/src/app/invoices/page.tsx
+@@ -10,6 +10,7 @@ export default function Invoices() {
+   return (
+     <main>
+       <FilterBar />
++      <a href="/invoices/export.csv" role="button">Export CSV</a>
+       <InvoiceTable />
+     </main>
+   );
+diff --git a/src/app/invoices/export.ts b/src/app/invoices/export.ts
+new file mode 100644
+--- /dev/null
++++ b/src/app/invoices/export.ts
+@@ -0,0 +1,4 @@
++export async function GET(req: Request) {
++  const rows = await visibleInvoices(req);
++  return csv(rows);
++}
+diff --git a/src/cli/export.ts b/src/cli/export.ts
+new file mode 100644
+--- /dev/null
++++ b/src/cli/export.ts
+@@ -0,0 +1,2 @@
++program.command("export").action(exportInvoices);
++
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1 +1,2 @@
+ # Ledgerly
++Export invoices as CSV.

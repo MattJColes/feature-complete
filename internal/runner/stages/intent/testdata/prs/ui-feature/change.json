@@ -1,0 +1,12 @@
+{
+  "title": "Add an Export CSV button to the invoices page",
+  "body": "Members can now click Export CSV on /invoices and get a CSV of the invoices they can see.\n\nAlso adds `ledgerly export` to the command line.",
+  "commits": [{ "sha": "2222222222222222222222222222222222222222", "message": "feat: export invoices as CSV" }],
+  "files": [
+    { "path": "src/app/invoices/page.tsx", "status": "modified" },
+    { "path": "src/app/invoices/export.ts", "status": "added" },
+    { "path": "src/cli/export.ts", "status": "added" },
+    { "path": "README.md", "status": "modified" }
+  ],
+  "diff_path": "change.diff"
+}

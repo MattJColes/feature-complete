@@ -1,0 +1,37 @@
+[
+  { "class": "runtime", "reason": "Adds a button and a route on the invoices page." },
+  {
+    "criteria": [
+      {
+        "given": "a member on /invoices",
+        "when": "they click Export CSV",
+        "then": "a CSV downloads holding only the invoices of the member's account",
+        "surface": "ui",
+        "risk": "high",
+        "source": "stated",
+        "quote": "Members can now click Export CSV on /invoices",
+        "route": "/invoices",
+        "role": "member"
+      },
+      {
+        "given": "the ledgerly command line",
+        "when": "a user runs ledgerly export",
+        "then": "it prints the invoices as CSV",
+        "surface": "cli",
+        "risk": "medium",
+        "source": "stated",
+        "quote": "adds `ledgerly export` to the command line"
+      },
+      {
+        "given": "an admin on /invoices",
+        "when": "they click Export CSV",
+        "then": "the CSV holds invoices of every account",
+        "surface": "ui",
+        "risk": "medium",
+        "source": "assumed",
+        "route": "/invoices",
+        "role": "auditor"
+      }
+    ]
+  }
+]

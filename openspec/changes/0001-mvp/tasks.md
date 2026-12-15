@@ -188,9 +188,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** the docs-only change ends `not_applicable` with no container started; the vague description yields at least one `assumed` criterion; a `cli` criterion with `surfaces.cli: false` is dropped and named.
 - **Docs:** `docs/explanation/evidence-and-verdicts.md` (criteria section).
 
-- [ ] 14.1 Red
-- [ ] 14.2 Green
-- [ ] 14.3 Docs
+- [x] 14.1 Red
+- [x] 14.2 Green
+- [x] 14.3 Docs
 
 ## 15. Exercise Loop and Tools
 

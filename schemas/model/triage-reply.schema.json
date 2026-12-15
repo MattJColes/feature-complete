@@ -1,0 +1,18 @@
+{
+  "title": "triage reply",
+  "description": "The triage model's answer when the path rules cannot classify a change: does it change what a user or client sees?",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["class", "reason"],
+  "properties": {
+    "class": {
+      "description": "runtime: a user or API client can see the change. library_internal: a refactor or internal change with no visible effect.",
+      "enum": ["runtime", "library_internal"]
+    },
+    "reason": {
+      "description": "One sentence on why.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -1,0 +1,11 @@
+diff --git a/src/server/export/query.ts b/src/server/export/query.ts
+--- a/src/server/export/query.ts
++++ b/src/server/export/query.ts
+@@ -1,5 +1,8 @@
+-export function exportQuery(account: string) {
+-  return db.invoice.findMany({ where: { account } });
++export function exportQuery(account: string, month?: string) {
++  const where: Where = { account };
++  if (month) where.issuedOn = monthRange(month);
++  return db.invoice.findMany({ where });
+ }

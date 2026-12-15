@@ -8,3 +8,31 @@ intent-and-criteria.markers:
     kind: function_declaration
     has: { field: name, regex: '^Neutralise$' }
   files: [internal/core/injection/*.go]
+
+intent-and-criteria.intake:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Classify$' }
+  files: [internal/runner/stages/intent/*.go]
+
+intent-and-criteria.infra:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^isInfra$' }
+  files: [internal/runner/stages/intent/*.go]
+
+intent-and-criteria.criteria:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^settle$' }
+  files: [internal/runner/stages/intent/*.go]
+
+intent-and-criteria.leads:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^runtimeLeads$' }
+  files: [internal/runner/stages/intent/*.go]

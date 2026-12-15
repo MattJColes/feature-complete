@@ -1,0 +1,30 @@
+[
+  { "class": "runtime", "reason": "Adds an API route." },
+  {
+    "criteria": [
+      {
+        "given": "an admin signed in and invoice 7 open",
+        "when": "they call POST /api/invoices/7/void",
+        "then": "the reply is 200 and invoice 7 reads as voided",
+        "surface": "api",
+        "risk": "high",
+        "source": "stated",
+        "quote": "Adds POST /api/invoices/:id/void for admins",
+        "route": "POST /api/invoices/7/void",
+        "role": "admin"
+      },
+      {
+        "given": "a member signed in and invoice 7 open",
+        "when": "they call POST /api/invoices/7/void",
+        "then": "the reply is 403 and invoice 7 is not voided",
+        "surface": "api",
+        "risk": "high",
+        "source": "stated",
+        "quote": "for admins",
+        "route": "POST /api/invoices/7/void",
+        "role": "member",
+        "lead": "f-1"
+      }
+    ]
+  }
+]

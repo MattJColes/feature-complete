@@ -1,0 +1,10 @@
+{
+  "title": "Lint on every push",
+  "body": "Runs golangci-lint in CI and turns on two more linters.",
+  "files": [
+    { "path": ".github/workflows/ci.yml", "status": "modified" },
+    { "path": ".golangci.yml", "status": "modified" },
+    { "path": "docs/contributing.md", "status": "modified" }
+  ],
+  "diff_path": "change.diff"
+}

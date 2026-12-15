@@ -1,0 +1,45 @@
+{
+  "title": "intent reply",
+  "description": "The criteria the model proposes for a change. fc-runner numbers them and checks each source and surface itself.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["criteria"],
+  "properties": {
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["given", "when", "then", "surface", "risk", "source"],
+        "properties": {
+          "given": { "type": "string", "minLength": 1 },
+          "when": { "type": "string", "minLength": 1 },
+          "then": { "type": "string", "minLength": 1 },
+          "surface": { "enum": ["ui", "api", "cli"] },
+          "risk": { "enum": ["low", "medium", "high"] },
+          "source": {
+            "description": "stated: the INTENT block says it, and quote copies its words exactly. assumed: inferred from the diff or a lead.",
+            "enum": ["stated", "assumed"]
+          },
+          "quote": {
+            "description": "The exact words from the INTENT block, when stated.",
+            "type": "string"
+          },
+          "route": {
+            "description": "Where to start, such as /invoices or POST /api/invoices/7/void.",
+            "type": "string"
+          },
+          "role": {
+            "description": "A test user role from the list given.",
+            "type": "string"
+          },
+          "lead": {
+            "description": "The ID of the lead this criterion checks, if any.",
+            "type": "string",
+            "pattern": "^f-[1-9][0-9]*$"
+          }
+        }
+      }
+    }
+  }
+}
