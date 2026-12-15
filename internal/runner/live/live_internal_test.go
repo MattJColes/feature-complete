@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/run"
@@ -106,5 +107,26 @@ func TestNoTestsCommandIsReportedAsNoTests(t *testing.T) {
 		if _, err := s.Tests(t.Context(), nil); !errors.Is(err, run.ErrNoTests) {
 			t.Errorf("%s: %v, want run.ErrNoTests", name, err)
 		}
+	}
+}
+
+func TestOrphanAgeIsTwiceTheTimeBudget(t *testing.T) {
+	cases := map[string]struct {
+		req  contract.Request
+		want time.Duration
+	}{
+		"the request's budget": {contract.Request{Budget: &contract.Budget{MaxMinutes: 90}}, 180 * time.Minute},
+		"the default budget":   {contract.Request{}, 2 * contract.DefaultMaxMinutes * time.Minute},
+		"no time limit":        {contract.Request{Budget: &contract.Budget{MaxUSD: 1}}, 0},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := New(Options{Request: tc.req}).orphanAge(); got != tc.want {
+				t.Errorf("orphanAge() = %v, want %v", got, tc.want)
+			}
+			if got := New(Options{Request: tc.req}).sandboxOptions("dir", "abcdef12", false).OrphanAge; got != tc.want {
+				t.Errorf("the sandbox's OrphanAge = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

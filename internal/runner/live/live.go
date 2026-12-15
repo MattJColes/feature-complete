@@ -15,8 +15,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/run"
@@ -97,15 +99,20 @@ func (s *Stages) boot(ctx context.Context, dir string, buildOnly bool) (*sandbox
 	if err != nil {
 		return nil, &sandbox.UnavailableError{Err: err}
 	}
-	sb, err := sandbox.Boot(ctx, sandbox.Options{
-		Workspace: dir, Manifest: s.o.Request.Manifest, ID: id, Helper: s.o.Helper,
-		RegistryMirrors: s.o.RegistryMirrors, RegistryCA: s.o.RegistryCA, RequireGVisor: s.o.RequireGVisor,
-		BuildOnly: buildOnly, Log: s.o.Log,
-	})
+	sb, err := sandbox.Boot(ctx, s.sandboxOptions(dir, id, buildOnly))
 	if err != nil {
 		return nil, fmt.Errorf("live: %w", err)
 	}
 	return sb, nil
+}
+
+// sandboxOptions are the boot options for the tree in dir.
+func (s *Stages) sandboxOptions(dir, id string, buildOnly bool) sandbox.Options {
+	return sandbox.Options{
+		Workspace: dir, Manifest: s.o.Request.Manifest, ID: id, Helper: s.o.Helper,
+		RegistryMirrors: s.o.RegistryMirrors, RegistryCA: s.o.RegistryCA, RequireGVisor: s.o.RequireGVisor,
+		BuildOnly: buildOnly, OrphanAge: s.orphanAge(), Log: s.o.Log,
+	}
 }
 
 // dir resolves a workspace folder the request names, which may be relative
@@ -123,6 +130,14 @@ func (s *Stages) mainModel() string {
 		return m.Model
 	}
 	return ""
+}
+
+// orphanAge is how long this run's sandboxes may live before a later run
+// removes them as left behind: twice the run's time budget, since a run
+// stops starting work at its limit. The factor of two is a default to tune.
+// Zero, for a run with no time limit, leaves the sandbox default.
+func (s *Stages) orphanAge() time.Duration {
+	return time.Duration(2*budget.Of(s.o.Request).MaxMinutes) * time.Minute
 }
 
 // maxTurns is budget.max_turns from the request, else the manifest.

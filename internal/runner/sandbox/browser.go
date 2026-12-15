@@ -70,7 +70,7 @@ func (s *Sandbox) StartBrowser(ctx context.Context, opts BrowserOptions) (string
 		return "", err
 	}
 	image := s.project + "-browser"
-	if _, err := s.docker.output(ctx, "build", "-q", "--label", labelKey+"="+s.project, "-t", image, dir); err != nil {
+	if _, err := s.docker.output(ctx, append(append([]string{"build", "-q"}, s.labels()...), "-t", image, dir)...); err != nil {
 		return "", fmt.Errorf("build the browser image: %w", err)
 	}
 	s.browserImage = image
@@ -81,7 +81,7 @@ func (s *Sandbox) StartBrowser(ctx context.Context, opts BrowserOptions) (string
 	name := s.project + "-browser"
 	limits := BrowserLimits()
 	args := []string{
-		"create", "--name", name, "--label", labelKey + "=" + s.project,
+		"create", "--name", name,
 		"--network", s.RunNetwork(), "--init",
 		// The browser user must own its home: Chrome keeps its profile
 		// and crash folder there, and a root-owned tmpfs makes the crash
@@ -95,6 +95,7 @@ func (s *Sandbox) StartBrowser(ctx context.Context, opts BrowserOptions) (string
 	if s.runtime != "" {
 		args = append(args, "--runtime", s.runtime)
 	}
+	args = append(args, s.labels()...)
 	args = append(args, image, "--path", "/"+token)
 	if _, err := s.docker.output(ctx, args...); err != nil {
 		return "", fmt.Errorf("create the browser container: %w", err)
@@ -127,14 +128,16 @@ func (s *Sandbox) stopBrowser(ctx context.Context) error {
 	if s.browser != "" {
 		if _, err := s.docker.output(ctx, "rm", "-f", s.browser); err != nil {
 			errs = append(errs, err)
+		} else {
+			s.browser = ""
 		}
-		s.browser = ""
 	}
 	if s.browserImage != "" {
 		if _, err := s.docker.output(ctx, "image", "rm", "-f", s.browserImage); err != nil {
 			errs = append(errs, err)
+		} else {
+			s.browserImage = ""
 		}
-		s.browserImage = ""
 	}
 	return errors.Join(errs...)
 }

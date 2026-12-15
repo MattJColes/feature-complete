@@ -5223,6 +5223,22 @@ a seeded fake read inside the sandbox, and never appears in any output. A
 failed boot step ends the run `not_runnable`, reason `boot_failed`, with the
 step, its exit code and its last 200 lines of output.
 
+**Clean up.** When the run ends, the runner removes the
+[sandbox](../reference/glossary.md#sandbox) in order. Containers go first,
+then the build phase's builder, the volumes and the images compose built.
+Networks go last, since Docker cannot remove a network that a container still
+uses. Clean up runs even when the run was cancelled. If a removal fails, the
+runner keeps a note of it, so a second try removes what the first one left.
+
+A run that is killed never cleans up. So every network, container and image
+the sandbox makes carries three labels: its project, when it was made and
+how long it may live. That last one is twice the run's `budget.max_minutes`,
+or three hours with no time limit, and never less than 30 minutes. All three
+numbers are defaults to tune. Before the next boot makes anything, it removes
+each project whose newest resource is past that age. It never touches a
+resource without the sandbox label, and it logs what it removed. A failure
+here is logged and never stops the new run.
+
 ## Exercise
 
 Each criterion runs as its own attempt: a fresh browser context, logged in as

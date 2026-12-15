@@ -1,0 +1,128 @@
+package sandbox_test
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox/sandboxtest"
+)
+
+// TestBootRemovesOrphanedSandboxes leaves behind what a killed run would:
+// a labelled project made five hours ago with a one-hour max age, with a
+// network, its own and compose's containers, a builder, volumes and an
+// image. The next Boot must remove all of it, and leave a fresh project,
+// unlabelled resources and a builder whose name only starts the same alone.
+func TestBootRemovesOrphanedSandboxes(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+	suffix := hex.EncodeToString(b)
+	old, fresh := "fc-reapold"+suffix, "fc-reapnew"+suffix
+	builder := "buildx_buildkit_" + old + "0"
+	docker := func(args ...string) string {
+		t.Helper()
+		out, err := sandboxtest.Docker(t, args...)
+		if err != nil {
+			t.Fatalf("docker %s: %v: %s", strings.Join(args, " "), err, out)
+		}
+		return out
+	}
+	labels := func(project string, created time.Time) []string {
+		return []string{
+			"--label", "dev.feature-complete.sandbox=" + project,
+			"--label", fmt.Sprintf("dev.feature-complete.created=%d", created.Unix()),
+			"--label", "dev.feature-complete.max-age=3600",
+		}
+	}
+	importImage := func(tag string, change ...string) {
+		t.Helper()
+		args := []string{"import"}
+		for _, c := range change {
+			args = append(args, "--change", c)
+		}
+		cmd := exec.CommandContext(t.Context(), "docker", append(args, "-", tag)...)
+		// A tar archive with no files: just the end-of-archive marker.
+		cmd.Stdin = bytes.NewReader(make([]byte, 1024))
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("docker import %s: %v: %s", tag, err, out)
+		}
+	}
+	oldImage, keepImage := old+"-image", "fc-reapkeep"+suffix
+	oldNet, freshNet, decoyNet := old+"-run", fresh+"-run", "fc-reapdecoy"+suffix+"-run"
+	oldCtrs := []string{old + "-proxy", old + "-app-1", builder}
+	keepCtrs := []string{fresh + "-proxy", builder + "decoy", "fc-reapdecoy" + suffix}
+	oldVols := []string{old + "_data", builder + "_state"}
+	t.Cleanup(func() {
+		ctx := context.WithoutCancel(t.Context())
+		for _, args := range [][]string{
+			append([]string{"rm", "-f", "-v"}, append(oldCtrs, keepCtrs...)...),
+			append([]string{"volume", "rm", "-f"}, oldVols...),
+			{"network", "rm", oldNet, freshNet, decoyNet},
+			{"image", "rm", "-f", oldImage, keepImage},
+		} {
+			// Most are gone already; what is left is removed here.
+			_ = exec.CommandContext(ctx, "docker", args...).Run()
+		}
+	})
+
+	now := time.Now()
+	// The image carries the labels as the browser image does; a container
+	// made from it inherits them.
+	importImage(oldImage, fmt.Sprintf("LABEL dev.feature-complete.sandbox=%s dev.feature-complete.created=%d dev.feature-complete.max-age=3600", old, now.Add(-5*time.Hour).Unix()))
+	importImage(keepImage)
+	docker(append(append([]string{"network", "create", "--internal"}, labels(old, now.Add(-5*time.Hour))...), oldNet)...)
+	docker(append(append([]string{"network", "create", "--internal"}, labels(fresh, now)...), freshNet)...)
+	docker("network", "create", "--internal", decoyNet)
+	docker(append(append([]string{"create", "--name", old + "-proxy", "--network", oldNet}, labels(old, now.Add(-5*time.Hour))...), oldImage, "/x")...)
+	docker("create", "--name", old+"-app-1", "--network", oldNet, "--label", "com.docker.compose.project="+old, oldImage, "/x")
+	docker("create", "--name", builder, keepImage, "/x")
+	docker("volume", "create", "--label", "com.docker.compose.project="+old, old+"_data")
+	docker("volume", "create", builder+"_state")
+	docker(append(append([]string{"create", "--name", fresh + "-proxy", "--network", freshNet}, labels(fresh, now)...), keepImage, "/x")...)
+	docker("create", "--name", builder+"decoy", keepImage, "/x")
+	docker("create", "--name", "fc-reapdecoy"+suffix, "--network", decoyNet, keepImage, "/x")
+
+	// An empty workspace stops the boot at its first step after the
+	// reaper, so the test needs no build.
+	log := &sandboxtest.LockedBuffer{}
+	opts := sandboxtest.Options(t, ".feature-complete.yml", log)
+	opts.Workspace = t.TempDir()
+	sb, err := sandbox.Boot(t.Context(), opts)
+	if err == nil {
+		_ = sb.Close(t.Context())
+		t.Fatal("a boot with an empty workspace succeeded")
+	}
+	t.Logf("the boot stopped as planned: %v", err)
+	if !strings.Contains(log.String(), "removed orphaned sandbox "+old) {
+		t.Errorf("the log does not name the orphan:\n%s", log)
+	}
+	exists := func(kind, name string) bool {
+		return exec.CommandContext(t.Context(), "docker", "inspect", "--type", kind, name).Run() == nil
+	}
+	for kind, names := range map[string][]string{
+		"network": {oldNet}, "container": oldCtrs, "volume": oldVols, "image": {oldImage},
+	} {
+		for _, n := range names {
+			if exists(kind, n) {
+				t.Errorf("the orphaned %s %s survived the boot", kind, n)
+			}
+		}
+	}
+	for kind, names := range map[string][]string{
+		"network": {freshNet, decoyNet}, "container": keepCtrs, "image": {keepImage},
+	} {
+		for _, n := range names {
+			if !exists(kind, n) {
+				t.Errorf("the boot removed %s %s, which is not an orphan", kind, n)
+			}
+		}
+	}
+}
