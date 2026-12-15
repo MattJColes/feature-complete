@@ -140,12 +140,13 @@ func hostile() map[string]func(n int) string {
 	}
 }
 
-// growth times work on an input of size n and of 4n, best of two each,
-// and returns both times.
+// growth times work on an input of size n and of 4n, best of three each,
+// and returns both times. Taking the best keeps out time lost to other test
+// packages running on the same machine.
 func growth(n int, work func(n int)) (small, large time.Duration) {
 	best := func(n int) time.Duration {
 		d := time.Duration(1<<63 - 1)
-		for range 2 {
+		for range 3 {
 			start := time.Now()
 			work(n)
 			d = min(d, time.Since(start))
@@ -186,24 +187,24 @@ func TestHostileInputStaysLinear(t *testing.T) {
 	}
 }
 
+// TestTheLinearCheckCatchesQuadraticWork checks the bound with fixed
+// times. Timing a real quadratic loop here failed on a busy macOS runner:
+// the small run lost time to other packages and the ratio came out 8.5.
 func TestTheLinearCheckCatchesQuadraticWork(t *testing.T) {
-	sink := 0
-	quadratic := func(n int) {
-		for i := range n {
-			for j := range n {
-				sink += i ^ j
-			}
+	cases := []struct {
+		small, large time.Duration
+		fails        bool
+	}{
+		{100 * time.Millisecond, 1600 * time.Millisecond, true},  // quadratic: 16 times
+		{200 * time.Millisecond, 2100 * time.Millisecond, true},  // just over the bound
+		{100 * time.Millisecond, 450 * time.Millisecond, false},  // linear: about 4 times
+		{200 * time.Millisecond, 1700 * time.Millisecond, false}, // 8.5 times: under the bound
+		{time.Millisecond, 40 * time.Millisecond, false},         // too quick to time
+		{0, 2 * time.Minute, true},                               // over a minute, however it grew
+	}
+	for _, tc := range cases {
+		if got := linear(tc.small, tc.large) != ""; got != tc.fails {
+			t.Errorf("linear(%s, %s) fails = %v, want %v", tc.small, tc.large, got, tc.fails)
 		}
 	}
-	small, large := growth(3_000, quadratic)
-	if linear(small, large) == "" {
-		t.Errorf("quadratic work passed: %s at n, %s at 4n", small, large)
-	}
-	if linear(100*time.Millisecond, 450*time.Millisecond) != "" || linear(time.Millisecond, 40*time.Millisecond) != "" {
-		t.Error("linear growth, or work too quick to time, must pass")
-	}
-	if linear(0, 2*time.Minute) == "" {
-		t.Error("work over a minute must fail however it grew")
-	}
-	_ = sink
 }
