@@ -266,9 +266,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** an end-to-end test (CI, Docker required, scripted model) that runs `fc verify` on the seeded branch and gets `failed`, exit 1, criterion 2 `failed` by C2 with a failed check, and a `report.html` whose evidence opens.
 - **Docs:** `docs/tutorial/verify-your-first-change.md`, `docs/how-to/verify-before-you-push.md`, `docs/reference/cli.md` (switch the generator to the Cobra tree), `docs/how-to/check-your-setup-with-fc-doctor.md` and `docs/how-to/write-a-manifest.md` (the boot checks).
 
-- [ ] 20.1 Red: the end-to-end test
-- [ ] 20.2 Green
-- [ ] 20.3 Docs: the tutorial works start to finish
+- [x] 20.1 Red: the end-to-end test
+- [x] 20.2 Green
+- [x] 20.3 Docs: the tutorial works start to finish
 
 ## 21. fc init and fc doctor
 
