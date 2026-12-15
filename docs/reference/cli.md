@@ -72,7 +72,7 @@ Draft a .feature-complete.yml for this repo. Built in MVP task 21.
 fc init [flags]
 ```
 
-Reads the repo's compose files, package manifests and CI config and writes a draft manifest for you to check. It never runs the app.
+Reads the repo's compose file, Dockerfile and package manifests and writes a draft manifest, with a TODO comment on each line it guessed. It never runs the app.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
@@ -80,13 +80,13 @@ Reads the repo's compose files, package manifests and CI config and writes a dra
 
 ## `fc doctor`
 
-Boot the app and log in as each test user, without verifying anything. Built in MVP task 21.
+Check this repo and machine are ready to verify a change. Built in MVP task 21.
 
 ```text
 fc doctor [flags]
 ```
 
-Proves the manifest works. Reports each phase (build, start, health, setup, login per role) as passed or failed, with logs.
+Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, and prints pass or fail for each with a fix. Exits 2 when a check fails. It runs nothing from the repo.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|

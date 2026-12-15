@@ -14,12 +14,13 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
 )
 
 // DefaultBrowserImage is the Playwright image the browser server is built
-// on. Its browsers must match the driver playwright-go runs, so the version
-// moves with playwright-go, and the digest pins it.
-const DefaultBrowserImage = "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+// on. It lives in buildinfo so fc doctor can check for it too.
+const DefaultBrowserImage = buildinfo.BrowserImage
 
 // browserPort is the port `playwright run-server` listens on.
 const browserPort = "3000"

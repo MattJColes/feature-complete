@@ -262,9 +262,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Side:** fc (`internal/host/cli`)
 - **Spec:** cli-and-local, "fc verify runs a whole verification of a local change", "Exit codes follow the gate"
 - **Inputs:** tasks 1 to 19; `testdata/apps/invoices/` with a branch that adds CSV export and ignores the date filter.
-- **Outputs:** the Cobra `verify` command wiring config, local forge, launch and rendering; exit codes 0 to 3.
+- **Outputs:** the Cobra `verify` command wiring config, local forge, launch and rendering; exit codes 0 to 3; `fc doctor`'s boot, health, setup, login and photo checks, through the same request and launch path.
 - **Acceptance test:** an end-to-end test (CI, Docker required, scripted model) that runs `fc verify` on the seeded branch and gets `failed`, exit 1, criterion 2 `failed` by C2 with a failed check, and a `report.html` whose evidence opens.
-- **Docs:** `docs/tutorial/verify-your-first-change.md`, `docs/how-to/verify-before-you-push.md`, `docs/reference/cli.md` (switch the generator to the Cobra tree).
+- **Docs:** `docs/tutorial/verify-your-first-change.md`, `docs/how-to/verify-before-you-push.md`, `docs/reference/cli.md` (switch the generator to the Cobra tree), `docs/how-to/check-your-setup-with-fc-doctor.md` and `docs/how-to/write-a-manifest.md` (the boot checks).
 
 - [ ] 20.1 Red: the end-to-end test
 - [ ] 20.2 Green
@@ -279,9 +279,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** each fixture drafts a manifest that validates and matches its example in `examples/manifests/` on build, start and tests; `fc doctor` passes on the invoices app and fails with "start Docker" when the socket is missing.
 - **Docs:** `docs/how-to/write-a-manifest.md`, `docs/how-to/check-your-setup-with-fc-doctor.md`.
 
-- [ ] 21.1 Red
-- [ ] 21.2 Green
-- [ ] 21.3 Docs
+- [x] 21.1 Red
+- [x] 21.2 Green
+- [x] 21.3 Docs
 
 ## 22. Feature Map Lint and fc map init
 

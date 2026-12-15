@@ -1,0 +1,207 @@
+package doctor
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
+)
+
+const validManifest = `version: 1
+app:
+  build: docker compose -f compose.fc.yml build
+  start: docker compose -f compose.fc.yml up -d app
+  health: http://app:8080/health
+  base_url: http://app:8080
+`
+
+// fakes is a machine where everything is present unless a test says not.
+type fakes struct {
+	missing  map[string]bool // binaries not on PATH
+	noRunner bool
+	docker   map[string]error // by first argument
+	calls    []string
+}
+
+func (f *fakes) options(dir string) Options {
+	return Options{
+		Dir: dir,
+		FindRunner: func() (string, error) {
+			if f.noRunner {
+				return "", errors.New("fc-runner not found next to fc or on PATH")
+			}
+			return "/usr/local/bin/fc-runner", nil
+		},
+		LookPath: func(name string) (string, error) {
+			if f.missing[name] {
+				return "", errors.New("not found")
+			}
+			return "/usr/bin/" + name, nil
+		},
+		Docker: func(_ context.Context, args ...string) ([]byte, error) {
+			f.calls = append(f.calls, strings.Join(args, " "))
+			if err := f.docker[args[0]]; err != nil {
+				return []byte("some preamble\n" + err.Error() + "\n"), err
+			}
+			if args[0] == "version" {
+				return []byte("27.3.1\n"), nil
+			}
+			return []byte("sha256:abc\n"), nil
+		},
+	}
+}
+
+func repo(t *testing.T, manifest string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if manifest != "" {
+		if err := os.WriteFile(filepath.Join(dir, ".feature-complete.yml"), []byte(manifest), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func byName(t *testing.T, checks []Check, name string) Check {
+	t.Helper()
+	for _, c := range checks {
+		if c.Name == name {
+			return c
+		}
+	}
+	t.Fatalf("no %q check in %+v", name, checks)
+	return Check{}
+}
+
+func TestEverythingPresentPasses(t *testing.T) {
+	f := &fakes{}
+	checks := Run(t.Context(), f.options(repo(t, validManifest)))
+	if Failed(checks) {
+		t.Fatalf("failed: %+v", checks)
+	}
+	want := []string{CheckManifest, CheckRunner, CheckRuntime, CheckFFmpeg, CheckBrowserImage, CheckBoot}
+	if len(checks) != len(want) {
+		t.Fatalf("%d checks, want %d: %+v", len(checks), len(want), checks)
+	}
+	for i, c := range checks {
+		if c.Name != want[i] {
+			t.Errorf("check %d is %q, want %q", i, c.Name, want[i])
+		}
+	}
+	if c := byName(t, checks, CheckRuntime); c.Status != Pass || c.Detail != "Docker 27.3.1" {
+		t.Errorf("runtime %+v", c)
+	}
+	if c := byName(t, checks, CheckBoot); c.Status != Skip {
+		t.Errorf("boot %+v, want skip until fc verify's wiring lands", c)
+	}
+	if got := strings.Join(f.calls, "\n"); !strings.Contains(got, "image inspect --format {{.Id}} "+buildinfo.BrowserImage) {
+		t.Errorf("docker calls:\n%s", got)
+	}
+}
+
+func TestDockerNotRunningSaysStartDocker(t *testing.T) {
+	f := &fakes{docker: map[string]error{"version": errors.New("Cannot connect to the Docker daemon at unix:///nope.sock. Is the docker daemon running?")}}
+	checks := Run(t.Context(), f.options(repo(t, validManifest)))
+	if !Failed(checks) {
+		t.Fatal("did not fail")
+	}
+	c := byName(t, checks, CheckRuntime)
+	if c.Status != Fail || c.Fix != "start Docker" || !strings.Contains(c.Detail, "Cannot connect to the Docker daemon") {
+		t.Errorf("runtime %+v", c)
+	}
+	if c := byName(t, checks, CheckBrowserImage); c.Status != Skip {
+		t.Errorf("browser image %+v, want skip when the runtime is down", c)
+	}
+}
+
+func TestNoDockerCLISaysInstallDocker(t *testing.T) {
+	f := &fakes{missing: map[string]bool{"docker": true}}
+	checks := Run(t.Context(), f.options(repo(t, validManifest)))
+	if c := byName(t, checks, CheckRuntime); c.Status != Fail || c.Fix != "install Docker" {
+		t.Errorf("runtime %+v", c)
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("ran docker without a CLI: %v", f.calls)
+	}
+}
+
+func TestEachMissingPieceFailsWithItsFix(t *testing.T) {
+	for _, c := range []struct {
+		name, check, fix string
+		f                *fakes
+		manifest         string
+	}{
+		{"no manifest", CheckManifest, "run fc init to draft one", &fakes{}, ""},
+		{"invalid manifest", CheckManifest, "fix the fields named, then run fc doctor again", &fakes{}, "version: 1\napp: {}\n"},
+		{"no runner", CheckRunner, "install fc-runner next to fc or on PATH", &fakes{noRunner: true}, validManifest},
+		{"no ffmpeg", CheckFFmpeg, "install ffmpeg", &fakes{missing: map[string]bool{"ffmpeg": true}}, validManifest},
+		{"no browser image", CheckBrowserImage, "docker pull " + buildinfo.BrowserImage, &fakes{docker: map[string]error{"image": errors.New("No such image")}}, validManifest},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			checks := Run(t.Context(), c.f.options(repo(t, c.manifest)))
+			got := byName(t, checks, c.check)
+			if got.Status != Fail || got.Fix != c.fix {
+				t.Errorf("%+v, want fail with fix %q", got, c.fix)
+			}
+			if !Failed(checks) {
+				t.Error("Failed is false")
+			}
+		})
+	}
+}
+
+func TestAnInvalidManifestNamesTheProblem(t *testing.T) {
+	checks := Run(t.Context(), (&fakes{}).options(repo(t, "version: 1\napp: {}\n")))
+	if c := byName(t, checks, CheckManifest); !strings.Contains(c.Detail, "start") {
+		t.Errorf("detail %q does not name the missing field", c.Detail)
+	}
+}
+
+func TestAConfiguredEvidenceStoreIsReported(t *testing.T) {
+	m := validManifest + "evidence:\n  store:\n    kind: artifact\n"
+	checks := Run(t.Context(), (&fakes{}).options(repo(t, m)))
+	if c := byName(t, checks, CheckEvidenceStore); c.Status != Skip {
+		t.Errorf("evidence store %+v", c)
+	}
+	none := Run(t.Context(), (&fakes{}).options(repo(t, validManifest)))
+	for _, c := range none {
+		if c.Name == CheckEvidenceStore {
+			t.Errorf("an evidence store check ran with none configured: %+v", c)
+		}
+	}
+}
+
+func TestPrintShowsEachCheckAndASummary(t *testing.T) {
+	var b bytes.Buffer
+	Print(&b, []Check{
+		{Name: CheckManifest, Status: Pass, Detail: "valid"},
+		{Name: CheckRuntime, Status: Fail, Detail: "Cannot connect", Fix: "start Docker"},
+		{Name: CheckBoot, Status: Skip, Detail: "later"},
+	})
+	want := "pass  manifest           valid\n" +
+		"fail  container runtime  Cannot connect\n" +
+		"      fix: start Docker\n" +
+		"skip  boot and login     later\n" +
+		"fc doctor: 1 passed, 1 failed, 1 skipped\n"
+	if b.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
+	}
+}
+
+func TestLastLineKeepsDockerErrorsShort(t *testing.T) {
+	long := strings.Repeat("x", 500)
+	if got := lastLine([]byte("first\n\n" + long + "\n\n")); len(got) != 200 {
+		t.Errorf("len %d, want 200", len(got))
+	}
+	if got := lastLine([]byte("a\nb\n")); got != "b" {
+		t.Errorf("got %q", got)
+	}
+	if got := lastLine(nil); got != "" {
+		t.Errorf("got %q", got)
+	}
+}

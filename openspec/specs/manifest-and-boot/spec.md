@@ -84,6 +84,8 @@ each value as a secret.
 `.feature-complete.yml` with `TODO` comments where it guessed. It MUST NOT
 overwrite an existing manifest without `--force`.
 
+<!-- anchor: manifest-and-boot.init -->
+
 #### Scenario: a Next.js repo with compose
 - **WHEN** `fc init` runs in a repo with `compose.yml` and `package.json`
 - **THEN** the draft uses `docker compose` for build and start and `npm test --` for tests
@@ -95,6 +97,8 @@ health check, log in as every role and take one photo per role of
 `app.base_url`, then stop. It SHALL also check the container runtime,
 ffmpeg, the browser image, and the evidence store's lifecycle rule when one
 is configured. Each check SHALL print pass or fail with a fix.
+
+<!-- anchor: manifest-and-boot.doctor -->
 
 #### Scenario: Docker is not running
 - **WHEN** `fc doctor` runs and the Docker socket is unreachable
