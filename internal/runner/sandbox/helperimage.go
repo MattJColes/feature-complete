@@ -54,6 +54,12 @@ func helperImage(ctx context.Context, d *dockerCLI, binary string) (string, erro
 		return "", err
 	}
 	if res.exit != 0 {
+		// Another run may have imported the same binary between the inspect
+		// and the import. The tag is the binary's hash, so an image under it
+		// now is this image.
+		if _, err := d.output(ctx, "image", "inspect", "--format", "{{.Id}}", tag); err == nil {
+			return tag, nil
+		}
 		return "", fmt.Errorf("import the helper image: exit %d: %s", res.exit, res.tail)
 	}
 	return tag, nil

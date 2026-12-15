@@ -104,8 +104,17 @@ report:
    feature-complete find and update its own comment, never lgtmaybe's.
 9. **Check the evidence is genuine.** The evidence index in `report.html`
    lists each file's size, SHA-256 and
-   [redaction](../reference/glossary.md#redaction) status.
-   TODO(task-19): show how to match a file's hash with `sha256sum`.
+   [redaction](../reference/glossary.md#redaction) status. To check a
+   file, hash it and compare the result with the full SHA-256, shown when
+   you hover the short one:
+
+    ```bash
+    sha256sum evidence/ac-2/a1/check-export-filter.json
+    ```
+
+    The first 16 characters must match the index row for `ev-0006`. On
+    macOS, use `shasum -a 256` instead. A file that does not match was
+    changed after the run, so do not trust it.
 
 ## Check It Worked
 
