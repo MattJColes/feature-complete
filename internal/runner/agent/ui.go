@@ -23,7 +23,8 @@ type UI struct {
 	Viewport browser.Viewport
 	FFmpeg   capture.FFmpeg
 	// Scratch is a folder outside the evidence folder, where the raw
-	// recordings land before they are transcoded and imported.
+	// recordings land before they are transcoded and imported. The attempt
+	// makes it when it does not exist.
 	Scratch string
 }
 
@@ -39,6 +40,9 @@ type UI struct {
 func UIAttempt(ctx context.Context, cfg Config, env *tools.Env, featureMap, sandboxEpoch string, ui UI) (AttemptResult, error) {
 	epoch := sandboxEpoch + "/" + cfg.Runtime.Epoch()
 	return attempt(ctx, cfg, env, epoch, func(ctx context.Context) (Outcome, error) {
+		if err := os.MkdirAll(ui.Scratch, 0o750); err != nil {
+			return Outcome{}, fmt.Errorf("agent: recordings folder: %w", err)
+		}
 		raw, err := os.MkdirTemp(ui.Scratch, "attempt-")
 		if err != nil {
 			return Outcome{}, fmt.Errorf("agent: recordings folder: %w", err)

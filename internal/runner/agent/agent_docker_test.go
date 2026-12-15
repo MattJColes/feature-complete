@@ -3,6 +3,7 @@ package agent_test
 import (
 	"context"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -92,8 +93,10 @@ func TestCriteriaAgainstTheInvoicesApp(t *testing.T) {
 				Then: "the list shows #1 Acme: 500 cents"},
 			Attempt: 1, BaseURL: base, Lock: lock, Evidence: w,
 		}
+		// The scratch folder is named as live names it, per criterion and
+		// attempt, and does not exist yet: the attempt makes it.
 		res, err := agent.UIAttempt(t.Context(), cfg, env, "", "box-1", agent.UI{
-			Browser: b, State: state, FFmpeg: ff, Scratch: t.TempDir(),
+			Browser: b, State: state, FFmpeg: ff, Scratch: filepath.Join(t.TempDir(), "scratch", "ac-1", "a1"),
 		})
 		if err != nil {
 			t.Fatalf("UIAttempt: %v\n%s", err, log)
