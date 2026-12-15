@@ -48,4 +48,5 @@ egress:
   # Base image pulls go through the build proxy too, so Docker Hub is listed.
   build:
     [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com,
+     production.cloudfront.docker.com,
      registry.npmjs.org, binaries.prisma.sh]

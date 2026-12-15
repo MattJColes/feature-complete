@@ -20,4 +20,4 @@ auth:
       email: member@fc.test
       password_env: FC_MEMBER_PW
 egress:
-  build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com]
+  build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, production.cloudfront.docker.com]

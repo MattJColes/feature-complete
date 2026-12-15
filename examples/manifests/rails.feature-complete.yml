@@ -45,6 +45,7 @@ egress:
   # Base image pulls go through the build proxy too, so Docker Hub is listed.
   build:
     [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com,
+     production.cloudfront.docker.com,
      rubygems.org, index.rubygems.org, registry.npmjs.org]
 viewports:
   - name: desktop
