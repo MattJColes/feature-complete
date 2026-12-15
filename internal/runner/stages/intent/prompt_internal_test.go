@@ -1,6 +1,8 @@
 package intent
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -52,5 +54,20 @@ func TestQuotedIgnoresCaseAndSpacing(t *testing.T) {
 		if got := quoted(text, quote); got != want {
 			t.Errorf("quoted(%q) = %v, want %v", quote, got, want)
 		}
+	}
+}
+
+func TestReadWorkspaceStopsAtItsCap(t *testing.T) {
+	dir := t.TempDir()
+	big := strings.Repeat("x", maxWorkspaceRead+10)
+	if err := os.WriteFile(filepath.Join(dir, "big.diff"), []byte(big), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readWorkspace(dir, "big.diff")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != maxWorkspaceRead {
+		t.Errorf("read %d bytes, want the cap %d", len(got), maxWorkspaceRead)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -142,15 +143,25 @@ func triageModel(m *contract.ModelChoice) string {
 	return m.Model
 }
 
-// readWorkspace reads a file the request names, relative to workspace.dir. It
-// goes through os.Root, so a path cannot leave the workspace.
+// maxWorkspaceRead caps how much of one workspace file the stage reads. The
+// prompts keep far less, so the rest only costs memory. A default to tune.
+const maxWorkspaceRead = 16 << 20
+
+// readWorkspace reads up to maxWorkspaceRead bytes of a file the request
+// names, relative to workspace.dir. It goes through os.Root, so a path cannot
+// leave the workspace.
 func readWorkspace(dir, name string) (string, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return "", fmt.Errorf("open the workspace: %w", err)
 	}
 	defer func() { _ = root.Close() }()
-	raw, err := root.ReadFile(name)
+	f, err := root.Open(name)
+	if err != nil {
+		return "", fmt.Errorf("read %s from the workspace: %w", name, err)
+	}
+	defer func() { _ = f.Close() }()
+	raw, err := io.ReadAll(io.LimitReader(f, maxWorkspaceRead))
 	if err != nil {
 		return "", fmt.Errorf("read %s from the workspace: %w", name, err)
 	}

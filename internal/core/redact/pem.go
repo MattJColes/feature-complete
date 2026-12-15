@@ -1,6 +1,9 @@
 package redact
 
-import "strings"
+import (
+	"math"
+	"strings"
+)
 
 // PEM private-key blocks. lgtmaybe matches them with one regex that leans on
 // atomic groups and a lookahead:
@@ -22,13 +25,27 @@ const (
 	pemTail  = "PRIVATE KEY-----"
 )
 
+// maxPEMScan is the longest text the scanner can index: it keeps positions
+// as int32.
+const maxPEMScan = math.MaxInt32 - 1
+
 // redactPEM replaces each private-key block with one placeholder per line, so
 // the text keeps its line count.
 func redactPEM(text string) string {
+	return redactPEMWithin(text, maxPEMScan)
+}
+
+// redactPEMWithin is redactPEM with the scan limit as a parameter, so a test
+// can reach it. Text with a BEGIN marker that is too long to scan fails
+// closed: all of it becomes one placeholder.
+func redactPEMWithin(text string, limit int) string {
 	if !strings.Contains(text, pemBegin) {
 		return text
 	}
-	s := newPEMScanner(text)
+	s, ok := newPEMScanner(text, limit)
+	if !ok {
+		return Placeholder
+	}
 	var b strings.Builder
 	last, pos := 0, 0
 	for {
@@ -66,18 +83,23 @@ type pemScanner struct {
 	memo      map[int]int
 }
 
-func newPEMScanner(text string) *pemScanner {
+// newPEMScanner indexes text, or reports false when it is longer than limit
+// or than an int32 position can hold.
+func newPEMScanner(text string, limit int) (*pemScanner, bool) {
 	n := len(text)
+	if n > limit || n >= math.MaxInt32 {
+		return nil, false
+	}
 	s := &pemScanner{
 		text:      text,
 		blankEnd:  make([]int32, n+1),
 		base64End: make([]int32, n+1),
 		memo:      map[int]int{},
 	}
-	s.blankEnd[n], s.base64End[n] = int32(n), int32(n) //nolint:gosec // text is far below 2 GiB
+	s.blankEnd[n], s.base64End[n] = int32(n), int32(n)
 	for i := n - 1; i >= 0; i-- {
 		c := text[i]
-		s.blankEnd[i], s.base64End[i] = int32(i), int32(i) //nolint:gosec // as above
+		s.blankEnd[i], s.base64End[i] = int32(i), int32(i)
 		if c == ' ' || c == '\t' {
 			s.blankEnd[i] = s.blankEnd[i+1]
 		}
@@ -85,7 +107,7 @@ func newPEMScanner(text string) *pemScanner {
 			s.base64End[i] = s.base64End[i+1]
 		}
 	}
-	return s
+	return s, true
 }
 
 func isBase64(c byte) bool {
