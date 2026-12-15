@@ -552,12 +552,18 @@ func modelName(req contract.Request) string {
 }
 
 // configWarnings warns when the pull request changed the manifest or the
-// Feature Map, which the run read from the base branch instead.
+// Feature Map, which the run read from the base branch instead, and when
+// there is no Feature Map: fc passes no map path when the base has none.
 func configWarnings(req contract.Request) []contract.Warning {
-	if req.ConfigChanged == nil || !*req.ConfigChanged {
-		return nil
+	var out []contract.Warning
+	if req.ConfigChanged != nil && *req.ConfigChanged {
+		out = append(out, contract.Warning{Code: "config_changed", Message: "The pull request changes the manifest or the Feature Map. This run used the base branch's copies."})
 	}
-	return []contract.Warning{{Code: "config_changed", Message: "The pull request changes the manifest or the Feature Map. This run used the base branch's copies."}}
+	if req.FeatureMapPath == "" {
+		out = append(out, contract.Warning{Code: "feature_map_missing", Message: "There is no Feature Map at " +
+			req.Manifest.FeatureMapPath() + ", so the run had no routes, roles or gotchas to go on. Draft one with fc map init."})
+	}
+	return out
 }
 
 // evidenceDir is the evidence folder, which the request may give relative
