@@ -25,7 +25,9 @@ func TestBootInvoicesHardenedAndClosed(t *testing.T) {
 	closed := false
 	t.Cleanup(func() {
 		if !closed {
-			_ = sb.Close(t.Context())
+			if err := sb.Close(t.Context()); err != nil {
+				t.Errorf("Close: %v", err)
+			}
 		}
 	})
 
@@ -184,6 +186,14 @@ func TestBootInvoicesHardenedAndClosed(t *testing.T) {
 	if out, _ := sandboxtest.Docker(t, "ps", "-aq", "--filter", "label=com.docker.compose.project="+sb.Project()); out != "" {
 		t.Errorf("containers survived Close: %s", out)
 	}
+	for _, kind := range []string{"image", "volume"} {
+		if out, _ := sandboxtest.Docker(t, kind, "ls", "-q", "--filter", "label=com.docker.compose.project="+sb.Project()); out != "" {
+			t.Errorf("%ss survived Close: %s", kind, out)
+		}
+	}
+	if out, _ := sandboxtest.Docker(t, "ps", "-aq", "--filter", "name=buildx_buildkit_"+sb.Project()+"0"); out != "" {
+		t.Errorf("the builder survived Close: %s", out)
+	}
 }
 
 func TestBootBrokenVariantEndsAtSetup1(t *testing.T) {
@@ -192,7 +202,9 @@ func TestBootBrokenVariantEndsAtSetup1(t *testing.T) {
 	opts := sandboxtest.Options(t, "broken.feature-complete.yml", log)
 	sb, err := sandbox.Boot(t.Context(), opts)
 	if err == nil {
-		_ = sb.Close(t.Context())
+		if err := sb.Close(t.Context()); err != nil {
+			t.Errorf("Close: %v", err)
+		}
 		t.Fatal("the broken variant booted")
 	}
 	var be *sandbox.BootError
@@ -220,7 +232,9 @@ func TestBootBuildCannotLeaveTheAllowlist(t *testing.T) {
 	log := &sandboxtest.LockedBuffer{}
 	sb, err := sandbox.Boot(t.Context(), sandboxtest.Options(t, "egress.feature-complete.yml", log))
 	if err == nil {
-		_ = sb.Close(t.Context())
+		if err := sb.Close(t.Context()); err != nil {
+			t.Errorf("Close: %v", err)
+		}
 		t.Fatal("a build that reaches example.com booted")
 	}
 	var be *sandbox.BootError

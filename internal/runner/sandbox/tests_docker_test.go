@@ -18,7 +18,11 @@ func TestABuildOnlySandboxRunsTheTestsWithoutTheApp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Boot: %v\n%s", err, log)
 	}
-	t.Cleanup(func() { _ = sb.Close(t.Context()) })
+	t.Cleanup(func() {
+		if err := sb.Close(t.Context()); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	})
 
 	if strings.Contains(log.String(), "healthy:") || strings.Contains(log.String(), "seed: 2 users") {
 		t.Errorf("a build-only boot started the app:\n%s", log)

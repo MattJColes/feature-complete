@@ -1,0 +1,184 @@
+package sandbox
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+// listing is one line of the reaper's network or container listing.
+func listing(project string, created time.Time, maxAge time.Duration, dockerCreated time.Time) string {
+	c, m, d := "", "", ""
+	if !created.IsZero() {
+		c = fmt.Sprint(created.Unix())
+	}
+	if maxAge != 0 {
+		m = fmt.Sprint(int(maxAge.Seconds()))
+	}
+	if !dockerCreated.IsZero() {
+		d = dockerCreated.UTC().Format("2006-01-02 15:04:05.999999999 -0700 MST")
+	}
+	return strings.Join([]string{project, c, m, d}, "|")
+}
+
+func reaper(t *testing.T, d *dockerCLI, log *bytes.Buffer) *Sandbox {
+	t.Helper()
+	return &Sandbox{opts: Options{Log: log, OrphanAge: 3 * time.Hour}, project: "fc-mine0001", docker: d}
+}
+
+// TestReapRemovesOnlyOldProjects checks which projects count as orphans:
+// those whose newest resource is past its own max age, or past the
+// reaper's when the resources predate the label. Fresh projects, projects
+// with a long max age, the reaper's own project and anything that is not a
+// sandbox project are left alone.
+func TestReapRemovesOnlyOldProjects(t *testing.T) {
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	nets := strings.Join([]string{
+		listing("fc-old111", now.Add(-4*time.Hour), time.Hour, now.Add(-4*time.Hour)),
+		listing("fc-new222", now.Add(-10*time.Minute), time.Hour, now.Add(-10*time.Minute)),
+		listing("fc-legacy3", time.Time{}, 0, now.Add(-5*time.Hour)),
+		listing("fc-long444", now.Add(-4*time.Hour), 10*time.Hour, now.Add(-4*time.Hour)),
+		listing("fc-mixed5", now.Add(-4*time.Hour), time.Hour, now.Add(-4*time.Hour)),
+		listing("fc-young6", now.Add(-20*time.Minute), time.Minute, now.Add(-20*time.Minute)),
+		listing("fc-mine0001", now.Add(-9*time.Hour), time.Hour, now.Add(-9*time.Hour)),
+		listing("other-thing", now.Add(-9*time.Hour), time.Hour, now.Add(-9*time.Hour)),
+		listing("fc-nodate7", time.Time{}, 0, time.Time{}),
+		listing("fc-wide888", now.Add(-4*time.Hour), 10*time.Hour, now.Add(-4*time.Hour)),
+	}, "\n") + "\n"
+	// fc-wide888's network asks for ten hours and its container for one: the
+	// longest age wins, whichever is listed last.
+	ctrs := listing("fc-mixed5", now.Add(-5*time.Minute), time.Hour, now.Add(-5*time.Minute)) + "\n" +
+		listing("fc-wide888", now.Add(-4*time.Hour), time.Hour, now.Add(-4*time.Hour)) + "\n"
+	f, d := newFakeDocker(t,
+		rule{pattern: "network ls --filter label=dev.feature-complete.sandbox --format*", output: nets},
+		rule{pattern: "ps -a --filter label=dev.feature-complete.sandbox --format*", output: ctrs},
+		rule{pattern: "ps -aq --filter label=dev.feature-complete.sandbox=fc-old111", output: "c1\n"},
+		rule{pattern: "ps -aq --filter label=com.docker.compose.project=fc-old111", output: "c2\nc1\n"},
+		rule{pattern: "ps -a --filter name=buildx_buildkit_fc-old1110 --format*", output: "buildx_buildkit_fc-old1110\nbuildx_buildkit_fc-old11105\n"},
+		rule{pattern: "volume ls -q --filter label=com.docker.compose.project=fc-old111", output: "fc-old111_data\n"},
+		rule{pattern: "volume ls -q --filter name=buildx_buildkit_fc-old1110_state", output: "buildx_buildkit_fc-old1110_state\nbuildx_buildkit_fc-old11105_state\n"},
+		rule{pattern: "image ls -q --filter label=dev.feature-complete.sandbox=fc-old111", output: "sha256:i1\n"},
+		rule{pattern: "image ls -q --filter label=com.docker.compose.project=fc-old111", output: "sha256:i2\n"},
+		rule{pattern: "network ls -q --filter label=dev.feature-complete.sandbox=fc-old111", output: "n1\nn2\n"},
+		rule{pattern: "network ls -q --filter label=dev.feature-complete.sandbox=fc-legacy3", output: "n3\n"},
+	)
+	var log bytes.Buffer
+	reaper(t, d, &log).reapOrphans(t.Context(), now)
+	calls := f.calls()
+	for _, keep := range []string{"fc-new222", "fc-long444", "fc-mixed5", "fc-young6", "fc-mine0001", "other-thing", "fc-nodate7", "fc-wide888"} {
+		for _, c := range calls {
+			if strings.Contains(c, "="+keep) || strings.Contains(c, "_"+keep) || strings.HasSuffix(c, " "+keep) {
+				t.Errorf("the reaper touched %s, which is not an orphan: %q", keep, c)
+			}
+		}
+	}
+	for _, want := range []string{
+		"rm -f -v c1 c2",
+		"rm -f -v buildx_buildkit_fc-old1110",
+		"volume rm -f fc-old111_data buildx_buildkit_fc-old1110_state",
+		"image rm -f sha256:i1",
+		"image rm -f sha256:i2",
+		"network rm n1 n2",
+		"network rm n3",
+	} {
+		if !containsCall(calls, want) {
+			t.Errorf("the reaper never ran %q; calls:\n%s", want, strings.Join(calls, "\n"))
+		}
+	}
+	for _, c := range calls {
+		if strings.Contains(c, "fc-old11105") {
+			t.Errorf("the reaper removed another project's builder by a name prefix: %q", c)
+		}
+	}
+	ctr, builder, net := indexExact(calls, "rm -f -v c1 c2"), indexExact(calls, "rm -f -v buildx_buildkit_fc-old1110"), indexExact(calls, "network rm n1 n2")
+	if ctr >= builder || builder >= net {
+		t.Errorf("removal order containers %d, builder %d, networks %d; want containers, then the builder, then networks", ctr, builder, net)
+	}
+	for _, p := range []string{"fc-old111", "fc-legacy3"} {
+		if !strings.Contains(log.String(), "removed orphaned sandbox "+p) {
+			t.Errorf("the log does not name %s:\n%s", p, log.String())
+		}
+	}
+}
+
+// TestReapLogsFailuresAndCarriesOn checks a reaper error never stops the
+// run: a failed listing or removal is logged and the rest goes on.
+func TestReapLogsFailuresAndCarriesOn(t *testing.T) {
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	f, d := newFakeDocker(t,
+		rule{pattern: "network ls --filter label=dev.feature-complete.sandbox --format*", code: 1},
+		rule{pattern: "ps -a --filter label=dev.feature-complete.sandbox --format*", output: listing("fc-old111", now.Add(-4*time.Hour), time.Hour, time.Time{}) + "\n"},
+		rule{pattern: "ps -aq --filter label=dev.feature-complete.sandbox=fc-old111", output: "c1\n"},
+		rule{pattern: "rm -f -v c1", code: 1},
+		rule{pattern: "network ls -q --filter label=dev.feature-complete.sandbox=fc-old111", output: "n1\n"},
+	)
+	var log bytes.Buffer
+	reaper(t, d, &log).reapOrphans(t.Context(), now)
+	if !containsCall(f.calls(), "network rm n1") {
+		t.Errorf("a failed container removal stopped the reaper; calls:\n%s", strings.Join(f.calls(), "\n"))
+	}
+	for _, want := range []string{"list the sandbox networks", "remove the containers"} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("the log does not mention %q:\n%s", want, log.String())
+		}
+	}
+}
+
+// TestReapWithACancelledContextDoesNothing checks a cancelled boot does not
+// block on the reaper.
+func TestReapWithACancelledContextDoesNothing(t *testing.T) {
+	f, d := newFakeDocker(t)
+	var log bytes.Buffer
+	reaper(t, d, &log).reapOrphans(cancelled(), time.Now())
+	if n := len(f.calls()); n != 0 {
+		t.Errorf("the reaper ran %d calls on a cancelled context", n)
+	}
+	if log.Len() != 0 {
+		t.Errorf("the reaper logged on a cancelled context:\n%s", log.String())
+	}
+}
+
+// TestEveryResourceCarriesTheCreatedAndMaxAgeLabels checks the labels a
+// later reaper reads.
+func TestEveryResourceCarriesTheCreatedAndMaxAgeLabels(t *testing.T) {
+	created := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	cases := map[string]struct {
+		age  time.Duration
+		want string
+	}{
+		"the default":         {0, "10800"},
+		"a budget's age":      {2 * time.Hour, "7200"},
+		"raised to the floor": {time.Minute, "1800"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := &Sandbox{opts: Options{OrphanAge: tc.age}, project: "fc-abcdef12", created: created}
+			got := strings.Join(s.labels(), " ")
+			want := fmt.Sprintf("--label dev.feature-complete.sandbox=fc-abcdef12 --label dev.feature-complete.created=%d --label dev.feature-complete.max-age=%s", created.Unix(), tc.want)
+			if got != want {
+				t.Errorf("labels() = %q, want %q", got, want)
+			}
+		})
+	}
+	f, d := newFakeDocker(t)
+	s := &Sandbox{opts: Options{}, project: "fc-abcdef12", created: created, docker: d}
+	if err := s.network(t.Context(), "fc-abcdef12-run", true); err != nil {
+		t.Fatal(err)
+	}
+	if c := f.calls(); len(c) != 1 || !strings.Contains(c[0], "--label dev.feature-complete.created=") {
+		t.Errorf("network create without the created label: %v", c)
+	}
+}
+
+func containsCall(calls []string, want string) bool { return indexExact(calls, want) >= 0 }
+
+func indexExact(calls []string, want string) int {
+	for i, c := range calls {
+		if c == want {
+			return i
+		}
+	}
+	return -1
+}

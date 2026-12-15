@@ -25,6 +25,10 @@ const DefaultBuildKitImage = "moby/buildkit:buildx-stable-1"
 // crashed run's leftovers can be found.
 const labelKey = "dev.feature-complete.sandbox"
 
+// closeTimeout bounds how long Close spends removing a sandbox once the
+// caller's context is done. Five minutes is a default to tune.
+const closeTimeout = 5 * time.Minute
+
 // helperArgs harden the sandbox's own helper containers.
 func helperArgs(runtime string) []string {
 	args := []string{
@@ -69,6 +73,10 @@ type Options struct {
 	// BuildOnly stops the boot once the images are built: nothing starts.
 	// The revert check boots its tree this way, since it runs only tests.
 	BuildOnly bool
+	// OrphanAge is how long this sandbox's resources may live before a
+	// later Boot removes them as left behind by a killed run. Zero means
+	// DefaultOrphanAge; anything under 30 minutes is raised to it.
+	OrphanAge time.Duration
 	// Log receives each step's output.
 	Log io.Writer
 }
@@ -114,6 +122,7 @@ func (e *UnavailableError) Reason() string { return "sandbox_unavailable" }
 type Sandbox struct {
 	opts     Options
 	project  string
+	created  time.Time
 	stateDir string
 	frozen   string
 	docker   *dockerCLI
@@ -185,7 +194,7 @@ func Boot(ctx context.Context, opts Options) (*Sandbox, error) {
 	if err != nil {
 		return nil, fmt.Errorf("make the sandbox state directory: %w", err)
 	}
-	s := &Sandbox{opts: opts, project: "fc-" + opts.ID, stateDir: stateDir, plan: p}
+	s := &Sandbox{opts: opts, project: "fc-" + opts.ID, created: time.Now(), stateDir: stateDir, plan: p}
 	if err := s.boot(ctx, p); err != nil {
 		if cerr := s.Close(context.WithoutCancel(ctx)); cerr != nil {
 			fmt.Fprintf(opts.Log, "fc-sandbox: cleanup after a failed boot: %v\n", cerr)
@@ -259,6 +268,7 @@ func (s *Sandbox) boot(ctx context.Context, p plan) error {
 	if err != nil {
 		return &UnavailableError{Err: fmt.Errorf("docker is not reachable: %w", err)}
 	}
+	s.reapOrphans(ctx, time.Now())
 	if s.runtime, err = detectRuntime(runtimes, s.opts.RequireGVisor); err != nil {
 		return err
 	}
@@ -390,7 +400,7 @@ func (s *Sandbox) compose(args ...string) []string {
 }
 
 func (s *Sandbox) network(ctx context.Context, name string, internal bool) error {
-	args := []string{"network", "create", "--label", labelKey + "=" + s.project}
+	args := append([]string{"network", "create"}, s.labels()...)
 	if internal {
 		args = append(args, "--internal")
 	}
@@ -412,7 +422,8 @@ func (s *Sandbox) build(ctx context.Context, c Command) error {
 		return err
 	}
 	s.proxy = s.project + "-proxy"
-	args := []string{"run", "-d", "--name", s.proxy, "--label", labelKey + "=" + s.project, "--network", egressNet}
+	args := append([]string{"run", "-d", "--name", s.proxy}, s.labels()...)
+	args = append(args, "--network", egressNet)
 	args = append(args, helperArgs(s.runtime)...)
 	args = append(args, s.helper, "sandbox-proxy")
 	var allow []string
@@ -533,7 +544,8 @@ func (s *Sandbox) start(ctx context.Context, c Command) error {
 // where the service names resolve.
 func (s *Sandbox) health(ctx context.Context) error {
 	m := s.opts.Manifest
-	args := []string{"run", "--rm", "--label", labelKey + "=" + s.project, "--network", s.RunNetwork()}
+	args := append([]string{"run", "--rm"}, s.labels()...)
+	args = append(args, "--network", s.RunNetwork())
 	args = append(args, helperArgs(s.runtime)...)
 	args = append(args, s.helper, "sandbox-health", "--url", m.App.Health, "--timeout", m.BootTimeout().String())
 	return s.step(ctx, StepHealth, args...)
@@ -573,14 +585,16 @@ func (s *Sandbox) stopBuild(ctx context.Context) error {
 	if s.builder != "" {
 		if _, err := s.docker.output(ctx, "buildx", "rm", "--force", s.builder); err != nil {
 			errs = append(errs, err)
+		} else {
+			s.builder = ""
 		}
-		s.builder = ""
 	}
 	if s.proxy != "" {
 		if _, err := s.docker.output(ctx, "rm", "-f", s.proxy); err != nil {
 			errs = append(errs, err)
+		} else {
+			s.proxy = ""
 		}
-		s.proxy = ""
 	}
 	var kept []string
 	for _, n := range s.networks {
@@ -657,29 +671,53 @@ func (s *Sandbox) Close(ctx context.Context) error {
 	if s.docker == nil {
 		return os.RemoveAll(s.stateDir) //nolint:wrapcheck // a temp dir path is its own context
 	}
+	// A run that was cancelled must still clean up, so removal ignores the
+	// caller's cancellation and runs to its own time limit instead.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTimeout)
+	defer cancel()
 	var errs []error
 	if err := s.stopBrowser(ctx); err != nil {
 		errs = append(errs, err)
 	}
 	if s.frozen != "" {
-		if res, err := s.docker.run(ctx, nil, s.compose("down", "-v", "--remove-orphans", "-t", "5")...); err != nil || res.exit != 0 {
-			errs = append(errs, fmt.Errorf("compose down: exit %d: %w", res.exit, err))
+		if err := s.down(ctx); err != nil {
+			errs = append(errs, err)
+		} else {
+			s.frozen = ""
 		}
-		s.frozen = ""
 	}
 	if err := s.stopBuild(ctx); err != nil {
 		errs = append(errs, err)
 	}
+	// Whatever could not be removed stays listed, so a second Close retries it.
+	var kept []string
 	for _, n := range s.networks {
 		if _, err := s.docker.output(ctx, "network", "rm", n); err != nil {
 			errs = append(errs, err)
+			kept = append(kept, n)
 		}
 	}
-	s.networks = nil
-	if err := os.RemoveAll(s.stateDir); err != nil {
-		errs = append(errs, fmt.Errorf("remove the sandbox state: %w", err))
+	s.networks = kept
+	if len(errs) > 0 {
+		return errors.Join(errs...)
 	}
-	return errors.Join(errs...)
+	if err := os.RemoveAll(s.stateDir); err != nil {
+		return fmt.Errorf("remove the sandbox state: %w", err)
+	}
+	return nil
+}
+
+// down removes the app's containers and volumes, then the images compose
+// built for it: down keeps those, since the frozen model names each one.
+func (s *Sandbox) down(ctx context.Context) error {
+	res, err := s.docker.run(ctx, nil, s.compose("down", "-v", "--remove-orphans", "-t", "5")...)
+	if err != nil || res.exit != 0 {
+		return fmt.Errorf("compose down: exit %d: %w", res.exit, err)
+	}
+	if _, err := removeImages(ctx, s.docker, composeProjectLabel+"="+s.project); err != nil {
+		return err
+	}
+	return nil
 }
 
 // checkContainer reads one `docker inspect` result and lists every way the
