@@ -73,6 +73,8 @@ ported redaction patterns and the test users' passwords before indexing.
 The post job SHALL run redaction again before upload. An item whose
 redaction failed SHALL be marked `failed` and never uploaded.
 
+<!-- anchor: evidence-delivery.redaction -->
+
 #### Scenario: a key in a response body
 - **WHEN** a response body holds `AKIA` followed by 16 characters
 - **THEN** the stored HAR shows `[REDACTED]` in its place
