@@ -370,3 +370,80 @@ func TestAToolsLastWordsAreRedacted(t *testing.T) {
 		t.Errorf("last words %q", got)
 	}
 }
+
+func criteriaRun(t *testing.T, mode string) (*CriteriaOutcome, string, string, error) {
+	t.Helper()
+	req, dir := setup(t, mode, "anthropic")
+	var stderr strings.Builder
+	var events int
+	out, err := Criteria(t.Context(), req, Options{
+		Runner: fakeRunner(t), Environ: environ(), Stderr: &stderr,
+		OnEvent: func(contract.Event) { events++ },
+	})
+	if err == nil && events == 0 {
+		t.Error("no event reached OnEvent")
+	}
+	return out, dir, stderr.String(), err
+}
+
+func TestCriteriaCollectsTheIntentStage(t *testing.T) {
+	out, dir, _, err := criteriaRun(t, "criteria-ok")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Criteria) != 5 || out.Criteria[0].ID != "ac-1" || out.Skipped {
+		t.Errorf("outcome %+v, want the sample's five criteria", out)
+	}
+	if len(out.Warnings) != 1 || out.Warnings[0].Code != "infra_not_verified" {
+		t.Errorf("warnings %+v", out.Warnings)
+	}
+	if sub, _ := os.ReadFile(filepath.Join(dir, "sub")); string(sub) != "criteria" {
+		t.Errorf("the runner was started with %q, want criteria", sub)
+	}
+	// The same allowlist as a run: the forge token never reaches it.
+	if env := seen(t, dir); slices.ContainsFunc(env, func(e string) bool { return strings.HasPrefix(e, "GITHUB_TOKEN=") }) {
+		t.Error("the criteria runner saw GITHUB_TOKEN")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ResultFile)); err == nil {
+		t.Error("criteria left a result")
+	}
+}
+
+func TestCriteriaForASkippedChange(t *testing.T) {
+	out, _, _, err := criteriaRun(t, "criteria-skip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !out.Skipped || out.Reason != "docs_only" || len(out.Criteria) != 0 {
+		t.Errorf("outcome %+v, want skipped for docs_only", out)
+	}
+}
+
+func TestCriteriaFailuresAreErrors(t *testing.T) {
+	for mode, want := range map[string]string{
+		"criteria-fail":       "529 overloaded",
+		"criteria-unfinished": "without finishing the intent stage",
+		"bad-line":            "not a valid event",
+	} {
+		t.Run(mode, func(t *testing.T) {
+			_, _, stderr, err := criteriaRun(t, mode)
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("err = %v, want one naming %q", err, want)
+			}
+			if strings.Contains(err.Error(), "QQQQQQQQ") {
+				t.Errorf("the error carries the runner's key: %v", err)
+			}
+			if mode == "criteria-fail" && !strings.Contains(stderr, "529") {
+				t.Errorf("runner stderr was not passed on: %q", stderr)
+			}
+		})
+	}
+}
+
+func TestCriteriaWithNoRunnerIsAnError(t *testing.T) {
+	req, _ := setup(t, "criteria-ok", "anthropic")
+	_, err := Criteria(t.Context(), req, Options{Runner: filepath.Join(t.TempDir(), "nope"), Environ: environ()})
+	if err == nil || !strings.Contains(err.Error(), "nope") {
+		t.Fatalf("err = %v, want one naming the missing runner", err)
+	}
+}

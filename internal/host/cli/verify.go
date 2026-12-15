@@ -189,45 +189,12 @@ func validResult(raw []byte) (*contract.Result, error) {
 // fc-runner and returns its result. A change that cannot run gives a
 // not_runnable result fc writes itself.
 func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contract.Result, error) {
-	root := r.gw.Root()
-	loaded, err := config.LoadManifest(ctx, root, r.pr.Base.SHA, config.LoadOptions{UseHead: r.o.useHead, CI: ci})
+	req, reason, err := r.request(ctx, configPath, ci)
 	if err != nil {
-		reason := config.RunReason(err)
-		if reason == "" {
-			return nil, err
-		}
-		fmt.Fprintf(r.stderr, "fc: %v\n", err)
+		return nil, err
+	}
+	if reason != "" {
 		return r.notRunnable(reason)
-	}
-	m := loaded.Manifest
-	switch {
-	case r.o.useHead:
-		fmt.Fprintln(r.stderr, "fc: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's")
-	case loaded.ConfigChanged:
-		fmt.Fprintln(r.stderr, "fc: warning config_changed: your change edits "+config.ManifestFile+
-			"; this run uses the base branch's copy. Try the edit with --use-head-manifest.")
-	}
-
-	user, err := os.ReadFile(configPath) //nolint:gosec // the user's own config file
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("read %s: %w", configPath, err)
-	}
-	flags := map[string]string{}
-	if r.o.model != "" {
-		flags["model.model"] = r.o.model
-	}
-	settings, err := config.Resolve(user, m, flags)
-	if err != nil {
-		return nil, err
-	}
-	req, err := buildRequest(r.key, r.pr, loaded, settings, r.dir)
-	if errors.Is(err, errNoModel) {
-		fmt.Fprintln(r.stderr, "fc: no model named: set model.provider and model.model in "+config.ManifestFile+
-			" or with fc config set")
-		return r.notRunnable("no_model_credentials")
-	}
-	if err != nil {
-		return nil, err
 	}
 	removeCheckouts(r.dir, r.stderr)
 	err = prepareWorkspace(ctx, &req, workspaceSource{
@@ -244,6 +211,53 @@ func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contrac
 		fmt.Fprintf(r.stderr, "fc: fc-runner failed without a result: %s\nfc: its log is in %s\n", terminal(out.Detail), filepath.Join(r.dir, runnerLog))
 	}
 	return out.Result, nil
+}
+
+// request loads the manifest the base branch holds and the settings, and
+// builds the run request. A change that cannot run gives the reason a
+// not_runnable result would name, after saying why on stderr.
+func (r *run) request(ctx context.Context, configPath string, ci bool) (contract.Request, string, error) {
+	root := r.gw.Root()
+	loaded, err := config.LoadManifest(ctx, root, r.pr.Base.SHA, config.LoadOptions{UseHead: r.o.useHead, CI: ci})
+	if err != nil {
+		reason := config.RunReason(err)
+		if reason == "" {
+			return contract.Request{}, "", err
+		}
+		fmt.Fprintf(r.stderr, "fc: %v\n", err)
+		return contract.Request{}, reason, nil
+	}
+	m := loaded.Manifest
+	switch {
+	case r.o.useHead:
+		fmt.Fprintln(r.stderr, "fc: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's")
+	case loaded.ConfigChanged:
+		fmt.Fprintln(r.stderr, "fc: warning config_changed: your change edits "+config.ManifestFile+
+			"; this run uses the base branch's copy. Try the edit with --use-head-manifest.")
+	}
+
+	user, err := os.ReadFile(configPath) //nolint:gosec // the user's own config file
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return contract.Request{}, "", fmt.Errorf("read %s: %w", configPath, err)
+	}
+	flags := map[string]string{}
+	if r.o.model != "" {
+		flags["model.model"] = r.o.model
+	}
+	settings, err := config.Resolve(user, m, flags)
+	if err != nil {
+		return contract.Request{}, "", err
+	}
+	req, err := buildRequest(r.key, r.pr, loaded, settings, r.dir)
+	if errors.Is(err, errNoModel) {
+		fmt.Fprintln(r.stderr, "fc: no model named: set model.provider and model.model in "+config.ManifestFile+
+			" or with fc config set")
+		return contract.Request{}, "no_model_credentials", nil
+	}
+	if err != nil {
+		return contract.Request{}, "", err
+	}
+	return req, "", nil
 }
 
 // errNoModel is buildRequest's answer when no settings layer names a model.
@@ -318,6 +332,15 @@ func prepareWorkspace(ctx context.Context, req *contract.Request, src workspaceS
 	} else if err := checkout(ctx, src.Repo, req.Head.SHA, head); err != nil {
 		return err
 	}
+	return writeChange(ctx, req, src)
+}
+
+// writeChange writes the diff and the Feature Map into req's run folder,
+// and sets req.FeatureMapPath when there is a map. With MapFromHead the map
+// is read from the head checkout, which must exist.
+func writeChange(ctx context.Context, req *contract.Request, src workspaceSource) error {
+	dir := req.Workspace.Dir
+	head := filepath.Join(dir, req.Workspace.HeadDir)
 	if err := writeIn(dir, req.Change.DiffPath, []byte(src.Diff)); err != nil {
 		return err
 	}
@@ -440,7 +463,7 @@ func writeIn(dir, name string, data []byte) error {
 		return fmt.Errorf("write %s: the path leaves the run folder", name)
 	}
 	p := filepath.Join(dir, rel)
-	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil { //nolint:gosec // checked local above
+	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 		return fmt.Errorf("write %s: %w", name, err)
 	}
 	if err := os.WriteFile(p, data, 0o600); err != nil { //nolint:gosec // checked local above

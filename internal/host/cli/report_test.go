@@ -25,24 +25,7 @@ func examples(t *testing.T) string {
 // copyTreeTo copies the files under from into to.
 func copyTreeTo(t *testing.T, from, to string) {
 	t.Helper()
-	err := filepath.WalkDir(from, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(from, p)
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			return os.MkdirAll(filepath.Join(to, rel), 0o750)
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(filepath.Join(to, rel), b, 0o600)
-	})
-	if err != nil {
+	if err := os.CopyFS(to, os.DirFS(from)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -70,7 +53,6 @@ func sampleRun(t *testing.T) string {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	return dir
 }
-
 
 // TestReportReproducesTheSampleGoldens is task 23's acceptance test for fc
 // report: re-rendering the sample run gives every golden file byte for byte.

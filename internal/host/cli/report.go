@@ -66,7 +66,7 @@ func rerender(dir, notice string, o outputOptions, stdout io.Writer) error {
 	if dir, err = filepath.Abs(dir); err != nil {
 		return fmt.Errorf("find the result folder: %w", err)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, launch.ResultFile))
+	raw, err := os.ReadFile(filepath.Join(dir, launch.ResultFile)) //nolint:gosec // the run folder the developer named
 	if err != nil {
 		return fmt.Errorf("read %s: %w", launch.ResultFile, err)
 	}
@@ -93,7 +93,7 @@ func rerender(dir, notice string, o outputOptions, stdout io.Writer) error {
 // folder's run-request.json. A folder without one, such as a result copied
 // on its own, gets a report that names no pull request.
 func requestHTMLOptions(dir, key string) (render.HTMLOptions, error) {
-	raw, err := os.ReadFile(filepath.Join(dir, launch.RequestFile))
+	raw, err := os.ReadFile(filepath.Join(dir, launch.RequestFile)) //nolint:gosec // the run folder the developer named
 	if errors.Is(err, os.ErrNotExist) {
 		return render.HTMLOptions{}, nil
 	}
@@ -178,7 +178,7 @@ func gateExit(res *contract.Result) error {
 // readIndex reads and checks the evidence index in the run folder dir.
 func readIndex(dir, key string) (contract.EvidenceIndex, error) {
 	var idx contract.EvidenceIndex
-	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(launch.EvidenceFile)))
+	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(launch.EvidenceFile))) //nolint:gosec // inside a run folder fc made or the developer named
 	if err != nil {
 		return idx, fmt.Errorf("read %s: %w", launch.EvidenceFile, err)
 	}

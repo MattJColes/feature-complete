@@ -83,5 +83,6 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	root.AddCommand(newMapCmd())
 	root.AddCommand(newVerifyCmd(configPath, quiet, noColour))
 	root.AddCommand(newReportCmd(noColour))
+	root.AddCommand(newCriteriaCmd(configPath, quiet))
 	return root
 }

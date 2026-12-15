@@ -1,8 +1,9 @@
 // Command fakerunner stands in for fc-runner in launch tests. It reads the
 // file "mode" next to the request and behaves as told. It writes the
-// environment it was given to env.json, so a test can see what fc passed.
-// Any command but run is a tool: it also writes its arguments to
-// args.json, prints "tool ok", and fails when the mode is "crash".
+// environment it was given to env.json, so a test can see what fc passed,
+// and the subcommand it was started with to sub. Any command but run and
+// criteria is a tool: it also writes its arguments to args.json, prints
+// "tool ok", and fails when the mode is "crash".
 package main
 
 import (
@@ -15,17 +16,18 @@ import (
 )
 
 func main() {
-	if len(os.Args) > 2 && os.Args[1] != "run" {
+	if len(os.Args) > 2 && os.Args[1] != "run" && os.Args[1] != "criteria" {
 		tool(os.Args[1:])
 		return
 	}
-	if len(os.Args) != 4 || os.Args[1] != "run" || os.Args[2] != "--request" {
-		fmt.Fprintf(os.Stderr, "usage: fakerunner run --request <path>, got %q\n", os.Args[1:])
+	if len(os.Args) != 4 || (os.Args[1] != "run" && os.Args[1] != "criteria") || os.Args[2] != "--request" {
+		fmt.Fprintf(os.Stderr, "usage: fakerunner run|criteria --request <path>, got %q\n", os.Args[1:])
 		os.Exit(64)
 	}
 	dir := filepath.Dir(os.Args[3])
 	env, _ := json.Marshal(os.Environ())
 	must(os.WriteFile(filepath.Join(dir, "env.json"), env, 0o600))
+	must(os.WriteFile(filepath.Join(dir, "sub"), []byte(os.Args[1]), 0o600))
 	var req struct {
 		RunKey string `json:"run_key"`
 	}
@@ -73,6 +75,22 @@ func main() {
 	case "major-2":
 		replay(dir, req.RunKey, nil)
 		writeResultWith(dir, req.RunKey, func(r map[string]any) { r["contract_version"] = "2.0" })
+	case "criteria-ok":
+		emit(req.RunKey, `{"type": "stage_started", "data": {"stage": "intent"}}`,
+			`{"type": "criteria_proposed", "data": {"criteria": `+criteria(dir)+`}}`,
+			`{"type": "warning", "data": {"code": "infra_not_verified", "message": "infra/main.tf got no criteria"}}`,
+			`{"type": "stage_finished", "data": {"stage": "intent", "outcome": "ok"}}`)
+	case "criteria-skip":
+		emit(req.RunKey, `{"type": "stage_started", "data": {"stage": "intent"}}`,
+			`{"type": "stage_finished", "data": {"stage": "intent", "outcome": "skipped", "reason": "docs_only"}}`)
+	case "criteria-fail":
+		emit(req.RunKey, `{"type": "stage_started", "data": {"stage": "intent"}}`,
+			`{"type": "stage_finished", "data": {"stage": "intent", "outcome": "failed", "reason": "triage: 529 overloaded"}}`)
+		fmt.Fprintln(os.Stderr, "fc-runner: intent: triage: 529 overloaded, key sk-ant-api03-"+strings.Repeat("Q", 93)+"AA")
+		os.Exit(3)
+	case "criteria-unfinished":
+		emit(req.RunKey, `{"type": "stage_started", "data": {"stage": "intent"}}`,
+			`{"type": "criteria_proposed", "data": {"criteria": `+criteria(dir)+`}}`)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown mode %q\n", mode)
 		os.Exit(64)
@@ -102,6 +120,41 @@ func replay(dir, runKey string, edit func(int, string) string) {
 		}
 	}
 	must(s.Err())
+}
+
+// emit writes each event, a JSON object holding type and data, with the
+// envelope filled in.
+func emit(runKey string, events ...string) {
+	for i, e := range events {
+		var ev map[string]any
+		must(json.Unmarshal([]byte(e), &ev))
+		ev["contract_version"] = "1.2"
+		ev["run_key"] = runKey
+		ev["seq"] = i
+		ev["ts"] = "2026-12-15T10:00:00Z"
+		line, err := json.Marshal(ev)
+		must(err)
+		fmt.Println(string(line))
+	}
+}
+
+// criteria is the sample result's criteria, as a JSON array.
+func criteria(dir string) string {
+	raw, err := os.ReadFile(filepath.Join(dir, "result.json"))
+	must(err)
+	var r struct {
+		Criteria []struct {
+			Criterion json.RawMessage `json:"criterion"`
+		} `json:"criteria"`
+	}
+	must(json.Unmarshal(raw, &r))
+	var out []json.RawMessage
+	for _, c := range r.Criteria {
+		out = append(out, c.Criterion)
+	}
+	b, err := json.Marshal(out)
+	must(err)
+	return string(b)
 }
 
 func writeResult(dir, runKey string) { writeResultWith(dir, runKey, nil) }

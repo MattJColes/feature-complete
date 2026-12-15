@@ -1,0 +1,132 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+)
+
+// criteriaDir is the one folder under .fc/criteria.
+func criteriaDir(t *testing.T, root string) string {
+	t.Helper()
+	dirs, err := filepath.Glob(filepath.Join(root, ".fc", "criteria", "*"))
+	if err != nil || len(dirs) != 1 {
+		t.Fatalf("want one criteria folder, got %v (%v)", dirs, err)
+	}
+	return dirs[0]
+}
+
+func TestCriteriaPrintsTheIntentStageAnswer(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: verified", "exports \x1b[2J only March")
+	out := fc(t, "criteria")
+	if out.code != 0 {
+		t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", out.code, out.stdout, out.stderr)
+	}
+	for _, want := range []string{
+		"1. Given the app is running, when a client calls it, then ",
+		"only March.\n   [api, risk medium, assumed, /api/thing]\n",
+		"Warning infra_not_verified: infra/",
+	} {
+		if !strings.Contains(out.stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, out.stdout)
+		}
+	}
+	if strings.ContainsAny(out.stdout+out.stderr, "\x1b") {
+		t.Errorf("a control character reached the terminal: %q", out.stdout)
+	}
+	if !strings.Contains(out.stderr, "fc: intent ok") {
+		t.Errorf("no progress on stderr:\n%s", out.stderr)
+	}
+
+	dir := criteriaDir(t, root)
+	for _, gone := range []string{"head", "base", "run-result.json", "evidence"} {
+		if _, err := os.Stat(filepath.Join(dir, gone)); err == nil {
+			t.Errorf("fc criteria wrote %s; it needs only the diff", gone)
+		}
+	}
+	var s seen
+	raw, err := os.ReadFile(filepath.Join(dir, "seen.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &s); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s.Diff, "+new file") {
+		t.Errorf("the runner saw no diff: %q", s.Diff)
+	}
+	if slices.ContainsFunc(s.Env, func(e string) bool { return strings.HasPrefix(e, "GITHUB_TOKEN=") }) {
+		t.Error("the runner saw GITHUB_TOKEN")
+	}
+	if !slices.Contains(s.Env, "ANTHROPIC_API_KEY=sk-ant-test") {
+		t.Error("the runner did not get the model key")
+	}
+}
+
+// seen is the part of the fake runner's seen.json these tests read.
+type seen struct {
+	Diff string   `json:"diff"`
+	Env  []string `json:"env"`
+}
+
+func TestCriteriaFormats(t *testing.T) {
+	repo(t, manifestYAML, "fake: verified", "only March")
+	js := fc(t, "criteria", "--format", "json")
+	var got struct {
+		Criteria []contract.Criterion `json:"criteria"`
+		Warnings []contract.Warning   `json:"warnings"`
+		Skipped  bool                 `json:"skipped"`
+	}
+	if err := json.Unmarshal([]byte(js.stdout), &got); err != nil {
+		t.Fatalf("--format json: %v\n%s", err, js.stdout)
+	}
+	if len(got.Criteria) != 1 || !strings.HasSuffix(got.Criteria[0].Then, "only March") || len(got.Warnings) != 1 || got.Skipped {
+		t.Errorf("--format json: %+v", got)
+	}
+	md := fc(t, "criteria", "--format", "markdown")
+	for _, want := range []string{"| # | Given | When | Then | Surface |", "| 1 | the app is running | a client calls it | fake: verified only March | api | medium | assumed |"} {
+		if !strings.Contains(md.stdout, want) {
+			t.Errorf("--format markdown lacks %q:\n%s", want, md.stdout)
+		}
+	}
+}
+
+func TestCriteriaForASkippedChange(t *testing.T) {
+	repo(t, manifestYAML, "fake: docs", "")
+	out := fc(t, "criteria")
+	if out.code != 0 || !strings.Contains(out.stdout, "No criteria: intake classed the change as docs only") {
+		t.Errorf("exit %d, stdout %q", out.code, out.stdout)
+	}
+	js := fc(t, "criteria", "--format", "json")
+	if !strings.Contains(js.stdout, `"skipped": true`) || !strings.Contains(js.stdout, `"reason": "docs_only"`) {
+		t.Errorf("--format json: %s", js.stdout)
+	}
+}
+
+func TestCriteriaThatCannotRun(t *testing.T) {
+	for name, c := range map[string]struct {
+		manifest, title string
+		args            []string
+		code            int
+		want            string
+	}{
+		"no manifest":           {"", "fake: verified", nil, 2, ".feature-complete.yml"},
+		"no model":              {strings.Split(manifestYAML, "model:")[0], "fake: verified", nil, 2, "no model named"},
+		"a runner that fails":   {manifestYAML, "fake: crash", nil, 3, "ANTHROPIC_API_KEY"},
+		"a remote pull request": {manifestYAML, "fake: verified", []string{"--pr", "482"}, 3, "phase 2"},
+		"the agent format":      {manifestYAML, "fake: verified", []string{"--format", "agent"}, 3, "human, json, markdown"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo(t, c.manifest, c.title, "")
+			out := fc(t, append([]string{"criteria"}, c.args...)...)
+			if out.code != c.code || !strings.Contains(out.stderr, c.want) {
+				t.Errorf("exit %d, stderr %q, want %d naming %q", out.code, out.stderr, c.code, c.want)
+			}
+		})
+	}
+}
