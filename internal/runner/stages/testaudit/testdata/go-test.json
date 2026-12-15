@@ -1,0 +1,29 @@
+ Container app-tests-run-1 Creating
+{"ImportPath":"example.com/gj/bad [example.com/gj/bad.test]","Action":"build-output","Output":"# example.com/gj/bad [example.com/gj/bad.test]\n"}
+{"ImportPath":"example.com/gj/bad [example.com/gj/bad.test]","Action":"build-output","Output":"bad/bad_test.go:3:28: undefined: helper\n"}
+{"ImportPath":"example.com/gj/bad [example.com/gj/bad.test]","Action":"build-fail"}
+{"Time":"2026-12-15T06:53:00.313565799Z","Action":"start","Package":"example.com/gj/bad"}
+{"Time":"2026-12-15T06:53:00.313633475Z","Action":"output","Package":"example.com/gj/bad","Output":"FAIL\texample.com/gj/bad [build failed]\n"}
+{"Time":"2026-12-15T06:53:00.313643896Z","Action":"fail","Package":"example.com/gj/bad","Elapsed":0,"FailedBuild":"example.com/gj/bad [example.com/gj/bad.test]"}
+{"Time":"2026-12-15T06:53:00.412485272Z","Action":"start","Package":"example.com/gj/ok"}
+{"Time":"2026-12-15T06:53:00.414459034Z","Action":"run","Package":"example.com/gj/ok","Test":"TestPass"}
+{"Time":"2026-12-15T06:53:00.414480722Z","Action":"output","Package":"example.com/gj/ok","Test":"TestPass","Output":"=== RUN   TestPass\n"}
+{"Time":"2026-12-15T06:53:00.414502105Z","Action":"run","Package":"example.com/gj/ok","Test":"TestPass/sub"}
+{"Time":"2026-12-15T06:53:00.414503751Z","Action":"output","Package":"example.com/gj/ok","Test":"TestPass/sub","Output":"=== RUN   TestPass/sub\n"}
+{"Time":"2026-12-15T06:53:00.414510042Z","Action":"output","Package":"example.com/gj/ok","Test":"TestPass/sub","Output":"--- PASS: TestPass/sub (0.00s)\n"}
+{"Time":"2026-12-15T06:53:00.414511645Z","Action":"pass","Package":"example.com/gj/ok","Test":"TestPass/sub","Elapsed":0}
+{"Time":"2026-12-15T06:53:00.414515364Z","Action":"output","Package":"example.com/gj/ok","Test":"TestPass","Output":"--- PASS: TestPass (0.00s)\n"}
+{"Time":"2026-12-15T06:53:00.414516698Z","Action":"pass","Package":"example.com/gj/ok","Test":"TestPass","Elapsed":0}
+{"Time":"2026-12-15T06:53:00.414518196Z","Action":"run","Package":"example.com/gj/ok","Test":"TestFail"}
+{"Time":"2026-12-15T06:53:00.414519286Z","Action":"output","Package":"example.com/gj/ok","Test":"TestFail","Output":"=== RUN   TestFail\n"}
+{"Time":"2026-12-15T06:53:00.41452061Z","Action":"output","Package":"example.com/gj/ok","Test":"TestFail","Output":"    ok_test.go:4: no\n"}
+{"Time":"2026-12-15T06:53:00.41452569Z","Action":"output","Package":"example.com/gj/ok","Test":"TestFail","Output":"--- FAIL: TestFail (0.00s)\n"}
+{"Time":"2026-12-15T06:53:00.414527018Z","Action":"fail","Package":"example.com/gj/ok","Test":"TestFail","Elapsed":0}
+{"Time":"2026-12-15T06:53:00.414528234Z","Action":"run","Package":"example.com/gj/ok","Test":"TestSkip"}
+{"Time":"2026-12-15T06:53:00.414529511Z","Action":"output","Package":"example.com/gj/ok","Test":"TestSkip","Output":"=== RUN   TestSkip\n"}
+{"Time":"2026-12-15T06:53:00.414530628Z","Action":"output","Package":"example.com/gj/ok","Test":"TestSkip","Output":"    ok_test.go:5: x\n"}
+{"Time":"2026-12-15T06:53:00.414532025Z","Action":"output","Package":"example.com/gj/ok","Test":"TestSkip","Output":"--- SKIP: TestSkip (0.00s)\n"}
+{"Time":"2026-12-15T06:53:00.414534758Z","Action":"skip","Package":"example.com/gj/ok","Test":"TestSkip","Elapsed":0}
+{"Time":"2026-12-15T06:53:00.414538499Z","Action":"output","Package":"example.com/gj/ok","Output":"FAIL\n"}
+{"Time":"2026-12-15T06:53:00.414899531Z","Action":"output","Package":"example.com/gj/ok","Output":"FAIL\texample.com/gj/ok\t0.002s\n"}
+{"Time":"2026-12-15T06:53:00.414926258Z","Action":"fail","Package":"example.com/gj/ok","Elapsed":0.002}
