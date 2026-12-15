@@ -201,9 +201,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** a scripted UI criterion produces a proposal and sufficient evidence; an API criterion produces an exchange item; killing the runner mid-submit and resuming gives `interrupted` and one submission; an attempt from an old epoch restarts as attempt 2.
 - **Docs:** `docs/how-to/write-a-feature-map.md` (how the agent uses it).
 
-- [ ] 15.1 Red
-- [ ] 15.2 Green
-- [ ] 15.3 Docs
+- [x] 15.1 Red
+- [x] 15.2 Green
+- [x] 15.3 Docs
 
 ## 16. Baseline Sweep and Visual Comparison
 

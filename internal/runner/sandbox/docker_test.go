@@ -3,6 +3,7 @@ package sandbox_test
 import (
 	"encoding/json"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -47,6 +48,28 @@ func TestBootInvoicesHardenedAndClosed(t *testing.T) {
 			t.Fatalf("a request to example.com succeeded from inside the sandbox: %s", out)
 		}
 		t.Logf("fetch from the app container: exit %d: %s", code, out)
+	})
+
+	t.Run("the runner dials a service by name and nothing else", func(t *testing.T) {
+		client := &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}}
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://app:8080/health", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("health through the dialer: %s", resp.Status)
+		}
+		for _, addr := range []string{"example.com:80", "localhost:8080", "--all:8080", "127.0.0.1:8080", "nothing:80"} {
+			if conn, err := sb.DialContext(t.Context(), "tcp", addr); err == nil {
+				_ = conn.Close()
+				t.Errorf("dialled %s, which is not a service of the app", addr)
+			}
+		}
 	})
 
 	t.Run("docker inspect shows least privilege", func(t *testing.T) {

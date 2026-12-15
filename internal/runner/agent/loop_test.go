@@ -22,7 +22,8 @@ import (
 )
 
 // scripted replies with one recorded response per turn and keeps the
-// requests. A reply's tool calls get IDs from their position.
+// requests. A reply's tool calls get IDs from their position, and {{first}}
+// in a call's input becomes the first evidence ID a tool result reported.
 type scripted struct {
 	turns [][]model.ToolCall
 	sent  []model.Request
@@ -34,9 +35,18 @@ func (s *scripted) Complete(_ context.Context, req model.Request) (model.Respons
 	if n > len(s.turns) {
 		return model.Response{}, errors.New("scripted: no turn left")
 	}
+	first := ""
+	for _, m := range req.Messages {
+		for _, r := range m.ToolResults {
+			if id := recordedAs.FindStringSubmatch(r.Content); id != nil && first == "" {
+				first = id[1]
+			}
+		}
+	}
 	calls := s.turns[n-1]
 	for i := range calls {
 		calls[i].ID = fmt.Sprintf("call_%d_%d", n, i)
+		calls[i].Input = json.RawMessage(strings.ReplaceAll(string(calls[i].Input), "{{first}}", first))
 	}
 	return model.Response{Model: req.Model, ToolCalls: calls, StopReason: model.StopToolUse,
 		Usage: model.Usage{InputTokens: 100, OutputTokens: 10}}, nil
@@ -269,5 +279,32 @@ func TestLoopErrorsSurface(t *testing.T) {
 	cfg.MaxTurns = 0
 	if _, err := agent.Loop(t.Context(), cfg, env, ""); err == nil {
 		t.Error("max turns below 1 is an error")
+	}
+}
+
+func TestTheAgentGetsTheMatchingFeatureEntry(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, m, _ := setup(t, a.srv.URL,
+		[]model.ToolCall{use("propose", `{"status": "unverified", "evidence_ids": [], "reasoning": "x"}`)},
+	)
+	env.Criterion.Route = "/api/invoices/7/void"
+	featureMap := "# Map\n\n## Driving Conventions\n\nUse roles.\n\n" +
+		"## Void an Invoice\n\nAdmins void.\n\n### Sub-features\n\n- `invoice-void` voids one.\n\n" +
+		"### How to Get to It (User POV)\n\n- API: `POST /api/invoices/:id/void`.\n\n" +
+		"### Driving It with feature-complete\n\nPreconditions:\n\n- Logged in.\n\n### Gotchas\n\n- Voiding twice is a 409.\n\n" +
+		"## Team Invites\n\nInvite people.\n\n### Sub-features\n\n- `invite-send` sends one.\n\n" +
+		"### How to Get to It (User POV)\n\n- Go to `/team`.\n\n" +
+		"### Driving It with feature-complete\n\nPreconditions:\n\n- Logged in.\n\n### Gotchas\n\n- None.\n"
+	out, err := agent.Loop(t.Context(), cfg, env, featureMap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opening := m.sent[0].Messages[0].Text
+	if !strings.Contains(opening, "Voiding twice is a 409") || strings.Contains(opening, "Invite people") ||
+		!strings.Contains(opening, "Use roles") {
+		t.Errorf("the opening must hold the general sections and the void entry only:\n%s", opening)
+	}
+	if strings.Join(out.FeatureEntries, "|") != "Void an Invoice" {
+		t.Errorf("feature entries = %v", out.FeatureEntries)
 	}
 }

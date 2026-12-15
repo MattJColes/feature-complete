@@ -34,6 +34,8 @@ until it proposes `verified`, `failed` or `unverified` or reaches
 `budget.max_turns`, then stop recording. The attempt's window is from context
 start to recording stop.
 
+<!-- anchor: exercise-and-evidence.attempt -->
+
 #### Scenario: the agent runs out of turns
 - **WHEN** an attempt reaches `max_turns` without a proposal
 - **THEN** the proposal is `unverified` and the recorded evidence is kept

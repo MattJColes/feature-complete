@@ -22,3 +22,10 @@ exercise-and-evidence.exchange:
     kind: method_declaration
     has: { field: name, regex: '^Call$' }
   files: [internal/runner/tools/http.go]
+
+exercise-and-evidence.attempt:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^UIAttempt$' }
+  files: [internal/runner/agent/ui.go]

@@ -595,10 +595,21 @@ run carries on and warns `feature_map_missing`.
    ([ADR 0004](../decisions/0004-manifest-and-feature-map-from-base.md)).
 
 6. **Check the agent uses it.** The intent stage uses the map to name routes
-   and roles in each [criterion](../reference/glossary.md#criterion). For
-   each criterion, the agent gets the entry that matches its route and
-   sub-feature ID. TODO(task-15): show where a report or trace records which
-   entry the agent was given.
+   and roles in each [criterion](../reference/glossary.md#criterion). Then,
+   for each criterion, the agent gets the map's opening and its general
+   sections, plus each feature entry that matches. An entry matches in two
+   ways:
+
+    - A path in its `How to Get to It (User POV)` section matches the
+      criterion's route. Put each path in backticks. A method before it,
+      such as `GET /api/invoices`, and a query after it are ignored. A
+      `:id` or `{id}` segment matches any one segment.
+    - The criterion names one of its sub-feature IDs, such as
+      `invoice-void`.
+
+    When nothing matches, the agent gets only the titles of your features.
+    The attempt records the titles of the entries it was given as
+    `feature_entries`. TODO(task-22): where the report shows them.
 
 7. **Keep it current.** Add a gotcha whenever one costs a run. After merges,
    `fc map refresh` will propose updates as a pull request; it is planned for
@@ -608,7 +619,9 @@ run carries on and warns `feature_map_missing`.
 
 - A run reports no `feature_map_missing` or `feature_map_invalid` warning.
 - Criteria name the routes and roles from your map.
-- TODO(task-15): a sign in the report that the agent followed a recipe.
+- Each criterion's attempt lists the entry you expect in `feature_entries`.
+  If it is empty, check that the entry names the criterion's route in
+  backticks.
 
 ## Related
 
