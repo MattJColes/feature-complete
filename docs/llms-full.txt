@@ -2465,8 +2465,17 @@ report:
     before sign-in is often expected. Server log lines count when they say
     error, panic, fatal, exception or traceback; that pattern is a default
     to tune. Accessibility checks run axe-core against WCAG 2.2 AA. The
-    version is in each `axe.json`. `report.html` shows base and head photos
-    side by side. TODO(task-16): explain the visual diff and its threshold.
+    version is in each `axe.json`.
+
+    The sweep also photographs each touched page at each viewport and
+    compares it with the same page on the base branch. A page counts as
+    changed when more than 0.5% of its pixels differ, a default to tune.
+    Small colour shifts from font smoothing do not count. For each changed
+    page, `report.html` shows three photos side by side: base, head, and a
+    diff with the changed pixels in red. Base photos are cached per base
+    commit, page, viewport and manifest. A second pull request on the same
+    base reuses them and does not build base again. TODO(task-16): say
+    which changes become `visual` findings.
 8. **Read the footer.** It names the model and the rule that set the
    verdict (`Rules v1, rule V4`). It never shows a cost. A hidden `fc-run`
    marker holds the [run key](../reference/glossary.md#run-key). Markers let

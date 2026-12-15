@@ -2,12 +2,18 @@ package sweep_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mxschmitt/playwright-go"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
@@ -26,50 +32,79 @@ const headDiff = `+++ b/main.go
 +	link := "/api/invoices"
 `
 
-// TestTheSweepFindsTheHeadVariantsSeededProblems boots the invoices app's
-// head variant, which has a script error, a request that answers 500 and
-// logs an error, and a button with no name, and sweeps the routes the
-// change touches. Each seeded problem is one finding citing its evidence;
-// the clean routes raise nothing.
-func TestTheSweepFindsTheHeadVariantsSeededProblems(t *testing.T) {
-	sandboxtest.RequireDocker(t)
-	log := &sandboxtest.LockedBuffer{}
-	opts := sandboxtest.Options(t, "head.feature-complete.yml", log)
-	m := opts.Manifest
-	sb, err := sandbox.Boot(t.Context(), opts)
-	if err != nil {
-		t.Fatalf("Boot: %v\n%s", err, log)
-	}
-	t.Cleanup(func() { _ = sb.Close(context.WithoutCancel(t.Context())) })
+// app is a booted invoices app with its browser, logged in as admin.
+type app struct {
+	sb      *sandbox.Sandbox
+	browser *browser.Browser
+	lock    *browser.Lock
+	state   *playwright.StorageState
+	base    string
+	pw      string
+	m       contract.Manifest
+}
 
-	lock, err := browser.NewLock(m.App.BaseURL, m.App.ExtraOrigins)
+// close stops the browser and the sandbox.
+func (a *app) close(ctx context.Context) error {
+	return errors.Join(a.browser.Close(), a.sb.Close(ctx))
+}
+
+// bootApp boots the invoices app with the named manifest, starts its
+// browser and logs in as admin. The caller closes it.
+func bootApp(t *testing.T, manifest string, log *sandboxtest.LockedBuffer) (*app, error) {
+	t.Helper()
+	ctx := t.Context()
+	opts := sandboxtest.Options(t, manifest, log)
+	m := opts.Manifest
+	sb, err := sandbox.Boot(ctx, opts)
 	if err != nil {
-		t.Fatal(err)
+		return nil, fmt.Errorf("boot %s: %w", manifest, err)
+	}
+	a := &app{sb: sb, m: m, base: strings.TrimSuffix(m.App.BaseURL, "/")}
+	fail := func(err error) (*app, error) {
+		_ = sb.Close(context.WithoutCancel(ctx))
+		return nil, err
+	}
+	if a.lock, err = browser.NewLock(m.App.BaseURL, m.App.ExtraOrigins); err != nil {
+		return fail(err)
 	}
 	driver, err := browser.InstallDriver(log)
 	if err != nil {
-		t.Fatal(err)
+		return fail(err)
 	}
-	endpoint, err := sb.StartBrowser(t.Context(), sandbox.BrowserOptions{DriverDir: driver, Hosts: lock.Hosts()})
+	endpoint, err := sb.StartBrowser(ctx, sandbox.BrowserOptions{DriverDir: driver, Hosts: a.lock.Hosts()})
 	if err != nil {
-		t.Fatalf("StartBrowser: %v\n%s", err, log)
+		return fail(err)
 	}
-	b, err := browser.Connect(t.Context(), endpoint, driver, lock, log)
-	if err != nil {
-		t.Fatal(err)
+	if a.browser, err = browser.Connect(ctx, endpoint, driver, a.lock, log); err != nil {
+		return fail(err)
 	}
-	t.Cleanup(func() { _ = b.Close() })
-
-	base := strings.TrimSuffix(m.App.BaseURL, "/")
 	admin := m.Auth.Users[0]
-	pw, err := sb.Password(t.Context(), admin)
-	if err != nil {
-		t.Fatal(err)
+	if a.pw, err = sb.Password(ctx, admin); err != nil {
+		return fail(errors.Join(err, a.browser.Close()))
 	}
-	state, err := b.Login(t.Context(), browser.LoginOptions{Role: admin.Role, Mode: "ui", URL: base + "/login", Email: admin.Email, Password: pw})
+	a.state, err = a.browser.Login(ctx, browser.LoginOptions{Role: admin.Role, Mode: "ui", URL: a.base + "/login", Email: admin.Email, Password: a.pw})
 	if err != nil {
-		t.Fatal(err)
+		return fail(errors.Join(err, a.browser.Close()))
 	}
+	return a, nil
+}
+
+// TestTheSweepFindsTheHeadVariantsSeededProblems boots the invoices app's
+// head variant, which has a script error, a request that answers 500 and
+// logs an error, a button with no name and a banner that moves the page,
+// and sweeps the routes the change touches. Each seeded problem is one
+// finding citing its evidence; the clean routes raise nothing. Then the
+// visual comparison boots base once, finds the moved page, and a second
+// comparison on the same base takes its photos from the cache.
+func TestTheSweepFindsTheHeadVariantsSeededProblems(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	log := &sandboxtest.LockedBuffer{}
+	head, err := bootApp(t, "head.feature-complete.yml", log)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, log)
+	}
+	t.Cleanup(func() { _ = head.close(context.WithoutCancel(t.Context())) })
+	sb, b, m, pw := head.sb, head.browser, head.m, head.pw
 	dir := t.TempDir()
 	w, err := capture.NewWriter(dir, "fc/1/local/invoices/abc/def", []string{pw}, capture.DefaultCaps())
 	if err != nil {
@@ -83,9 +118,9 @@ func TestTheSweepFindsTheHeadVariantsSeededProblems(t *testing.T) {
 		t.Fatalf("Routes = %v, want %v", paths, want)
 	}
 	out, err := sweep.Run(t.Context(), sweep.Deps{
-		Browser: b, State: state,
+		Browser: b, State: head.state,
 		Client: &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}},
-		Logs:   sb.Logs, Evidence: w, BaseURL: base, Lock: lock, Viewports: m.ViewportList(),
+		Logs:   sb.Logs, Evidence: w, BaseURL: head.base, Lock: head.lock, Viewports: m.ViewportList(),
 	}, paths)
 	if err != nil {
 		t.Fatalf("Run: %v\n%s", err, log)
@@ -145,5 +180,58 @@ func TestTheSweepFindsTheHeadVariantsSeededProblems(t *testing.T) {
 				t.Errorf("%s holds the test user's password", id)
 			}
 		}
+	}
+
+	// Two pages at two viewports. The banner moves / at both; /login is
+	// the same page on base and head.
+	if len(out.Shots) != 4 {
+		t.Fatalf("shots = %d, want / and /login at two viewports", len(out.Shots))
+	}
+	manifest, err := os.ReadFile(filepath.Join(sandboxtest.InvoicesDir(t), "head.feature-complete.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(manifest)
+	cache, err := sweep.NewPhotoCache(t.TempDir(), "github.com/MattJColes/invoices")
+	if err != nil {
+		t.Fatal(err)
+	}
+	boots := 0
+	deps := sweep.VisualDeps{
+		Cache: cache, BaseCommit: "invoices-base", ManifestHash: hex.EncodeToString(sum[:]), Evidence: w,
+		Boot: func(context.Context) (sweep.BaseSession, error) {
+			boots++
+			base, err := bootApp(t, ".feature-complete.yml", log) //nolint:contextcheck // base boots on the test context, as head does
+			if err != nil {
+				return sweep.BaseSession{}, err
+			}
+			return sweep.BaseSession{Browser: base.browser, State: base.state, BaseURL: base.base, Close: base.close}, nil
+		},
+	}
+	changes, err := sweep.Visual(t.Context(), deps, out.Shots)
+	if err != nil {
+		t.Fatalf("Visual: %v\n%s", err, log)
+	}
+	for _, ch := range changes {
+		t.Logf("changed: GET %s at %s, %.1f%% of pixels, %s %s %s", ch.Path, ch.Viewport.Name, ch.Ratio*100, ch.Base.ID, ch.Head.ID, ch.Diff.ID)
+		if ch.Path != "/" || ch.Diff.Variant != "diff" || ch.Diff.Subkind != "visual_diff" {
+			t.Errorf("change = %+v", ch)
+		}
+	}
+	if len(changes) != 2 || boots != 1 {
+		t.Fatalf("want / changed at both viewports after one base boot: %d changes, %d boots", len(changes), boots)
+	}
+	// The second run is another pull request on the same base, with its own
+	// evidence folder.
+	if deps.Evidence, err = capture.NewWriter(t.TempDir(), "fc/1/local/invoices/abc/xyz", []string{pw}, capture.DefaultCaps()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = deps.Evidence.Close() })
+	again, err := sweep.Visual(t.Context(), deps, out.Shots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(again) != 2 || boots != 1 {
+		t.Errorf("a second run on the same base reuses the cached photos: %d changes, %d boots", len(again), boots)
 	}
 }

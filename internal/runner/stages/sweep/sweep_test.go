@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -334,5 +335,21 @@ func TestAPagesFailedRequestsAreAllRecordedAndA5xxIsAFinding(t *testing.T) {
 	if it.Kind != contract.EvidenceLog || it.Subkind != "failed_requests" ||
 		strings.Count(string(raw), "/api/me") != 2 || !strings.Contains(string(raw), `"viewport": "mobile"`) {
 		t.Errorf("the item records every failed request at each viewport: %+v\n%s", it, raw)
+	}
+}
+
+func TestEachPageIsShotAtEachViewport(t *testing.T) {
+	deps, fb, _ := newSweep(t)
+	fb.pages = map[string]browser.Visit{"/reports": {Status: 200, Photo: []byte("png")}}
+	out, err := sweep.Run(t.Context(), deps, []string{"/reports", "/api/invoices"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []sweep.Shot{
+		{Path: "/reports", Viewport: deps.Viewports[0], PNG: []byte("png")},
+		{Path: "/reports", Viewport: deps.Viewports[1], PNG: []byte("png")},
+	}
+	if !reflect.DeepEqual(out.Shots, want) {
+		t.Errorf("shots = %+v, want %+v", out.Shots, want)
 	}
 }

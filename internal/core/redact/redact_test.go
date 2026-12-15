@@ -3,6 +3,7 @@ package redact
 import (
 	"compress/gzip"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -122,30 +123,87 @@ func TestExtraSecretsAreRedactedWhereverTheyAppear(t *testing.T) {
 	}
 }
 
-// TestHostileInputStaysFast feeds the shapes that make backtracking regex
-// engines slow. lgtmaybe uses atomic groups for this; the Go port must stay
-// linear too.
-func TestHostileInputStaysFast(t *testing.T) {
-	// About 100 KB each: a linear pass takes well under a second, even under
-	// the race detector, while a quadratic one takes minutes.
-	inputs := map[string]string{
-		"unterminated pem of signed lines": "-----BEGIN PRIVATE KEY-----\n" + strings.Repeat("+AAAA\n", 20_000),
-		"unterminated pem of headers":      "-----BEGIN PRIVATE KEY-----\n" + strings.Repeat("Proc-Type: "+strings.Repeat("x", 40)+"\n", 2_000),
-		"many begin markers":               strings.Repeat("-----BEGIN PRIVATE KEY----- AAAAAAAAAAAAAAAAAAAA", 2_000),
-		"long base64 line":                 strings.Repeat("A", 100_000),
-		"many password keys":               strings.Repeat("password=password=", 6_000),
-		"long credential-free url line":    strings.Repeat("a", 100_000) + "://",
-		"many jwt starts":                  strings.Repeat("eyJ", 35_000),
+// hostile are the input shapes that make backtracking regex engines slow,
+// each built at a size: the number of times its unit repeats. lgtmaybe uses
+// atomic groups for these; the Go port must stay linear too.
+func hostile() map[string]func(n int) string {
+	return map[string]func(n int) string{
+		"unterminated pem of signed lines": func(n int) string { return "-----BEGIN PRIVATE KEY-----\n" + strings.Repeat("+AAAA\n", n) },
+		"unterminated pem of headers": func(n int) string {
+			return "-----BEGIN PRIVATE KEY-----\n" + strings.Repeat("Proc-Type: "+strings.Repeat("x", 40)+"\n", n/10)
+		},
+		"many begin markers":            func(n int) string { return strings.Repeat("-----BEGIN PRIVATE KEY----- AAAAAAAAAAAAAAAAAAAA", n/10) },
+		"long base64 line":              func(n int) string { return strings.Repeat("A", 5*n) },
+		"many password keys":            func(n int) string { return strings.Repeat("password=password=", 3*n/10) },
+		"long credential-free url line": func(n int) string { return strings.Repeat("a", 5*n) + "://" },
+		"many jwt starts":               func(n int) string { return strings.Repeat("eyJ", 7*n/4) },
 	}
-	for name, in := range inputs {
-		t.Run(name, func(t *testing.T) {
+}
+
+// growth times work on an input of size n and of 4n, best of two each,
+// and returns both times.
+func growth(n int, work func(n int)) (small, large time.Duration) {
+	best := func(n int) time.Duration {
+		d := time.Duration(1<<63 - 1)
+		for range 2 {
 			start := time.Now()
-			_ = Redact(in, nil)
-			// A generous bound for a slow CI machine; a quadratic or
-			// exponential path takes minutes on these inputs.
-			if d := time.Since(start); d > 5*time.Second {
-				t.Errorf("took %s", d)
+			work(n)
+			d = min(d, time.Since(start))
+		}
+		return d
+	}
+	return best(n), best(4 * n)
+}
+
+// linear reports why work that took small at n and large at 4n is not
+// linear, or "" when it is. Linear work grows about 4 times and quadratic
+// work 16 times, so the bound sits between them. A ratio says nothing about
+// work too quick to time, and an absolute cap still catches a blow-up.
+func linear(small, large time.Duration) string {
+	switch {
+	case large > time.Minute:
+		return fmt.Sprintf("took %s", large)
+	case large < 50*time.Millisecond:
+		return ""
+	case large > 10*small:
+		return fmt.Sprintf("grew %.1f times for 4 times the input (%s to %s)", float64(large)/float64(small), small, large)
+	}
+	return ""
+}
+
+// TestHostileInputStaysLinear checks that redaction time grows in step
+// with the input on each hostile shape. A fixed time limit failed on slow
+// CI machines under the race detector while the work stayed linear.
+func TestHostileInputStaysLinear(t *testing.T) {
+	for name, shape := range hostile() {
+		t.Run(name, func(t *testing.T) {
+			// At 4n the inputs are about 100 KB.
+			small, large := growth(5_000, func(n int) { _ = Redact(shape(n), nil) })
+			if why := linear(small, large); why != "" {
+				t.Error(why)
 			}
 		})
 	}
+}
+
+func TestTheLinearCheckCatchesQuadraticWork(t *testing.T) {
+	sink := 0
+	quadratic := func(n int) {
+		for i := range n {
+			for j := range n {
+				sink += i ^ j
+			}
+		}
+	}
+	small, large := growth(3_000, quadratic)
+	if linear(small, large) == "" {
+		t.Errorf("quadratic work passed: %s at n, %s at 4n", small, large)
+	}
+	if linear(100*time.Millisecond, 450*time.Millisecond) != "" || linear(time.Millisecond, 40*time.Millisecond) != "" {
+		t.Error("linear growth, or work too quick to time, must pass")
+	}
+	if linear(0, 2*time.Minute) == "" {
+		t.Error("work over a minute must fail however it grew")
+	}
+	_ = sink
 }

@@ -126,6 +126,9 @@ type Deps struct {
 type Outcome struct {
 	Findings []contract.Finding
 	Items    []contract.EvidenceItem
+	// Shots are the head photos of each page at each viewport, for the
+	// visual comparison. They are evidence only once they differ from base.
+	Shots []Shot
 }
 
 // bodyCap is how much of an endpoint's answer the sweep keeps. A default
@@ -214,6 +217,9 @@ func (s *sweeper) pages(ctx context.Context, p, target string) error {
 			return fmt.Errorf("sweep %s at %s: %w", p, vp.Name, err)
 		}
 		visits = append(visits, seen{viewport: vp.Name, console: v.Console, failed: v.Failed, violations: v.Violations})
+		if len(v.Photo) > 0 {
+			s.out.Shots = append(s.out.Shots, Shot{Path: p, Viewport: vp, PNG: v.Photo})
+		}
 	}
 
 	var console strings.Builder

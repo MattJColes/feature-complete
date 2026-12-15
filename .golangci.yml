@@ -20,6 +20,7 @@ linters:
       locale: UK        # closest to Australian spelling
       ignore-rules:
         - artifact      # the forge and Actions API term, kept in code names
+        - color         # Go's image/color package, axe rule IDs and CSS
     nolintlint:
       require-explanation: true
       require-specific: true

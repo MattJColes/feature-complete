@@ -601,7 +601,7 @@ func (s *Sandbox) Exec(ctx context.Context, service string, args ...string) (out
 // Logs returns what the app service wrote to its output since a time,
 // without colour or service prefixes. The sweep reads it for error lines.
 func (s *Sandbox) Logs(ctx context.Context, since time.Time) (string, error) {
-	return s.docker.output(ctx, s.compose("logs", "--no-color", "--no-log-prefix", "--since", since.UTC().Format(time.RFC3339Nano), s.app)...) //nolint:misspell // docker spells its flag --no-color
+	return s.docker.output(ctx, s.compose("logs", "--no-color", "--no-log-prefix", "--since", since.UTC().Format(time.RFC3339Nano), s.app)...)
 }
 
 // Password reads a test user's seeded fake password from the app

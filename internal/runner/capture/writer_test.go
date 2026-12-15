@@ -301,6 +301,24 @@ func TestMediaNeedsNoRedaction(t *testing.T) {
 	}
 }
 
+func TestAVisualPhotoKeepsItsVariantAndViewport(t *testing.T) {
+	w, _ := newTestWriter(t, DefaultCaps())
+	vp := &contract.Viewport{Name: "mobile", Width: 390, Height: 844}
+	item, err := w.Write(t.Context(), "sweep/root/mobile-diff.png", []byte("\x89PNG diff"), Meta{
+		Kind: contract.EvidencePhoto, Subkind: "visual_diff", MediaType: "image/png", Stage: contract.StageSweep,
+		Source: SourceTool, Tool: "sweep", Alt: "What changed on GET /", Viewport: vp, Variant: "diff",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.Variant != "diff" || item.Viewport != vp {
+		t.Errorf("item = %+v", item)
+	}
+	if err := w.WriteIndex(); err != nil {
+		t.Errorf("the index with a diff photo must validate: %v", err)
+	}
+}
+
 func TestIndexValidatesAndRemoveUnindexed(t *testing.T) {
 	w, dir := newTestWriter(t, DefaultCaps())
 	if _, err := w.Write(t.Context(), "ac-1/a1/shell.txt", []byte("ok"), logMeta()); err != nil {

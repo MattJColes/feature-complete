@@ -8,7 +8,8 @@
 //
 // INVOICES_VARIANT=head serves the "head" variant, a change with seeded
 // problems for the sweep to find: a script error, a page request that
-// answers 500 and logs an error, and a button with no name.
+// answers 500 and logs an error, a button with no name, and a summary
+// banner that moves the page down.
 package main
 
 import (
@@ -94,6 +95,7 @@ type app struct {
 var page = template.Must(template.New("page").Parse(`<!doctype html>
 <html lang="en">
 <title>Invoices</title>
+{{if .Head}}<aside style="padding:24px;background:#fff3cd">Summary loading</aside>{{end}}
 <h1>Invoices</h1>
 <ul>{{range .Invoices}}<li>#{{.ID}} {{.Customer}}: {{.Cents}} cents</li>{{end}}</ul>
 <form method="post" action="/invoices">
