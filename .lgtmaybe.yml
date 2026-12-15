@@ -14,7 +14,9 @@ exclude_paths:
   - examples/report/evidence/**
 
 project:
-  stage: early development
+  # prototype: correctness and security findings only, which suits a
+  # pre-release tool. One of prototype, production or regulated.
+  stage: prototype
   domain: CI tool that runs untrusted pull request code in a sandbox
   notes: >-
     feature-complete boots pull request code in a sandbox and drives it with a
@@ -24,3 +26,55 @@ project:
     redaction, injection markers, the target lock or egress rules, or lets the
     model move a criterion to verified without the rules is a security
     regression, even when it looks like a refactor.
+
+# Files the importer scan cannot rank as central but are: the hardening
+# between a malicious pull request and our secrets, the verdict rules, and the
+# contract. A change to one is at least `high` risk.
+risk:
+  core_paths:
+    - internal/core/redact/**
+    - internal/core/injection/**
+    - internal/core/verdict/**
+    - internal/host/launch/env.go
+    - internal/contract/validate.go
+    - schemas/**
+
+directory_rules:
+  - paths:
+      - internal/core/redact/**
+      - internal/core/injection/**
+      - internal/host/launch/env.go
+    instructions: >-
+      These files are a security boundary. Treat any change that lets pull
+      request or page text escape its marker block, lets text reach a model or
+      an evidence file before redaction, or lets a host secret into fc-runner's
+      environment as a security finding, even when it looks like a refactor.
+    context_files:
+      - docs/explanation/security-model.md
+  - paths:
+      - internal/core/verdict/**
+    instructions: >-
+      The verdict rules decide pass or fail; the model only proposes. A rule
+      may move a criterion away from verified, never towards it. A change that
+      lets a model-sourced or out-of-window evidence item count is a
+      correctness and security finding.
+    context_files:
+      - docs/decisions/0009-verdict-rules.md
+  - paths:
+      - "**/*_test.go"
+      - testdata/**
+      - tests/**
+    instructions: >-
+      Fake secrets, placeholder tokens, injection payloads and deliberately
+      malformed input are normal test fixtures here. Anything that looks like
+      a real credential is still a finding. Prefer findings about missing
+      assertions or a test that cannot fail.
+
+# Output ceiling per call, as lgtmaybe's dogfood sets it: room for a
+# reasoning model's thinking while keeping a runaway call's cost bounded.
+# lgtmaybe's .lgtmaybe.yml has the measurements; a default to tune here.
+max_tokens: 16384
+
+# DeepSeek V4.1 Flash spent the whole output ceiling thinking at `medium` and
+# `low` in lgtmaybe's measurements, and gave its findings with reasoning off.
+reasoning_effort: none

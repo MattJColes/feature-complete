@@ -2,10 +2,20 @@
 # diff; feature-complete will run it. Once fc can verify itself, a second
 # workflow adds that.
 #
-# Needs an OPENROUTER_API_KEY repo secret. Reviews post with the workflow's
-# token as github-actions[bot]. To post as lgtmaybe[bot], install the lgtmaybe
-# GitHub App on the repo and add `github_identity: lgtmaybe` with `id-token:
-# write` (see lgtmaybe's docs, "Post as lgtmaybe[bot]").
+# The settings mirror lgtmaybe's own dogfood workflow (lgtmaybe
+# .github/workflows/lgtmaybe.yml at v4.0.0), except that this repo runs the
+# released Action instead of building it from a checkout.
+#
+# Needs, from a repo admin:
+# - an OPENROUTER_API_KEY repo secret;
+# - the public lgtmaybe GitHub App installed on this repo, so reviews post as
+#   lgtmaybe[bot] (`github_identity: lgtmaybe` proves the repo with GitHub
+#   OIDC; no App private key is stored here);
+# - an Actions policy that allows pull_request_target and issue_comment for
+#   this workflow file. Since 2 December 2026 GitHub blocks
+#   pull_request_target in public repos by default, and the run then ends in
+#   startup_failure with zero jobs (lgtmaybe's docs, "Allow
+#   pull_request_target in a Public Repository").
 #
 # pull_request_target runs the workflow from the base branch with secrets in
 # scope. The action reads the diff through the API and never checks out or
@@ -21,6 +31,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
   pull-requests: write
 
 concurrency:
@@ -50,10 +61,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: MattJColes/lgtmaybe@700e63cbb6bd678ff40c816fdfe06440ab16c357 # v3.2.0
+      - uses: MattJColes/lgtmaybe@ed23fc98c68c1c48eafdcd91cb02f7a662198245 # v4.0.0
         with:
           provider: openrouter
           # The model lgtmaybe dogfoods on itself, chosen there from its
           # benchmark. Change it here only with a reason.
           model: "deepseek/deepseek-v4.1-flash-1017"
+          # The last rung only: a different model family gets a lens
+          # DeepSeek keeps losing a real second try. As lgtmaybe's dogfood.
+          fallback_model: "z-ai/glm-5.3-flash"
+          # Smaller batches keep each answer inside the output ceiling
+          # (max_tokens in .lgtmaybe.yml). lgtmaybe measured lost lenses at
+          # the default 100k; a default to tune here, not measured on this repo.
+          max_input_tokens: 40000
+          # Prints per-call timing and token use to the job log.
+          profile: true
           api_key: ${{ secrets.OPENROUTER_API_KEY }}
+          github_identity: lgtmaybe
