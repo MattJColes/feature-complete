@@ -49,9 +49,19 @@ On every exit path except a crash, `fc-runner` SHALL write
 0. A non-zero runner exit SHALL mean the runner itself failed, and `fc`
 reports `not_runnable` with reason `sandbox_unavailable` when no result exists.
 
+<!-- anchor: run-contract.result -->
+
 #### Scenario: the app never boots
 - **WHEN** the health check times out
 - **THEN** the runner writes a result with verdict `not_runnable`, reason `boot_failed`, and exits 0
+
+#### Scenario: a setup command fails
+- **WHEN** `setup[1]` exits non-zero after the app started
+- **THEN** the runner writes a `not_runnable` result with reason `boot_failed`, names `setup[1]` on stderr, and exits 0
+
+#### Scenario: no model credentials
+- **WHEN** the request's model provider has no credentials in the runner's environment
+- **THEN** the runner boots nothing, writes a `not_runnable` result with reason `no_model_credentials`, names the variable to set on stderr, and exits 0
 
 ### Requirement: Contract versions are checked on both sides
 

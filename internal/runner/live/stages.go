@@ -1,0 +1,193 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+
+	"github.com/mxschmitt/playwright-go"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/agent"
+	"github.com/MattJColes/feature-complete/internal/runner/budget"
+	"github.com/MattJColes/feature-complete/internal/runner/run"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime"
+	"github.com/MattJColes/feature-complete/internal/runner/stages/sweep"
+	"github.com/MattJColes/feature-complete/internal/runner/stages/testaudit"
+	"github.com/MattJColes/feature-complete/internal/runner/tools"
+)
+
+// Sweep visits the routes the diff and the criteria name, compares each
+// page with base when there is a base checkout, and asks the triage model
+// whether each change is one a criterion explains.
+func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (run.SweepOutcome, error) {
+	req := s.st.o.Request
+	diff, err := readWorkspace(req.Workspace.Dir, req.Change.DiffPath)
+	if err != nil {
+		return run.SweepOutcome{}, fmt.Errorf("live: sweep: %w", err)
+	}
+	out, err := sweep.Run(ctx, sweep.Deps{
+		Browser: s.br, State: s.states[s.firstUI], Client: s.client, Logs: s.sb.Logs,
+		Evidence: s.st.o.Evidence, BaseURL: s.base, Lock: s.lock, Viewports: s.st.viewports(),
+	}, sweep.Routes(diff, criteria))
+	if err != nil {
+		return run.SweepOutcome{}, fmt.Errorf("live: %w", err)
+	}
+	changes, err := s.visual(ctx, out.Shots)
+	if err != nil {
+		return run.SweepOutcome{}, err
+	}
+	findings := out.Findings
+	var spend runtime.Usage
+	if len(changes) > 0 {
+		judged, usage, err := sweep.Judge(ctx, sweep.JudgeDeps{
+			Model: s.st.o.Model, ModelName: s.st.o.Request.Model.Triage(), Criteria: criteria, Evidence: s.st.o.Evidence,
+		}, changes)
+		spend = budget.Cost(s.st.o.Request.Model.Triage(), usage, len(changes))
+		if err != nil {
+			return run.SweepOutcome{Usage: spend}, fmt.Errorf("live: %w", err)
+		}
+		findings = append(findings, judged...)
+		sweep.Renumber(findings)
+	}
+	counts := out.Counts
+	n := len(changes)
+	counts.VisualChanges = &n
+	return run.SweepOutcome{Sweep: &counts, Findings: findings, Usage: spend}, nil
+}
+
+// visual compares the head photos with base. With no base checkout there
+// is nothing to compare.
+func (s *session) visual(ctx context.Context, shots []sweep.Shot) ([]sweep.Change, error) {
+	req := s.st.o.Request
+	if req.Workspace.BaseDir == "" || len(shots) == 0 {
+		return nil, nil
+	}
+	repo := "local"
+	if req.Forge != nil {
+		repo = req.Forge.Host + "/" + req.Forge.Repo
+	}
+	cache, err := sweep.NewPhotoCache(filepath.Join(s.st.dir(req.Workspace.StateDir), "photos"), repo)
+	if err != nil {
+		return nil, fmt.Errorf("live: %w", err)
+	}
+	hash, err := s.st.manifestHash()
+	if err != nil {
+		return nil, err
+	}
+	changes, err := sweep.Visual(ctx, sweep.VisualDeps{
+		Cache: cache, BaseCommit: req.Base.SHA, ManifestHash: hash, Evidence: s.st.o.Evidence,
+		Boot: s.bootBase,
+	}, shots)
+	if err != nil {
+		return nil, fmt.Errorf("live: %w", err)
+	}
+	return changes, nil
+}
+
+// bootBase starts the base build with its own browser, logged in as the
+// role the head sweep used.
+func (s *session) bootBase(ctx context.Context) (sweep.BaseSession, error) {
+	sb, err := s.st.boot(ctx, s.st.dir(s.st.o.Request.Workspace.BaseDir), false)
+	if err != nil {
+		return sweep.BaseSession{}, fmt.Errorf("boot base: %w", err)
+	}
+	fail := func(err error) (sweep.BaseSession, error) {
+		return sweep.BaseSession{}, errors.Join(err, sb.Close(context.WithoutCancel(ctx)))
+	}
+	br, err := startBrowser(ctx, sb, s.lock, s.driver, s.st.o.Log)
+	if err != nil {
+		return fail(fmt.Errorf("base: %w", err))
+	}
+	base := &session{st: s.st, sb: sb, lock: s.lock, br: br, base: s.base, states: map[string]*playwright.StorageState{}}
+	if err := base.login(ctx, sb, br); err != nil {
+		_ = br.Close()
+		return fail(fmt.Errorf("base: %w", err))
+	}
+	return sweep.BaseSession{Browser: br, State: base.states[s.firstUI], BaseURL: s.base, Close: base.Close}, nil
+}
+
+// Attempt runs one attempt of c as the body of its child workflow: in the
+// browser for a ui criterion, else with the HTTP and shell tools.
+func (s *session) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string) (agent.AttemptResult, error) {
+	req := s.st.o.Request
+	featureMap := ""
+	if req.FeatureMapPath != "" {
+		fm, err := readWorkspace(req.Workspace.Dir, req.FeatureMapPath)
+		if err != nil {
+			return agent.AttemptResult{}, fmt.Errorf("live: %w", err)
+		}
+		featureMap = fm
+	}
+	env := &tools.Env{
+		Criterion: c, Attempt: attempt, BaseURL: s.base, Lock: s.lock, Evidence: s.st.o.Evidence,
+		Client: s.client, Headers: s.cookieHeader(c.Role), Shell: s.sb, Services: s.services(),
+	}
+	set := []tools.Tool{tools.HTTP{}, tools.Check{}}
+	if len(env.Services) > 0 {
+		set = append(set, tools.Shell{})
+	}
+	if c.Surface == contract.SurfaceUI {
+		set = append(set, tools.Browser{})
+	}
+	cfg := agent.Config{
+		Runtime: rt, Model: s.st.o.Model, ModelName: s.st.mainModel(), Tools: tools.Set(set...), MaxTurns: s.st.maxTurns(),
+	}
+	if c.Surface != contract.SurfaceUI {
+		res, err := agent.Attempt(ctx, cfg, env, featureMap, epoch)
+		if err != nil {
+			return agent.AttemptResult{}, fmt.Errorf("live: %w", err)
+		}
+		return res, nil
+	}
+	res, err := agent.UIAttempt(ctx, cfg, env, featureMap, epoch, agent.UI{
+		Browser: s.br, State: s.states[c.Role], Viewport: s.viewport(), FFmpeg: s.st.o.FFmpeg,
+		Scratch: filepath.Join(s.st.o.Scratch, c.ID, fmt.Sprintf("a%d", attempt)),
+	})
+	if err != nil {
+		return agent.AttemptResult{}, fmt.Errorf("live: %w", err)
+	}
+	return res, nil
+}
+
+// services are the containers the shell tool may run commands in: the
+// manifest's cli container, when the cli surface is on.
+func (s *session) services() []string {
+	m := s.st.o.Request.Manifest
+	if m.Surfaces == nil || m.Surfaces.CLI == nil || !m.Surfaces.CLI.Enabled || m.Surfaces.CLI.Container == "" {
+		return nil
+	}
+	return []string{m.Surfaces.CLI.Container}
+}
+
+// Tests runs the test audit: the suite on the head build, the revert check
+// in a build-only sandbox of the revert tree, and the test mapping. With no
+// tests.command there is nothing to run.
+func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (testaudit.Result, error) {
+	req := s.st.o.Request
+	if req.Manifest.Tests == nil || req.Manifest.Tests.Command == "" {
+		return testaudit.Result{}, run.ErrNoTests
+	}
+	diff, err := readWorkspace(req.Workspace.Dir, req.Change.DiffPath)
+	if err != nil {
+		return testaudit.Result{}, fmt.Errorf("live: test audit: %w", err)
+	}
+	out, err := testaudit.Audit(ctx, testaudit.StageDeps{
+		Tests: *req.Manifest.Tests, Files: req.Change.Files, Diff: diff,
+		HeadDir: s.st.dir(req.Workspace.HeadDir), BaseDir: s.st.dir(req.Workspace.BaseDir),
+		WorkDir: filepath.Join(s.st.o.Scratch, "test_audit"), Head: s.sb,
+		BootRevert: func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
+			sb, err := s.st.boot(ctx, dir, true)
+			if err != nil {
+				return nil, nil, err
+			}
+			return sb, sb.Close, nil
+		},
+		Evidence: s.st.o.Evidence, Model: s.st.o.Model, ModelName: s.st.mainModel(), Criteria: criteria,
+	})
+	if err != nil {
+		return out, fmt.Errorf("live: %w", err)
+	}
+	return out, nil
+}

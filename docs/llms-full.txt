@@ -3898,6 +3898,14 @@ runtime's settings and the container runtime socket pass through. Every
 `*_TOKEN` variable, every [forge](glossary.md#forge) variable and every store
 credential is dropped. The request itself never holds a secret.
 
+Three operator settings also pass through. None of them is a secret.
+
+| Variable | What it sets |
+|---|---|
+| `FC_REGISTRY_MIRRORS` | Comma-separated registry mirrors for the sandbox's image pulls |
+| `FC_REGISTRY_CA` | A CA bundle the sandbox's builds trust, for a proxy or a private mirror |
+| `FC_REQUIRE_GVISOR` | `1` to refuse to run without gVisor |
+
 ## Run Request
 
 One JSON object. The main fields:
@@ -3952,7 +3960,8 @@ them. The result file is the record.
 
 `fc-runner` writes `run-result.json` and `evidence/evidence.json` on every
 exit path except a crash, then exits 0. A runner that fails to start the app
-still writes a result: `not_runnable` with reason `boot_failed`. A non-zero
+still writes a result: `not_runnable` with reason `boot_failed`. So does a
+runner with no model credentials, with reason `no_model_credentials`. A non-zero
 runner exit means the runner itself failed. If no result exists, `fc` reports
 `not_runnable` with reason `sandbox_unavailable`.
 

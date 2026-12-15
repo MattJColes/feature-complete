@@ -2,6 +2,7 @@ package sweep_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -191,7 +192,19 @@ func TestEachProblemIsOneFindingCitingItsEvidence(t *testing.T) {
 	}
 	if want := 4; len(fb.visits) != want {
 		t.Errorf("pages are visited at each viewport, endpoints are not: %v", fb.visits)
+	} // One console error and one axe rule though / was seen at two
+	// viewports, and one server log error: the info line is not one.
+	want := contract.Sweep{Pages: ptr(5), ConsoleErrors: ptr(1), FailedRequests: ptr(0), ServerLogErrors: ptr(1), AxeViolations: ptr(1)}
+	if got := out.Counts; !reflect.DeepEqual(got, want) {
+		t.Errorf("counts = %s, want %s", show(got), show(want))
 	}
+}
+
+func ptr(n int) *int { return &n }
+
+func show(s contract.Sweep) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }
 
 func TestAServerErrorWithoutA5xxIsItsOwnFinding(t *testing.T) {
@@ -335,6 +348,9 @@ func TestAPagesFailedRequestsAreAllRecordedAndA5xxIsAFinding(t *testing.T) {
 	if it.Kind != contract.EvidenceLog || it.Subkind != "failed_requests" ||
 		strings.Count(string(raw), "/api/me") != 2 || !strings.Contains(string(raw), `"viewport": "mobile"`) {
 		t.Errorf("the item records every failed request at each viewport: %+v\n%s", it, raw)
+	}
+	if n := out.Counts.FailedRequests; n == nil || *n != 2 {
+		t.Errorf("failed requests = %v, want 2: each counts once, whatever the viewport", n)
 	}
 }
 

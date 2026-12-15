@@ -37,7 +37,9 @@ type fake struct {
 	// staleFirst makes each criterion's first attempt come back stale.
 	staleFirst bool
 	// noOutcome makes attempts end without a proposal.
-	noOutcome      bool
+	noOutcome bool
+	// noTests makes the session have no tests.command.
+	noTests        bool
 	costPerAttempt float64
 
 	mu       sync.Mutex
@@ -129,7 +131,11 @@ func (f *fake) Tests(_ context.Context, criteria []contract.Criterion) (testaudi
 	f.mu.Lock()
 	f.tests = true
 	f.given = append(f.given, len(criteria))
+	none := f.noTests
 	f.mu.Unlock()
+	if none {
+		return testaudit.Result{}, run.ErrNoTests
+	}
 	passed := 3
 	return testaudit.Result{Tests: contract.Tests{Command: "go test ./...", Outcome: "passed", Passed: &passed},
 		Spend: runtime.Usage{InputTokens: 300, CostUSD: 0.02, ModelCalls: 1}}, nil
@@ -194,10 +200,20 @@ func newWorld(t *testing.T) *world {
 }
 
 func (wd *world) run(f *fake) (contract.Result, error) {
-	f.t, f.w = wd.t, wd.w
+	return wd.runWith(f, "")
+}
+
+// runWith runs with a reason decided before the run, and no stages when
+// f is nil.
+func (wd *world) runWith(f *fake, reason string) (contract.Result, error) {
+	var stages run.Stages
+	if f != nil {
+		f.t, f.w = wd.t, wd.w
+		stages = f
+	}
 	r := run.New(run.Deps{
-		Request: wd.req, Stages: f, Events: wd.stream, Evidence: wd.w,
-		RunnerVersion: "0.1.0-test", Now: wd.clock.Now, MaxAttempts: 3,
+		Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w,
+		RunnerVersion: "0.1.0-test", Now: wd.clock.Now, MaxAttempts: 3, Reason: reason,
 	})
 	rt := runtime.NewMemory(r.Workflows())
 	return r.Run(wd.t.Context(), rt)
@@ -520,6 +536,37 @@ func TestAnAttemptWithoutAProposalIsUnverified(t *testing.T) {
 		if d, ok := e.Data.(*contract.AttemptFinished); ok && d.ProposedStatus != contract.StatusUnverified {
 			t.Errorf("attempt_finished %+v", d)
 		}
+	}
+}
+
+func TestAReasonKnownBeforeTheRunGoesStraightToTheVerdict(t *testing.T) {
+	wd := newWorld(t)
+	res, err := wd.runWith(nil, "no_model_credentials")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Verdict != contract.VerdictNotRunnable || res.Reason != "no_model_credentials" || res.VerdictRule != "V1" {
+		t.Errorf("verdict %s (%s) by %s", res.Verdict, res.Reason, res.VerdictRule)
+	}
+	wd.written()
+	want := []string{"run_started", "stage_started:intent", "stage_finished:intent:skipped",
+		"stage_started:verdict", "stage_finished:verdict:ok", "run_finished"}
+	if got := kinds(wd.eventList()); !slices.Equal(got, want) {
+		t.Errorf("events %v, want %v", got, want)
+	}
+}
+
+func TestNoTestsCommandSkipsTheAudit(t *testing.T) {
+	wd := newWorld(t)
+	res, err := wd.run(&fake{criteria: 1, noTests: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Tests != nil || res.Verdict != contract.VerdictVerified {
+		t.Errorf("verdict %s, tests %+v", res.Verdict, res.Tests)
+	}
+	if got := kinds(wd.eventList()); !slices.Contains(got, "stage_finished:test_audit:skipped") {
+		t.Errorf("events %v", got)
 	}
 }
 

@@ -75,7 +75,15 @@ type Deps struct {
 	MaxAttempts int
 	// Log receives what the run tells the operator. Nil discards it.
 	Log io.Writer
+	// Reason is why the run cannot go ahead, found before it started, such
+	// as no_model_credentials. A run with a reason calls no stage and goes
+	// straight to the verdict, which is not_runnable.
+	Reason string
 }
+
+// ErrNoTests is what Session.Tests returns when the manifest names no
+// tests command. The test audit is then skipped, not failed.
+var ErrNoTests = errors.New("run: the manifest has no tests.command")
 
 // Runner runs one request.
 type Runner struct {
@@ -181,6 +189,10 @@ func (r *Runner) intentStage(ctx context.Context, s *state) error {
 	t0 := r.d.Now()
 	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageIntent}); err != nil {
 		return err
+	}
+	if r.d.Reason != "" {
+		s.in.Reason = r.d.Reason
+		return r.finishStage(ctx, contract.StageIntent, t0, "skipped", r.d.Reason)
 	}
 	raw, err := r.stepped(ctx, "intent", func(ctx context.Context) ([]byte, runtime.Usage, error) {
 		out, err := r.d.Stages.Intent(ctx, r.d.Events)
@@ -388,6 +400,9 @@ func (r *Runner) testStage(ctx context.Context, s *state, session Session) error
 	}
 	raw, err := r.stepped(ctx, "test_audit", func(ctx context.Context) ([]byte, runtime.Usage, error) {
 		out, err := session.Tests(ctx, s.criteria)
+		if errors.Is(err, ErrNoTests) {
+			return []byte("null"), runtime.Usage{}, nil
+		}
 		if err != nil {
 			return nil, runtime.Usage{}, err
 		}
@@ -396,6 +411,9 @@ func (r *Runner) testStage(ctx context.Context, s *state, session Session) error
 	})
 	if err != nil {
 		return r.failStage(ctx, contract.StageTestAudit, t0, err)
+	}
+	if string(raw) == "null" {
+		return r.finishStage(ctx, contract.StageTestAudit, t0, "skipped", "no_tests_command")
 	}
 	var out testaudit.Result
 	if err := json.Unmarshal(raw, &out); err != nil {

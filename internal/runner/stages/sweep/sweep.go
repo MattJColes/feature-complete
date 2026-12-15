@@ -129,6 +129,9 @@ type Outcome struct {
 	// Shots are the head photos of each page at each viewport, for the
 	// visual comparison. They are evidence only once they differ from base.
 	Shots []Shot
+	// Counts summarise what the sweep saw. A problem seen at several
+	// viewports counts once. VisualChanges is the visual comparison's.
+	Counts contract.Sweep
 }
 
 // bodyCap is how much of an endpoint's answer the sweep keeps. A default
@@ -139,6 +142,12 @@ const bodyCap = 64 << 10
 type sweeper struct {
 	deps Deps
 	out  Outcome
+	n    counts
+}
+
+// counts are what the sweep saw, summed over its routes.
+type counts struct {
+	pages, console, failed, server, axe int
 }
 
 // Run sweeps each path. A path the lock refuses is skipped. A page is
@@ -160,6 +169,9 @@ func Run(ctx context.Context, deps Deps, paths []string) (Outcome, error) {
 		}
 	}
 	Renumber(s.out.Findings)
+	n := s.n
+	s.out.Counts = contract.Sweep{Pages: &n.pages, ConsoleErrors: &n.console, FailedRequests: &n.failed,
+		ServerLogErrors: &n.server, AxeViolations: &n.axe}
 	return s.out, nil
 }
 
@@ -176,6 +188,7 @@ func (s *sweeper) route(ctx context.Context, p, target string) error {
 	}
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, bodyCap))
 	_ = resp.Body.Close()
+	s.n.pages++
 
 	html := strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html")
 	failed := -1
@@ -230,6 +243,7 @@ func (s *sweeper) pages(ctx context.Context, p, target string) error {
 			}
 		}
 	}
+	s.n.console += len(messages)
 	if len(messages) > 0 {
 		item, err := s.write(ctx, p, "console.txt", contract.EvidenceLog, "console", "text/plain",
 			"Console errors while loading GET "+p, []byte(console.String()))
@@ -249,9 +263,11 @@ func (s *sweeper) pages(ctx context.Context, p, target string) error {
 	}
 	var failed []failedAt
 	byKey := map[string]browser.FailedRequest{}
+	distinct := map[string]bool{}
 	for _, v := range visits {
 		for _, f := range v.failed {
 			failed = append(failed, failedAt{Viewport: v.viewport, FailedRequest: f})
+			distinct[fmt.Sprintf("%s %s %d", f.Method, f.URL, f.Status)] = true
 			if key := f.Method + " " + pathOf(f.URL); f.Status >= 500 {
 				if _, ok := byKey[key]; !ok {
 					byKey[key] = f
@@ -259,6 +275,7 @@ func (s *sweeper) pages(ctx context.Context, p, target string) error {
 			}
 		}
 	}
+	s.n.failed += len(distinct)
 	if len(failed) > 0 {
 		raw, _ := json.MarshalIndent(failed, "", "  ")
 		item, err := s.write(ctx, p, "failed-requests.json", contract.EvidenceLog, "failed_requests", "application/json",
@@ -281,6 +298,7 @@ func (s *sweeper) pages(ctx context.Context, p, target string) error {
 			byRule[x.ID] = append(byRule[x.ID], x)
 		}
 	}
+	s.n.axe += len(byRule)
 	if len(byRule) == 0 {
 		return nil
 	}
@@ -327,6 +345,7 @@ func (s *sweeper) serverLog(ctx context.Context, p string, since time.Time, fail
 			errs = append(errs, strings.TrimRight(line, "\r\n"))
 		}
 	}
+	s.n.server += len(errs)
 	if len(errs) == 0 {
 		return nil
 	}

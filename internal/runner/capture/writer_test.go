@@ -233,6 +233,29 @@ func readZip(t *testing.T, path string) map[string][]byte {
 	return out
 }
 
+func TestASecretAddedLaterIsRedactedFromThenOn(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	const late = "s3eded-pw-4f1c"
+	if _, err := w.Write(t.Context(), "ac-1/a1/before.txt", []byte("pw "+late), logMeta()); err != nil {
+		t.Fatal(err)
+	}
+	w.AddSecrets(late, "")
+	item, err := w.Write(t.Context(), "ac-1/a1/after.txt", []byte("pw "+late+" and "+testPassword), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, item.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(got, []byte(late)) || bytes.Contains(got, []byte(testPassword)) {
+		t.Errorf("a secret survived: %s", got)
+	}
+	if !bytes.Contains(got, []byte("pw ")) || len(got) == 0 {
+		t.Errorf("the empty secret must not blank the file: %q", got)
+	}
+}
+
 func TestAddRedactsEveryTextEntryInAZip(t *testing.T) {
 	for _, kind := range []contract.EvidenceKind{contract.EvidenceNetwork, contract.EvidenceTrace} {
 		t.Run(string(kind), func(t *testing.T) {

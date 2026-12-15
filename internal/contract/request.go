@@ -90,6 +90,18 @@ type ModelChoice struct {
 	APIBase     string `json:"api_base,omitempty"`
 }
 
+// Triage is the model for cheap work, intake classification and sweep
+// summaries: triage_model when set, else model. A nil choice has none.
+func (m *ModelChoice) Triage() string {
+	if m == nil {
+		return ""
+	}
+	if m.TriageModel != "" {
+		return m.TriageModel
+	}
+	return m.Model
+}
+
 // Budget caps a run. Every value is a default to tune.
 type Budget struct {
 	MaxMinutes int     `json:"max_minutes"`

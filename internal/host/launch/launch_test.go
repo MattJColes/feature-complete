@@ -78,6 +78,9 @@ func environ() []string {
 		"AZURE_STORAGE_KEY=store-secret",
 		"GOOGLE_APPLICATION_CREDENTIALS=/creds.json",
 		"DOCKER_CONFIG=/home/dev/.docker",
+		"FC_REGISTRY_MIRRORS=mirror.example",
+		"FC_REGISTRY_CA=/etc/ca.crt",
+		"FC_REQUIRE_GVISOR=1",
 	}
 }
 
@@ -117,7 +120,8 @@ func TestAnthropicRunnerSeesOnlyItsKey(t *testing.T) {
 		t.Fatalf("Launch: %v\n%s", err, stderr)
 	}
 	got := seen(t, dir)
-	want := []string{"ANTHROPIC_API_KEY", "DOCKER_HOST", "HOME", "PATH"}
+	want := []string{"ANTHROPIC_API_KEY", "DOCKER_HOST",
+		"FC_REGISTRY_CA", "FC_REGISTRY_MIRRORS", "FC_REQUIRE_GVISOR", "HOME", "PATH"}
 	if !slices.Equal(got, want) {
 		t.Errorf("runner saw %v, want %v", got, want)
 	}
@@ -130,7 +134,7 @@ func TestBedrockRunnerSeesTheAWSChain(t *testing.T) {
 	}
 	got := seen(t, dir)
 	want := []string{"AWS_ACCESS_KEY_ID", "AWS_REGION", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
-		"DOCKER_HOST", "HOME", "PATH"}
+		"DOCKER_HOST", "FC_REGISTRY_CA", "FC_REGISTRY_MIRRORS", "FC_REQUIRE_GVISOR", "HOME", "PATH"}
 	if !slices.Equal(got, want) {
 		t.Errorf("runner saw %v, want %v", got, want)
 	}

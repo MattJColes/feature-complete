@@ -240,9 +240,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** a run with `max_usd` reached after criterion 3 of 5 marks 4 and 5 `not_attempted` and warns `budget_exhausted`; every result validates; a boot failure still writes a result and exits 0.
 - **Docs:** `docs/how-to/set-budgets-and-triggers.md` (budgets section).
 
-- [ ] 18.1 Red
-- [ ] 18.2 Green
-- [ ] 18.3 Docs
+- [x] 18.1 Red
+- [x] 18.2 Green
+- [x] 18.3 Docs
 
 ## 19. Rendering
 
