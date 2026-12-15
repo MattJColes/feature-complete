@@ -1,0 +1,348 @@
+package contract
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/MattJColes/feature-complete/schemas"
+)
+
+func newValidator(t *testing.T) *Validator {
+	t.Helper()
+	v, err := NewValidator()
+	if err != nil {
+		t.Fatalf("NewValidator: %v", err)
+	}
+	return v
+}
+
+func readExample(t *testing.T, name string) []byte {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "examples", filepath.FromSlash(name)))
+	if err != nil {
+		t.Fatalf("read example: %v", err)
+	}
+	return raw
+}
+
+// exampleEvents returns every line of the example event stream, plus the two
+// event types the stream does not show, so each type is round-tripped.
+func exampleEvents(t *testing.T) [][]byte {
+	t.Helper()
+	var lines [][]byte
+	for line := range bytes.Lines(readExample(t, "contract/run-events.ndjson")) {
+		if line = bytes.TrimSpace(line); len(line) > 0 {
+			lines = append(lines, line)
+		}
+	}
+	extra := []map[string]any{
+		{"type": "run_resumed", "data": map[string]any{
+			"recovery_attempt": 1, "completed_stages": []string{"intent", "boot"},
+		}},
+		{"type": "warning", "data": map[string]any{
+			"code": "infra_not_verified", "message": "infra/lib/api-stack.ts was not verified",
+		}},
+	}
+	var first map[string]any
+	if err := json.Unmarshal(lines[0], &first); err != nil {
+		t.Fatalf("parse first event: %v", err)
+	}
+	for i, e := range extra {
+		e["contract_version"] = first["contract_version"]
+		e["run_key"] = first["run_key"]
+		e["ts"] = first["ts"]
+		e["seq"] = 1000 + i
+		lines = append(lines, mustJSON(t, e))
+	}
+	return lines
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	return b
+}
+
+// semantic decodes JSON into plain values, so two documents compare equal
+// when they hold the same data, whatever their spacing or key order.
+func semantic(t *testing.T, raw []byte) any {
+	t.Helper()
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	return normaliseNumbers(v)
+}
+
+// normaliseNumbers makes 2 and 2.0 equal, since Go writes a whole float
+// without the fraction.
+func normaliseNumbers(v any) any {
+	switch x := v.(type) {
+	case json.Number:
+		f, err := x.Float64()
+		if err != nil {
+			return x.String()
+		}
+		return f
+	case map[string]any:
+		for k, e := range x {
+			x[k] = normaliseNumbers(e)
+		}
+	case []any:
+		for i, e := range x {
+			x[i] = normaliseNumbers(e)
+		}
+	}
+	return v
+}
+
+func TestExamplesRoundTripWithNoDiff(t *testing.T) {
+	v := newValidator(t)
+	type example struct {
+		name string
+		kind Kind
+		raw  []byte
+		into func() any
+	}
+	examples := []example{
+		{"run-request.json", KindRequest, readExample(t, "contract/run-request.json"), func() any { return new(Request) }},
+		{"report.json", KindResult, readExample(t, "report/report.json"), func() any { return new(Result) }},
+		{"evidence.json", KindEvidenceIndex, readExample(t, "report/evidence/evidence.json"), func() any { return new(EvidenceIndex) }},
+	}
+	for i, line := range exampleEvents(t) {
+		var head struct {
+			Type string `json:"type"`
+		}
+		if err := json.Unmarshal(line, &head); err != nil {
+			t.Fatalf("event %d: %v", i, err)
+		}
+		examples = append(examples, example{
+			"event " + head.Type, KindEvent, line, func() any { return new(Event) },
+		})
+	}
+
+	seenTypes := map[EventType]bool{}
+	for _, ex := range examples {
+		t.Run(ex.name, func(t *testing.T) {
+			if err := v.Validate(ex.kind, ex.raw); err != nil {
+				t.Fatalf("example does not validate: %v", err)
+			}
+			typed := ex.into()
+			if err := json.Unmarshal(ex.raw, typed); err != nil {
+				t.Fatalf("decode into Go type: %v", err)
+			}
+			out, err := json.Marshal(typed)
+			if err != nil {
+				t.Fatalf("encode Go type: %v", err)
+			}
+			if diff := cmp.Diff(semantic(t, ex.raw), semantic(t, out)); diff != "" {
+				t.Errorf("round trip changed the document (-example +Go):\n%s", diff)
+			}
+			if err := v.Validate(ex.kind, out); err != nil {
+				t.Errorf("re-encoded document does not validate: %v", err)
+			}
+			if e, ok := typed.(*Event); ok {
+				seenTypes[e.Type] = true
+				if e.Data == nil || e.Data.EventType() != e.Type {
+					t.Errorf("event data %T does not match type %q", e.Data, e.Type)
+				}
+			}
+		})
+	}
+	for _, et := range schemaEnum(t, "run-event.schema.json", "properties", "type") {
+		if !seenTypes[EventType(et)] {
+			t.Errorf("event type %q has no round-trip example", et)
+		}
+	}
+}
+
+// schemaEnum reads an enum from an embedded schema by its path of keys.
+func schemaEnum(t *testing.T, file string, path ...string) []string {
+	t.Helper()
+	raw, err := schemas.FS.ReadFile(file)
+	if err != nil {
+		t.Fatalf("read %s: %v", file, err)
+	}
+	var node any
+	if err := json.Unmarshal(raw, &node); err != nil {
+		t.Fatalf("parse %s: %v", file, err)
+	}
+	for _, key := range path {
+		node = node.(map[string]any)[key]
+	}
+	var out []string
+	for _, e := range node.(map[string]any)["enum"].([]any) {
+		out = append(out, e.(string))
+	}
+	return out
+}
+
+func TestEveryEventTypeHasAGoType(t *testing.T) {
+	for _, et := range schemaEnum(t, "run-event.schema.json", "properties", "type") {
+		data, err := newEventData(EventType(et))
+		if err != nil {
+			t.Errorf("%s: %v", et, err)
+			continue
+		}
+		if data.EventType() != EventType(et) {
+			t.Errorf("%s decodes into %T, which reports %q", et, data, data.EventType())
+		}
+	}
+	if _, err := newEventData("made_up"); err == nil {
+		t.Error("an unknown event type decoded without error")
+	}
+}
+
+// withField returns raw with a top-level field set, or removed when value
+// is nil.
+func withField(t *testing.T, raw []byte, set func(doc map[string]any)) []byte {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	set(doc)
+	return mustJSON(t, doc)
+}
+
+func TestValidateRefusesADifferentMajor(t *testing.T) {
+	v := newValidator(t)
+	for _, c := range []struct {
+		kind Kind
+		raw  []byte
+	}{
+		{KindResult, readExample(t, "report/report.json")},
+		{KindRequest, readExample(t, "contract/run-request.json")},
+		{KindEvent, exampleEvents(t)[0]},
+	} {
+		t.Run(string(c.kind), func(t *testing.T) {
+			raw := withField(t, c.raw, func(d map[string]any) { d["contract_version"] = "2.0" })
+			err := v.Validate(c.kind, raw)
+			var verr *VersionError
+			if !errors.As(err, &verr) {
+				t.Fatalf("got %v, want a *VersionError", err)
+			}
+			if !strings.Contains(err.Error(), "2.0") || !strings.Contains(err.Error(), Version) {
+				t.Errorf("error %q does not name both versions", err)
+			}
+		})
+	}
+}
+
+func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
+	v := newValidator(t)
+	addFields := func(version string) func(map[string]any) {
+		return func(d map[string]any) {
+			d["contract_version"] = version
+			d["added_in_a_later_minor"] = true
+			d["gate"].(map[string]any)["also_new"] = "x"
+		}
+	}
+	result := readExample(t, "report/report.json")
+
+	if err := v.Validate(KindResult, withField(t, result, addFields("1.4"))); err != nil {
+		t.Errorf("a 1.4 result with new optional fields was refused: %v", err)
+	}
+	if err := v.Validate(KindResult, withField(t, result, addFields(Version))); err == nil {
+		t.Errorf("a %s result with unknown fields was accepted", Version)
+	}
+
+	// A newer minor still gets every rule the known schema has.
+	broken := withField(t, result, func(d map[string]any) {
+		d["contract_version"] = "1.4"
+		d["verdict"] = "probably_fine"
+	})
+	if err := v.Validate(KindResult, broken); err == nil {
+		t.Error("a 1.4 result with an unknown verdict was accepted")
+	}
+}
+
+func TestValidateRefusesPathsOutsideEvidence(t *testing.T) {
+	v := newValidator(t)
+	index := readExample(t, "report/evidence/evidence.json")
+	for _, path := range []string{
+		"../../.git/config",
+		"ac-1/../../escape.txt",
+		"..",
+		"/etc/passwd",
+		".hidden/file",
+	} {
+		t.Run(path, func(t *testing.T) {
+			raw := withField(t, index, func(d map[string]any) {
+				d["items"].([]any)[0].(map[string]any)["path"] = path
+			})
+			if err := v.Validate(KindEvidenceIndex, raw); err == nil {
+				t.Errorf("evidence path %q was accepted", path)
+			}
+		})
+	}
+}
+
+func TestValidateRefusesBadInput(t *testing.T) {
+	v := newValidator(t)
+	result := readExample(t, "report/report.json")
+	cases := []struct {
+		name string
+		kind Kind
+		raw  []byte
+	}{
+		{"unknown kind", Kind("manifesto"), result},
+		{"not JSON", KindResult, []byte("{not json")},
+		{"trailing data", KindResult, append(append([]byte{}, result...), []byte(" {}")...)},
+		{"wrong kind", KindRequest, result},
+		{"missing version", KindResult, withField(t, result, func(d map[string]any) { delete(d, "contract_version") })},
+		{"malformed version", KindResult, withField(t, result, func(d map[string]any) { d["contract_version"] = "one" })},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if err := v.Validate(c.kind, c.raw); err == nil {
+				t.Error("accepted")
+			}
+		})
+	}
+}
+
+func TestCheckVersion(t *testing.T) {
+	cases := []struct {
+		version   string
+		wantErr   bool
+		wantMajor bool // the error is a *VersionError
+	}{
+		{"1.0", false, false},
+		{"1.4", false, false},
+		{"1.10", false, false},
+		{"2.0", true, true},
+		{"0.9", true, true},
+		{"1", true, false},
+		{"1.", true, false},
+		{".1", true, false},
+		{"1.x", true, false},
+		{"v1.0", true, false},
+		{"1.0.0", true, false},
+		{"", true, false},
+	}
+	for _, c := range cases {
+		t.Run(c.version, func(t *testing.T) {
+			err := CheckVersion(c.version)
+			if (err != nil) != c.wantErr {
+				t.Fatalf("CheckVersion(%q) = %v, want error %v", c.version, err, c.wantErr)
+			}
+			var verr *VersionError
+			if errors.As(err, &verr) != c.wantMajor {
+				t.Errorf("CheckVersion(%q) = %v, want *VersionError %v", c.version, err, c.wantMajor)
+			}
+		})
+	}
+}
