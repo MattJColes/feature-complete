@@ -40,22 +40,31 @@ and each check emits a `budget` event. A stopped run skips the test audit.
 - **WHEN** spend passes `max_usd` during criterion 3
 - **THEN** criterion 3 finishes, and the check before criterion 4 stops the run
 
-### Requirement: Spend is estimated from tokens and list prices
+### Requirement: Spend is the reported cost or an estimate from list prices
 
-The runner SHALL estimate each model call's spend from its input, output and
-cache tokens and the model's list price per million tokens. A model it has no
-price for MUST be priced at the highest price it knows, so a budget stops an
-unknown model early rather than late.
+The runner SHALL count each model call's spend as the cost the provider
+reported for it, or, when the provider reported none, estimate it from the
+call's input, output and cache tokens and the model's list price per million
+tokens. A model it has no price for MUST be priced at the highest price it
+knows, so a budget stops an unknown model early rather than late.
 
 <!-- anchor: cost-and-budget.estimate -->
 
-The prices are Anthropic's first-party list prices and are defaults to tune.
-Bedrock and Vertex names map to the model they serve. Cache reads count at a
-tenth of the input price and cache writes at a quarter more.
+OpenRouter reports each call's cost as `usage.cost`, so the runner asks for
+usage accounting there and counts that figure. No other provider reports one.
+A reported cost that is not a number of zero or more is no report. The prices
+are Anthropic's first-party list prices and are defaults to tune. Bedrock and
+Vertex names, and OpenRouter names such as `anthropic/claude-sonnet-5.5`, map
+to the model they serve. Cache reads count at a tenth of the input price and
+cache writes at a quarter more.
 
 #### Scenario: a model from another provider
-- **WHEN** the run uses a model the price table does not list
+- **WHEN** the run uses a model the price table does not list, through a provider that reports no cost
 - **THEN** its calls are priced at the highest known price, and a budget that would let a known model finish may stop it sooner
+
+#### Scenario: OpenRouter reports the cost
+- **WHEN** the run uses `deepseek/deepseek-v4.1-flash` through OpenRouter and each reply carries `usage.cost`
+- **THEN** spend is the sum of those costs, not the highest known price
 
 ### Requirement: Model tiers send cheap work to a cheap model
 

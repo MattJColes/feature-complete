@@ -120,6 +120,7 @@ func TestEachFixtureReplaysToTheSameResponse(t *testing.T) {
 	cases := []struct {
 		dir, model, path string
 		cached           int64
+		cost             float64 // what the provider reported the call cost, if it did
 		auth             func(http.Header) string
 		client           func(base string, hc *http.Client) (Client, error)
 	}{
@@ -152,7 +153,7 @@ func TestEachFixtureReplaysToTheSameResponse(t *testing.T) {
 			},
 		},
 		{
-			dir: "replay/openrouter", cached: 150, model: "anthropic/claude-sonnet-5.5", path: "/api/v1/chat/completions",
+			dir: "replay/openrouter", cached: 150, cost: 0.000546, model: "anthropic/claude-sonnet-5.5", path: "/api/v1/chat/completions",
 			auth: header("Authorization", "Bearer sk-or-test"),
 			client: func(base string, hc *http.Client) (Client, error) {
 				return newOpenAI(ProviderOpenRouter, "sk-or-test", base+"/api/v1", ooption.WithHTTPClient(hc))
@@ -183,7 +184,11 @@ func TestEachFixtureReplaysToTheSameResponse(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if d := cmp.Diff(wantReply(tc.model, tc.cached), got, jsonEqual()); d != "" {
+			want := wantReply(tc.model, tc.cached)
+			if tc.cost != 0 {
+				want.Usage.CostUSD, want.Usage.CostReported = tc.cost, true
+			}
+			if d := cmp.Diff(want, got, jsonEqual()); d != "" {
 				t.Errorf("response (-want +got):\n%s", d)
 			}
 		})

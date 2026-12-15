@@ -53,6 +53,53 @@ func TestPricesFollowTheModelWhateverThePlatformCallsIt(t *testing.T) {
 	}
 }
 
+// OpenRouter names a Claude model with a vendor prefix and dots in its
+// version. It is still that model, at that price.
+func TestPricesMatchOpenRouterNamesForClaude(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		input, output float64
+		known         bool
+	}{
+		{"anthropic/claude-sonnet-5.5", 2, 10, true},
+		{"anthropic/claude-opus-5.5", 4, 20, true},
+		{"anthropic/claude-haiku-4.5", 1, 5, true},
+		{"anthropic/claude-sonnet-5", 2, 10, true},
+		{"anthropic/claude-sonnet-4.6", 3, 15, true},
+		{"claude-sonnet-5.5", 2, 10, true},
+		{"anthropic/claude-sonnet-5.55", 15, 75, false},
+		{"anthropic/claude-3.5-sonnet", 15, 75, false},
+		{"deepseek/deepseek-v4.1-flash", 15, 75, false},
+		{"deepseek/deepseek-chat", 15, 75, false},
+		{"anthropic/", 15, 75, false},
+		{"anthropic/gpt-5", 15, 75, false},
+	} {
+		p, known := budget.PriceOf(tc.name)
+		if known != tc.known || p.Input != tc.input || p.Output != tc.output {
+			t.Errorf("PriceOf(%q) = %+v, %v; want %v/%v, %v", tc.name, p, known, tc.input, tc.output, tc.known)
+		}
+	}
+}
+
+// When the provider reports what a call cost, the budget counts that, not
+// the price table: an unknown model is not charged the highest list price.
+func TestCostUsesTheProvidersReportedCost(t *testing.T) {
+	u := budget.Cost("deepseek/deepseek-v4.1-flash", model.Usage{
+		InputTokens: 491_196, OutputTokens: 44_062, CostUSD: 0.0397, CostReported: true,
+	}, 42)
+	if !near(u.CostUSD, 0.0397) || u.InputTokens != 491_196 || u.OutputTokens != 44_062 || u.ModelCalls != 42 {
+		t.Errorf("Cost = %+v, want the reported $0.0397", u)
+	}
+	// A reported cost of nothing is still a report.
+	if u := budget.Cost("deepseek/deepseek-v4.1-flash", model.Usage{InputTokens: 10, CostReported: true}, 1); u.CostUSD != 0 {
+		t.Errorf("a reported zero cost became %v", u.CostUSD)
+	}
+	// Without a report the table, or the unknown price, still applies.
+	if u := budget.Cost("deepseek/deepseek-v4.1-flash", model.Usage{InputTokens: 1_000_000, CostUSD: 0.01}, 1); !near(u.CostUSD, 15) {
+		t.Errorf("an unreported cost = %v, want the unknown price's 15", u.CostUSD)
+	}
+}
+
 func TestCostEstimatesSpendFromTokens(t *testing.T) {
 	u := budget.Cost("claude-opus-5-5", model.Usage{
 		InputTokens: 1_000_000, OutputTokens: 500_000, CacheReadTokens: 2_000_000, CacheWriteTokens: 1_000_000,

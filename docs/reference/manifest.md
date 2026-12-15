@@ -46,7 +46,7 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `security.exclude_paths` | list of string | no | `[]` | Route globs the probe never touches. |
 | `budget` | object | no |  | Hard limits for one run. Defaults to tune. |
 | `budget.max_minutes` | integer | no | `25` | Wall-clock limit for the whole run. |
-| `budget.max_usd` | number | no | `5` | Model spend limit, estimated from token counts. Enforced, never posted. |
+| `budget.max_usd` | number | no | `5` | Model spend limit: the cost the provider reported, or an estimate from token counts. Enforced, never posted. |
 | `budget.max_turns` | integer | no | `40` | Most agent turns per criterion attempt. |
 | `model` | object | no |  | Which model drives the run. Credentials never go here. |
 | `model.provider` | `anthropic` / `openai` / `openrouter` / `zai` / `bedrock` / `vertex` / `azure` / `ollama` / `openai-compatible` | yes |  | Which model provider to call. |

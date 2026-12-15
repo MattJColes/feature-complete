@@ -98,22 +98,39 @@ const (
 	StopOther     StopReason = "other"
 )
 
-// Usage counts tokens. It never carries a price: posted output names the
+// Usage counts tokens, and holds what the calls cost when the provider
+// reported it. The cost only feeds the run's budget: posted output names the
 // model, never a cost.
 type Usage struct {
 	InputTokens      int64
 	OutputTokens     int64
 	CacheReadTokens  int64
 	CacheWriteTokens int64
+	// CostUSD is what the provider said the calls cost, in US dollars. It
+	// counts only when CostReported is set.
+	CostUSD float64
+	// CostReported is set when the provider reported the cost of every call
+	// summed here. OpenRouter does; the other providers do not.
+	CostReported bool
 }
 
-// Add sums usage across calls.
+// Add sums usage across calls. The sum carries a reported cost only when
+// every call it adds up reported one. Usage of nothing, where a sum starts,
+// leaves the other side as it is.
 func (u Usage) Add(o Usage) Usage {
+	switch {
+	case u == Usage{}:
+		return o
+	case o == Usage{}:
+		return u
+	}
 	return Usage{
 		InputTokens:      u.InputTokens + o.InputTokens,
 		OutputTokens:     u.OutputTokens + o.OutputTokens,
 		CacheReadTokens:  u.CacheReadTokens + o.CacheReadTokens,
 		CacheWriteTokens: u.CacheWriteTokens + o.CacheWriteTokens,
+		CostUSD:          u.CostUSD + o.CostUSD,
+		CostReported:     u.CostReported && o.CostReported,
 	}
 }
 
