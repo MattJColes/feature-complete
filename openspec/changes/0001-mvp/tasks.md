@@ -318,9 +318,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** `goreleaser release --snapshot --clean` builds every target in CI; the image runs `fc doctor --no-boot` against the invoices app with networking limited to the sandbox and makes no request to npm or nodejs.org. Doctor skips the boot in the image because booting from it needs `fc-runner` on the run network (open question 10, phase 2); `TestDoctorPassesOnTheInvoicesApp` proves the boot from the host.
 - **Docs:** `docs/how-to/install-the-cli.md`, `docs/how-to/releasing.md`.
 
-- [ ] 24.1 Red: snapshot build and offline image test
-- [ ] 24.2 Green
-- [ ] 24.3 Docs
+- [x] 24.1 Red: snapshot build and offline image test
+- [x] 24.2 Green
+- [x] 24.3 Docs
 
 ## Later Phases (Planned, Not Part of This Change)
 
