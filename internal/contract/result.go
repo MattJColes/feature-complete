@@ -95,6 +95,8 @@ type Tests struct {
 	Failed      *int         `json:"failed,omitempty"`
 	Skipped     *int         `json:"skipped,omitempty"`
 	RevertCheck *RevertCheck `json:"revert_check,omitempty"`
+	// UntestedCriteria lists the criteria no new test exercises.
+	UntestedCriteria []string `json:"untested_criteria,omitzero"`
 }
 
 // RevertCheck reruns the new tests with the source change reverted.

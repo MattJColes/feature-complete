@@ -1,0 +1,52 @@
+{
+  "title": "test audit reply",
+  "description": "The model's reading of a pull request's new tests: which criteria each exercises, and where a test is weak.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tests"],
+  "properties": {
+    "tests": {
+      "description": "One entry per test ID listed in the request.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "criteria", "weak"],
+        "properties": {
+          "id": {
+            "description": "The test's ID, exactly as listed.",
+            "type": "string"
+          },
+          "criteria": {
+            "description": "The IDs of the criteria the test exercises, such as ac-2. Empty when it exercises none.",
+            "type": "array",
+            "items": {"type": "string", "pattern": "^ac-[1-9][0-9]*$"}
+          },
+          "weak": {
+            "description": "Weak patterns in the test. Empty when it has none.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["pattern", "line", "reason"],
+              "properties": {
+                "pattern": {
+                  "enum": ["assertion_free", "mocks_unit", "flaky", "happy_path_only", "smoke_only", "bypass", "snapshot_only"]
+                },
+                "line": {
+                  "description": "The line in the test file where the weakness shows.",
+                  "type": "integer"
+                },
+                "reason": {
+                  "description": "One sentence on why the test is weak.",
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

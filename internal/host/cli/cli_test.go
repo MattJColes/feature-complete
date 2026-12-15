@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
 )
 
 func TestVersionPrintsReleaseAndContract(t *testing.T) {
@@ -15,7 +17,7 @@ func TestVersionPrintsReleaseAndContract(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code %d, stderr %q", code, stderr.String())
 	}
-	want := regexp.MustCompile(`^fc \S+\ncontract 1\.0\n$`)
+	want := regexp.MustCompile(`^fc \S+\ncontract ` + regexp.QuoteMeta(contract.Version) + `\n$`)
 	if !want.MatchString(stdout.String()) {
 		t.Errorf("stdout %q does not match %s", stdout.String(), want)
 	}
