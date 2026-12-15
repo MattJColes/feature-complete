@@ -32,9 +32,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** `internal/contract/contract_test.go` round-trips every example through the Go types and the validator with no diff, refuses a result with `contract_version` 2.0, and refuses an evidence path with `..`.
 - **Docs:** `docs/reference/run-contract.md` (versioning section links the Go package).
 
-- [ ] 2.1 Red: round-trip and refusal tests over the examples
-- [ ] 2.2 Green: types, embed, validator choice recorded in the package doc
-- [ ] 2.3 Add `contract` to the reference page
+- [x] 2.1 Red: round-trip and refusal tests over the examples
+- [x] 2.2 Green: types, embed, validator choice recorded in the package doc
+- [x] 2.3 Add `contract` to the reference page
 
 ## 3. Redaction Port
 

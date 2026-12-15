@@ -1,0 +1,107 @@
+package contract
+
+import (
+	"encoding/json"
+	"time"
+)
+
+// Request is run-request.json, written by fc and read by fc-runner
+// (schemas/run-request.schema.json). It never holds a forge token or store
+// credential; model credentials travel as environment.
+type Request struct {
+	ContractVersion string    `json:"contract_version"`
+	RulesVersion    int       `json:"rules_version"`
+	RunKey          string    `json:"run_key"`
+	CreatedAt       time.Time `json:"created_at"`
+	// Mode is local (a worktree) or ci (a pull request in CI).
+	Mode      string    `json:"mode"`
+	Forge     *ForgeRef `json:"forge,omitempty"`
+	Base      Revision  `json:"base"`
+	Head      Revision  `json:"head"`
+	Change    Change    `json:"change"`
+	Workspace Workspace `json:"workspace"`
+	// Manifest is the effective manifest, kept as raw JSON until the
+	// manifest loader (MVP task 6) types it. The schema still checks it.
+	Manifest json.RawMessage `json:"manifest"`
+	// ManifestSource is base in CI, and head only with --use-head-manifest.
+	ManifestSource string         `json:"manifest_source"`
+	ConfigChanged  *bool          `json:"config_changed,omitempty"`
+	FeatureMapPath string         `json:"feature_map_path,omitempty"`
+	Criteria       []Criterion    `json:"criteria,omitzero"`
+	Rerun          []int          `json:"rerun,omitzero"`
+	Leads          []Finding      `json:"leads,omitzero"`
+	Model          *ModelChoice   `json:"model,omitempty"`
+	Budget         *Budget        `json:"budget,omitempty"`
+	Sandbox        *SandboxConfig `json:"sandbox,omitempty"`
+}
+
+// ForgeRef locates the pull request. It is absent in local mode.
+type ForgeRef struct {
+	Kind     string `json:"kind"`
+	Host     string `json:"host"`
+	Repo     string `json:"repo"`
+	Number   int    `json:"number"`
+	URL      string `json:"url,omitempty"`
+	FromFork *bool  `json:"from_fork,omitempty"`
+}
+
+// Revision is a commit and the ref it was reached from.
+type Revision struct {
+	Ref string `json:"ref,omitempty"`
+	SHA string `json:"sha"`
+}
+
+// Change is the pull request as text. All of it is untrusted.
+type Change struct {
+	Title    string        `json:"title"`
+	Body     string        `json:"body"`
+	Commits  []Commit      `json:"commits,omitzero"`
+	Files    []ChangedFile `json:"files"`
+	DiffPath string        `json:"diff_path"`
+}
+
+// Commit is one commit in the change.
+type Commit struct {
+	SHA     string `json:"sha"`
+	Message string `json:"message"`
+}
+
+// ChangedFile is one file the change touches.
+type ChangedFile struct {
+	Path         string `json:"path"`
+	PreviousPath string `json:"previous_path,omitempty"`
+	// Status is added, modified, removed or renamed.
+	Status    string `json:"status"`
+	Additions *int   `json:"additions,omitempty"`
+	Deletions *int   `json:"deletions,omitempty"`
+}
+
+// Workspace holds the run's directories.
+type Workspace struct {
+	Dir         string `json:"dir"`
+	HeadDir     string `json:"head_dir"`
+	BaseDir     string `json:"base_dir,omitempty"`
+	EvidenceDir string `json:"evidence_dir"`
+	StateDir    string `json:"state_dir"`
+}
+
+// ModelChoice is the effective model after flags.
+type ModelChoice struct {
+	Provider    string `json:"provider"`
+	Model       string `json:"model"`
+	TriageModel string `json:"triage_model,omitempty"`
+	APIBase     string `json:"api_base,omitempty"`
+}
+
+// Budget caps a run. Every value is a default to tune.
+type Budget struct {
+	MaxMinutes int     `json:"max_minutes"`
+	MaxUSD     float64 `json:"max_usd"`
+	MaxTurns   int     `json:"max_turns"`
+}
+
+// SandboxConfig picks the OCI runtime: runc, or runsc (gVisor) for an
+// opted-in fork.
+type SandboxConfig struct {
+	Runtime string `json:"runtime,omitempty"`
+}
