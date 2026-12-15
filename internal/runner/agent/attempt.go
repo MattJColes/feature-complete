@@ -1,0 +1,81 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/MattJColes/feature-complete/internal/runner/runtime"
+	"github.com/MattJColes/feature-complete/internal/runner/tools"
+)
+
+// DefaultMaxAttempts is how many times a criterion is started on a fresh
+// sandbox before the run gives up on it. A default to tune.
+const DefaultMaxAttempts = 3
+
+// sandboxStep is an attempt's first step. It records the sandbox the
+// attempt began on.
+const sandboxStep = "sandbox"
+
+// AttemptResult is what one attempt workflow returns.
+type AttemptResult struct {
+	Attempt int `json:"attempt"`
+	// Stale is true when the attempt began on a sandbox that has since gone,
+	// so it stopped without acting.
+	Stale   bool     `json:"stale,omitempty"`
+	Outcome *Outcome `json:"outcome,omitempty"`
+}
+
+// Attempt is the body of one criterion attempt. Its first step records
+// sandboxEpoch, which names the sandbox the app runs in now. On a resume that
+// step replays the epoch it first recorded; if that sandbox has gone, so has
+// the state the attempt built, and the attempt stops as stale. Its evidence
+// stays committed, outside the next attempt's window.
+func Attempt(ctx context.Context, cfg Config, env *tools.Env, featureMap, sandboxEpoch string) (AttemptResult, error) {
+	recorded, err := cfg.Runtime.Step(ctx, sandboxStep, runtime.Safe,
+		func(context.Context) ([]byte, runtime.Usage, error) {
+			return []byte(sandboxEpoch), runtime.Usage{}, nil
+		})
+	if err != nil {
+		return AttemptResult{}, fmt.Errorf("agent: %w", err)
+	}
+	if string(recorded) != sandboxEpoch {
+		return AttemptResult{Attempt: env.Attempt, Stale: true}, nil
+	}
+	out, err := Loop(ctx, cfg, env, featureMap)
+	if err != nil {
+		return AttemptResult{}, err
+	}
+	return AttemptResult{Attempt: env.Attempt, Outcome: &out}, nil
+}
+
+// Attempts runs criterion number's attempts as child workflows c/<n>/a/<k>,
+// starting the next whenever one comes back stale. input builds attempt k's
+// workflow input.
+func Attempts(ctx context.Context, rt runtime.Runtime, number, maxAttempts int,
+	input func(attempt int) ([]byte, error),
+) (AttemptResult, error) {
+	if maxAttempts < 1 {
+		return AttemptResult{}, errors.New("agent: max attempts must be at least 1")
+	}
+	for k := 1; k <= maxAttempts; k++ {
+		in, err := input(k)
+		if err != nil {
+			return AttemptResult{}, fmt.Errorf("agent: attempt %d input: %w", k, err)
+		}
+		raw, err := rt.ChildRun(ctx, fmt.Sprintf("c/%d/a/%d", number, k), in)
+		if err != nil {
+			return AttemptResult{}, fmt.Errorf("agent: criterion %d attempt %d: %w", number, k, err)
+		}
+		var res AttemptResult
+		if err := json.Unmarshal(raw, &res); err != nil {
+			return AttemptResult{}, fmt.Errorf("agent: criterion %d attempt %d: %w", number, k, err)
+		}
+		if !res.Stale {
+			return res, nil
+		}
+	}
+	return AttemptResult{}, fmt.Errorf("agent: criterion %d: every one of %d attempts began on a sandbox that went stale",
+		number, maxAttempts)
+}

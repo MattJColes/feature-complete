@@ -29,3 +29,10 @@ durability.replay-class:
     kind: method_declaration
     has: { field: name, regex: '^Step$' }
   files: [internal/runner/runtime/dbos/dbos.go]
+
+durability.stale-sandbox:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Attempt$' }
+  files: [internal/runner/agent/attempt.go]

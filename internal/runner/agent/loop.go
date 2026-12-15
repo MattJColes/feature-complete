@@ -46,15 +46,15 @@ type Proposal struct {
 
 // Outcome is how the loop ended.
 type Outcome struct {
-	Proposal Proposal
-	Turns    int
+	Proposal Proposal `json:"proposal"`
+	Turns    int      `json:"turns"`
 	// Actions counts the browser calls that acted on the page.
-	Actions int
+	Actions int `json:"actions"`
 	// Items are the evidence items the tool calls recorded.
-	Items []contract.EvidenceItem
+	Items []contract.EvidenceItem `json:"items,omitzero"`
 	// Interrupted names the unsafe calls a crash cut off; none was repeated.
-	Interrupted []string
-	Usage       model.Usage
+	Interrupted []string    `json:"interrupted,omitzero"`
+	Usage       model.Usage `json:"usage"`
 }
 
 const proposeName = "propose"
@@ -140,6 +140,11 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 			}
 			if r.Action {
 				out.Actions++
+			}
+			// The step is recorded, so its evidence is kept even if this
+			// attempt never runs again.
+			if err := env.Evidence.Commit(r.Items); err != nil {
+				return Outcome{}, fmt.Errorf("agent: %w", err)
 			}
 			out.Items = append(out.Items, r.Items...)
 			results = append(results, model.ToolResult{CallID: tc.ID, Content: r.Content, IsError: r.IsError})

@@ -1,0 +1,320 @@
+package agent_test
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/agent"
+	"github.com/MattJColes/feature-complete/internal/runner/browser"
+	"github.com/MattJColes/feature-complete/internal/runner/capture"
+	"github.com/MattJColes/feature-complete/internal/runner/model"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime/dbos"
+	"github.com/MattJColes/feature-complete/internal/runner/tools"
+)
+
+// These tests run a whole criterion under the DBOS runtime in a child
+// process: this test binary, re-run with FC_AGENT_HELPER set. The app is an
+// httptest server in the parent, so it outlives the runner. Its first void
+// request blocks, and the parent kills the runner with SIGKILL while the
+// request is in flight: after the unsafe step recorded its intent and before
+// its result.
+
+const agentHelperEnv = "FC_AGENT_HELPER"
+
+func TestMain(m *testing.M) {
+	if os.Getenv(agentHelperEnv) != "" {
+		os.Exit(agentHelper())
+	}
+	os.Exit(m.Run())
+}
+
+type helperItem struct {
+	ID      string `json:"id"`
+	What    string `json:"what"`
+	Attempt int    `json:"attempt"`
+	Outcome string `json:"outcome,omitempty"`
+}
+
+type helperReport struct {
+	Attempt     int          `json:"attempt"`
+	Status      string       `json:"status"`
+	Interrupted []string     `json:"interrupted"`
+	Items       []helperItem `json:"items"`
+	Removed     []string     `json:"removed"`
+	Error       string       `json:"error"`
+}
+
+var recordedAs = regexp.MustCompile(`Recorded as (ev-[0-9]{4,})`)
+
+// script plays the model: list the invoices, void one, check the listing
+// it recorded, then propose. It picks its move from the turns so far, so a
+// resumed process carries on where the recorded turns stop.
+type script struct{}
+
+func (script) Complete(_ context.Context, req model.Request) (model.Response, error) {
+	turn, first := 0, ""
+	for _, m := range req.Messages {
+		if m.Role == model.RoleAssistant {
+			turn++
+		}
+		for _, r := range m.ToolResults {
+			if id := recordedAs.FindStringSubmatch(r.Content); id != nil && first == "" {
+				first = id[1]
+			}
+		}
+	}
+	calls := [][]model.ToolCall{
+		{use("http", `{"url": "/api/invoices"}`)},
+		{use("http", `{"method": "POST", "url": "/api/invoices/7/void"}`)},
+		{use("check", fmt.Sprintf(`{"evidence_id": %q, "status": 200}`, first))},
+		{use("propose", `{"status": "unverified", "evidence_ids": [], "reasoning": "the void's effect is unknown"}`)},
+	}
+	if turn >= len(calls) {
+		return model.Response{}, errors.New("script: no turn left")
+	}
+	c := calls[turn]
+	c[0].ID = fmt.Sprintf("call_%d", turn)
+	return model.Response{Model: req.Model, ToolCalls: c, StopReason: model.StopToolUse}, nil
+}
+
+func agentHelper() int {
+	dir := os.Getenv("FC_DIR")
+	app := os.Getenv("FC_APP")
+	sandbox := os.Getenv("FC_SANDBOX_EPOCH")
+	report := func(r helperReport) int {
+		line, _ := json.Marshal(r)
+		fmt.Println(string(line))
+		return 0
+	}
+
+	w, err := capture.NewWriter(filepath.Join(dir, "evidence"), "fc/1/local/repo/abc/def", nil, capture.DefaultCaps())
+	if err != nil {
+		return report(helperReport{Error: err.Error()})
+	}
+	defer func() { _ = w.Close() }()
+	lock, err := browser.NewLock(app, nil)
+	if err != nil {
+		return report(helperReport{Error: err.Error()})
+	}
+	crit := contract.Criterion{ID: "ac-2", Number: 2, Surface: contract.SurfaceAPI, Source: "assumed",
+		Given: "invoice 7 exists", When: "a member voids it", Then: "the reply is 403"}
+
+	// The workflows can be recovered while New is still launching, so they
+	// wait until the runtime is there.
+	var rt *dbos.Runtime
+	ready := make(chan struct{})
+	run := func(ctx context.Context, _ []byte) ([]byte, error) {
+		<-ready
+		res, err := agent.Attempts(ctx, rt, 2, agent.DefaultMaxAttempts, func(n int) ([]byte, error) {
+			return json.Marshal(n)
+		})
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(res)
+	}
+	attempt := func(ctx context.Context, in []byte) ([]byte, error) {
+		<-ready
+		var n int
+		if err := json.Unmarshal(in, &n); err != nil {
+			return nil, err
+		}
+		cfg := agent.Config{Runtime: rt, Model: script{}, ModelName: "main-model",
+			Tools: tools.Set(tools.HTTP{}, tools.Check{}), MaxTurns: 6}
+		env := &tools.Env{Criterion: crit, Attempt: n, BaseURL: app, Lock: lock, Evidence: w}
+		res, err := agent.Attempt(ctx, cfg, env, "", sandbox)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(res)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	rt, err = dbos.New(ctx, dbos.Options{StateDir: filepath.Join(dir, "state"), Version: "1.0.0+contract.1", Logs: os.Stderr},
+		runtime.Workflows{Run: run, Attempt: attempt})
+	if err != nil {
+		return report(helperReport{Error: err.Error()})
+	}
+	close(ready)
+	defer func() { _ = rt.Close(context.Background()) }()
+
+	out, err := rt.Start(ctx, "fc/1/local/repo/abc/def", nil)
+	if err != nil {
+		return report(helperReport{Error: err.Error()})
+	}
+	var res agent.AttemptResult
+	if err := json.Unmarshal(out.Output, &res); err != nil || res.Outcome == nil {
+		return report(helperReport{Error: fmt.Sprintf("result %s: %v", out.Output, err)})
+	}
+	removed, err := w.RemoveUnindexed()
+	if err != nil {
+		return report(helperReport{Error: err.Error()})
+	}
+	r := helperReport{Attempt: res.Attempt, Status: string(res.Outcome.Proposal.Status),
+		Interrupted: res.Outcome.Interrupted, Removed: removed}
+	for _, it := range w.Index().Items {
+		what := it.Subkind
+		if what == "" {
+			what = string(it.Kind)
+		}
+		r.Items = append(r.Items, helperItem{ID: it.ID, What: what, Attempt: it.Attempt, Outcome: it.Outcome})
+	}
+	return report(r)
+}
+
+// voidingApp blocks the first void until its client goes away.
+type voidingApp struct {
+	srv       *httptest.Server
+	posts     atomic.Int32
+	submitted chan struct{}
+	once      sync.Once
+}
+
+func newVoidingApp(t *testing.T) *voidingApp {
+	t.Helper()
+	a := &voidingApp{submitted: make(chan struct{})}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/invoices", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `[{"id": 7}]`)
+	})
+	mux.HandleFunc("POST /api/invoices/7/void", func(w http.ResponseWriter, r *http.Request) {
+		if a.posts.Add(1) == 1 {
+			a.once.Do(func() { close(a.submitted) })
+			<-r.Context().Done()
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprint(w, `{"error": "admins only"}`)
+	})
+	a.srv = httptest.NewServer(mux)
+	t.Cleanup(a.srv.Close)
+	return a
+}
+
+type runner struct {
+	t   *testing.T
+	dir string
+	app *voidingApp
+}
+
+func (r *runner) cmd(ctx context.Context, sandbox string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^$") //nolint:gosec // this test binary
+	cmd.Env = append(os.Environ(), agentHelperEnv+"=1", "FC_DIR="+r.dir, "FC_APP="+r.app.srv.URL,
+		"FC_SANDBOX_EPOCH="+sandbox)
+	return cmd
+}
+
+// killMidSubmit starts the runner and kills it while the void is in flight.
+func (r *runner) killMidSubmit(sandbox string) {
+	r.t.Helper()
+	cmd := r.cmd(r.t.Context(), sandbox)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		r.t.Fatal(err)
+	}
+	select {
+	case <-r.app.submitted:
+	case <-time.After(30 * time.Second):
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		r.t.Fatalf("the void never reached the app\n%s", stderr.String())
+	}
+	if err := cmd.Process.Signal(syscall.SIGKILL); err != nil {
+		r.t.Fatal(err)
+	}
+	_ = cmd.Wait()
+}
+
+func (r *runner) finish(sandbox string) helperReport {
+	r.t.Helper()
+	ctx, cancel := context.WithTimeout(r.t.Context(), 40*time.Second)
+	defer cancel()
+	cmd := r.cmd(ctx, sandbox)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		r.t.Fatalf("runner: %v\n%s", err, stderr.String())
+	}
+	var last string
+	for s := bufio.NewScanner(strings.NewReader(string(out))); s.Scan(); {
+		last = s.Text()
+	}
+	var rep helperReport
+	if err := json.Unmarshal([]byte(last), &rep); err != nil {
+		r.t.Fatalf("runner printed %q: %v\n%s", out, err, stderr.String())
+	}
+	if rep.Error != "" {
+		r.t.Fatalf("runner: %s\n%s", rep.Error, stderr.String())
+	}
+	return rep
+}
+
+func items(rep helperReport) string {
+	var parts []string
+	for _, it := range rep.Items {
+		s := fmt.Sprintf("%s %s a%d", it.ID, it.What, it.Attempt)
+		if it.Outcome != "" {
+			s += " " + it.Outcome
+		}
+		parts = append(parts, s)
+	}
+	return strings.Join(parts, ", ")
+}
+
+func TestKilledMidSubmitResumesInterruptedWithOneSubmission(t *testing.T) {
+	r := &runner{t: t, dir: t.TempDir(), app: newVoidingApp(t)}
+	r.killMidSubmit("box-1")
+	rep := r.finish("box-1")
+
+	if got := r.app.posts.Load(); got != 1 {
+		t.Errorf("the void reached the app %d times, want once", got)
+	}
+	if rep.Attempt != 1 || strings.Join(rep.Interrupted, ",") != "http" || rep.Status != string(contract.StatusUnverified) {
+		t.Errorf("report = %+v", rep)
+	}
+	// The listing recorded before the kill is still in the index, and the
+	// check after the resume reads it.
+	if got, want := items(rep), "ev-0001 exchange a1, ev-0002 check a1 pass"; got != want {
+		t.Errorf("items = %s, want %s", got, want)
+	}
+}
+
+func TestAStaleSandboxRestartsTheAttempt(t *testing.T) {
+	r := &runner{t: t, dir: t.TempDir(), app: newVoidingApp(t)}
+	r.killMidSubmit("box-1")
+	rep := r.finish("box-2")
+
+	if rep.Attempt != 2 || len(rep.Interrupted) != 0 {
+		t.Errorf("report = %+v", rep)
+	}
+	// The fresh sandbox gets a fresh attempt, so its void is sent.
+	if got := r.app.posts.Load(); got != 2 {
+		t.Errorf("posts = %d, want 2", got)
+	}
+	// Attempt 1's listing is kept, outside attempt 2's window.
+	want := "ev-0001 exchange a1, ev-0002 exchange a2, ev-0003 exchange a2, ev-0004 check a2 pass"
+	if got := items(rep); got != want {
+		t.Errorf("items = %s, want %s", got, want)
+	}
+}

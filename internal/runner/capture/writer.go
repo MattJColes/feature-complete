@@ -109,12 +109,16 @@ type Writer struct {
 	total   int64
 	items   []contract.EvidenceItem
 	dropped []contract.DroppedEvidence
+	// journaled holds the IDs in JournalFile.
+	journaled map[string]bool
 }
 
 // NewWriter writes evidence under dir. secrets are exact strings, such as
 // the test users' passwords, redacted wherever they appear. Every file
 // operation goes through an os.Root on dir, so a symlink cannot lead out of
-// the evidence folder. Close the writer when the run ends.
+// the evidence folder. A writer opened on a folder a dead process left
+// starts from its journal (see JournalFile). Close the writer when the run
+// ends.
 func NewWriter(dir, runKey string, secrets []string, caps Caps) (*Writer, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("evidence folder: %w", err)
@@ -123,7 +127,13 @@ func NewWriter(dir, runKey string, secrets []string, caps Caps) (*Writer, error)
 	if err != nil {
 		return nil, fmt.Errorf("evidence folder: %w", err)
 	}
-	return &Writer{root: root, runKey: runKey, secrets: slices.Clone(secrets), caps: caps, now: time.Now, next: 1}, nil
+	w := &Writer{root: root, runKey: runKey, secrets: slices.Clone(secrets), caps: caps, now: time.Now, next: 1,
+		journaled: map[string]bool{}}
+	if err := w.load(); err != nil {
+		_ = root.Close()
+		return nil, err
+	}
+	return w, nil
 }
 
 // Close releases the evidence folder.
@@ -419,6 +429,9 @@ func (w *Writer) WriteIndex() error {
 	if err := w.root.WriteFile(IndexFile, append(raw, '\n'), 0o600); err != nil {
 		return fmt.Errorf("write the evidence index: %w", err)
 	}
+	if err := w.root.Remove(JournalFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove the evidence journal: %w", err)
+	}
 	return nil
 }
 
@@ -427,7 +440,7 @@ func (w *Writer) WriteIndex() error {
 // so nothing unindexed ships. It returns the removed paths.
 func (w *Writer) RemoveUnindexed() ([]string, error) {
 	w.mu.Lock()
-	keep := map[string]bool{IndexFile: true}
+	keep := map[string]bool{IndexFile: true, JournalFile: true}
 	for _, it := range w.items {
 		keep[it.Path] = true
 	}

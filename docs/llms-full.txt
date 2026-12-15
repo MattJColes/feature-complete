@@ -5042,8 +5042,11 @@ agent without acting.
 **On a crash.** Relaunching with the same request resumes the workflow:
 
 - Finished stages and tool calls return their recorded output.
-- The sandbox is not durable, so the runner boots the app again. An attempt
-  begun on the old sandbox is abandoned, and the next attempt starts clean.
+- The sandbox is not durable, so the runner boots the app again. Each
+  attempt's first step records the sandbox it began on. An attempt begun on
+  the old sandbox is abandoned, and the next attempt starts clean. The
+  evidence its finished steps recorded is kept under its own attempt number,
+  so it never counts for the new attempt.
 - A killed attempt loses its video, HAR and trace, which are saved only when
   the browser context closes. Photos from finished steps survive. A file no
   finished step recorded is removed.
@@ -5059,7 +5062,10 @@ In that one measured run, recovery to the `interrupted` result took 4 ms.
 The runtime's own tests now repeat it on every CI run. They kill a child
 process with SIGKILL inside step 2 of a three-step workflow and relaunch it.
 Steps 1 and 3 run once. Step 2 runs twice when it is safe, and returns
-`interrupted` without running again when it is not.
+`interrupted` without running again when it is not. The agent's tests do the
+same to a whole criterion. They kill the runner while a void request is in
+flight. On the same sandbox the void reaches the app once and the agent sees
+`interrupted`. On a new sandbox, attempt 2 runs and attempt 1's evidence stays.
 
 **A new runner version.** DBOS recovers only workflows of its own application
 version, `<fc-runner version>+contract.<major>`. So the runner looks the run
