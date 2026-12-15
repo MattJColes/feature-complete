@@ -15,3 +15,10 @@ exercise-and-evidence.indexed:
     kind: method_declaration
     has: { field: name, regex: '^index$' }
   files: [internal/runner/capture/writer.go]
+
+exercise-and-evidence.exchange:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^Call$' }
+  files: [internal/runner/tools/http.go]

@@ -1,0 +1,170 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/injection"
+	"github.com/MattJColes/feature-complete/internal/core/redact"
+	"github.com/MattJColes/feature-complete/internal/runner/browser"
+	"github.com/MattJColes/feature-complete/internal/runner/model"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime"
+)
+
+// Target finds an element by its ARIA role and accessible name, never by CSS.
+type Target struct {
+	Role string
+	Name string
+}
+
+// Page is the attempt's browser page. Its methods refuse an origin off the
+// lock with a *browser.BlockedError.
+type Page interface {
+	Goto(ctx context.Context, url string) error
+	Click(ctx context.Context, t Target) error
+	Fill(ctx context.Context, t Target, value string) error
+	Select(ctx context.Context, t Target, value string) error
+	Press(ctx context.Context, key string) error
+	// Snapshot is the page's ARIA snapshot as text.
+	Snapshot(ctx context.Context) (string, error)
+	// Screenshot is a PNG of the viewport.
+	Screenshot(ctx context.Context) ([]byte, error)
+	URL() string
+}
+
+// Browser drives the attempt's page.
+type Browser struct{}
+
+type browserInput struct {
+	Action string `json:"action"`
+	URL    string `json:"url"`
+	Role   string `json:"role"`
+	Name   string `json:"name"`
+	Value  string `json:"value"`
+	Key    string `json:"key"`
+}
+
+// Spec describes the tool to the model.
+func (Browser) Spec() model.Tool {
+	return model.Tool{
+		Name:        "browser",
+		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). click, fill and select find an element by its ARIA role and accessible name. press takes a key such as Enter. snapshot records and returns the page's accessibility tree; screenshot records a photo. Other origins are refused.",
+		InputSchema: json.RawMessage(`{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action"],
+  "properties": {
+    "action": {"enum": ["navigate", "click", "fill", "select", "press", "snapshot", "screenshot"]},
+    "url": {"type": "string"},
+    "role": {"type": "string"},
+    "name": {"type": "string"},
+    "value": {"type": "string"},
+    "key": {"type": "string"}
+  }
+}`),
+	}
+}
+
+// Class is safe for navigating and reading the page, and unsafe for anything
+// that acts on it, as a click can submit a form.
+func (Browser) Class(input json.RawMessage) runtime.Class {
+	var in browserInput
+	_ = json.Unmarshal(input, &in)
+	switch in.Action {
+	case "navigate", "snapshot", "screenshot":
+		return runtime.Safe
+	default:
+		return runtime.Unsafe
+	}
+}
+
+// Call runs one browser action.
+func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
+	var in browserInput
+	if r, ok := decode(call.Input, &in); !ok {
+		return r, nil
+	}
+	if env.Page == nil {
+		return failed("this attempt has no browser: its criterion is not a ui one"), nil
+	}
+	p := env.Page
+	t := Target{Role: in.Role, Name: in.Name}
+	var err error
+	switch in.Action {
+	case "navigate":
+		target, rerr := resolve(env.BaseURL, in.URL)
+		if rerr != nil {
+			return failed("the url is not valid: %v", rerr), nil
+		}
+		err = p.Goto(ctx, target)
+	case "click":
+		err = needTarget(t, func() error { return p.Click(ctx, t) })
+	case "fill":
+		err = needTarget(t, func() error { return p.Fill(ctx, t, in.Value) })
+	case "select":
+		err = needTarget(t, func() error { return p.Select(ctx, t, in.Value) })
+	case "press":
+		if in.Key == "" {
+			return failed("press needs a key"), nil
+		}
+		err = p.Press(ctx, in.Key)
+	case "snapshot":
+		return snapshot(ctx, env, call)
+	case "screenshot":
+		return screenshot(ctx, env, call)
+	default:
+		return failed("unknown action %q", in.Action), nil
+	}
+	if b := (*browser.BlockedError)(nil); errors.As(err, &b) {
+		return Result{Content: "blocked_origin: " + b.Error(), IsError: true, Action: true}, nil
+	}
+	if errors.Is(err, errNoTarget) {
+		return failed("%s needs a role and a name", in.Action), nil
+	}
+	if err != nil {
+		return Result{Content: fmt.Sprintf("%s failed: %v", in.Action, err), IsError: true, Action: true}, nil
+	}
+	return Result{Content: fmt.Sprintf("%s done. The page is now %s.", in.Action, p.URL()), Action: true}, nil
+}
+
+var errNoTarget = errors.New("no target")
+
+func needTarget(t Target, do func() error) error {
+	if t.Role == "" || t.Name == "" {
+		return errNoTarget
+	}
+	return do()
+}
+
+func snapshot(ctx context.Context, env *Env, call Call) (Result, error) {
+	text, err := env.Page.Snapshot(ctx)
+	if err != nil {
+		return failed("snapshot failed: %v", err), nil
+	}
+	meta := env.meta(contract.EvidenceLog, "aria_snapshot", "text/plain", "browser",
+		"Accessibility snapshot of "+env.Page.URL())
+	item, err := env.Evidence.Write(ctx, env.rel(call, "snapshot.txt"), []byte(text), meta)
+	if err != nil {
+		return Result{}, fmt.Errorf("browser: record the snapshot: %w", err)
+	}
+	content := fmt.Sprintf("Recorded as %s.\n%s", item.ID, injection.Wrap(injection.Page, redact.Redact(text, nil)))
+	return Result{Content: content, Items: []contract.EvidenceItem{item}}, nil
+}
+
+func screenshot(ctx context.Context, env *Env, call Call) (Result, error) {
+	png, err := env.Page.Screenshot(ctx)
+	if err != nil {
+		return failed("screenshot failed: %v", err), nil
+	}
+	meta := env.meta(contract.EvidencePhoto, "", "image/png", "browser", "Photo of "+env.Page.URL())
+	after := false
+	meta.AfterLastAction = &after
+	item, err := env.Evidence.Write(ctx, env.rel(call, "photo.png"), png, meta)
+	if err != nil {
+		return Result{}, fmt.Errorf("browser: record the photo: %w", err)
+	}
+	return Result{Content: fmt.Sprintf("Recorded as %s.", item.ID), Items: []contract.EvidenceItem{item}}, nil
+}

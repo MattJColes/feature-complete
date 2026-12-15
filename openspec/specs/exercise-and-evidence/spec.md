@@ -64,6 +64,8 @@ An `api` attempt SHALL record each request and response as a `network` item
 attempt SHALL record a `log` item (`subkind: transcript`) with the command,
 stdout, stderr and exit code.
 
+<!-- anchor: exercise-and-evidence.exchange -->
+
 #### Scenario: a 403 check
 - **WHEN** the agent calls `GET /api/invoices/export` as an outsider
 - **THEN** the exchange item shows status 403 and the `authorization` header as `[REDACTED]`
