@@ -1,0 +1,10 @@
+# ast-grep rules binding each anchored requirement in spec.md to its code.
+# Each rule must match exactly one place (tests/specs/test_anchors.py).
+# A requirement gets an anchor when the task that builds it lands.
+
+forge-posting.gateway:
+  language: go
+  rule:
+    kind: type_spec
+    has: { field: name, regex: '^Gateway$' }
+  files: [internal/host/forge/*.go]

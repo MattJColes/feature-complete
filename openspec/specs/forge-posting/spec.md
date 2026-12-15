@@ -16,6 +16,8 @@ Decisions: ADR 0002 (porting), ADR 0003 (verify and post jobs).
 `SupportsCheckRun`). An adapter SHALL declare only capabilities its host can
 serve, and the host code MUST skip an undeclared one.
 
+<!-- anchor: forge-posting.gateway -->
+
 #### Scenario: Gitea has no upload API
 - **WHEN** `fc` posts to a Gitea pull request
 - **THEN** the summary links to the artifact and no upload is attempted
