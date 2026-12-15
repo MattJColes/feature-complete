@@ -75,14 +75,21 @@ stdout, stderr and exit code.
 ### Requirement: The baseline sweep checks every touched page
 
 After the criteria, the runner SHALL visit each page and endpoint the change
-touches (from the diff's routes and the Feature Map), at each manifest
-viewport, and record console errors, failed requests (4xx and 5xx from the
-sandbox origin), server log errors, and axe-core violations, each as a `log`
-or `metric` item. Sweep findings SHALL anchor to a route.
+touches (the GET paths the diff adds and the criteria's routes), each page
+at each manifest viewport, and record console errors, failed requests (4xx
+and 5xx from the sandbox origin), server log errors, and axe-core
+violations, each as a `log` or `metric` item. Sweep findings SHALL anchor to
+a route. A 5xx is a finding; a 4xx is evidence only.
+
+<!-- anchor: exercise-and-evidence.sweep -->
 
 #### Scenario: a new console error
 - **WHEN** `/invoices` logs an uncaught `TypeError` on head
 - **THEN** a `runtime` finding anchored to `GET /invoices` cites the console log item
+
+#### Scenario: an expected 401
+- **WHEN** a page asks `/api/me` before sign-in and gets 401
+- **THEN** the failed request is recorded and no finding is raised
 
 ### Requirement: Visual comparison photographs base and head
 

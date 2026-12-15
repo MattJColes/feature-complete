@@ -29,3 +29,10 @@ exercise-and-evidence.attempt:
     kind: function_declaration
     has: { field: name, regex: '^UIAttempt$' }
   files: [internal/runner/agent/ui.go]
+
+exercise-and-evidence.sweep:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Run$' }
+  files: [internal/runner/stages/sweep/sweep.go]

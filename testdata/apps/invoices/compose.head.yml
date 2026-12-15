@@ -1,0 +1,15 @@
+# The invoices app's "head" variant, with problems seeded for the sweep.
+# The passwords are seeded fakes that exist only inside the sandbox.
+services:
+  app:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      FC_ADMIN_PW: fc-fake-admin-7c1e
+      FC_MEMBER_PW: fc-fake-member-93ab
+      STARTUP_DELAY: 3s
+      INVOICES_VARIANT: head
+    volumes:
+      - data:/data
+volumes:
+  data: {}

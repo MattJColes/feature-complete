@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 )
@@ -595,6 +596,12 @@ func (s *Sandbox) Container(ctx context.Context, service string) (string, error)
 func (s *Sandbox) Exec(ctx context.Context, service string, args ...string) (output string, exit int, err error) {
 	res, err := s.docker.run(ctx, nil, s.compose(append([]string{"exec", "-T", service}, args...)...)...)
 	return res.tail, res.exit, err
+}
+
+// Logs returns what the app service wrote to its output since a time,
+// without colour or service prefixes. The sweep reads it for error lines.
+func (s *Sandbox) Logs(ctx context.Context, since time.Time) (string, error) {
+	return s.docker.output(ctx, s.compose("logs", "--no-color", "--no-log-prefix", "--since", since.UTC().Format(time.RFC3339Nano), s.app)...) //nolint:misspell // docker spells its flag --no-color
 }
 
 // Password reads a test user's seeded fake password from the app

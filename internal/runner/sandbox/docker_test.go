@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
@@ -36,6 +37,20 @@ func TestBootInvoicesHardenedAndClosed(t *testing.T) {
 		}
 		if !strings.Contains(out, "healthy: http://app:8080/health") {
 			t.Errorf("no health line in:\n%s", out)
+		}
+	})
+
+	t.Run("the app's log is read from a time on", func(t *testing.T) {
+		logs, err := sb.Logs(t.Context(), time.Now().Add(-time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(logs, "serve: listening on :8080") || strings.Contains(logs, "app-1") {
+			t.Errorf("want the start line without a service prefix, got:\n%s", logs)
+		}
+		later, err := sb.Logs(t.Context(), time.Now().Add(time.Hour))
+		if err != nil || later != "" {
+			t.Errorf("nothing was logged after now, got %q, %v", later, err)
 		}
 	})
 
