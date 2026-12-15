@@ -142,7 +142,7 @@ func (s *session) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Cr
 		return res, nil
 	}
 	res, err := agent.UIAttempt(ctx, cfg, env, featureMap, epoch, agent.UI{
-		Browser: s.br, State: s.states[c.Role], Viewport: s.viewport(), FFmpeg: s.st.o.FFmpeg,
+		Browser: s.br, State: s.states[c.Role], Viewport: s.st.viewports()[0], FFmpeg: s.st.o.FFmpeg,
 		Scratch: filepath.Join(s.st.o.Scratch, c.ID, fmt.Sprintf("a%d", attempt)),
 	})
 	if err != nil {

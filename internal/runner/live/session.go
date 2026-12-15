@@ -135,7 +135,7 @@ func (s *session) Close(ctx context.Context) error {
 	return errors.Join(s.br.Close(), s.sb.Close(ctx))
 }
 
-// viewport is the first manifest viewport, for recorded attempts.
+// viewport is the first manifest viewport, for doctor's photos.
 func (s *session) viewport() browser.Viewport {
 	v := s.st.viewports()[0]
 	return browser.Viewport{Width: v.Width, Height: v.Height}
