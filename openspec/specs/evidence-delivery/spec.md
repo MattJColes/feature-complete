@@ -17,6 +17,8 @@ Content-Security-Policy that allows only `'self'` media, and relative links
 into `evidence/`. It MUST load nothing from the network, and MUST escape every
 string from the result. In CI only the post job's render is published.
 
+<!-- anchor: evidence-delivery.html -->
+
 #### Scenario: open from disk
 - **WHEN** a reviewer unzips the artifact and opens `report.html` with no network
 - **THEN** every photo, video and link to a trace or HAR works

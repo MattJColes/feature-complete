@@ -29,12 +29,14 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 .compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}.compare img{width:100%;border:1px solid var(--line);border-radius:6px}
 .stats{display:flex;gap:10px;flex-wrap:wrap}.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:130px}
 .stat .n{font-size:22px;font-weight:700}.stat .l{font-size:12px;color:var(--muted)}
-.mock{background:var(--warnbg);color:var(--warn);font-size:13px;padding:6px 28px}
+.notice{background:var(--warnbg);color:var(--warn);font-size:13px;padding:6px 28px}
+.compare.n3{grid-template-columns:1fr 1fr 1fr}.compare figure{margin:0}.reason{margin:14px 0 0}
 </style></head><body>
-<div class="mock">Static mock. The data and evidence are fake, recorded from a stand-in app to show the report format.</div>
+<div class="notice">Sample report. The data and evidence are fake, recorded from a stand-in app to show the report format.</div>
 <header><div class="wrap">
 <h1>feature-complete: <span class="badge failed">failed</span> <span style="font-weight:400;color:var(--muted)">3 of 5 criteria verified</span></h1>
-<div class="meta">acme/ledgerly #482, "Export invoices as CSV" · head <code>9f3c2a71d4e8</code> · model <code>claude-sonnet-5-5</code> · rules v1, rule V4 · exit 1</div></div></header><main class="wrap">
+<div class="meta">acme/ledgerly #482, "Export invoices as CSV" · head <code>9f3c2a71d4e8</code> · model <code>claude-sonnet-5-5</code> · rules v1, rule V4 · exit 1</div>
+</div></header><main class="wrap">
 <h2>Criteria</h2><div class="crits" role="list">
 <div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-1" data-target="d-ac-1"><div class="num">1</div><div class="gwt"><div><b>Given</b>a member of Acme on the Invoices page</div><div><b>When</b>they choose Export CSV</div><div><b>Then</b>a CSV of every invoice they can see downloads</div><div style="margin-top:4px"><span class="tag">ui</span><span class="tag">risk medium</span><span class="tag">stated</span></div></div><div><span class="badge verified">verified</span><div class="rule">C7 · ok</div></div></div>
 <div class="detail" id="d-ac-1">
@@ -42,11 +44,13 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 <div class="why">Model proposed <b>verified</b>: The export ran and the status confirmed 24 rows, matching the visible list.</div>
 <div class="media">
 <figure><video controls preload="metadata" src="evidence/ac-1/a1/video.mp4" aria-label="Video: member opens Invoices and chooses Export CSV; a status confirms 24 invoices exported."></video><figcaption>ev-0001 · Video: member opens Invoices and chooses Export CSV; a status confirms 24 invoices exported.</figcaption></figure>
-<figure><img loading="lazy" src="evidence/ac-1/a1/after-export.png" alt="Invoices page after Export CSV, showing &#x27;Exported 24 invoices to invoices.csv&#x27;."><figcaption>ev-0003 · photo · desktop</figcaption></figure>
-</div><table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
+<figure><img loading="lazy" src="evidence/ac-1/a1/after-export.png" alt="Invoices page after Export CSV, showing &#39;Exported 24 invoices to invoices.csv&#39;."><figcaption>ev-0003 · photo · desktop</figcaption></figure>
+</div>
+<table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
 <tr><td>ev-0004</td><td>trace</td><td>Playwright trace of the export attempt. (open in trace.playwright.dev or <code>npx playwright show-trace</code>)</td><td><a href="evidence/ac-1/a1/trace.zip">ac-1/a1/trace.zip</a></td></tr>
 <tr><td>ev-0005</td><td>network</td><td>Network log: GET /invoices 200, GET /api/invoices/export 200 text/csv.</td><td><a href="evidence/ac-1/a1/network.har.zip">ac-1/a1/network.har.zip</a></td></tr>
-</tbody></table></div>
+</tbody></table>
+</div>
 <div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-2" data-target="d-ac-2"><div class="num">2</div><div class="gwt"><div><b>Given</b>a member has filtered Invoices to March 2026</div><div><b>When</b>they choose Export CSV</div><div><b>Then</b>the CSV holds only March 2026 invoices</div><div style="margin-top:4px"><span class="tag">ui</span><span class="tag">risk medium</span><span class="tag">stated</span></div></div><div><span class="badge failed">failed</span><div class="rule">C2 · check_failed</div></div></div>
 <div class="detail" id="d-ac-2">
 <div class="why">From the pull request: "The export respects the date filter."</div>
@@ -54,77 +58,83 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 <div class="media">
 <figure><video controls preload="metadata" src="evidence/ac-2/a1/video.mp4" aria-label="Video: member filters March 2026, chooses Apply, then Export CSV; the status says 24 invoices exported."></video><figcaption>ev-0007 · Video: member filters March 2026, chooses Apply, then Export CSV; the status says 24 invoices exported.</figcaption></figure>
 <figure><img loading="lazy" src="evidence/ac-2/a1/after-export.png" alt="Invoices filtered to March 2026 with 4 rows, and a status saying 24 invoices were exported."><figcaption>ev-0009 · photo · desktop</figcaption></figure>
-</div><table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
+</div>
+<table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
 <tr><td>ev-0006</td><td>check</td><td>Check failed: export had 24 rows, 20 outside March 2026.</td><td><a href="evidence/ac-2/a1/check-export-filter.json">ac-2/a1/check-export-filter.json</a></td></tr>
 <tr><td>ev-0010</td><td>trace</td><td>Playwright trace of the filtered export attempt. (open in trace.playwright.dev or <code>npx playwright show-trace</code>)</td><td><a href="evidence/ac-2/a1/trace.zip">ac-2/a1/trace.zip</a></td></tr>
-</tbody></table></div>
+</tbody></table>
+</div>
 <div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-3" data-target="d-ac-3"><div class="num">3</div><div class="gwt"><div><b>Given</b>an admin</div><div><b>When</b>they list invoices for all accounts</div><div><b>Then</b>invoices from every account are returned</div><div style="margin-top:4px"><span class="tag">api</span><span class="tag">risk low</span><span class="tag">stated</span></div></div><div><span class="badge verified">verified</span><div class="rule">C7 · ok</div></div></div>
 <div class="detail" id="d-ac-3">
-<div class="why">From the pull request: "Admins see all accounts&#x27; invoices."</div>
+<div class="why">From the pull request: "Admins see all accounts&#39; invoices."</div>
 <div class="why">Model proposed <b>verified</b>: The admin request returned invoices for Acme and Globex.</div>
-<div class="media">
-</div><table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
+<table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
 <tr><td>ev-0011</td><td>network</td><td>Admin GET /api/invoices?account_id=all returned 200 with 27 invoices across Acme and Globex.</td><td><a href="evidence/ac-3/a1/requests.json">ac-3/a1/requests.json</a></td></tr>
-</tbody></table></div>
+</tbody></table>
+</div>
 <div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-4" data-target="d-ac-4"><div class="num">4</div><div class="gwt"><div><b>Given</b>a signed-in user who belongs to no account</div><div><b>When</b>they call the export endpoint</div><div><b>Then</b>the response is 403</div><div style="margin-top:4px"><span class="tag">api</span><span class="tag">risk high</span><span class="tag">stated</span></div></div><div><span class="badge verified">verified</span><div class="rule">C7 · ok</div></div></div>
 <div class="detail" id="d-ac-4">
 <div class="why">From the pull request: "Non-members get a 403 from the export endpoint."</div>
-<div class="why">Model proposed <b>verified</b>: The outsider&#x27;s request was refused with 403.</div>
-<div class="media">
-</div><table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
+<div class="why">Model proposed <b>verified</b>: The outsider&#39;s request was refused with 403.</div>
+<table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
 <tr><td>ev-0012</td><td>network</td><td>A user with no account membership got 403 from GET /api/invoices/export.</td><td><a href="evidence/ac-4/a1/requests.json">ac-4/a1/requests.json</a></td></tr>
-</tbody></table></div>
-<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-5" data-target="d-ac-5"><div class="num">5</div><div class="gwt"><div><b>Given</b>a member whose filter matches no invoices</div><div><b>When</b>they view Invoices</div><div><b>Then</b>an empty state reads &#x27;No invoices yet&#x27;</div><div style="margin-top:4px"><span class="tag">ui</span><span class="tag">risk low</span><span class="tag">assumed</span></div></div><div><span class="badge unverified">unverified</span><div class="rule">C5 · no_evidence</div></div></div>
+</tbody></table>
+</div>
+<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-5" data-target="d-ac-5"><div class="num">5</div><div class="gwt"><div><b>Given</b>a member whose filter matches no invoices</div><div><b>When</b>they view Invoices</div><div><b>Then</b>an empty state reads &#39;No invoices yet&#39;</div><div style="margin-top:4px"><span class="tag">ui</span><span class="tag">risk low</span><span class="tag">assumed</span></div></div><div><span class="badge unverified">unverified</span><div class="rule">C5 · no_evidence</div></div></div>
 <div class="detail" id="d-ac-5">
 <div class="why">Model proposed <b>verified</b>: The empty state showed for a 2030 filter.</div>
-<div class="why"><b>Why unverified:</b> a UI criterion needs a photo after the last action and a video or trace with at least one action. This attempt recorded only a photo.</div>
+<div class="why"><b>Why unverified:</b> a ui criterion needs a photo after the last action and a video or trace with at least one action.</div>
 <div class="media">
-<figure><img loading="lazy" src="evidence/ac-5/a1/empty.png" alt="Invoices filtered from 2030-01-01 showing &#x27;No invoices yet&#x27;."><figcaption>ev-0013 · photo · desktop</figcaption></figure>
-</div><table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
-</tbody></table></div>
+<figure><img loading="lazy" src="evidence/ac-5/a1/empty.png" alt="Invoices filtered from 2030-01-01 showing &#39;No invoices yet&#39;."><figcaption>ev-0013 · photo · desktop</figcaption></figure>
+</div>
+</div>
 </div>
 <h2>Findings</h2><div class="grid">
-<div class="card finding high"><div><span class="badge failed">high</span> <span class="tag">security</span><span class="tag">probe</span><span class=tag>confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">Export returns another account&#x27;s invoices</p><p style="margin:0 0 6px;font-size:13px">The export endpoint trusts the account_id query parameter. A member of Acme exported Globex&#x27;s invoices by changing it, and a replay gave the same result.</p><div class="rule">src/app/api/invoices/export/route.ts:14 · GET /api/invoices/export · evidence ev-0023</div></div>
-<div class="card finding medium"><div><span class="badge unverified">medium</span> <span class="tag">runtime</span><span class="tag">exercise</span><span class=tag>confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">Export ignores the active date filter</p><p style="margin:0 0 6px;font-size:13px">The button calls the export endpoint without the from and to parameters, so the CSV always holds every invoice.</p><div class="rule">src/app/invoices/ExportButton.tsx:22 · evidence ev-0006</div></div>
-<div class="card finding medium"><div><span class="badge unverified">medium</span> <span class="tag">tests</span><span class="tag">test_audit</span><span class=tag>confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">test_export_headers does not test this change</p><p style="margin:0 0 6px;font-size:13px">It still passes with the source change reverted, so it would not catch a regression in the export.</p><div class="rule">tests/export.test.ts:31 · evidence ev-0022</div></div>
-<div class="card finding low"><div><span class="badge unverified">low</span> <span class="tag">accessibility</span><span class="tag">sweep</span><span class=tag>confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">&#x27;More&#x27; button has no accessible name</p><p style="margin:0 0 6px;font-size:13px">The ⋯ button above the invoices table has only a title attribute. Screen readers announce it as &#x27;button&#x27;.</p><div class="rule">GET /invoices · evidence ev-0018</div></div>
+<div class="card finding high"><div><span class="badge failed">high</span> <span class="tag">security</span><span class="tag">probe</span><span class="tag">confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">Export returns another account&#39;s invoices</p><p style="margin:0 0 6px;font-size:13px">The export endpoint trusts the account_id query parameter. A member of Acme exported Globex&#39;s invoices by changing it, and a replay gave the same result.</p><div class="rule">src/app/api/invoices/export/route.ts:14 · GET /api/invoices/export · evidence <a href="#ev-0023">ev-0023</a></div></div>
+<div class="card finding medium"><div><span class="badge unverified">medium</span> <span class="tag">runtime</span><span class="tag">exercise</span><span class="tag">confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">Export ignores the active date filter</p><p style="margin:0 0 6px;font-size:13px">The button calls the export endpoint without the from and to parameters, so the CSV always holds every invoice.</p><div class="rule">src/app/invoices/ExportButton.tsx:22 · evidence <a href="#ev-0006">ev-0006</a></div></div>
+<div class="card finding medium"><div><span class="badge unverified">medium</span> <span class="tag">tests</span><span class="tag">test_audit</span><span class="tag">confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">test_export_headers does not test this change</p><p style="margin:0 0 6px;font-size:13px">It still passes with the source change reverted, so it would not catch a regression in the export.</p><div class="rule">tests/export.test.ts:31 · evidence <a href="#ev-0022">ev-0022</a></div></div>
+<div class="card finding low"><div><span class="badge unverified">low</span> <span class="tag">accessibility</span><span class="tag">sweep</span><span class="tag">confirmed</span></div><p style="margin:8px 0 4px;font-weight:600">&#39;More&#39; button has no accessible name</p><p style="margin:0 0 6px;font-size:13px">The ⋯ button above the invoices table has only a title attribute. Screen readers announce it as &#39;button&#39;.</p><div class="rule">GET /invoices · evidence <a href="#ev-0018">ev-0018</a></div></div>
 </div>
 <h2>Baseline Sweep</h2><div class="stats">
+<div class="stat"><div class="n">1</div><div class="l">pages</div></div>
 <div class="stat"><div class="n">0</div><div class="l">console errors</div></div>
 <div class="stat"><div class="n">0</div><div class="l">failed requests</div></div>
 <div class="stat"><div class="n">0</div><div class="l">server log errors</div></div>
 <div class="stat"><div class="n">1</div><div class="l">axe violations</div></div>
 <div class="stat"><div class="n">1</div><div class="l">visual changes</div></div>
-</div><h2>Base and Head</h2>
-<div class="compare" style="max-width:1100px;margin-bottom:14px"><figure style="margin:0"><img loading="lazy" src="evidence/sweep/invoices-desktop-base.png" alt="/invoices at desktop width on the base branch"><figcaption>base · desktop</figcaption></figure><figure style="margin:0"><img loading="lazy" src="evidence/sweep/invoices-desktop-head.png" alt="/invoices at desktop width on the head branch (Export CSV button added)"><figcaption>head · desktop</figcaption></figure></div>
-<div class="compare" style="max-width:520px;margin-bottom:14px"><figure style="margin:0"><img loading="lazy" src="evidence/sweep/invoices-mobile-base.png" alt="/invoices at mobile width on the base branch"><figcaption>base · mobile</figcaption></figure><figure style="margin:0"><img loading="lazy" src="evidence/sweep/invoices-mobile-head.png" alt="/invoices at mobile width on the head branch (Export CSV button added)"><figcaption>head · mobile</figcaption></figure></div>
-<h2>Tests</h2><div class="card"><p style="margin:0"><code>npm test --</code>: 3 passed, 0 failed. Revert check: 2 of 3 new tests fail without the change. Still passing without it: <code>test_export_headers</code>.</p></div>
+</div>
+<h2>Base and Head</h2>
+<div class="compare" style="margin-bottom:14px"><figure><img loading="lazy" src="evidence/sweep/invoices-desktop-base.png" alt="/invoices at desktop width on the base branch"><figcaption>base · desktop</figcaption></figure><figure><img loading="lazy" src="evidence/sweep/invoices-desktop-head.png" alt="/invoices at desktop width on the head branch (Export CSV button added)"><figcaption>head · desktop</figcaption></figure></div>
+<div class="compare" style="margin-bottom:14px"><figure><img loading="lazy" src="evidence/sweep/invoices-mobile-base.png" alt="/invoices at mobile width on the base branch"><figcaption>base · mobile</figcaption></figure><figure><img loading="lazy" src="evidence/sweep/invoices-mobile-head.png" alt="/invoices at mobile width on the head branch (Export CSV button added)"><figcaption>head · mobile</figcaption></figure></div>
+<h2>Tests</h2><div class="card"><p style="margin:0"><code>npm test --</code>: passed, 3 passed, 0 failed, 0 skipped. Revert check: 2 of 3 new tests fail without the change. Still passing without it: <code>test_export_headers</code>. No new test covers criterion 5.</p></div>
+<h2>Security</h2><div class="card"><p style="margin:0">Probe level baseline. 2 routes probed. Tools: baseline 0.1.0. 1 confirmed hit.</p></div>
 <h2>Evidence Index</h2><div class="card" style="overflow-x:auto"><table><thead><tr><th>ID</th><th>Kind</th><th>Stage</th><th>Criterion</th><th>Size</th><th>SHA-256</th><th>Redaction</th></tr></thead><tbody>
-<tr><td><a href="evidence/ac-1/a1/video.mp4">ev-0001</a></td><td>video</td><td>exercise</td><td>ac-1</td><td>49,204</td><td><code>aa005be4accfe061…</code></td><td>not_needed</td></tr>
-<tr><td><a href="evidence/ac-1/a1/preview.gif">ev-0002</a></td><td>preview</td><td>exercise</td><td>ac-1</td><td>186,549</td><td><code>651aed6cafe09dcd…</code></td><td>not_needed</td></tr>
-<tr><td><a href="evidence/ac-1/a1/after-export.png">ev-0003</a></td><td>photo</td><td>exercise</td><td>ac-1</td><td>123,144</td><td><code>b8fad16f37ebee0c…</code></td><td>not_needed</td></tr>
-<tr><td><a href="evidence/ac-1/a1/trace.zip">ev-0004</a></td><td>trace</td><td>exercise</td><td>ac-1</td><td>303,812</td><td><code>c2da6fa30a6940de…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/ac-1/a1/network.har.zip">ev-0005</a></td><td>network/har</td><td>exercise</td><td>ac-1</td><td>1,051</td><td><code>d3a04af1289e6e7b…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/ac-2/a1/check-export-filter.json">ev-0006</a></td><td>check</td><td>exercise</td><td>ac-2</td><td>422</td><td><code>2411a93750b51363…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/ac-2/a1/video.mp4">ev-0007</a></td><td>video</td><td>exercise</td><td>ac-2</td><td>52,991</td><td><code>1fc02acef7b67c2c…</code></td><td>not_needed</td></tr>
-<tr><td><a href="evidence/ac-2/a1/preview.gif">ev-0008</a></td><td>preview</td><td>exercise</td><td>ac-2</td><td>179,526</td><td><code>52acb3bbee352611…</code></td><td>not_needed</td></tr>
-<tr><td><a href="evidence/ac-2/a1/after-export.png">ev-0009</a></td><td>photo</td><td>exercise</td><td>ac-2</td><td>76,242</td><td><code>a55e83c50efb8d8c…</code></td><td>not_needed</td></tr>
-<tr><td><a href="evidence/ac-2/a1/trace.zip">ev-0010</a></td><td>trace</td><td>exercise</td><td>ac-2</td><td>393,855</td><td><code>23d8575525d87f7d…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/ac-3/a1/requests.json">ev-0011</a></td><td>network/exchange</td><td>exercise</td><td>ac-3</td><td>541</td><td><code>690826859612bfc6…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/ac-4/a1/requests.json">ev-0012</a></td><td>network/exchange</td><td>exercise</td><td>ac-4</td><td>459</td><td><code>f5deaca9bb5cb55c…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/ac-5/a1/empty.png">ev-0013</a></td><td>photo</td><td>exercise</td><td>ac-5</td><td>50,184</td><td><code>73e370e0bf197d71…</code></td><td>not_needed</td></tr>
-<tr><td><a href="evidence/sweep/invoices-desktop-base.png">ev-0014</a></td><td>photo</td><td>sweep</td><td>-</td><td>117,499</td><td><code>2b0f730677caaa08…</code></td><td>not_needed</td></tr>
-<tr><td><a href="evidence/sweep/invoices-desktop-head.png">ev-0015</a></td><td>photo</td><td>sweep</td><td>-</td><td>119,466</td><td><code>f185059a83be48a8…</code></td><td>not_needed</td></tr>
-<tr><td><a href="evidence/sweep/invoices-mobile-base.png">ev-0016</a></td><td>photo</td><td>sweep</td><td>-</td><td>75,104</td><td><code>117472965938c7b1…</code></td><td>not_needed</td></tr>
-<tr><td><a href="evidence/sweep/invoices-mobile-head.png">ev-0017</a></td><td>photo</td><td>sweep</td><td>-</td><td>76,945</td><td><code>bcba6f3d61bd2600…</code></td><td>not_needed</td></tr>
-<tr><td><a href="evidence/sweep/axe-invoices.json">ev-0018</a></td><td>metric/axe</td><td>sweep</td><td>-</td><td>405</td><td><code>e4e93f8a65d65fdc…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/sweep/console-invoices.log">ev-0019</a></td><td>log/console</td><td>sweep</td><td>-</td><td>59</td><td><code>d4301bb94dd024b7…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/sweep/server.log">ev-0020</a></td><td>log/server</td><td>sweep</td><td>-</td><td>94</td><td><code>ed69ff6c431aa4e9…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/test_audit/head-junit.xml">ev-0021</a></td><td>test_result/junit</td><td>test_audit</td><td>-</td><td>350</td><td><code>8e286449d835e20b…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/test_audit/revert-check.json">ev-0022</a></td><td>test_result/revert_check</td><td>test_audit</td><td>-</td><td>415</td><td><code>f3263c70eb185af9…</code></td><td>applied</td></tr>
-<tr><td><a href="evidence/probe/idor-export.json">ev-0023</a></td><td>network/replay</td><td>probe</td><td>-</td><td>960</td><td><code>edcbfe37b28e2f65…</code></td><td>applied</td></tr>
-</tbody></table></div>
-<p class="meta" style="margin-top:24px">Run key <code>fc/1/github/github.com/acme/ledgerly/482/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253</code>. Started 2026-12-14T09:00:04Z, finished 2026-12-14T09:12:44Z. This page loads nothing from the network.</p></main>
+<tr id="ev-0001"><td><a href="evidence/ac-1/a1/video.mp4">ev-0001</a></td><td>video</td><td>exercise</td><td>ac-1</td><td>49,204</td><td><code title="aa005be4accfe061108059075dff847387c10a288f2d10fec4cb5ec54f64778e">aa005be4accfe061…</code></td><td>not_needed</td></tr>
+<tr id="ev-0002"><td><a href="evidence/ac-1/a1/preview.gif">ev-0002</a></td><td>preview</td><td>exercise</td><td>ac-1</td><td>186,549</td><td><code title="651aed6cafe09dcdbb8a38623908dd4bd8f586e1afecaa0db87db1ae5df2b49c">651aed6cafe09dcd…</code></td><td>not_needed</td></tr>
+<tr id="ev-0003"><td><a href="evidence/ac-1/a1/after-export.png">ev-0003</a></td><td>photo</td><td>exercise</td><td>ac-1</td><td>123,144</td><td><code title="b8fad16f37ebee0cd1f70a8fc7b985d49c1ced8b8a7d4a8ab9677eb8378cf228">b8fad16f37ebee0c…</code></td><td>not_needed</td></tr>
+<tr id="ev-0004"><td><a href="evidence/ac-1/a1/trace.zip">ev-0004</a></td><td>trace</td><td>exercise</td><td>ac-1</td><td>303,812</td><td><code title="c2da6fa30a6940de275f76f3f67039e4effdbabaa5af81c06a302bdf874117b8">c2da6fa30a6940de…</code></td><td>applied</td></tr>
+<tr id="ev-0005"><td><a href="evidence/ac-1/a1/network.har.zip">ev-0005</a></td><td>network/har</td><td>exercise</td><td>ac-1</td><td>1,051</td><td><code title="d3a04af1289e6e7b1cb6b1b698896aa7804758dc3f7e47dec523d168dac2a17c">d3a04af1289e6e7b…</code></td><td>applied</td></tr>
+<tr id="ev-0006"><td><a href="evidence/ac-2/a1/check-export-filter.json">ev-0006</a></td><td>check</td><td>exercise</td><td>ac-2</td><td>422</td><td><code title="2411a93750b513635dbfc2b32c3a3cec32c351e0a32a68a496a8622484f1a9f6">2411a93750b51363…</code></td><td>applied</td></tr>
+<tr id="ev-0007"><td><a href="evidence/ac-2/a1/video.mp4">ev-0007</a></td><td>video</td><td>exercise</td><td>ac-2</td><td>52,991</td><td><code title="1fc02acef7b67c2ca83f7166279dfba71891ff5f0754f6710bd0966326b113b0">1fc02acef7b67c2c…</code></td><td>not_needed</td></tr>
+<tr id="ev-0008"><td><a href="evidence/ac-2/a1/preview.gif">ev-0008</a></td><td>preview</td><td>exercise</td><td>ac-2</td><td>179,526</td><td><code title="52acb3bbee3526114fac67bdafce623597e48bef9f2fd746498c28c17e6b8798">52acb3bbee352611…</code></td><td>not_needed</td></tr>
+<tr id="ev-0009"><td><a href="evidence/ac-2/a1/after-export.png">ev-0009</a></td><td>photo</td><td>exercise</td><td>ac-2</td><td>76,242</td><td><code title="a55e83c50efb8d8c343389fec354700f505fc9f72833443772b52b13cfc2fdc9">a55e83c50efb8d8c…</code></td><td>not_needed</td></tr>
+<tr id="ev-0010"><td><a href="evidence/ac-2/a1/trace.zip">ev-0010</a></td><td>trace</td><td>exercise</td><td>ac-2</td><td>393,855</td><td><code title="23d8575525d87f7da34c1df20f59b625a6105042887f68b9ccbf2b759055d05b">23d8575525d87f7d…</code></td><td>applied</td></tr>
+<tr id="ev-0011"><td><a href="evidence/ac-3/a1/requests.json">ev-0011</a></td><td>network/exchange</td><td>exercise</td><td>ac-3</td><td>541</td><td><code title="690826859612bfc6f4b122be13262ade732ed2e32e378bfcd3aef0c602bd703e">690826859612bfc6…</code></td><td>applied</td></tr>
+<tr id="ev-0012"><td><a href="evidence/ac-4/a1/requests.json">ev-0012</a></td><td>network/exchange</td><td>exercise</td><td>ac-4</td><td>459</td><td><code title="f5deaca9bb5cb55c060460677a91da096d55c13df3c1b15dbca4d80b49410989">f5deaca9bb5cb55c…</code></td><td>applied</td></tr>
+<tr id="ev-0013"><td><a href="evidence/ac-5/a1/empty.png">ev-0013</a></td><td>photo</td><td>exercise</td><td>ac-5</td><td>50,184</td><td><code title="73e370e0bf197d71a3e1f92eb40de8bef533255b74d00132e6088f3db9079f17">73e370e0bf197d71…</code></td><td>not_needed</td></tr>
+<tr id="ev-0014"><td><a href="evidence/sweep/invoices-desktop-base.png">ev-0014</a></td><td>photo</td><td>sweep</td><td>-</td><td>117,499</td><td><code title="2b0f730677caaa081ec6be3326278bfe142473025255ae9326356a42265935d4">2b0f730677caaa08…</code></td><td>not_needed</td></tr>
+<tr id="ev-0015"><td><a href="evidence/sweep/invoices-desktop-head.png">ev-0015</a></td><td>photo</td><td>sweep</td><td>-</td><td>119,466</td><td><code title="f185059a83be48a87986cd5286eced8e6d46dc446daf145ab340c6c645fe6820">f185059a83be48a8…</code></td><td>not_needed</td></tr>
+<tr id="ev-0016"><td><a href="evidence/sweep/invoices-mobile-base.png">ev-0016</a></td><td>photo</td><td>sweep</td><td>-</td><td>75,104</td><td><code title="117472965938c7b12b822c9af3b5ab3e76ea9bcb658b2244e55957eac81091d5">117472965938c7b1…</code></td><td>not_needed</td></tr>
+<tr id="ev-0017"><td><a href="evidence/sweep/invoices-mobile-head.png">ev-0017</a></td><td>photo</td><td>sweep</td><td>-</td><td>76,945</td><td><code title="bcba6f3d61bd2600c7ec27d18d10cb721fb956711bdbc6e4bb90477f2f8641eb">bcba6f3d61bd2600…</code></td><td>not_needed</td></tr>
+<tr id="ev-0018"><td><a href="evidence/sweep/axe-invoices.json">ev-0018</a></td><td>metric/axe</td><td>sweep</td><td>-</td><td>405</td><td><code title="e4e93f8a65d65fdccbd455ebee11441be9bcdd3e712a8eb1a288e0ae6081eaa5">e4e93f8a65d65fdc…</code></td><td>applied</td></tr>
+<tr id="ev-0019"><td><a href="evidence/sweep/console-invoices.log">ev-0019</a></td><td>log/console</td><td>sweep</td><td>-</td><td>59</td><td><code title="d4301bb94dd024b7e15a54466a240b3abafb834fe7573537bc8760bf2fcd0916">d4301bb94dd024b7…</code></td><td>applied</td></tr>
+<tr id="ev-0020"><td><a href="evidence/sweep/server.log">ev-0020</a></td><td>log/server</td><td>sweep</td><td>-</td><td>94</td><td><code title="ed69ff6c431aa4e924ca34127f56c6bf086abf09e4cd2c6956591b3e4ec5d5cd">ed69ff6c431aa4e9…</code></td><td>applied</td></tr>
+<tr id="ev-0021"><td><a href="evidence/test_audit/head-junit.xml">ev-0021</a></td><td>test_result/junit</td><td>test_audit</td><td>-</td><td>350</td><td><code title="8e286449d835e20bc201d1b7adc2bfce72b4e2511a99373e2fbe8a7dfda9fab3">8e286449d835e20b…</code></td><td>applied</td></tr>
+<tr id="ev-0022"><td><a href="evidence/test_audit/revert-check.json">ev-0022</a></td><td>test_result/revert_check</td><td>test_audit</td><td>-</td><td>415</td><td><code title="f3263c70eb185af9788deb76bae437da6cdd3b3df3743c4b3efb8f9dd636eee5">f3263c70eb185af9…</code></td><td>applied</td></tr>
+<tr id="ev-0023"><td><a href="evidence/probe/idor-export.json">ev-0023</a></td><td>network/replay</td><td>probe</td><td>-</td><td>960</td><td><code title="edcbfe37b28e2f65d5e22dbfe0d5e168b7d6e8c08d5c6de99342907404c12e55">edcbfe37b28e2f65…</code></td><td>applied</td></tr>
+</tbody></table>
+</div>
+<p class="meta" style="margin-top:24px">Run key <code>fc/1/github/github.com/acme/ledgerly/482/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253</code>. Started 2026-12-14T09:00:04Z, finished 2026-12-14T09:12:44Z. Check a file with <code>sha256sum evidence/&lt;path&gt;</code> against its full SHA-256, shown when you hover the short one. This page loads nothing from the network.</p></main>
 <script>
 document.querySelectorAll('.crit').forEach(function(row){
   function toggle(){var d=document.getElementById(row.dataset.target);var open=d.classList.toggle('open');row.setAttribute('aria-expanded',open)}

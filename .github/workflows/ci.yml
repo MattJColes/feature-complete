@@ -93,6 +93,8 @@ jobs:
           FC_REQUIRE_DOCKER: ${{ runner.os == 'Linux' && '1' || '' }}
           # The transcoding tests need ffmpeg, installed above on Linux.
           FC_REQUIRE_FFMPEG: ${{ runner.os == 'Linux' && '1' || '' }}
+          # The report.html test opens the page in the runner image's Chrome.
+          FC_REQUIRE_BROWSER: ${{ runner.os == 'Linux' && '1' || '' }}
         run: go test -race ./...
 
   # One stable status for branch protection to require. Green only when every

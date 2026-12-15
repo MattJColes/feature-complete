@@ -22,3 +22,10 @@ evidence-delivery.markdown:
     kind: function_declaration
     has: { field: name, regex: '^Markdown$' }
   files: [internal/core/render/*.go]
+
+evidence-delivery.html:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^HTML$' }
+  files: [internal/core/render/*.go]

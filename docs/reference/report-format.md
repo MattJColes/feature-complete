@@ -59,6 +59,31 @@ open the file from disk, and every photo, video, trace and HAR link works.
 Every string from the result is escaped. A criterion's reasoning that holds
 `<script>` shows as text.
 
+The page has these parts, in order:
+
+1. A header with the [verdict](glossary.md#verdict), how many criteria were
+   verified, the pull request, the head commit, the model, the rule that
+   decided and the exit code. A `not_runnable` or `not_applicable` report
+   names its reason here.
+2. Any warnings, such as `config_changed`.
+3. One row per [criterion](glossary.md#criterion). Select a row to open its
+   card: the quote it came from, what the model proposed, and for an
+   `unverified` criterion, why the rule did not accept the proof. Photos and
+   videos play inline. Traces, request logs and checks are linked files. A
+   preview loop is left out, since its video is shown. The first failed
+   criterion opens on load.
+4. Findings, worst first. Each card links the evidence it cites.
+5. The [baseline sweep](glossary.md#baseline-sweep) counts, then base and
+   head photos of each changed page side by side, with the diff when there
+   is one.
+6. The test audit and the security probe.
+7. The [evidence index](evidence-index.md): every file with its kind, stage,
+   criterion, size, the start of its SHA-256 and its
+   [redaction](glossary.md#redaction) status. Hover the short hash to see
+   the full one.
+8. A footer with the [run key](glossary.md#run-key) and the start and finish
+   times.
+
 ## Agent Format
 
 `--format agent` prints one line per criterion and one per finding, with

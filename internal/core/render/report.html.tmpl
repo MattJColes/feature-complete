@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>{{.PageTitle}}</title>
+<style>
+:root{--bg:#f6f8fa;--card:#fff;--ink:#1c2630;--muted:#5a6774;--line:#dfe5eb;--ok:#137a4a;--okbg:#e2f4ea;--bad:#b42318;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fdf1d6;--accent:#1f6f9f}
+@media (prefers-color-scheme:dark){:root{--bg:#11171d;--card:#18212a;--ink:#e3e9ef;--muted:#9aa7b4;--line:#2a3742;--ok:#5fd39a;--okbg:#173527;--bad:#ff8a7e;--badbg:#3d1d1a;--warn:#f2c56b;--warnbg:#3a2f15;--accent:#6cb6e6}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent)}header{background:var(--card);border-bottom:1px solid var(--line);padding:20px 28px}
+.wrap{max-width:1180px;margin:0 auto}h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:28px 0 10px}
+.meta{color:var(--muted);font-size:13px}.meta code{font-size:12px}
+.badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:600}
+.verified{background:var(--okbg);color:var(--ok)}.failed{background:var(--badbg);color:var(--bad)}.unverified,.partially_verified{background:var(--warnbg);color:var(--warn)}
+.not_runnable,.not_applicable{background:var(--line);color:var(--muted)}
+main{padding:8px 28px 40px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.crit{display:grid;grid-template-columns:40px 1fr 150px;gap:12px;align-items:start;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.crit:hover,.crit[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.crits{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.num{font-weight:700;color:var(--muted)}.gwt{font-size:14px}.gwt b{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;margin-right:4px}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:8px;padding:0 6px;color:var(--muted);margin-left:6px}
+.detail{display:none;padding:14px;border-bottom:1px solid var(--line);background:var(--bg)}.detail.open{display:block}
+.media{display:flex;gap:12px;flex-wrap:wrap}.media figure{margin:0;max-width:560px}.media img,.media video{max-width:100%;border:1px solid var(--line);border-radius:6px;display:block}
+figcaption{font-size:12px;color:var(--muted);margin-top:4px}.why{font-size:13px;margin:8px 0}.rule{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-all}
+.finding{border-left:4px solid var(--warn)}.finding.high,.finding.critical{border-left-color:var(--bad)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}.compare img{width:100%;border:1px solid var(--line);border-radius:6px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:130px}
+.stat .n{font-size:22px;font-weight:700}.stat .l{font-size:12px;color:var(--muted)}
+.notice{background:var(--warnbg);color:var(--warn);font-size:13px;padding:6px 28px}
+.compare.n3{grid-template-columns:1fr 1fr 1fr}.compare figure{margin:0}.reason{margin:14px 0 0}
+</style></head><body>
+{{- if .Notice}}
+<div class="notice">{{.Notice}}</div>
+{{- end}}
+<header><div class="wrap">
+<h1>feature-complete: <span class="badge {{badge .Verdict}}">{{.Verdict}}</span> <span style="font-weight:400;color:var(--muted)">{{.Verified}} of {{.Total}} criteria verified</span></h1>
+<div class="meta">{{if .Repo}}{{.Repo}}{{if .Number}} #{{.Number}}{{end}}{{if .PRTitle}}, "{{.PRTitle}}"{{end}} · {{end}}{{if .Head}}head <code>{{.Head}}</code> · {{end}}{{if .Model}}model <code>{{.Model}}</code> · {{end}}rules v{{.RulesVersion}}, rule {{.Rule}} · exit {{.Exit}}</div>
+{{- if .Reason}}
+<p class="reason"><b>Reason:</b> {{.Reason}}.</p>
+{{- end}}
+</div></header><main class="wrap">
+{{- if .Warnings}}
+<h2>Warnings</h2><div class="card">
+{{- range .Warnings}}
+<p style="margin:0 0 6px"><span class="tag">{{.Code}}</span> {{.Message}}</p>
+{{- end}}
+</div>
+{{- end}}
+{{- if .Criteria}}
+<h2>Criteria</h2><div class="crits" role="list">
+{{- range .Criteria}}
+<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-{{.ID}}" data-target="d-{{.ID}}"><div class="num">{{.Number}}</div><div class="gwt"><div><b>Given</b>{{.Given}}</div><div><b>When</b>{{.When}}</div><div><b>Then</b>{{.Then}}</div><div style="margin-top:4px"><span class="tag">{{.Surface}}</span><span class="tag">risk {{.Risk}}</span><span class="tag">{{.Source}}</span>{{if .Edited}}<span class="tag">edited</span>{{end}}</div></div><div><span class="badge {{badge .Status}}">{{.Status}}</span><div class="rule">{{.Rule}} · {{.ReasonCode}}</div></div></div>
+<div class="detail" id="d-{{.ID}}">
+{{- if .Quote}}
+<div class="why">From the pull request: "{{.Quote}}"</div>
+{{- end}}
+{{- if .Proposed}}
+<div class="why">Model proposed <b>{{.Proposed}}</b>{{if .Reasoning}}: {{.Reasoning}}{{end}}</div>
+{{- else if .Reasoning}}
+<div class="why">{{.Reasoning}}</div>
+{{- end}}
+{{- if .Why}}
+<div class="why"><b>Why {{.Status}}:</b> {{.Why}}</div>
+{{- end}}
+{{- if .Media}}
+<div class="media">
+{{- range .Media}}
+{{- if .Video}}
+<figure><video controls preload="metadata" src="{{.Href}}" aria-label="{{.Alt}}"></video><figcaption>{{.ID}} · {{.Alt}}</figcaption></figure>
+{{- else}}
+<figure><img loading="lazy" src="{{.Href}}" alt="{{.Alt}}"><figcaption>{{.ID}} · {{.Caption}}</figcaption></figure>
+{{- end}}
+{{- end}}
+</div>
+{{- end}}
+{{- if .Rows}}
+<table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
+{{- range .Rows}}
+<tr><td>{{.ID}}</td><td>{{.Kind}}</td><td>{{.Alt}}{{if .Trace}} (open in trace.playwright.dev or <code>npx playwright show-trace</code>){{end}}</td><td>{{if .Href}}<a href="{{.Href}}">{{.Path}}</a>{{else}}not in the evidence index{{end}}</td></tr>
+{{- end}}
+</tbody></table>
+{{- end}}
+</div>
+{{- end}}
+</div>
+{{- end}}
+{{- if .Findings}}
+<h2>Findings</h2><div class="grid">
+{{- range .Findings}}
+<div class="card finding {{.Severity}}"><div><span class="badge {{.Badge}}">{{.Severity}}</span> <span class="tag">{{.Category}}</span><span class="tag">{{.Source}}</span><span class="tag">{{if .Confirmed}}confirmed{{else}}unconfirmed{{end}}</span></div><p style="margin:8px 0 4px;font-weight:600">{{.Title}}</p>{{if .Body}}<p style="margin:0 0 6px;font-size:13px">{{.Body}}</p>{{end}}<div class="rule">{{range $i, $l := .Where}}{{if $i}} · {{end}}{{$l}}{{end}}{{if .Evidence}}{{if .Where}} · {{end}}evidence {{range $i, $id := .Evidence}}{{if $i}}, {{end}}<a href="#{{$id}}">{{$id}}</a>{{end}}{{end}}</div></div>
+{{- end}}
+</div>
+{{- end}}
+<h2>Baseline Sweep</h2>
+{{- if .Sweep}}<div class="stats">
+{{- range .Sweep}}
+<div class="stat"><div class="n">{{.N}}</div><div class="l">{{.Label}}</div></div>
+{{- end}}
+</div>
+{{- else}}<div class="card"><p style="margin:0">No sweep ran.</p></div>
+{{- end}}
+{{- if .Compares}}
+<h2>Base and Head</h2>
+{{- range .Compares}}
+<div class="compare{{if eq (len .Shots) 3}} n3{{end}}" style="margin-bottom:14px">
+{{- range .Shots}}<figure><img loading="lazy" src="{{.Href}}" alt="{{.Alt}}"><figcaption>{{.Caption}}</figcaption></figure>{{end}}</div>
+{{- end}}
+{{- end}}
+<h2>Tests</h2><div class="card"><p style="margin:0">
+{{- with .Tests}}<code>{{.Command}}</code>: {{.Outcome}}{{if .Counts}}, {{.Counts}}{{end}}.
+{{- if .Revert}} {{.Revert}}{{end}}
+{{- if .Stale}} Still passing without it: {{range $i, $n := .Stale}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}.{{end}}
+{{- if .Untested}} No new test covers {{.Untested}}.{{end}}
+{{- else}}Not run.{{end}}</p></div>
+<h2>Security</h2><div class="card"><p style="margin:0">
+{{- with .Security}}Probe level {{.Level}}.{{if .Routes}} {{.Routes}}.{{end}}{{if .Tools}} Tools: {{range $i, $t := .Tools}}{{if $i}}, {{end}}{{$t}}{{end}}.{{end}} {{.Hits}}
+{{- else}}Not probed.{{end}}</p></div>
+<h2>Evidence Index</h2><div class="card" style="overflow-x:auto"><table><thead><tr><th>ID</th><th>Kind</th><th>Stage</th><th>Criterion</th><th>Size</th><th>SHA-256</th><th>Redaction</th></tr></thead><tbody>
+{{- range .Index}}
+<tr id="{{.ID}}"><td><a href="{{.Href}}">{{.ID}}</a></td><td>{{.Kind}}</td><td>{{.Stage}}</td><td>{{.Criterion}}</td><td>{{.Size}}</td><td><code title="{{.SHA256}}">{{.Short}}…</code></td><td>{{.Redaction}}</td></tr>
+{{- end}}
+</tbody></table>
+{{- if .Dropped}}
+<p class="meta" style="margin:10px 0 0">Left out for size:{{range $i, $d := .Dropped}}{{if $i}};{{end}} <code>{{$d.Path}}</code> ({{$d.Size}} bytes, cap {{$d.Cap}}){{end}}.</p>
+{{- end}}
+</div>
+<p class="meta" style="margin-top:24px">Run key <code>{{.RunKey}}</code>. Started {{.Started}}, finished {{.Finished}}. Check a file with <code>sha256sum evidence/&lt;path&gt;</code> against its full SHA-256, shown when you hover the short one. This page loads nothing from the network.</p></main>
+<script>
+document.querySelectorAll('.crit').forEach(function(row){
+  function toggle(){var d=document.getElementById(row.dataset.target);var open=d.classList.toggle('open');row.setAttribute('aria-expanded',open)}
+  row.addEventListener('click',toggle);
+  row.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();toggle()}});
+});
+var first=document.querySelector('.crit .failed');if(first){first.closest('.crit').click()}
+</script></body></html>
