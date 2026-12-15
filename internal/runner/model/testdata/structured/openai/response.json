@@ -1,0 +1,21 @@
+{
+  "id": "chatcmpl-02",
+  "object": "chat.completion",
+  "created": 1765760400,
+  "model": "gpt-5",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"criteria\": [\"Given invoices in March and April, when I export March, then only March invoices are in the file.\"]}"
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 90,
+    "completion_tokens": 40,
+    "total_tokens": 130
+  }
+}

@@ -68,6 +68,20 @@ These keys follow the product spec's manifest example.
 
 - Each SDK's tool-calling shape is mapped onto one internal shape. Adapter
   tests use recorded fixtures; no live model in CI.
+- Structured output takes each provider's own route. The Anthropic adapter
+  forces a tool call, which Bedrock and Vertex serve too. The OpenAI adapter
+  sets a `json_schema` response format, not strict, because strict mode
+  forbids keywords the schemas in `schemas/` use. Either way, `CompleteJSON` checks
+  the reply against the schema, sends a failing reply back once with the
+  error, and errors on a second failure.
+- The adapters switch off the SDKs' own credential lookups where they can,
+  so only the resolver decides which credential is used. The Bedrock adapter
+  pins `anthropic_version` to `bedrock-2023-05-31`, the value Bedrock
+  documents. The Vertex adapter finds Google credentials itself, because the
+  SDK's helper panics when there are none.
+- `openai-go` sends a key over HTTPS only, or plain HTTP to loopback. Keyless
+  local servers such as ollama get no key, so plain HTTP to another host
+  (`host.docker.internal`) still works.
 - Two unconfirmed points stay open: whether `azure/login` leaves credentials
   `DefaultAzureCredential` can use in Actions, and whether
   `configure-aws-credentials` exports a token file or session keys (both work

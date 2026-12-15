@@ -47,8 +47,17 @@ your CI verify job gets the key as its only secret.
 
 3. **Try the intent stage first.** `fc criteria` prints the
    [criteria](../reference/glossary.md#criterion) for your branch without
-   booting anything. Then run `fc verify` for the whole pipeline.
-   TODO(task-13): show the output when the key is missing or wrong.
+   booting anything. Then run `fc verify` for the whole pipeline. If the key
+   is missing, `fc-runner` stops before any model call with:
+
+    ```text
+    anthropic needs an API key: set ANTHROPIC_API_KEY
+    ```
+
+    If Anthropic rejects the key, the run stops with an error that starts
+    `anthropic rejected the credential (HTTP 401): check ANTHROPIC_API_KEY`.
+    The key itself is never printed. `ANTHROPIC_BASE_URL`, if set, sends the
+    calls to that address instead, such as a gateway your company runs.
 4. **Add the key to CI.** On GitHub, add a repository secret named
    `ANTHROPIC_API_KEY` and pass it to the verify step only, as
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml)

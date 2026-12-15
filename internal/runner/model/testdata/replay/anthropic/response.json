@@ -1,0 +1,32 @@
+{
+  "id": "msg_01",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-sonnet-5-5",
+  "content": [
+    {
+      "type": "text",
+      "text": "The page was slow. "
+    },
+    {
+      "type": "text",
+      "text": "Clicking export."
+    },
+    {
+      "type": "tool_use",
+      "id": "call_02",
+      "name": "browser_click",
+      "input": {
+        "selector": "#export"
+      }
+    }
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 210,
+    "output_tokens": 24,
+    "cache_read_input_tokens": 150,
+    "cache_creation_input_tokens": 0
+  }
+}

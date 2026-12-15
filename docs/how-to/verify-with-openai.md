@@ -23,13 +23,14 @@ shell, and your CI verify job gets the key as its only secret.
 ## Steps
 
 1. **Set the provider and model in the manifest.** Use the model name as
-   OpenAI spells it. TODO(task-13): name a model the adapter fixtures cover.
+   OpenAI spells it. The adapter's recorded fixtures use `gpt-5`; any model
+   that supports tool calling and JSON schema output works the same way.
 
     ```yaml
     model:
       provider: openai
-      model: <OpenAI model name>
-      triage_model: <cheaper OpenAI model>
+      model: gpt-5
+      triage_model: gpt-5-mini
     ```
 
     `fc-runner` calls OpenAI through the official `openai-go` SDK, using
@@ -37,8 +38,10 @@ shell, and your CI verify job gets the key as its only secret.
 
 2. **Put the key in your environment, never in a file.** The manifest has no
    key field, and `fc config set` refuses any key or token with exit code 3.
-   lgtmaybe's credential chain, which `fc-runner` ports, reads
-   `OPENAI_API_KEY`. TODO(task-13): confirm the variable name the port reads.
+   `fc-runner` reads `OPENAI_API_KEY`, as lgtmaybe's credential chain does.
+   `OPENAI_BASE_URL`, if set, sends the calls to that address instead, unless
+   the manifest sets `model.api_base`. A missing key stops the run before
+   any model call with `openai needs an API key: set OPENAI_API_KEY`.
 
     ```bash
     export OPENAI_API_KEY=...

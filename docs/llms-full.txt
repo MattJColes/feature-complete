@@ -1213,8 +1213,24 @@ requests.
 2. **Check the hard requirements.** The model must support tool calling,
    because the agent loop works through tools. It must also return JSON that
    matches a schema in `schemas/`. A reply that fails its schema is retried
-   once, then the call errors. TODO(task-13): list the models per provider
-   that the adapter fixtures cover.
+   once with the error, then the call errors. Anthropic models are asked for
+   JSON through a forced tool call; OpenAI-compatible models through a JSON
+   schema response format. Each adapter is tested against a recorded
+   exchange in its provider's wire format. These are the model names those
+   fixtures use. They prove the wire format, not how well a model drives a
+   run:
+
+    | Provider | Fixture model |
+    |---|---|
+    | `anthropic` | `claude-sonnet-5-5` |
+    | `bedrock` | `us.anthropic.claude-sonnet-5-5-v1:0` |
+    | `openai` | `gpt-5` |
+    | `openrouter` | `anthropic/claude-sonnet-5.5` |
+    | `ollama` | `qwen3:8b` |
+
+    `zai`, `azure` and `openai-compatible` use the same adapter as `openai`,
+    and `vertex` the same as `anthropic`. On Vertex, only Claude models are
+    supported in this release.
 3. **Pick a provider by where your credentials live.** They stay with
    `fc-runner`, never in the manifest or the [sandbox](../reference/glossary.md#sandbox).
 
@@ -1252,7 +1268,7 @@ requests.
 7. **Try candidates on your own changes.** `fc criteria` runs only the intent
    stage, so it is a cheap first look. Then run `fc verify --model <name>` on
    the same change for each candidate and compare the reports.
-   TODO(task-13): show a worked comparison once the model client exists.
+   TODO(later): show a worked comparison from the first benchmark run.
 8. **Do not wait for a league table.** There are no measured results for
    feature-complete yet. TODO(later): publish benchmarks on a fixed set of
    seeded changes, with the method, before ranking any model.
@@ -1321,8 +1337,17 @@ your CI verify job gets the key as its only secret.
 
 3. **Try the intent stage first.** `fc criteria` prints the
    [criteria](../reference/glossary.md#criterion) for your branch without
-   booting anything. Then run `fc verify` for the whole pipeline.
-   TODO(task-13): show the output when the key is missing or wrong.
+   booting anything. Then run `fc verify` for the whole pipeline. If the key
+   is missing, `fc-runner` stops before any model call with:
+
+    ```text
+    anthropic needs an API key: set ANTHROPIC_API_KEY
+    ```
+
+    If Anthropic rejects the key, the run stops with an error that starts
+    `anthropic rejected the credential (HTTP 401): check ANTHROPIC_API_KEY`.
+    The key itself is never printed. `ANTHROPIC_BASE_URL`, if set, sends the
+    calls to that address instead, such as a gateway your company runs.
 4. **Add the key to CI.** On GitHub, add a repository secret named
    `ANTHROPIC_API_KEY` and pass it to the verify step only, as
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml)
@@ -1387,13 +1412,14 @@ shell, and your CI verify job gets the key as its only secret.
 ## Steps
 
 1. **Set the provider and model in the manifest.** Use the model name as
-   OpenAI spells it. TODO(task-13): name a model the adapter fixtures cover.
+   OpenAI spells it. The adapter's recorded fixtures use `gpt-5`; any model
+   that supports tool calling and JSON schema output works the same way.
 
     ```yaml
     model:
       provider: openai
-      model: <OpenAI model name>
-      triage_model: <cheaper OpenAI model>
+      model: gpt-5
+      triage_model: gpt-5-mini
     ```
 
     `fc-runner` calls OpenAI through the official `openai-go` SDK, using
@@ -1401,8 +1427,10 @@ shell, and your CI verify job gets the key as its only secret.
 
 2. **Put the key in your environment, never in a file.** The manifest has no
    key field, and `fc config set` refuses any key or token with exit code 3.
-   lgtmaybe's credential chain, which `fc-runner` ports, reads
-   `OPENAI_API_KEY`. TODO(task-13): confirm the variable name the port reads.
+   `fc-runner` reads `OPENAI_API_KEY`, as lgtmaybe's credential chain does.
+   `OPENAI_BASE_URL`, if set, sends the calls to that address instead, unless
+   the manifest sets `model.api_base`. A missing key stops the run before
+   any model call with `openai needs an API key: set OPENAI_API_KEY`.
 
     ```bash
     export OPENAI_API_KEY=...
@@ -1480,9 +1508,9 @@ machine, and your CI verify job gets the OpenRouter key as its only secret.
 
 3. **Put the key in your environment, never in a file.** The manifest has no
    key field, and `fc config set` refuses any key or token with exit code 3.
-   lgtmaybe's credential chain, which `fc-runner` ports, reads
-   `OPENROUTER_API_KEY`. TODO(task-13): confirm the variable name the port
-   reads.
+   `fc-runner` reads `OPENROUTER_API_KEY`, as lgtmaybe's credential chain
+   does. A missing key stops the run before any model call with
+   `openrouter needs an API key: set OPENROUTER_API_KEY`.
 
     ```bash
     export OPENROUTER_API_KEY=...
@@ -1496,7 +1524,12 @@ machine, and your CI verify job gets the OpenRouter key as its only secret.
 5. **Try the intent stage, then a full run.** `fc criteria` prints the
    [criteria](../reference/glossary.md#criterion) without booting anything.
    `fc verify --model <slug>` lets you try another slug without editing the
-   manifest. TODO(task-13): show a run with a recorded OpenRouter fixture.
+   manifest. The adapter is tested against a recorded OpenRouter exchange
+   (`internal/runner/model/testdata/replay/openrouter`): one agent turn with
+   a tool call, sent to `https://openrouter.ai/api/v1/chat/completions`
+   with the key as a bearer token. A key OpenRouter rejects stops the run
+   with `openrouter rejected the credential (HTTP 401): check
+   OPENROUTER_API_KEY`.
 6. **Add the key to CI.** Pass it to the verify step only, as in
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml),
    with `OPENROUTER_API_KEY` in place of `ANTHROPIC_API_KEY`. The post job
@@ -1870,18 +1903,21 @@ speaks the OpenAI API.
    and every reply must match a JSON schema. A small model that cannot follow
    a plan over many tool calls will leave
    [criteria](../reference/glossary.md#criterion) `unverified`. See
-   [Choose a model](choose-a-model.md). TODO(task-13): name a local model
-   that passes the ollama fixture.
+   [Choose a model](choose-a-model.md). The adapter's ollama fixture uses
+   `qwen3:8b`, which supports tools. That fixture checks the wire format
+   only. Which local models drive a run well has not been measured yet.
 2. **Start the server and pull the model.** With ollama,
    `ollama pull <model>` fetches it. The server listens on
    `http://localhost:11434` by default.
-3. **Point the manifest at it.** ollama needs `model.api_base`. No key is
-   needed.
+3. **Point the manifest at it.** No key is needed, and none is sent.
+   Without `model.api_base`, `fc-runner` uses `OLLAMA_HOST` if it is set,
+   and `http://localhost:11434` if not. Give ollama's own address; the
+   `/v1` path is added for you.
 
     ```yaml
     model:
       provider: ollama
-      model: <ollama model name>
+      model: qwen3:8b
       api_base: http://localhost:11434
     ```
 
@@ -1893,8 +1929,12 @@ speaks the OpenAI API.
    [sandbox](../reference/glossary.md#sandbox) cannot, because its network
    has no route out. On Linux, `fc-runner` may run on the host, so
    `localhost` works. On macOS and Windows it runs inside the release image
-   ([open question 10](../decisions/open-questions.md)).
-   TODO(task-13): say which address reaches a host model server from there.
+   ([open question 10](../decisions/open-questions.md)). From inside the
+   image, the host is `host.docker.internal`, so set
+   `api_base: http://host.docker.internal:11434`. Plain HTTP works because
+   no key is sent. An `openai-compatible` server that needs a key must use
+   HTTPS unless it is on `localhost`: the SDK refuses to send a key over
+   plain HTTP to another host.
 5. **Run the intent stage, then a full run.** `fc criteria` prints the
    criteria without booting anything, which is a quick test of the model.
    Then run `fc verify`.
@@ -7027,6 +7067,20 @@ These keys follow the product spec's manifest example.
 
 - Each SDK's tool-calling shape is mapped onto one internal shape. Adapter
   tests use recorded fixtures; no live model in CI.
+- Structured output takes each provider's own route. The Anthropic adapter
+  forces a tool call, which Bedrock and Vertex serve too. The OpenAI adapter
+  sets a `json_schema` response format, not strict, because strict mode
+  forbids keywords the schemas in `schemas/` use. Either way, `CompleteJSON` checks
+  the reply against the schema, sends a failing reply back once with the
+  error, and errors on a second failure.
+- The adapters switch off the SDKs' own credential lookups where they can,
+  so only the resolver decides which credential is used. The Bedrock adapter
+  pins `anthropic_version` to `bedrock-2023-05-31`, the value Bedrock
+  documents. The Vertex adapter finds Google credentials itself, because the
+  SDK's helper panics when there are none.
+- `openai-go` sends a key over HTTPS only, or plain HTTP to loopback. Keyless
+  local servers such as ollama get no key, so plain HTTP to another host
+  (`host.docker.internal`) still works.
 - Two unconfirmed points stay open: whether `azure/login` leaves credentials
   `DefaultAzureCredential` can use in Actions, and whether
   `configure-aws-credentials` exports a token file or session keys (both work

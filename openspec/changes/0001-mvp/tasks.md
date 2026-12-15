@@ -175,9 +175,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** each fixture replays through its adapter to the same internal response; a response that fails its schema is retried once then errors; a missing credential names the variable to set.
 - **Docs:** `docs/how-to/choose-a-model.md`, `docs/how-to/verify-with-anthropic.md`, `docs/how-to/verify-with-openai.md`, `docs/how-to/verify-with-openrouter.md`, `docs/how-to/run-models-locally.md`.
 
-- [ ] 13.1 Red: fixture replay tests
-- [ ] 13.2 Green: anthropic first, then openai-compatible routes
-- [ ] 13.3 Docs
+- [x] 13.1 Red: fixture replay tests
+- [x] 13.2 Green: anthropic first, then openai-compatible routes
+- [x] 13.3 Docs
 
 ## 14. Intake and Intent
 

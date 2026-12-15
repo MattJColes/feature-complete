@@ -30,8 +30,24 @@ requests.
 2. **Check the hard requirements.** The model must support tool calling,
    because the agent loop works through tools. It must also return JSON that
    matches a schema in `schemas/`. A reply that fails its schema is retried
-   once, then the call errors. TODO(task-13): list the models per provider
-   that the adapter fixtures cover.
+   once with the error, then the call errors. Anthropic models are asked for
+   JSON through a forced tool call; OpenAI-compatible models through a JSON
+   schema response format. Each adapter is tested against a recorded
+   exchange in its provider's wire format. These are the model names those
+   fixtures use. They prove the wire format, not how well a model drives a
+   run:
+
+    | Provider | Fixture model |
+    |---|---|
+    | `anthropic` | `claude-sonnet-5-5` |
+    | `bedrock` | `us.anthropic.claude-sonnet-5-5-v1:0` |
+    | `openai` | `gpt-5` |
+    | `openrouter` | `anthropic/claude-sonnet-5.5` |
+    | `ollama` | `qwen3:8b` |
+
+    `zai`, `azure` and `openai-compatible` use the same adapter as `openai`,
+    and `vertex` the same as `anthropic`. On Vertex, only Claude models are
+    supported in this release.
 3. **Pick a provider by where your credentials live.** They stay with
    `fc-runner`, never in the manifest or the [sandbox](../reference/glossary.md#sandbox).
 
@@ -69,7 +85,7 @@ requests.
 7. **Try candidates on your own changes.** `fc criteria` runs only the intent
    stage, so it is a cheap first look. Then run `fc verify --model <name>` on
    the same change for each candidate and compare the reports.
-   TODO(task-13): show a worked comparison once the model client exists.
+   TODO(later): show a worked comparison from the first benchmark run.
 8. **Do not wait for a league table.** There are no measured results for
    feature-complete yet. TODO(later): publish benchmarks on a fixed set of
    seeded changes, with the method, before ranking any model.
