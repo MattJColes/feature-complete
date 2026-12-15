@@ -375,3 +375,21 @@ func TestProblemsNameEachLeafAndSkipGenericLines(t *testing.T) {
 		t.Errorf("plain error gave %q", got)
 	}
 }
+
+func TestTriageWorkGoesToTheTriageModel(t *testing.T) {
+	cases := map[string]struct {
+		m    *ModelChoice
+		want string
+	}{
+		"a triage model is set": {&ModelChoice{Model: "big", TriageModel: "small"}, "small"},
+		"no triage model":       {&ModelChoice{Model: "big"}, "big"},
+		"no model at all":       {nil, ""},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := tc.m.Triage(); got != tc.want {
+				t.Errorf("Triage() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

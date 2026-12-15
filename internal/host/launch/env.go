@@ -8,7 +8,9 @@ import (
 
 // baseEnv is what every runner gets: enough to find programs, write
 // temporary files, reach a model through a proxy, and talk to the container
-// runtime. DOCKER_CONFIG is left out: it holds registry credentials.
+// runtime, and the runner's own settings, which hold no secret: registry
+// mirrors, the registry CA and whether gVisor is required. DOCKER_CONFIG
+// is left out: it holds registry credentials.
 func baseEnv() []string {
 	return []string{
 		"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TZ",
@@ -16,6 +18,7 @@ func baseEnv() []string {
 		"SSL_CERT_FILE", "SSL_CERT_DIR",
 		"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH",
 		"XDG_RUNTIME_DIR",
+		"FC_REGISTRY_MIRRORS", "FC_REGISTRY_CA", "FC_REQUIRE_GVISOR",
 	}
 }
 

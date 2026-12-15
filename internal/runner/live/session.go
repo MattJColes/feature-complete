@@ -1,0 +1,136 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/mxschmitt/playwright-go"
+
+	"github.com/MattJColes/feature-complete/internal/runner/browser"
+	"github.com/MattJColes/feature-complete/internal/runner/run"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
+)
+
+// session is the booted head app, its browser and each role's login.
+type session struct {
+	st      *Stages
+	sb      *sandbox.Sandbox
+	lock    *browser.Lock
+	driver  string
+	br      *browser.Browser
+	base    string
+	client  *http.Client
+	states  map[string]*playwright.StorageState
+	firstUI string
+}
+
+var _ run.Session = (*session)(nil)
+
+// open starts the browser on sb's run network and logs each test user in.
+func open(ctx context.Context, st *Stages, sb *sandbox.Sandbox) (*session, error) {
+	m := st.o.Request.Manifest
+	lock, err := browser.NewLock(m.App.BaseURL, m.App.ExtraOrigins)
+	if err != nil {
+		return nil, fmt.Errorf("live: %w", err)
+	}
+	driver, err := browser.InstallDriver(st.o.Log)
+	if err != nil {
+		return nil, &sandbox.UnavailableError{Err: fmt.Errorf("install the browser driver: %w", err)}
+	}
+	br, err := startBrowser(ctx, sb, lock, driver, st.o.Log)
+	if err != nil {
+		return nil, err
+	}
+	s := &session{
+		st: st, sb: sb, lock: lock, driver: driver, br: br,
+		base:   strings.TrimSuffix(m.App.BaseURL, "/"),
+		client: &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}},
+		states: map[string]*playwright.StorageState{},
+	}
+	if err := s.login(ctx, sb, br); err != nil {
+		_ = br.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+// startBrowser runs the Playwright server on sb's run network and
+// connects to it.
+func startBrowser(ctx context.Context, sb *sandbox.Sandbox, lock *browser.Lock, driver string, log io.Writer) (*browser.Browser, error) {
+	endpoint, err := sb.StartBrowser(ctx, sandbox.BrowserOptions{DriverDir: driver, Hosts: lock.Hosts()})
+	if err != nil {
+		return nil, &sandbox.UnavailableError{Err: fmt.Errorf("start the browser: %w", err)}
+	}
+	br, err := browser.Connect(ctx, endpoint, driver, lock, log)
+	if err != nil {
+		return nil, &sandbox.UnavailableError{Err: fmt.Errorf("connect to the browser: %w", err)}
+	}
+	return br, nil
+}
+
+// login logs each seeded user in and keeps their storage state by role.
+// The passwords join the evidence writer's secrets before anything else
+// is recorded. A user who cannot log in means the app did not boot as the
+// manifest says.
+func (s *session) login(ctx context.Context, sb *sandbox.Sandbox, br *browser.Browser) error {
+	auth := s.st.o.Request.Manifest.Auth
+	if auth == nil {
+		return nil
+	}
+	path := auth.LoginPath
+	if path == "" {
+		path = "/login"
+	}
+	for _, u := range auth.Users {
+		pw, err := sb.Password(ctx, u)
+		if err != nil {
+			return &sandbox.BootError{Step: "login", ExitCode: -1, Err: fmt.Errorf("read %s's password: %w", u.Role, err)}
+		}
+		s.st.o.Evidence.AddSecrets(pw)
+		state, err := br.Login(ctx, browser.LoginOptions{Role: u.Role, Mode: auth.Login, URL: s.base + path, Email: u.Email, Password: pw})
+		if err != nil {
+			return &sandbox.BootError{Step: "login", ExitCode: -1, Err: err}
+		}
+		s.states[u.Role] = state
+		if s.firstUI == "" {
+			s.firstUI = u.Role
+		}
+	}
+	return nil
+}
+
+// Epoch names the sandbox. A new boot is a new project, so a resumed
+// attempt from an old sandbox comes back stale.
+func (s *session) Epoch() string { return s.sb.Project() }
+
+// cookieHeader is the role's session cookies for the app, for the HTTP
+// tool. An unknown role or no cookies gives no header.
+func (s *session) cookieHeader(role string) http.Header {
+	state := s.states[role]
+	if state == nil {
+		return nil
+	}
+	var parts []string
+	for _, c := range state.Cookies {
+		parts = append(parts, c.Name+"="+c.Value)
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	return http.Header{"Cookie": {strings.Join(parts, "; ")}}
+}
+
+// Close stops the browser and removes the sandbox.
+func (s *session) Close(ctx context.Context) error {
+	return errors.Join(s.br.Close(), s.sb.Close(ctx))
+}
+
+// viewport is the first manifest viewport, for recorded attempts.
+func (s *session) viewport() browser.Viewport {
+	v := s.st.viewports()[0]
+	return browser.Viewport{Width: v.Width, Height: v.Height}
+}

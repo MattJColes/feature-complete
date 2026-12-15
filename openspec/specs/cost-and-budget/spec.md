@@ -63,6 +63,8 @@ Intake classification and sweep summaries SHALL use `model.triage_model` when
 set; intent, exercise and verdict proposals SHALL use `model.model`. Both
 SHALL use one provider and one credential set.
 
+<!-- anchor: cost-and-budget.tiers -->
+
 #### Scenario: no triage model
 - **WHEN** `triage_model` is unset
 - **THEN** every call uses `model.model`

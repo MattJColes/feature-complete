@@ -91,8 +91,8 @@ func Run(ctx context.Context, s Stage, req contract.Request, opts Options) (Outc
 	if !intake.Decided {
 		out.Class = Runtime
 		if !opts.Force {
-			class, usage, err := triage(ctx, s.Model, triageModel(req.Model), in)
-			out.spent(triageModel(req.Model), usage)
+			class, usage, err := triage(ctx, s.Model, req.Model.Triage(), in)
+			out.spent(req.Model.Triage(), usage)
 			if err != nil {
 				return Outcome{}, err
 			}
@@ -144,13 +144,6 @@ func skip(out Outcome, class Class) Outcome {
 func (o *Outcome) spent(name string, u model.Usage) {
 	o.Usage = o.Usage.Add(u)
 	o.Spend = o.Spend.Add(budget.Cost(name, u, 1))
-}
-
-func triageModel(m *contract.ModelChoice) string {
-	if m.TriageModel != "" {
-		return m.TriageModel
-	}
-	return m.Model
 }
 
 // maxWorkspaceRead caps how much of one workspace file the stage reads. The

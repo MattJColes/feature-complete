@@ -52,6 +52,7 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 			return nil
 		},
 	})
+	root.AddCommand(runCommand(stdout, stderr, runDeps{}))
 	root.AddCommand(helperCommands()...)
 	return root
 }

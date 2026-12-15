@@ -15,3 +15,10 @@ run-contract.launch:
     kind: function_declaration
     has: { field: name, regex: '^Launch$' }
   files: [internal/host/launch/*.go]
+
+run-contract.result:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^runRequest$' }
+  files: [internal/runner/app/*.go]

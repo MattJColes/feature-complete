@@ -22,3 +22,10 @@ cost-and-budget.budgets:
     kind: method_declaration
     has: { field: name, regex: '^checkBudget$' }
   files: [internal/runner/run/*.go]
+
+cost-and-budget.tiers:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^Triage$' }
+  files: [internal/contract/*.go]

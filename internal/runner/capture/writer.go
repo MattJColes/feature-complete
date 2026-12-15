@@ -100,11 +100,15 @@ var (
 // Writer writes evidence files once, redacts the ones that can hold text,
 // hashes and sizes them, and keeps the index. It is safe for concurrent use.
 type Writer struct {
-	root    *os.Root
-	runKey  string
+	root   *os.Root
+	runKey string
+	caps   Caps
+	now    func() time.Time
+
+	// smu guards secrets, which grow once the sandbox has booted and the
+	// test users' passwords are known.
+	smu     sync.RWMutex
 	secrets []string
-	caps    Caps
-	now     func() time.Time
 
 	mu      sync.Mutex
 	next    int
@@ -136,6 +140,25 @@ func NewWriter(dir, runKey string, secrets []string, caps Caps) (*Writer, error)
 		return nil, err
 	}
 	return w, nil
+}
+
+// AddSecrets adds exact strings to redact from every file written after
+// it, such as a test user's password read from the booted sandbox. Empty
+// strings are ignored.
+func (w *Writer) AddSecrets(secrets ...string) {
+	w.smu.Lock()
+	defer w.smu.Unlock()
+	for _, s := range secrets {
+		if s != "" && !slices.Contains(w.secrets, s) {
+			w.secrets = append(w.secrets, s)
+		}
+	}
+}
+
+func (w *Writer) secretList() []string {
+	w.smu.RLock()
+	defer w.smu.RUnlock()
+	return slices.Clone(w.secrets)
 }
 
 // Close releases the evidence folder.
@@ -291,7 +314,7 @@ func (w *Writer) redactBytes(data []byte, mediaType string) ([]byte, contract.Re
 	if !utf8.Valid(data) {
 		return data, contract.RedactionFailed
 	}
-	return []byte(redact.Redact(string(data), w.secrets)), contract.RedactionApplied
+	return []byte(redact.Redact(string(data), w.secretList())), contract.RedactionApplied
 }
 
 func (w *Writer) redactFile(rel, mediaType string) contract.Redaction {
@@ -328,7 +351,7 @@ func (w *Writer) redactZip(data []byte) ([]byte, error) {
 			return nil, fmt.Errorf("zip entry %s: %w", f.Name, err)
 		}
 		if utf8.Valid(body) {
-			body = []byte(redact.Redact(string(body), w.secrets))
+			body = []byte(redact.Redact(string(body), w.secretList()))
 		}
 		hdr := f.FileHeader
 		out, err := zw.CreateHeader(&zip.FileHeader{Name: hdr.Name, Method: hdr.Method, Modified: hdr.Modified})
