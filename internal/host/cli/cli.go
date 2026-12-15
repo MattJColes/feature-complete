@@ -84,5 +84,6 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	root.AddCommand(newVerifyCmd(configPath, quiet, noColour))
 	root.AddCommand(newReportCmd(noColour))
 	root.AddCommand(newCriteriaCmd(configPath, quiet))
+	root.AddCommand(newDriveCmd())
 	return root
 }
