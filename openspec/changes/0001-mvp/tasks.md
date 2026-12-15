@@ -123,9 +123,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** a test that runs a three-step workflow in a child process, kills it with SIGKILL inside step 2, relaunches, and sees steps 1 and 3 run once and step 2 twice (safe) or `interrupted` (unsafe); a version-change test that finishes under `/r/1` within 5 seconds instead of hanging.
 - **Docs:** `docs/explanation/how-a-run-works.md` (durability section).
 
-- [ ] 9.1 Red: kill and resume tests, version change test
-- [ ] 9.2 Green: in-memory runtime, then the DBOS adapter
-- [ ] 9.3 Docs
+- [x] 9.1 Red: kill and resume tests, version change test
+- [x] 9.2 Green: in-memory runtime, then the DBOS adapter
+- [x] 9.3 Docs
 
 ## 10. Sandbox: Build, Network, Hardening and Boot
 

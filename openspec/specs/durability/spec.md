@@ -16,6 +16,8 @@ with state in `workspace.state_dir` on SQLite, `ApplicationVersion` set
 explicitly to `<runner version>+contract.<major>`, and at most 5 recovery
 attempts. Nothing outside `internal/runner/runtime/dbos` SHALL import DBOS.
 
+<!-- anchor: durability.workflow -->
+
 #### Scenario: two runs of the same head
 - **WHEN** `fc-runner` is started twice with the same run key and the first finished
 - **THEN** the second returns the recorded result without running any stage
@@ -28,6 +30,8 @@ this version SHALL be waited on; a `PENDING` workflow of another version
 SHALL be cancelled and the run started as `<run key>/r/<n>`. It MUST NOT wait
 on a workflow no executor of its version will run.
 
+<!-- anchor: durability.version-change -->
+
 #### Scenario: a new runner release after a crash
 - **WHEN** the run crashed under runner 0.3.0 and is retried under 0.4.0
 - **THEN** the old workflow is cancelled and `<run key>/r/1` starts, and the report notes the restart
@@ -37,6 +41,8 @@ on a workflow no executor of its version will run.
 Each stage SHALL run as a durable step whose output is recorded. Each
 criterion attempt SHALL run as a child workflow with ID
 `<run key>/c/<n>/a/<attempt>` and a sandbox epoch.
+
+<!-- anchor: durability.attempts -->
 
 #### Scenario: a crash after intent
 - **WHEN** the runner is killed during boot and restarted with the same request
@@ -50,6 +56,8 @@ be two steps: an intent step that records the process epoch, then an execute
 step whose body returns `interrupted`, without acting, when the recorded epoch
 is not the current one. An interrupted call MUST NOT run again, and the agent
 SHALL see `interrupted` and a warning.
+
+<!-- anchor: durability.replay-class -->
 
 #### Scenario: killed mid-submit
 - **WHEN** the runner is killed after `submit_form` recorded its intent and before its result
@@ -75,5 +83,5 @@ end `not_runnable` with reason `sandbox_unavailable` and a warning naming the
 limit.
 
 #### Scenario: a crash loop
-- **WHEN** the runner crashes on the same step six times
-- **THEN** the sixth start ends the run `not_runnable` instead of trying again
+- **WHEN** the runner crashes on the same step six times: the first run and five recoveries
+- **THEN** the seventh start ends the run `not_runnable` instead of trying again

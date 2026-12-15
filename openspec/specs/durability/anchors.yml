@@ -1,0 +1,31 @@
+# ast-grep rules binding each anchored requirement in spec.md to its code.
+# Each rule must match exactly one place (tests/specs/test_anchors.py).
+# A requirement gets an anchor when the task that builds it lands.
+
+durability.workflow:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^New$' }
+  files: [internal/runner/runtime/dbos/dbos.go]
+
+durability.version-change:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^Start$' }
+  files: [internal/runner/runtime/dbos/dbos.go]
+
+durability.attempts:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^ChildRun$' }
+  files: [internal/runner/runtime/dbos/dbos.go]
+
+durability.replay-class:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^Step$' }
+  files: [internal/runner/runtime/dbos/dbos.go]

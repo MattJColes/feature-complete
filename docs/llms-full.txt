@@ -4925,8 +4925,8 @@ child workflow, `<run key>/c/<n>/a/<attempt>`.
 **Two kinds of tool.** A [replay-safe](../reference/glossary.md#replay-safe)
 tool, such as a screenshot, may run again after a crash. A tool that changes
 app state, such as a form submit, is two steps. The intent step records the
-arguments and the process epoch, a random ID made at each process start. The
-execute step first compares that epoch with the current one. If they differ,
+process epoch, a random ID made at each process start. The execute step
+first compares that epoch with the current one. If they differ,
 the call began in a process that died, so it returns `interrupted` to the
 agent without acting.
 
@@ -4938,19 +4938,28 @@ agent without acting.
 - A killed attempt loses its video, HAR and trace, which are saved only when
   the browser context closes. Photos from finished steps survive. A file no
   finished step recorded is removed.
-- After 5 recovery attempts (a default to tune) the run ends `not_runnable`
-  with reason `sandbox_unavailable`.
+- The run gets 5 recovery attempts (a default to tune). If the first run and
+  all five recoveries crash, the seventh start ends the run `not_runnable`
+  with reason `sandbox_unavailable` instead of trying again.
+- Model spend is summed from recorded steps, so the budget still counts what
+  was spent before the crash.
 
 The [spike](https://github.com/MattJColes/feature-complete/blob/main/spikes/durable-evidence/FINDINGS.md)
 proved this on 2026-12-14: after two SIGKILLs, the form was submitted once.
 In that one measured run, recovery to the `interrupted` result took 4 ms.
+The runtime's own tests now repeat it on every CI run. They kill a child
+process with SIGKILL inside step 2 of a three-step workflow and relaunch it.
+Steps 1 and 3 run once. Step 2 runs twice when it is safe, and returns
+`interrupted` without running again when it is not.
 
 **A new runner version.** DBOS recovers only workflows of its own application
 version, `<fc-runner version>+contract.<major>`. So the runner looks the run
 key up first. A finished run returns its recorded result, and a pending run
 of this version is waited on. A pending run of another version would never
 be picked up, so it is cancelled and a fresh run starts as
-`<run key>/r/<n>`. The report notes the restart.
+`<run key>/r/<n>`. The report notes the restart. In the spike, waiting on
+the old version's run hung until a timeout killed it. The runtime's test of
+the fix finished under `/r/1` in 18 ms on one run.
 
 **What CI caches.** State lives under `.fc/state/`: the SQLite `.db` file and
 its `-wal` and `-shm` files. After a crash most of the state sits in the
