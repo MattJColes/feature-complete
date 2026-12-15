@@ -5,14 +5,19 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 )
 
 // RevertTree builds the revert check's tree at dst: the base checkout, less
 // its .git directory, with the head's versions of the given test files laid
 // over it. dst must not exist yet. Base is copied as it is, links included;
 // the head files are read through the head checkout's root, so a path or
-// link that leads outside it is refused.
+// link that leads outside it is refused. dst's parent folders are made if
+// they are missing.
 func RevertTree(base, head, dst string, tests []string) error {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+		return fmt.Errorf("revert tree: %w", err)
+	}
 	if err := os.Mkdir(dst, 0o750); err != nil {
 		return fmt.Errorf("revert tree: %w", err)
 	}
