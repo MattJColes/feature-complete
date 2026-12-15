@@ -54,6 +54,7 @@ func newReportCmd(noColour *bool) *cobra.Command {
 	f.StringVar(&o.format, "format", "human", "what to print on stdout: "+strings.Join(formats(), ", "))
 	f.StringVar(&o.sarif, "sarif", "", "also write findings as SARIF 2.1.0 to this path")
 	f.StringVar(&notice, "notice", "", "a banner across the top of report.html, such as a note that the report is a sample")
+	annotate(f, "sarif", "path", "")
 	return cmd
 }
 

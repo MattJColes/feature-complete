@@ -47,6 +47,8 @@ func newCriteriaCmd(configPath *string, quiet *bool) *cobra.Command {
 	f.StringVar(&o.pr, "pr", "", "read a remote pull request instead of the worktree (phase 2)")
 	f.StringVar(&o.format, "format", "human", "what to print on stdout: "+strings.Join(criteriaFormats(), ", "))
 	f.StringVar(&o.model, "model", "", "override model.model, to compare models on the same change")
+	annotate(f, "base", "ref", "")
+	annotate(f, "pr", "url or number", "")
 	return cmd
 }
 

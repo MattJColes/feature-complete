@@ -6,7 +6,7 @@
 exclude_paths:
   - docs/llms*.txt               # generate_llms_txt.py
   - docs/reference/manifest.md   # generate_reference.py, from the schema
-  - docs/reference/cli.md        # generate_reference.py, from cli-surface.yml
+  - docs/reference/cli.md        # generate_reference.py, from cli-tree.json
   - CHANGELOG.md                 # release-please
   - uv.lock
   - go.sum

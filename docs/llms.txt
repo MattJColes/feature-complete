@@ -47,7 +47,7 @@
 ## Reference
 
 - [Manifest](https://feature-complete.coles.codes/reference/manifest/): Every key in .feature-complete.yml, with its type, default and meaning, generated from the manifest schema.
-- [CLI](https://feature-complete.coles.codes/reference/cli/): Every planned fc command and flag, generated from docs/cli-surface.yml until the Cobra tree exists.
+- [CLI](https://feature-complete.coles.codes/reference/cli/): Every fc command and flag, generated from the Cobra command tree, then the commands still planned.
 - [Run contract](https://feature-complete.coles.codes/reference/run-contract/): The versioned JSON contract between fc and fc-runner - the run request, the NDJSON event stream, the run result, criteria and findings.
 - [Evidence index](https://feature-complete.coles.codes/reference/evidence-index/): The evidence/evidence.json index - every recorded file with its kind, hash, size, redaction status and the criterion it proves.
 - [Report format](https://feature-complete.coles.codes/reference/report-format/): The shape of report.md, report.html, the agent and SARIF outputs, the size caps on evidence, and how long evidence is kept.

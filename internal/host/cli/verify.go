@@ -62,6 +62,11 @@ func newVerifyCmd(configPath *string, quiet, noColour *bool) *cobra.Command {
 	f.StringVar(&o.model, "model", "", "override model.model for this run")
 	f.StringVar(&o.leads, "leads", "", "lgtmaybe findings to turn into assumed criteria (phase 2)")
 	f.BoolVar(&o.useHead, "use-head-manifest", false, "local only: read the manifest and Feature Map from your head, not the base")
+	annotate(f, "base", "ref", "")
+	annotate(f, "pr", "url or number", "")
+	annotate(f, "output", "path", "")
+	annotate(f, "sarif", "path", "")
+	annotate(f, "leads", "path", "")
 	return cmd
 }
 

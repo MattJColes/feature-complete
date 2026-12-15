@@ -30,8 +30,8 @@ from doc_readability import (  # noqa: E402
     sentences,
 )
 
-# Generated from schemas/manifest.schema.json and docs/cli-surface.yml; their
-# prose comes from schema descriptions and flag help.
+# Generated from schemas/manifest.schema.json, docs/cli-tree.json and
+# docs/cli-planned.yml; their prose comes from schema descriptions and help.
 _GENERATED = {"docs/reference/manifest.md", "docs/reference/cli.md"}
 
 NOT_YET_PASSING: frozenset[str] = frozenset()
