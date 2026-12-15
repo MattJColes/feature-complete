@@ -123,3 +123,39 @@ func goListDeps(t *testing.T, pattern string) []string {
 	}
 	return strings.Fields(string(out))
 }
+
+// TestOnlyTheAdapterImportsDBOS holds the durability rule: nothing outside
+// internal/runner/runtime/dbos imports DBOS, so the engine can change behind
+// the Runtime interface.
+func TestOnlyTheAdapterImportsDBOS(t *testing.T) {
+	const adapter = runnerPkgs + "/runtime/dbos"
+	const dbos = "github.com/dbos-inc/"
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-f",
+		"{{.ImportPath}} {{join .Imports \" \"}} {{join .TestImports \" \"}} {{join .XTestImports \" \"}}", "./...")
+	cmd.Dir = ".."
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	adapterImports := false
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		pkg := fields[0]
+		for _, imp := range fields[1:] {
+			if !strings.HasPrefix(imp, dbos) {
+				continue
+			}
+			if pkg == adapter {
+				adapterImports = true
+				continue
+			}
+			t.Errorf("%s imports %s; only %s may", pkg, imp, adapter)
+		}
+	}
+	if !adapterImports {
+		t.Errorf("%s imports no DBOS package, so this check proves nothing", adapter)
+	}
+}
