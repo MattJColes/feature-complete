@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -126,7 +127,21 @@ func (c *openaiClient) params(req Request) (openai.ChatCompletionNewParams, erro
 	for _, m := range req.Messages {
 		switch m.Role {
 		case RoleUser:
-			if m.Text != "" {
+			if len(m.Images) > 0 {
+				parts := []openai.ChatCompletionContentPartUnionParam{}
+				if m.Text != "" {
+					parts = append(parts, openai.TextContentPart(m.Text))
+				}
+				for _, img := range m.Images {
+					if err := checkImage(img); err != nil {
+						return p, err
+					}
+					parts = append(parts, openai.ImageContentPart(openai.ChatCompletionContentPartImageImageURLParam{
+						URL: "data:" + img.MediaType + ";base64," + base64.StdEncoding.EncodeToString(img.Data),
+					}))
+				}
+				p.Messages = append(p.Messages, openai.UserMessage(parts))
+			} else if m.Text != "" {
 				p.Messages = append(p.Messages, openai.UserMessage(m.Text))
 			}
 			for _, tr := range m.ToolResults {

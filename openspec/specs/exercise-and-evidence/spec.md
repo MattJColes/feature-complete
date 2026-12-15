@@ -97,7 +97,10 @@ For each touched page and viewport the runner SHALL photograph the base
 build and the head build with the same seed and role, and record a `diff`
 photo when they differ beyond a pixel threshold (default 0.5%, a default to
 tune). The model SHALL judge each diff against the criteria, and an
-unexplained change SHALL be a `visual` finding at `low`.
+unexplained change SHALL be a `visual` finding at `low`. The model SHALL
+clear a change only by naming a criterion of the run.
+
+<!-- anchor: exercise-and-evidence.visual -->
 
 #### Scenario: an intended new button
 - **WHEN** head adds an `Export CSV` button that a criterion describes

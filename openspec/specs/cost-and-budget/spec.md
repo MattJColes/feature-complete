@@ -43,10 +43,13 @@ SHALL use one provider and one credential set.
 
 ### Requirement: Builds and base photos are cached
 
-The runner SHALL tag built images with a hash of the lockfiles, Dockerfiles
-and compose files, and reuse an image with a matching tag. Base-branch photos
-for visual comparison SHALL be cached per base commit, page, viewport and
-manifest hash, never shared across repos.
+The runner SHALL cache base-branch photos for visual comparison per base
+commit, page, viewport and manifest hash, never shared across repos, and
+SHALL build base only when a photo it needs is missing. A built image SHALL
+NOT be reused under a key that leaves out any file of its build context
+(open question 24).
+
+<!-- anchor: cost-and-budget.base-photos -->
 
 #### Scenario: a second run on the same base
 - **WHEN** two pull requests share a base commit

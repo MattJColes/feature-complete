@@ -92,9 +92,11 @@ Two more things keep cost down:
   intake classification and sweep summaries. `model.model` does the intent,
   the exercise and the verdict proposals. Both use one provider and one set of
   credentials ([0011](../decisions/0011-model-access.md)).
-- **Caching.** Built images are tagged by a hash of lockfiles and build
-  files, and reused when nothing changed. Base-branch photos for visual
-  comparison are cached per base commit, page, viewport and manifest hash.
+- **Caching.** Base-branch photos for visual comparison are cached per
+  base commit, page, viewport and manifest hash, so a second pull request on
+  the same base does not build base again. Built images are not reused: a
+  key that left out the app's source would run code the pull request did not
+  build ([open question 24](../decisions/open-questions.md)).
   A retried CI job resumes from cached durable state instead of starting over
   ([How a run works](how-a-run-works.md)).
 

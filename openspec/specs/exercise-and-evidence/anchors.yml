@@ -36,3 +36,10 @@ exercise-and-evidence.sweep:
     kind: function_declaration
     has: { field: name, regex: '^Run$' }
   files: [internal/runner/stages/sweep/sweep.go]
+
+exercise-and-evidence.visual:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Judge$' }
+  files: [internal/runner/stages/sweep/judge.go]

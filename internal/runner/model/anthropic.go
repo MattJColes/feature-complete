@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -144,6 +145,12 @@ func anthropicParams(req Request) (anthropic.MessageNewParams, error) {
 		}
 		for _, tr := range m.ToolResults {
 			blocks = append(blocks, anthropic.NewToolResultBlock(tr.CallID, tr.Content, tr.IsError))
+		}
+		for _, img := range m.Images {
+			if err := checkImage(img); err != nil {
+				return p, err
+			}
+			blocks = append(blocks, anthropic.NewImageBlockBase64(img.MediaType, base64.StdEncoding.EncodeToString(img.Data)))
 		}
 		switch m.Role {
 		case RoleUser:
