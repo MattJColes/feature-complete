@@ -92,7 +92,7 @@ See the [Changelog](https://feature-complete.coles.codes/changelog/) for every r
 | `partially_verified` | Nothing failed, but some criteria are unproven | 1 by default |
 | `failed` | A criterion failed, or a confirmed finding is at or above the gate | 1 |
 | `not_runnable` | The app could not be booted or driven. The reason is named | 2 |
-| `not_applicable` | A docs-only, config-only or library-internal change. Nothing to run | 0 |
+| `not_applicable` | A docs-only, config-only, infrastructure-only or library-internal change. Nothing to run | 0 |
 
 ---
 
@@ -305,7 +305,8 @@ channel ships both, and `fc verify` needs both.
    image and which tag it uses.
 
 6. **Build from source.** Clone the repo and build both commands with Go
-   1.26 or later. The sketch below follows the package layout:
+   1.26 or later. CI runs the same command on Linux and macOS, and there is
+   no make target:
 
     ```bash
     git clone https://github.com/MattJColes/feature-complete.git
@@ -313,8 +314,13 @@ channel ships both, and `fc verify` needs both.
     CGO_ENABLED=0 go build -o bin/ ./cmd/fc ./cmd/fc-runner
     ```
 
-    TODO(task-1): confirm the build command and any make target. A source
-    build outside the image also needs ffmpeg on your `PATH`. playwright-go
+    `go.mod` has a `toolchain` line, so the `go` command fetches that
+    toolchain itself unless you set `GOTOOLCHAIN=local`. The binaries land in `bin/`. Go stamps the
+    version from git: a build at a release tag prints that release, and any
+    other build prints a pseudo version such as
+    `0.0.0-20261214234107-66d4ca4eea85+dirty`.
+
+    A source build outside the image also needs ffmpeg on your `PATH`. playwright-go
     downloads its driver, Node and Chromium on first run
     ([ADR 0012](../decisions/0012-browser-automation.md)). An offline machine
     sets `PLAYWRIGHT_DRIVER_PATH` and `PLAYWRIGHT_NODEJS_PATH` instead.
@@ -325,6 +331,14 @@ channel ships both, and `fc verify` needs both.
     ```bash
     fc version
     fc-runner version
+    ```
+
+    Each prints two lines, the binary's version and then the contract
+    version:
+
+    ```text
+    fc 1.4.2
+    contract 1.0
     ```
 
 ## Check It Worked
@@ -3983,7 +3997,7 @@ The first rule that matches decides.
 | Rule | Condition | Verdict |
 |---|---|---|
 | V1 | No manifest, boot failed, no model credentials, or the sandbox could not start | `not_runnable` |
-| V2 | Intake found a docs-only, config-only or library-internal change and skipped the runtime stages | `not_applicable` |
+| V2 | Intake found a docs-only, config-only, infrastructure-only or library-internal change and skipped the runtime stages | `not_applicable` |
 | V3 | No criterion was attempted | `not_runnable` |
 | V4 | Any criterion is `failed`, or a confirmed finding is at or above `gate.fail_on` | `failed` |
 | V5 | Every criterion is `verified` | `verified` |
@@ -4444,6 +4458,8 @@ anything boots:
 
 - **Docs-only changes**, such as a README or a `docs/` folder.
 - **Config-only changes** that do not alter what the app does at runtime.
+- **Infrastructure-only changes**, such as a CDK stack or Terraform module.
+  The sandbox cannot deploy them.
 - **Library-internal changes** with no user-facing or API surface.
 
 Each of these ends `not_applicable` with its reason, and no container starts.
@@ -4454,6 +4470,8 @@ run.
 Some repos are not worth it at all yet. If the app has no way to boot in a
 container, or every feature depends on a live third-party service, there is
 nothing to drive. Such a run ends `not_runnable` and names its reason.
+[What it works with](what-it-works-with.md) lists which kinds of project fit
+today and which come later.
 
 Even for runtime changes, CI does not verify every push by default. A run
 starts on a label, a path match or a slash command from someone with write
@@ -4466,6 +4484,112 @@ budgets.
   to the posted verdict.
 - [Verify your first change](../tutorial/verify-your-first-change.md) walks
   through a local run.
+
+---
+
+<!-- Source: https://feature-complete.coles.codes/explanation/what-it-works-with/ -->
+
+# What It Works With
+
+!!! note "Design settled, code in progress"
+    The design is settled in the decision records and the code is being
+    built, so this page describes intended behaviour.
+
+feature-complete proves a change by running it. So it fits a project only
+when the change can run in the [sandbox](../reference/glossary.md#sandbox)
+and someone could watch it work. This page helps you decide whether your
+project fits before you write a [manifest](../reference/glossary.md#manifest).
+
+## The Short Version
+
+| Project | Fit | Why |
+|---|---|---|
+| Web app with a browser UI | Yes | The browser drives it and records what it sees |
+| HTTP API or backend service | Yes | The HTTP tool calls it and records each exchange |
+| Web app or API that also ships a command line | Yes | The CLI runs in the app's container |
+| Static site or docs site | Yes, if served | Serve it over HTTP and the browser can check it |
+| CLI tool with no server | Later | The manifest needs an HTTP health check today |
+| Worker or queue behind a web app or API | Yes | Criteria drive it through the app, and its logs are evidence |
+| Worker, queue consumer or batch job on its own | Later | Nothing to drive over HTTP or a browser |
+| Library or SDK on its own | No | There is no app to boot. Its own tests are the proof |
+| Mobile or desktop app | Later, maybe | The sandbox runs Linux containers and a Chromium browser |
+| Infrastructure as code (CDK, Terraform and the like) | No | The sandbox cannot deploy it |
+
+## What a Good Fit Looks Like
+
+A project fits well when four things are true.
+
+**It boots in Linux containers from a shell command.** The manifest's
+`app.start` command starts the app, usually with `docker compose up`. A
+`build` step may fetch packages first, through an allowlist of hosts.
+
+**It answers on HTTP inside the sandbox.** The manifest names a `health` URL
+that returns 2xx once the app is ready. It also names a `base_url`, the
+origin the browser and HTTP tools may reach. The
+[target lock](../reference/glossary.md#target-lock) refuses every other
+origin.
+
+**It runs with no secrets and no internet.** The run phase has no way out of
+the sandbox network. So a payment provider, email service or cloud API must
+be a local fake on that network. Tools such as LocalStack, MinIO or a stub
+server fill that role. A feature that only works against the live service
+cannot be shown working.
+
+**Its changes show up on a [surface](../reference/glossary.md#surface).**
+Each [criterion](../reference/glossary.md#criterion) targets the `ui`, the
+`api` or the `cli`. A change a user or client can see fits. A refactor with
+no visible effect is `library_internal` and is skipped.
+
+## Infrastructure as Code Is Out of Scope
+
+CDK apps, CloudFormation and SAM templates, Terraform, Pulumi, Helm charts and
+Kubernetes manifests describe cloud resources. Proving such a change works
+means deploying it to a real account and checking what came up. The sandbox
+holds no cloud credentials and cannot reach a cloud API, by design
+([ADR 0005](../decisions/0005-sandbox-has-no-secrets-and-closed-egress.md)).
+Giving it those credentials would hand a pull request's code the keys to
+your account.
+
+So intake classifies a change that touches only infrastructure as
+`infra_only`. The run ends `not_applicable` and no container starts.
+
+A change that is part app and part infrastructure still runs. The criteria
+cover only the app part, such as a new route called over HTTP. The result
+carries an `infra_not_verified` warning that names the infrastructure files
+it left out, so a reviewer knows what still needs another check.
+
+Review infrastructure changes where the credentials already live. Your own
+pipeline can run `cdk diff`, `terraform plan` or a policy checker against a
+real account. [lgtmaybe](relation-to-lgtmaybe.md) reviews the diff itself.
+
+## What Comes Later
+
+The order of new surfaces is an open question with a default
+([open question 7](../decisions/open-questions.md)): command line tools
+first, then background workers, then mobile.
+
+- **Command line tools with no server.** `surfaces.cli` already exists, but
+  `app.health` and `app.base_url` assume an HTTP app. A CLI-only project
+  needs a boot check that is not a URL.
+- **Background workers on their own.** A queue consumer or a scheduled job
+  with no app in front of it has no page or endpoint to drive. Verifying it means sending it work and checking what it
+  wrote, which needs new tools.
+- **Mobile and desktop apps.** These need emulators or a desktop session in
+  the sandbox. Nothing is designed yet.
+
+Until then, a run on a project that cannot boot ends `not_runnable` and names
+its reason, such as `boot_failed`. It never ends `verified` by guessing. See
+[evidence and verdicts](evidence-and-verdicts.md) for how each
+[verdict](../reference/glossary.md#verdict) is decided.
+
+## Next
+
+- [Why run the code](why-run-the-code.md) covers what running adds over
+  reading the diff.
+- [How a run works](how-a-run-works.md) walks through intake, boot and the
+  rest of a run.
+- The [manifest reference](../reference/manifest.md) lists every key named
+  on this page.
 
 ---
 
@@ -4486,7 +4610,7 @@ pull request and posts. `fc-runner` boots the app, drives it and records
 ```mermaid
 flowchart TD
   A[Pull request] --> B[Intake and triage]
-  B -->|docs, config or library only| NA[not_applicable]
+  B -->|docs, config, infra or library only| NA[not_applicable]
   B --> C[Intent: numbered criteria]
   C -->|criteria_proposed| CC[Criteria comment]
   C --> D[Boot: build, start, health, setup, login]
@@ -4531,9 +4655,11 @@ A pull request that edits either file runs with the base copy and gets a
 `config_changed` warning. No manifest on the base branch means `not_runnable`
 with reason `no_manifest`.
 
-Intake then classifies the change. A `docs_only`, `config_only` or
-`library_internal` change ends `not_applicable` before a container starts,
-unless a maintainer comments `/fc verify`.
+Intake then classifies the change. A `docs_only`, `config_only`,
+`infra_only` or `library_internal` change ends `not_applicable` before a
+container starts, unless a maintainer comments `/fc verify`.
+[What it works with](what-it-works-with.md) explains why infrastructure is
+out of scope.
 
 ## Intent and Criteria
 
@@ -5267,8 +5393,8 @@ So a stranger on a public repo cannot start a paid run by commenting.
 ## Triage Skips What Has Nothing to Run
 
 Once triggered, intake still checks whether there is anything to run. A
-docs-only, config-only or library-internal change ends `not_applicable`
-without booting a container. Path rules decide first, and the triage model
+docs-only, config-only, infrastructure-only or library-internal change ends
+`not_applicable` without booting a container. Path rules decide first, and the triage model
 decides only when the rules cannot. A maintainer can force a run with
 `/fc verify`. [Why run the code](why-run-the-code.md) covers when running is
 not worth it.
@@ -5537,6 +5663,13 @@ the maintainer's call.
     runs inside the release image, so `localhost` is the container.
     **Default:** `host.docker.internal`, set through `model.api_base`.
     Untested until task 13.
+22. **Which paths count as infrastructure?** Intake needs path rules for
+    `infra_only`. **Default:** `cdk.json`, `cdk.context.json`, `*.tf`,
+    `*.tfvars`, `Pulumi*.yaml`, `template.y*ml` and `samconfig.toml`,
+    `Chart.yaml` and the `templates/` folder beside it, and any folder named
+    `infra/`, `infrastructure/`, `deploy/`, `terraform/`, `cdk/` or `k8s/`.
+    A list to tune; the triage model decides what the rules miss, such as a
+    stack file outside those folders.
 
 ## Closed
 
@@ -6347,7 +6480,7 @@ Apply in order:
 | # | Condition | Verdict |
 |---|---|---|
 | V1 | No manifest, boot failed, no model credentials, or the sandbox could not start | `not_runnable` |
-| V2 | Intake classified the change as docs-only, config-only or library-internal, and the runtime stages were skipped | `not_applicable` |
+| V2 | Intake classified the change as docs-only, config-only, infrastructure-only or library-internal, and the runtime stages were skipped | `not_applicable` |
 | V3 | No criterion was attempted | `not_runnable` |
 | V4 | Any criterion is `failed`, or any confirmed finding has severity at or above `gate.fail_on` | `failed` |
 | V5 | Every criterion is `verified` | `verified` |

@@ -145,6 +145,7 @@ nav:
       - Changelog: changelog.md
   - Explanation:
       - Why run the code: explanation/why-run-the-code.md
+      - What it works with: explanation/what-it-works-with.md
       - How a run works: explanation/how-a-run-works.md
       - Evidence and verdicts: explanation/evidence-and-verdicts.md
       - Security model: explanation/security-model.md

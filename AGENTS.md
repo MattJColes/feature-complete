@@ -8,9 +8,10 @@ to look. For how a feature behaves, follow its pointer (`docs/explanation/`,
 
 ## Current Stage
 
-Specification is done; nothing is implemented yet. The next work is the MVP
-task list in [`openspec/changes/0001-mvp/tasks.md`](openspec/changes/0001-mvp/tasks.md),
-one task per pull request, in order. Each task names its spec requirement,
+Specification is done. Implementation follows the MVP task list in
+[`openspec/changes/0001-mvp/tasks.md`](openspec/changes/0001-mvp/tasks.md),
+one task per pull request, in order; the ticked boxes there show how far it
+has got. Each task names its spec requirement,
 its side (`fc` or `fc-runner`), its acceptance test and the docs pages it
 completes. [`plan/README.md`](plan/README.md) tracks phases and gates.
 

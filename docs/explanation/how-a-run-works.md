@@ -17,7 +17,7 @@ pull request and posts. `fc-runner` boots the app, drives it and records
 ```mermaid
 flowchart TD
   A[Pull request] --> B[Intake and triage]
-  B -->|docs, config or library only| NA[not_applicable]
+  B -->|docs, config, infra or library only| NA[not_applicable]
   B --> C[Intent: numbered criteria]
   C -->|criteria_proposed| CC[Criteria comment]
   C --> D[Boot: build, start, health, setup, login]
@@ -62,9 +62,11 @@ A pull request that edits either file runs with the base copy and gets a
 `config_changed` warning. No manifest on the base branch means `not_runnable`
 with reason `no_manifest`.
 
-Intake then classifies the change. A `docs_only`, `config_only` or
-`library_internal` change ends `not_applicable` before a container starts,
-unless a maintainer comments `/fc verify`.
+Intake then classifies the change. A `docs_only`, `config_only`,
+`infra_only` or `library_internal` change ends `not_applicable` before a
+container starts, unless a maintainer comments `/fc verify`.
+[What it works with](what-it-works-with.md) explains why infrastructure is
+out of scope.
 
 ## Intent and Criteria
 

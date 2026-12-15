@@ -12,19 +12,36 @@ marking, the sticky criteria comment and the author's edits. Schema:
 ### Requirement: Intake classifies the change before anything boots
 
 The intake step SHALL classify the change from its file list and diff as
-`runtime` (a user-facing or API change), `docs_only`, `config_only` or
-`library_internal`, using path rules first and the triage model only when
-the rules cannot decide. `docs_only`, `config_only` and `library_internal`
-SHALL skip boot and end `not_applicable` with that reason. `/fc verify`
-MUST override a skip.
+`runtime` (a user-facing or API change), `docs_only`, `config_only`,
+`infra_only` or `library_internal`, using path rules first and the triage
+model only when the rules cannot decide. Every class but `runtime` SHALL
+skip boot and end `not_applicable` with that reason. `/fc verify` MUST
+override a skip.
 
 #### Scenario: a README change
 - **WHEN** a pull request changes only `README.md` and `docs/**`
 - **THEN** the run ends `not_applicable`, reason `docs_only`, without starting a container
 
+#### Scenario: a CDK stack change
+- **WHEN** a pull request changes only `cdk.json` and `infra/lib/*-stack.ts`
+- **THEN** the run ends `not_applicable`, reason `infra_only`, without starting a container
+
 #### Scenario: a maintainer forces a run
 - **WHEN** a maintainer comments `/fc verify` on that pull request
 - **THEN** the run boots and verifies
+
+### Requirement: Infrastructure as code is out of scope
+
+Intake SHALL treat CDK apps, CloudFormation and SAM templates, Terraform,
+Pulumi programs, Helm charts and Kubernetes manifests as infrastructure.
+Infrastructure changes MUST NOT get criteria, because the sandbox holds no
+cloud credentials and cannot deploy them. In a change that is part runtime
+and part infrastructure, criteria SHALL cover only the runtime part, and the
+result SHALL warn `infra_not_verified` naming the files it left out.
+
+#### Scenario: an endpoint and the stack that hosts it
+- **WHEN** a pull request adds a route in `src/api/` and a Lambda function in `infra/lib/api-stack.ts`
+- **THEN** criteria cover the route over HTTP, none target the stack, and the result warns `infra_not_verified` naming `infra/lib/api-stack.ts`
 
 ### Requirement: Criteria are Given/When/Then with surface, risk and source
 

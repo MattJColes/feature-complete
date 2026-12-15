@@ -58,6 +58,7 @@ feature-complete/
 │   ├── contract/              # Go types for run-request, run-event, run-result,
 │   │                          #   criterion, finding, evidence; schema embed + validation
 │   ├── core/                  # pure, imported by both sides, no I/O
+│   │   ├── buildinfo/         #   release version stamped by the go command
 │   │   ├── verdict/           #   verdict rules v1 (C1-C8, V1-V6) and the gate
 │   │   ├── redact/            #   secret redaction, ported from lgtmaybe
 │   │   ├── injection/         #   untrusted block wrapping, marker families
@@ -100,7 +101,9 @@ feature-complete/
 
 `tests/boundary_test.go` holds the import rule: `go list -deps ./cmd/fc`
 contains no `internal/runner/...` package, and `./cmd/fc-runner` contains no
-`internal/host/...` package.
+`internal/host/...` package. `internal/core/...` and `internal/contract/...`
+link neither side. Each command must also link its own side, so the rule can
+never pass by testing nothing.
 
 ## Ports
 
@@ -122,8 +125,8 @@ contains no `internal/runner/...` package, and `./cmd/fc-runner` contains no
 1. **Resolve.** `fc verify` or a CI entrypoint builds a `PRLocator`, fetches
    the pull request context through the forge, and reads the manifest and
    Feature Map from the base branch. No manifest means `not_runnable`.
-2. **Triage.** Docs-only or library-internal changes end as `not_applicable`
-   without booting anything.
+2. **Triage.** Docs-only, config-only, infrastructure-only or
+   library-internal changes end as `not_applicable` without booting anything.
 3. **Request.** `fc` writes `run-request.json` (criteria seed, manifest,
    budgets, model choice, the [run key](docs/reference/glossary.md#run-key))
    and starts `fc-runner` with an allowlisted environment.

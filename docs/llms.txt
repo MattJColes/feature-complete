@@ -59,6 +59,7 @@
 ## Explanation
 
 - [Why run the code](https://feature-complete.coles.codes/explanation/why-run-the-code/): Why feature-complete runs a pull request instead of reading it, what running it adds, what it cannot prove, and when a run is not worth it.
+- [What it works with](https://feature-complete.coles.codes/explanation/what-it-works-with/): Which kinds of project feature-complete can verify today, which come later, and why infrastructure as code such as CDK or Terraform is out of scope.
 - [How a run works](https://feature-complete.coles.codes/explanation/how-a-run-works/): One feature-complete run from pull request to posted verdict, stage by stage, and how it survives a CI runner dying halfway through.
 - [Evidence and verdicts](https://feature-complete.coles.codes/explanation/evidence-and-verdicts/): What evidence a run records, why fixed rules rather than the model decide each verdict, and what each of the five verdicts tells a reviewer.
 - [Security model](https://feature-complete.coles.codes/explanation/security-model/): How feature-complete runs hostile pull request code safely, from the trust boundary to fork safety, and what it probes for in your app.

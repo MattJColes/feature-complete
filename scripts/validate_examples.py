@@ -261,7 +261,7 @@ def run_rule(result: dict, statuses: list[str], fail_on: str) -> tuple[str, str]
         "sandbox_unavailable",
     }:
         return "not_runnable", "V1"
-    if reason in {"docs_only", "config_only", "library_internal"}:
+    if reason in {"docs_only", "config_only", "infra_only", "library_internal"}:
         return "not_applicable", "V2"
     if not any(cr["attempts"] > 0 for cr in result["criteria"]):
         return "not_runnable", "V3"

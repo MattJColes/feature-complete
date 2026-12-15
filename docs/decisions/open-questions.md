@@ -112,6 +112,13 @@ the maintainer's call.
     runs inside the release image, so `localhost` is the container.
     **Default:** `host.docker.internal`, set through `model.api_base`.
     Untested until task 13.
+22. **Which paths count as infrastructure?** Intake needs path rules for
+    `infra_only`. **Default:** `cdk.json`, `cdk.context.json`, `*.tf`,
+    `*.tfvars`, `Pulumi*.yaml`, `template.y*ml` and `samconfig.toml`,
+    `Chart.yaml` and the `templates/` folder beside it, and any folder named
+    `infra/`, `infrastructure/`, `deploy/`, `terraform/`, `cdk/` or `k8s/`.
+    A list to tune; the triage model decides what the rules miss, such as a
+    stack file outside those folders.
 
 ## Closed
 
