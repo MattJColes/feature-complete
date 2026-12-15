@@ -76,8 +76,12 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 			return nil
 		},
 	})
+	quiet := root.PersistentFlags().Bool("quiet", false, "print only the result and errors, no progress")
+	// Output is plain text today; the flag is accepted so scripts can pass it.
+	root.PersistentFlags().Bool("no-color", false, "never colour the output")
 	root.AddCommand(newConfigCmd(configPath))
 	root.AddCommand(newInitCmd(), newDoctorCmd())
 	root.AddCommand(newMapCmd())
+	root.AddCommand(newVerifyCmd(configPath, quiet))
 	return root
 }

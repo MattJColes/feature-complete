@@ -84,6 +84,9 @@ func New(ctx context.Context, opts Options) (*Gateway, error) {
 	return g, nil
 }
 
+// Root is the worktree's top folder.
+func (g *Gateway) Root() string { return g.root }
+
 // defaultBase is origin/HEAD, else the first of baseCandidates that exists,
 // else HEAD, which compares the branch with itself.
 func (g *Gateway) defaultBase(ctx context.Context) string {

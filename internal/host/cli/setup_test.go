@@ -50,7 +50,7 @@ func copyDir(t *testing.T, from string) string {
 	return to
 }
 
-func run(t *testing.T, args ...string) (int, string, string) {
+func runFC(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	code := Execute(t.Context(), args, &stdout, &stderr)
@@ -60,7 +60,7 @@ func run(t *testing.T, args ...string) (int, string, string) {
 func TestInitWritesADraftAndKeepsAnExistingManifest(t *testing.T) {
 	dir := copyDir(t, filepath.Join(repoRoot(t), "testdata", "init", "rails"))
 	t.Chdir(dir)
-	code, stdout, stderr := run(t, "init")
+	code, stdout, stderr := runFC(t, "init")
 	if code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
@@ -78,21 +78,21 @@ func TestInitWritesADraftAndKeepsAnExistingManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	code, _, stderr = run(t, "init")
+	code, _, stderr = runFC(t, "init")
 	if code != 3 || !strings.Contains(stderr, "--force") {
 		t.Fatalf("second init: exit %d, stderr %q; want 3 naming --force", code, stderr)
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, config.ManifestFile)); string(got) != "mine\n" {
 		t.Fatalf("the manifest was overwritten: %q", got)
 	}
-	if code, _, stderr = run(t, "init", "--force"); code != 0 {
+	if code, _, stderr = runFC(t, "init", "--force"); code != 0 {
 		t.Fatalf("init --force: exit %d, stderr %q", code, stderr)
 	}
 }
 
 func TestInitWithNothingToDetectExitsThree(t *testing.T) {
 	t.Chdir(t.TempDir())
-	code, _, stderr := run(t, "init")
+	code, _, stderr := runFC(t, "init")
 	if code != 3 || !strings.Contains(stderr, "found no compose file") {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
@@ -118,7 +118,7 @@ func TestDoctorWithoutDockerSaysStartDocker(t *testing.T) {
 	t.Setenv("DOCKER_CONTEXT", "")
 	t.Chdir(filepath.Join(repoRoot(t), "testdata", "apps", "invoices"))
 	out := t.TempDir()
-	code, stdout, stderr := run(t, "doctor", "--output", out)
+	code, stdout, stderr := runFC(t, "doctor", "--output", out)
 	if code != 2 {
 		t.Fatalf("exit %d, want 2\nstdout:\n%s\nstderr: %s", code, stdout, stderr)
 	}
@@ -166,7 +166,7 @@ func TestDoctorPassesOnTheInvoicesApp(t *testing.T) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	t.Chdir(filepath.Join(repoRoot(t), "testdata", "apps", "invoices"))
-	code, stdout, stderr := run(t, "doctor", "--output", t.TempDir())
+	code, stdout, stderr := runFC(t, "doctor", "--output", t.TempDir())
 	if code != 0 {
 		t.Fatalf("exit %d\nstdout:\n%s\nstderr: %s", code, stdout, stderr)
 	}
