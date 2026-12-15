@@ -16,7 +16,10 @@ fill, select, press, upload a fixture, read ARIA snapshot, screenshot),
 `http` (one request to an allowed origin), `shell` (a command in a named
 sandbox container) and `check` (assert a condition over recorded data). Each
 tool MUST refuse any origin other than `app.base_url` and
-`app.extra_origins`, and each tool SHALL declare its replay class.
+`app.extra_origins`, and each tool SHALL declare its replay class. `check`
+SHALL assert an exchange's status and response headers, matched by name in
+any case, and text that a body, transcript or page snapshot contains or
+lacks. Its text conditions SHALL NOT read headers.
 
 #### Scenario: the page links out
 - **WHEN** the agent clicks a link to `https://example.com`
@@ -25,6 +28,10 @@ tool MUST refuse any origin other than `app.base_url` and
 #### Scenario: the page opens a WebSocket out
 - **WHEN** a page from the app opens a WebSocket to `wss://example.com`
 - **THEN** the WebSocket route closes it, the action returns `blocked_origin`, and a WebSocket to the app's own origin still connects
+
+#### Scenario: the agent checks a response header
+- **WHEN** the agent checks that the `Content-Type` header of an exchange answered with `content-type: text/csv` contains `text/csv`
+- **THEN** the check passes, and a `contains` of `Content-Type: text/csv` on the same exchange fails, because it reads the body
 
 ### Requirement: Each criterion runs as its own attempt
 

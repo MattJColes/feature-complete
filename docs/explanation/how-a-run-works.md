@@ -147,7 +147,10 @@ The agent has four tools: `browser`, `http`, `shell` (inside a sandbox
 container) and `check`, which asserts a condition over recorded data
 ([0012](../decisions/0012-browser-automation.md)). Each tool refuses any
 origin but the sandbox app's. That [target lock](../reference/glossary.md#target-lock)
-lives in code, so nothing a page says can move it. Every file a tool writes
+lives in code, so nothing a page says can move it. A `check` can assert an
+exchange's status, a response header by name, or text in a body, transcript
+or page snapshot. Its text conditions read the body, never the headers.
+Every file a tool writes
 is hashed and listed in `evidence.json`. A note the model writes is marked
 `source: model` and can never verify anything.
 

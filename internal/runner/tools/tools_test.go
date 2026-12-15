@@ -191,6 +191,64 @@ func TestCheckRecordsPassAndFail(t *testing.T) {
 	}
 }
 
+// TestCheckAssertsAResponseHeader covers the header condition. Names match
+// in any case; the value matches as a substring; a header the response does
+// not carry is a no. contains reads the body only, never a header.
+func TestCheckAssertsAResponseHeader(t *testing.T) {
+	a := newApp(t)
+	env := newEnv(t, a.srv.URL)
+	ex := call(t, tools.HTTP{}, env, "t01-c1", `{"url": "/api/invoices"}`).Items[0].ID
+
+	for i, tc := range []struct {
+		name, cond, want, detail string
+	}{
+		{"present", `"header": {"name": "Content-Type", "contains": "application/json"}`, "pass", `header "Content-Type" contains "application/json": yes`},
+		{"any case", `"header": {"name": "CONTENT-TYPE", "contains": "json"}`, "pass", "yes"},
+		{"present, no value given", `"header": {"name": "content-type"}`, "pass", `header "content-type" is present: yes`},
+		{"wrong value", `"header": {"name": "Content-Type", "contains": "text/csv"}`, "fail", `header "Content-Type" contains "text/csv": no`},
+		{"header the response lacks", `"header": {"name": "Content-Disposition", "contains": "attachment"}`, "fail", "no"},
+		{"absent header, presence asked", `"header": {"name": "Content-Disposition"}`, "fail", `header "Content-Disposition" is present: no`},
+		{"with a status", `"status": 200, "header": {"name": "Content-Type", "contains": "json"}`, "pass", "status 200, want 200: yes"},
+		{"status fails, header passes", `"status": 404, "header": {"name": "Content-Type", "contains": "json"}`, "fail", "status 200, want 404: no"},
+		{"contains reads the body, not headers", `"contains": "Content-Type: application/json"`, "fail", "no"},
+	} {
+		key := fmt.Sprintf("t02-c%d", i+1)
+		r := call(t, tools.Check{}, env, key, fmt.Sprintf(`{"evidence_id": %q, %s}`, ex, tc.cond))
+		if r.IsError || len(r.Items) != 1 {
+			t.Errorf("%s: result = %+v", tc.name, r)
+			continue
+		}
+		if it := r.Items[0]; it.Outcome != tc.want {
+			t.Errorf("%s: outcome %s, want %s\n%s", tc.name, it.Outcome, tc.want, r.Content)
+		}
+		if !strings.Contains(r.Content, tc.detail) {
+			t.Errorf("%s: content does not say %q:\n%s", tc.name, tc.detail, r.Content)
+		}
+	}
+}
+
+func TestCheckSpecSaysWhereEachConditionLooks(t *testing.T) {
+	spec := tools.Check{}.Spec()
+	for _, want := range []string{"header", "body", "never"} {
+		if !strings.Contains(spec.Description, want) {
+			t.Errorf("description does not mention %q: %s", want, spec.Description)
+		}
+	}
+	var schema struct {
+		Properties map[string]struct {
+			Required             []string `json:"required"`
+			AdditionalProperties *bool    `json:"additionalProperties"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(spec.InputSchema, &schema); err != nil {
+		t.Fatal(err)
+	}
+	h, ok := schema.Properties["header"]
+	if !ok || len(h.Required) != 1 || h.Required[0] != "name" || h.AdditionalProperties == nil || *h.AdditionalProperties {
+		t.Errorf("header schema = %+v", h)
+	}
+}
+
 func TestCheckRefuses(t *testing.T) {
 	a := newApp(t)
 	env := newEnv(t, a.srv.URL)
@@ -210,12 +268,18 @@ func TestCheckRefuses(t *testing.T) {
 		"another criterion's item": {&elsewhere, fmt.Sprintf(`{"evidence_id": %q, "status": 200}`, ex)},
 		"status of a non-request":  {env, ""},
 		"bad input":                {env, `{"evidence_id": 7}`},
+		"header with no name":      {env, fmt.Sprintf(`{"evidence_id": %q, "header": {"contains": "json"}}`, ex)},
+		"header of a non-request":  {env, ""},
 	}
 	logID := call(t, tools.Shell{}, withShell(env), "t01-c2", `{"service": "app", "command": ["ledgerly", "export"]}`).Items[0].ID
 	cases["status of a non-request"] = struct {
 		env   *tools.Env
 		input string
 	}{env, fmt.Sprintf(`{"evidence_id": %q, "status": 200}`, logID)}
+	cases["header of a non-request"] = struct {
+		env   *tools.Env
+		input string
+	}{env, fmt.Sprintf(`{"evidence_id": %q, "header": {"name": "Content-Type"}}`, logID)}
 
 	for name, tc := range cases {
 		r := call(t, tools.Check{}, tc.env, "t09-c1", tc.input)

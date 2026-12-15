@@ -17,17 +17,24 @@ import (
 type Check struct{}
 
 type checkInput struct {
-	EvidenceID string `json:"evidence_id"`
-	Status     *int   `json:"status,omitempty"`
-	Contains   string `json:"contains,omitempty"`
-	Absent     string `json:"absent,omitempty"`
+	EvidenceID string       `json:"evidence_id"`
+	Status     *int         `json:"status,omitempty"`
+	Header     *checkHeader `json:"header,omitempty"`
+	Contains   string       `json:"contains,omitempty"`
+	Absent     string       `json:"absent,omitempty"`
+}
+
+// checkHeader asserts a response header: present, or holding a value.
+type checkHeader struct {
+	Name     string `json:"name"`
+	Contains string `json:"contains,omitempty"`
 }
 
 // Spec describes the tool to the model.
 func (Check) Spec() model.Tool {
 	return model.Tool{
 		Name:        "check",
-		Description: "Assert a condition over evidence this attempt recorded: an HTTP exchange's status, or text that its body, a transcript or a page snapshot contains or must not contain. The outcome is recorded; a failing check fails the criterion.",
+		Description: "Assert conditions over evidence this attempt recorded. status and header apply to an HTTP exchange only: header matches a response header by name in any case, and its contains is a substring of the value (omit it to assert the header is present). contains and absent look at an exchange's response body, or the text of a transcript or page snapshot, never at headers. The outcome is recorded; a failing check fails the criterion.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
@@ -35,6 +42,15 @@ func (Check) Spec() model.Tool {
   "properties": {
     "evidence_id": {"type": "string", "pattern": "^ev-[0-9]{4,}$"},
     "status": {"type": "integer", "minimum": 100, "maximum": 599},
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "contains": {"type": "string", "minLength": 1}
+      }
+    },
     "contains": {"type": "string", "minLength": 1},
     "absent": {"type": "string", "minLength": 1}
   }
@@ -58,8 +74,11 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	if r, ok := decode(call.Input, &in); !ok {
 		return r, nil
 	}
-	if in.Status == nil && in.Contains == "" && in.Absent == "" {
-		return failed("give at least one of status, contains or absent"), nil
+	if in.Status == nil && in.Header == nil && in.Contains == "" && in.Absent == "" {
+		return failed("give at least one of status, header, contains or absent"), nil
+	}
+	if in.Header != nil && strings.TrimSpace(in.Header.Name) == "" {
+		return failed("header needs a name"), nil
 	}
 	item, data, err := env.Evidence.Read(in.EvidenceID)
 	if err != nil {
@@ -71,14 +90,15 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 
 	text := string(data)
 	status := 0
+	var headers map[string]string
 	if item.Kind == contract.EvidenceNetwork && item.Subkind == "exchange" {
 		var ex exchange
 		if err := json.Unmarshal(data, &ex); err != nil {
 			return Result{}, fmt.Errorf("check: read exchange %s: %w", item.ID, err)
 		}
-		text, status = ex.Response.Body, ex.Response.Status
-	} else if in.Status != nil {
-		return failed("%s is a %s item; only an HTTP exchange has a status", item.ID, item.Kind), nil
+		text, status, headers = ex.Response.Body, ex.Response.Status, ex.Response.Headers
+	} else if in.Status != nil || in.Header != nil {
+		return failed("%s is a %s item; only an HTTP exchange has a status or headers", item.ID, item.Kind), nil
 	}
 
 	var detail []string
@@ -87,6 +107,11 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		ok := status == *in.Status
 		pass = pass && ok
 		detail = append(detail, fmt.Sprintf("status %d, want %d: %s", status, *in.Status, word(ok)))
+	}
+	if in.Header != nil {
+		ok, line := checkHeaderOf(headers, *in.Header)
+		pass = pass && ok
+		detail = append(detail, line)
 	}
 	if in.Contains != "" {
 		ok := strings.Contains(text, in.Contains)
@@ -116,6 +141,23 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	}
 	content := fmt.Sprintf("Recorded as %s: %s.\n%s", rec.ID, outcome, strings.Join(detail, "\n"))
 	return Result{Content: content, Items: []contract.EvidenceItem{rec}}, nil
+}
+
+// checkHeaderOf matches the named header in any case and, when asked, a
+// substring of its value. It returns the result and its detail line.
+func checkHeaderOf(headers map[string]string, h checkHeader) (bool, string) {
+	value, found := "", false
+	for name, v := range headers {
+		if strings.EqualFold(name, h.Name) {
+			value, found = v, true
+			break
+		}
+	}
+	if h.Contains == "" {
+		return found, fmt.Sprintf("header %q is present: %s", h.Name, word(found))
+	}
+	ok := found && strings.Contains(value, h.Contains)
+	return ok, fmt.Sprintf("header %q contains %q: %s", h.Name, h.Contains, word(ok))
 }
 
 func word(ok bool) string {
