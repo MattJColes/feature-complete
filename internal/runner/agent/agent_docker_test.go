@@ -2,7 +2,9 @@ package agent_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -67,7 +69,7 @@ func TestCriteriaAgainstTheInvoicesApp(t *testing.T) {
 	}
 
 	evidence := t.TempDir()
-	w, err := capture.NewWriter(evidence, "fc/1/local/invoices/abc/def", []string{pw}, capture.DefaultCaps())
+	w, err := capture.NewWriter(evidence, "fc/1/local/0123456789ab/0123456789abcdef0123456789abcdef01234567/0123456789ab", []string{pw}, capture.DefaultCaps())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,8 +94,10 @@ func TestCriteriaAgainstTheInvoicesApp(t *testing.T) {
 				Then: "the list shows #1 Acme: 500 cents"},
 			Attempt: 1, BaseURL: base, Lock: lock, Evidence: w,
 		}
+		// The scratch folder is named as live names it, per criterion and
+		// attempt, and does not exist yet: the attempt makes it.
 		res, err := agent.UIAttempt(t.Context(), cfg, env, "", "box-1", agent.UI{
-			Browser: b, State: state, FFmpeg: ff, Scratch: t.TempDir(),
+			Browser: b, State: state, FFmpeg: ff, Scratch: filepath.Join(t.TempDir(), "scratch", "ac-1", "a1"),
 		})
 		if err != nil {
 			t.Fatalf("UIAttempt: %v\n%s", err, log)
@@ -127,8 +131,22 @@ func TestCriteriaAgainstTheInvoicesApp(t *testing.T) {
 		if _, ok := kinds[contract.EvidencePreview]; !ok {
 			t.Error("no preview")
 		}
-		if har := kinds[contract.EvidenceNetwork]; har.Subkind != "har" || har.Redaction != contract.RedactionApplied {
-			t.Errorf("HAR = %+v", har)
+		if har := kinds[contract.EvidenceNetwork]; har.Subkind != "har" || har.Redaction != contract.RedactionApplied ||
+			har.RequestsCompleted == nil || *har.RequestsCompleted < 2 {
+			t.Errorf("HAR = %+v, want the page load and the form post counted", har)
+		}
+		// Every item the attempt recorded must meet the contract, or fc
+		// rejects the run's evidence_recorded events.
+		v, err := contract.NewValidator()
+		if err != nil {
+			t.Fatal(err)
+		}
+		idx, err := json.Marshal(w.Index())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := v.Validate(contract.KindEvidenceIndex, idx); err != nil {
+			t.Errorf("the evidence index breaks the contract: %v", err)
 		}
 		if !verdict.Sufficient(contract.SurfaceUI, out.Items) {
 			t.Errorf("the attempt's evidence is not sufficient for a ui criterion: %+v", out.Items)
@@ -138,7 +156,7 @@ func TestCriteriaAgainstTheInvoicesApp(t *testing.T) {
 				t.Errorf("%s %s: the admin's password is in the evidence, or it cannot be read: %v", it.ID, it.Path, err)
 			}
 		}
-		resumed, err := capture.NewWriter(evidence, "fc/1/local/invoices/abc/def", nil, capture.DefaultCaps())
+		resumed, err := capture.NewWriter(evidence, "fc/1/local/0123456789ab/0123456789abcdef0123456789abcdef01234567/0123456789ab", nil, capture.DefaultCaps())
 		if err != nil {
 			t.Fatal(err)
 		}

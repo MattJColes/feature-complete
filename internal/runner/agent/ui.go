@@ -19,11 +19,15 @@ import (
 type UI struct {
 	Browser *browser.Browser
 	// State is the role's storage state from Login; nil means logged out.
-	State    *playwright.StorageState
-	Viewport browser.Viewport
+	State *playwright.StorageState
+	// Viewport is the manifest viewport the attempt records at. Its name
+	// goes on every item, so it must be one the contract allows; the zero
+	// value means desktop, 1280 by 800.
+	Viewport contract.Viewport
 	FFmpeg   capture.FFmpeg
 	// Scratch is a folder outside the evidence folder, where the raw
-	// recordings land before they are transcoded and imported.
+	// recordings land before they are transcoded and imported. The attempt
+	// makes it when it does not exist.
 	Scratch string
 }
 
@@ -39,12 +43,18 @@ type UI struct {
 func UIAttempt(ctx context.Context, cfg Config, env *tools.Env, featureMap, sandboxEpoch string, ui UI) (AttemptResult, error) {
 	epoch := sandboxEpoch + "/" + cfg.Runtime.Epoch()
 	return attempt(ctx, cfg, env, epoch, func(ctx context.Context) (Outcome, error) {
+		if err := os.MkdirAll(ui.Scratch, 0o750); err != nil {
+			return Outcome{}, fmt.Errorf("agent: recordings folder: %w", err)
+		}
 		raw, err := os.MkdirTemp(ui.Scratch, "attempt-")
 		if err != nil {
 			return Outcome{}, fmt.Errorf("agent: recordings folder: %w", err)
 		}
 		defer func() { _ = os.RemoveAll(raw) }()
-		a, err := ui.Browser.NewAttempt(ctx, browser.AttemptOptions{Dir: raw, State: ui.State, Viewport: ui.Viewport})
+		vp := ui.viewport()
+		a, err := ui.Browser.NewAttempt(ctx, browser.AttemptOptions{
+			Dir: raw, State: ui.State, Viewport: browser.Viewport{Width: vp.Width, Height: vp.Height},
+		})
 		if err != nil {
 			return Outcome{}, fmt.Errorf("agent: %w", err)
 		}
@@ -74,19 +84,23 @@ func UIAttempt(ctx context.Context, cfg Config, env *tools.Env, featureMap, sand
 	})
 }
 
+// viewport is the attempt's viewport, desktop when none was given.
+func (ui UI) viewport() contract.Viewport {
+	if ui.Viewport.Width == 0 || ui.Viewport.Height == 0 {
+		return contract.Viewport{Name: "desktop", Width: 1280, Height: 800}
+	}
+	return ui.Viewport
+}
+
 // finish takes the photo after the last action, closes the context and
 // records what it saved.
 func finish(ctx context.Context, env *tools.Env, a *browser.Attempt, ui UI, actions int) ([]contract.EvidenceItem, error) {
-	vp := ui.Viewport
-	if vp.Width == 0 || vp.Height == 0 {
-		vp = browser.Viewport{Width: 1280, Height: 800}
-	}
-	viewport := &contract.Viewport{Name: fmt.Sprintf("%dx%d", vp.Width, vp.Height), Width: vp.Width, Height: vp.Height}
+	viewport := ui.viewport()
 	meta := func(kind contract.EvidenceKind, subkind, mediaType, alt string) capture.Meta {
 		return capture.Meta{
 			Kind: kind, Subkind: subkind, MediaType: mediaType, CriterionID: env.Criterion.ID,
 			Attempt: env.Attempt, Stage: contract.StageExercise, Source: capture.SourceTool, Tool: "browser",
-			Alt: alt, Viewport: viewport,
+			Alt: alt, Viewport: &viewport,
 		}
 	}
 	dir := env.Dir()
@@ -142,7 +156,12 @@ func finish(ctx context.Context, env *tools.Env, a *browser.Attempt, ui UI, acti
 		items = append(items, trace)
 	}
 
+	done, err := browser.HARRequestsCompleted(rec.HAR, env.Lock)
+	if err != nil {
+		return items, fmt.Errorf("agent: %w", err)
+	}
 	hm := meta(contract.EvidenceNetwork, "har", "application/zip", fmt.Sprintf("Requests of attempt %d of %s", env.Attempt, env.Criterion.ID))
+	hm.RequestsCompleted = &done
 	har, err := w.Import(ctx, path.Join(dir, browser.HARFile), rec.HAR, hm)
 	if err != nil && !errors.Is(err, capture.ErrDropped) {
 		return items, fmt.Errorf("agent: %w", err)
