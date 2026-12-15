@@ -44,6 +44,11 @@ fixes from the runs before them.
 - **UI criteria could not run** (fixed in [#48](https://github.com/MattJColes/feature-complete/pull/48)). The attempt's scratch folder
   was never made, and its evidence broke the contract: a viewport named
   `1280x800` and a HAR with no `requests_completed`.
+- **A stopped runner left its sandbox running** (fixed). When `fcx`
+  rejected a runner event and exited 3, it killed `fc-runner` with SIGKILL.
+  The runner never removed its sandbox, so its containers and networks ran
+  until a later boot reaped them. `fcx` now sends SIGTERM and gives the
+  runner two minutes to clean up.
 - **The model's own wrong checks fail a criterion** (changed in rules v2).
   In run 5, criterion 6 failed only because the model asserted invoice IDs 1
   and 2, which the app had already used. It wrote a correct check next and

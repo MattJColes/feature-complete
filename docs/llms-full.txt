@@ -5524,6 +5524,11 @@ Networks go last, since Docker cannot remove a network that a container still
 uses. Clean up runs even when the run was cancelled. If a removal fails, the
 runner keeps a note of it, so a second try removes what the first one left.
 
+When `fcx` stops a runner, after a bad event or an interrupt, it sends
+SIGTERM rather than a kill. The runner removes its sandbox and exits. `fcx`
+waits up to two minutes for that, a default to tune, and kills the runner
+only after that. A second interrupt quits `fcx` at once.
+
 A run that is killed never cleans up. So every network, container and image
 the sandbox makes carries three labels: its project, when it was made and
 how long it may live. That last one is twice the run's `budget.max_minutes`,

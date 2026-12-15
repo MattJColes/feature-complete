@@ -11,8 +11,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 )
 
 func main() {
@@ -70,6 +73,12 @@ func main() {
 		fmt.Fprintln(os.Stderr, "model call with key sk-ant-api03-"+strings.Repeat("Q", 93)+"AA")
 		fmt.Fprintln(os.Stderr, "panic: docker: permission denied while trying to connect to the socket")
 		os.Exit(2)
+	case "bad-line-then-clean-up":
+		// Like fc-runner with a sandbox up: a signal stops it, and it
+		// removes the sandbox before it exits. A kill leaves no note.
+		stop := signals()
+		fmt.Println("starting browser...")
+		cleanUpOn(dir, stop)
 	case "no-result":
 		replay(dir, req.RunKey, nil)
 	case "major-3":
@@ -200,9 +209,36 @@ func tool(args []string) {
 	must(os.WriteFile(filepath.Join(dir, "args.json"), raw, 0o600))
 	mode, err := os.ReadFile(filepath.Join(dir, "mode"))
 	must(err)
-	if strings.TrimSpace(string(mode)) == "crash" {
+	switch strings.TrimSpace(string(mode)) {
+	case "crash":
 		fmt.Fprintln(os.Stderr, "fc-runner: live: sandbox unavailable: no Docker")
 		os.Exit(3)
+	case "wait-then-clean-up":
+		stop := signals()
+		must(os.WriteFile(filepath.Join(dir, "started"), nil, 0o600))
+		cleanUpOn(dir, stop)
 	}
 	fmt.Println("tool ok")
+}
+
+// signals is how fc-runner hears it should stop, set up before anything
+// that could make fcx stop it.
+func signals() chan os.Signal {
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	return stop
+}
+
+// cleanUpOn waits for a signal, then writes the file "cleaned", as
+// fc-runner removes its sandbox, and exits 1. A runner that hears nothing
+// gives up after a minute without the note.
+func cleanUpOn(dir string, stop chan os.Signal) {
+	select {
+	case <-stop:
+		must(os.WriteFile(filepath.Join(dir, "cleaned"), nil, 0o600))
+		os.Exit(1)
+	case <-time.After(time.Minute):
+		fmt.Fprintln(os.Stderr, "fakerunner: never told to stop")
+		os.Exit(70)
+	}
 }

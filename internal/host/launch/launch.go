@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
@@ -35,8 +36,25 @@ const maxEventLine = 4 << 20
 // to explain itself.
 const stderrTail = 4 << 10
 
-// waitDelay is how long a cancelled runner has to exit before it is killed.
-const waitDelay = 10 * time.Second
+// cleanupGrace is how long a runner fcx stopped has to remove its sandbox
+// and exit before it is killed. A kill leaves the sandbox running until a
+// later boot reaps it. A default to tune: removal usually takes seconds,
+// and the runner's own limit on it is longer, at five minutes.
+const cleanupGrace = 2 * time.Minute
+
+// stopGently makes cancelling cmd's context ask the runner to stop with
+// SIGTERM, which it handles by cleaning up, and kill it only once
+// cleanupGrace has passed. Where a process cannot take SIGTERM, as on
+// Windows, it is killed at once.
+func stopGently(cmd *exec.Cmd) {
+	cmd.Cancel = func() error {
+		if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+			return cmd.Process.Kill() //nolint:wrapcheck // exec reports it as the cancel error
+		}
+		return nil
+	}
+	cmd.WaitDelay = cleanupGrace
+}
 
 // Options configures one launch.
 type Options struct {
@@ -226,7 +244,7 @@ func start(ctx context.Context, v *contract.Validator, req contract.Request, opt
 	cmd := exec.CommandContext(ctx, runner, sub, "--request", reqPath) //nolint:gosec // our own runner binary, fixed arguments
 	cmd.Env = env
 	cmd.Dir = dir
-	cmd.WaitDelay = waitDelay
+	stopGently(cmd)
 	tail := &tailBuffer{max: stderrTail}
 	var logs io.Writer = tail
 	if opts.Stderr != nil {
