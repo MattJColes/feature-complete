@@ -4221,10 +4221,10 @@ base branch. See the [manifest reference](manifest.md).
 
 ## Marker Family
 
-A set of random start and end markers that wrap one kind of untrusted text
-before it reaches a model, such as INTENT, DIFF or PAGE. Text that forges any
-family's marker is neutralised in every block, so a pull request cannot close
-a block early and smuggle in instructions.
+A pair of start and end markers, such as `===DIFF_START===` and
+`===DIFF_END===`, that wrap one kind of untrusted text before it reaches a
+model. Text that forges any family's marker is neutralised in every block, so
+a pull request cannot close a block early and smuggle in instructions.
 
 ## MCP
 
@@ -5053,9 +5053,24 @@ cannot call a model. A fork run ends `not_runnable` with reason
 Pull request text, diffs, the [Feature Map](../reference/glossary.md#feature-map), page content, app logs and test
 output are all untrusted. Before any of it reaches a model, it is wrapped in
 a [marker family](../reference/glossary.md#marker-family) of its own: INTENT,
-DIFF, FEATUREMAP, PAGE, LOG, TESTS or LEADS. Each family uses random start and
-end markers. Text that forges a marker of any family is neutralised in every
-block, so a pull request cannot close a block early and slip in instructions.
+DIFF, FEATUREMAP, PAGE, LOG, TESTS or LEADS. A diff, for example, sits between
+`===DIFF_START===` and `===DIFF_END===`, and the prompt tells the model that
+what sits inside is data, not instructions.
+
+The markers are fixed, so a pull request can write one. Before wrapping, every
+token of every family is defanged by swapping its underscore for a hyphen.
+A description that writes `===INTENT_END===` reaches the model as
+`===INTENT-END===`. It stays readable as text, but it no longer closes the
+block. Matching ignores case, so `Intent_End` is defanged too, along with the
+look-alike letters that Python treats as the same, such as the dotless `ı`.
+This runs in every block for every family. So the diff cannot pose as a
+Feature Map block, and a page cannot close the LOG block around it.
+
+The code is a port of lgtmaybe's injection defence, in
+`internal/core/injection`, with feature-complete's own families. A script
+runs lgtmaybe's own code with those families over about 3,000 inputs, and the
+Go test requires the same output, byte for byte. A table test forges every
+family's markers inside every other family's block.
 
 Wrapping lowers the odds that injected text steers the model. It does not
 make that impossible, so nothing important rests on it. The target lock holds

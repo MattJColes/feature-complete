@@ -125,10 +125,10 @@ base branch. See the [manifest reference](manifest.md).
 
 ## Marker Family
 
-A set of random start and end markers that wrap one kind of untrusted text
-before it reaches a model, such as INTENT, DIFF or PAGE. Text that forges any
-family's marker is neutralised in every block, so a pull request cannot close
-a block early and smuggle in instructions.
+A pair of start and end markers, such as `===DIFF_START===` and
+`===DIFF_END===`, that wrap one kind of untrusted text before it reaches a
+model. Text that forges any family's marker is neutralised in every block, so
+a pull request cannot close a block early and smuggle in instructions.
 
 ## MCP
 

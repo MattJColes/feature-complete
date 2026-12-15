@@ -58,9 +58,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** a table test that forges each family's markers inside every other family's block and finds them neutralised; a fixture parity test with lgtmaybe for shared behaviour.
 - **Docs:** `docs/explanation/security-model.md` (prompt injection section).
 
-- [ ] 4.1 Red: forged marker table test
-- [ ] 4.2 Green
-- [ ] 4.3 Docs
+- [x] 4.1 Red: forged marker table test
+- [x] 4.2 Green
+- [x] 4.3 Docs
 
 ## 5. Verdict Rules v1
 
