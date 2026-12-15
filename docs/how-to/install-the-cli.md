@@ -97,7 +97,7 @@ channel ships both, and `fc verify` needs both.
 
     ```text
     fc 1.4.2
-    contract 1.0
+    contract 1.1
     ```
 
 ## Check It Worked
