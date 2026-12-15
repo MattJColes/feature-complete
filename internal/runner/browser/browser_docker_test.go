@@ -73,6 +73,14 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 		t.Logf("browser container: %s", out)
 	})
 
+	t.Run("the browser user can write its home, where Chrome keeps its profile and crash folder", func(t *testing.T) {
+		// A root-owned home makes Chrome's crash handler exit with
+		// "--database is required" on some hosts, closing the browser.
+		if out, err := sandboxtest.Docker(t, "exec", sb.Project()+"-browser", "sh", "-c", `touch "$HOME/.fc-probe"`); err != nil {
+			t.Fatalf("home is not writable: %v: %s", err, out)
+		}
+	})
+
 	t.Run("the server refuses a client without the endpoint token", func(t *testing.T) {
 		u, err := url.Parse(endpoint)
 		if err != nil {

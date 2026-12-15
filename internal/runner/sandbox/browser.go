@@ -82,7 +82,10 @@ func (s *Sandbox) StartBrowser(ctx context.Context, opts BrowserOptions) (string
 	args := []string{
 		"create", "--name", name, "--label", labelKey + "=" + s.project,
 		"--network", s.RunNetwork(), "--init",
-		"--read-only", "--tmpfs", "/tmp", "--tmpfs", "/home/pwuser",
+		// The browser user must own its home: Chrome keeps its profile
+		// and crash folder there, and a root-owned tmpfs makes the crash
+		// handler exit and close the browser on some hosts.
+		"--read-only", "--tmpfs", "/tmp", "--tmpfs", "/home/pwuser:uid=1001,gid=1001,mode=0700",
 		"--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
 		"--user", browserUser, "--shm-size", "1g",
 		"--memory", limits.Memory, "--memory-swap", limits.Memory,
