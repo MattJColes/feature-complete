@@ -34,7 +34,7 @@ func (f *fakes) options(dir string) Options {
 		Dir: dir,
 		FindRunner: func() (string, error) {
 			if f.noRunner {
-				return "", errors.New("fc-runner not found next to fc or on PATH")
+				return "", errors.New("fc-runner not found next to fcx or on PATH")
 			}
 			return "/usr/local/bin/fc-runner", nil
 		},
@@ -137,9 +137,9 @@ func TestEachMissingPieceFailsWithItsFix(t *testing.T) {
 		f                *fakes
 		manifest         string
 	}{
-		{"no manifest", CheckManifest, "run fc init to draft one", &fakes{}, ""},
-		{"invalid manifest", CheckManifest, "fix the fields named, then run fc doctor again", &fakes{}, "version: 1\napp: {}\n"},
-		{"no runner", CheckRunner, "install fc-runner next to fc or on PATH", &fakes{noRunner: true}, validManifest},
+		{"no manifest", CheckManifest, "run fcx init to draft one", &fakes{}, ""},
+		{"invalid manifest", CheckManifest, "fix the fields named, then run fcx doctor again", &fakes{}, "version: 1\napp: {}\n"},
+		{"no runner", CheckRunner, "install fc-runner next to fcx or on PATH", &fakes{noRunner: true}, validManifest},
 		{"no ffmpeg", CheckFFmpeg, "install ffmpeg", &fakes{missing: map[string]bool{"ffmpeg": true}}, validManifest},
 		{"no browser image", CheckBrowserImage, "docker pull " + buildinfo.BrowserImage, &fakes{docker: map[string]error{"image": errors.New("No such image")}}, validManifest},
 	} {
@@ -188,7 +188,7 @@ func TestPrintShowsEachCheckAndASummary(t *testing.T) {
 		"fail  container runtime  Cannot connect\n" +
 		"      fix: start Docker\n" +
 		"skip  boot and login     later\n" +
-		"fc doctor: 1 passed, 1 failed, 1 skipped\n"
+		"fcx doctor: 1 passed, 1 failed, 1 skipped\n"
 	if b.String() != want {
 		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
 	}
@@ -279,7 +279,7 @@ func TestPrintKeepsTheAppsTextOnOneLine(t *testing.T) {
 	}
 }
 
-// TestASkippedBootSaysWhyAndNeverBoots covers fc doctor --no-boot: the boot
+// TestASkippedBootSaysWhyAndNeverBoots covers fcx doctor --no-boot: the boot
 // is skipped with the reason given, whatever else passed or failed, and the
 // checks that ran decide the outcome.
 func TestASkippedBootSaysWhyAndNeverBoots(t *testing.T) {

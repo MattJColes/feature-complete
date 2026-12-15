@@ -26,7 +26,7 @@ comes from the base checkout and never from the head
 
 ## Decision
 
-- `fc` reads both files from the base commit with `git show
+- `fcx` reads both files from the base commit with `git show
   <base_sha>:<path>`, never from the working tree of the head checkout.
 - The base commit is the pull request's merge base with its target branch.
   Locally it is the resolved base (`origin/HEAD`, then `origin/main`,
@@ -35,16 +35,16 @@ comes from the base checkout and never from the head
   and adds a `config_changed` warning to the result. The summary names the
   changed file and says the change takes effect after merge.
 - A repo with no manifest on the base branch ends `not_runnable` with reason
-  `no_manifest` and a suggested manifest from `fc init` detection.
-- Locally, `fc verify --use-head-manifest` lets an author test a manifest
+  `no_manifest` and a suggested manifest from `fcx init` detection.
+- Locally, `fcx verify --use-head-manifest` lets an author test a manifest
   change before pushing. That flag is refused in every CI entrypoint.
 
 ## Consequences
 
 - A pull request that adds the first manifest cannot verify itself. The
-  author runs `fc verify --use-head-manifest` locally, and the next pull
+  author runs `fcx verify --use-head-manifest` locally, and the next pull
   request after merge is verified.
-- The Feature Map can lag behind the app. `fc map refresh` on `main` keeps it
+- The Feature Map can lag behind the app. `fcx map refresh` on `main` keeps it
   current ([feature map spec](https://github.com/MattJColes/feature-complete/blob/main/openspec/specs/feature-map/spec.md)).
 - Build scripts and compose files referenced by the manifest are still read
   from the head, because they are part of the code under test. They run only

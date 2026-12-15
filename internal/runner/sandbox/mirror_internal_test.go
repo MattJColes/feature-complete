@@ -48,7 +48,7 @@ func proxyAllows(t *testing.T, egress *contract.Egress, mirrors []string) []stri
 
 // TestTheBuildProxyLetsFcsOwnMirrorThrough is the bug the mirror tests hid:
 // the proxy's allowlist was the manifest's egress.build alone, so it
-// refused the mirror fc configured and BuildKit quietly fell back to
+// refused the mirror fcx configured and BuildKit quietly fell back to
 // Docker Hub.
 func TestTheBuildProxyLetsFcsOwnMirrorThrough(t *testing.T) {
 	hub := []string{"registry-1.docker.io", "auth.docker.io"}

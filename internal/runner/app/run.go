@@ -26,7 +26,7 @@ import (
 // maxRequest caps run-request.json. A default to tune.
 const maxRequest = 32 << 20
 
-// Operator settings the runner reads from its environment. fc passes them
+// Operator settings the runner reads from its environment. fcx passes them
 // through its allowlist; none is a secret.
 const (
 	envRegistryMirrors = "FC_REGISTRY_MIRRORS" // comma-separated hosts
@@ -174,7 +174,7 @@ func modelChoice(req contract.Request) (contract.ModelChoice, bool) {
 // readRequest reads and checks run-request.json: its schema, its contract
 // major and that its folders stay inside the run directory.
 func readRequest(path string) (contract.Request, error) {
-	f, err := os.Open(path) //nolint:gosec // the path fc gave on the command line
+	f, err := os.Open(path) //nolint:gosec // the path fcx gave on the command line
 	if err != nil {
 		return contract.Request{}, fmt.Errorf("read the run request: %w", err)
 	}

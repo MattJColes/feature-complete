@@ -65,7 +65,7 @@ func TestInitWritesADraftAndKeepsAnExistingManifest(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
-	if !strings.Contains(stdout, "Wrote .feature-complete.yml") || !strings.Contains(stdout, "fc doctor") {
+	if !strings.Contains(stdout, "Wrote .feature-complete.yml") || !strings.Contains(stdout, "fcx doctor") {
 		t.Errorf("stdout %q", stdout)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, config.ManifestFile))
@@ -189,7 +189,7 @@ func TestDoctorPassesOnTheInvoicesApp(t *testing.T) {
 		"pass  manifest", "pass  fc-runner", "pass  container runtime", "pass  ffmpeg", "pass  browser image",
 		"pass  build", "pass  start", "pass  health", "pass  setup[0]", "pass  setup[1]",
 		"pass  login              admin, member logged in", "pass  photo admin", "pass  photo member",
-		"fc doctor: 13 passed, 0 failed, 0 skipped",
+		"fcx doctor: 13 passed, 0 failed, 0 skipped",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("stdout has no %q:\n%s", want, stdout)
@@ -204,15 +204,15 @@ func TestDoctorPassesOnTheInvoicesApp(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(out, "run", "head")); !os.IsNotExist(err) {
 		t.Errorf("the head copy is still in the output folder: %v", err)
 	}
-	t.Logf("fc doctor on the invoices app:\n%s", stdout)
+	t.Logf("fcx doctor on the invoices app:\n%s", stdout)
 }
 
-// noBootLine is how fc doctor --no-boot reports the boot it skipped.
+// noBootLine is how fcx doctor --no-boot reports the boot it skipped.
 var noBootLine = regexp.MustCompile(`(?m)^skip  boot and login +--no-boot$`)
 
-// TestDoctorNoBootChecksTheToolsWithoutARepo is fc doctor --no-boot on a
+// TestDoctorNoBootChecksTheToolsWithoutARepo is fcx doctor --no-boot on a
 // ready machine, in a folder that is not a git repo: the tool checks pass,
-// the boot is skipped and named, nothing is booted and fc exits 0.
+// the boot is skipped and named, nothing is booted and fcx exits 0.
 func TestDoctorNoBootChecksTheToolsWithoutARepo(t *testing.T) {
 	readyMachine(t)
 	t.Chdir(copyDir(t, filepath.Join(repoRoot(t), "testdata", "apps", "invoices")))
@@ -223,7 +223,7 @@ func TestDoctorNoBootChecksTheToolsWithoutARepo(t *testing.T) {
 	}
 	for _, want := range []string{
 		"pass  manifest", "pass  fc-runner", "pass  container runtime", "pass  ffmpeg", "pass  browser image",
-		"fc doctor: 5 passed, 0 failed, 1 skipped",
+		"fcx doctor: 5 passed, 0 failed, 1 skipped",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("stdout has no %q:\n%s", want, stdout)

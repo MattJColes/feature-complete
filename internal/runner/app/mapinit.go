@@ -79,7 +79,7 @@ func mapInit(ctx context.Context, requestPath, output string, maxPages int, stdo
 		return fmt.Errorf("map init: write the draft: %w", err)
 	}
 	entries := strings.Count(draft, "\n### Sub-features\n")
-	if _, err := fmt.Fprintf(stdout, "Drafted %d feature %s in %s. Edit every TODO, then run fc map lint.\n",
+	if _, err := fmt.Fprintf(stdout, "Drafted %d feature %s in %s. Edit every TODO, then run fcx map lint.\n",
 		entries, plural(entries, "entry", "entries"), output); err != nil {
 		return fmt.Errorf("map init: %w", err)
 	}

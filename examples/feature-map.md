@@ -5,7 +5,7 @@ feature-complete agent reads it before it drives the app, and uses the
 matching feature entry as its recipe. Keep it at
 `.feature-complete/feature-map.md`. In CI it is read from the base branch.
 
-`fc map init` drafts it by crawling the running app. `fc map refresh` runs on
+`fcx map init` drafts it by crawling the running app. `fcx map refresh` runs on
 `main` after merges and opens a pull request with changes. Edit it by hand
 whenever a gotcha costs a run.
 

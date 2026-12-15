@@ -3,7 +3,7 @@ schema: spec-driven
 # Project context, shown to AI when creating artifacts.
 context: |
   feature-complete proves a pull request works by running it. One Go module,
-  two binaries: fc (host: forge tokens, posting) and fc-runner (sandbox side:
+  two binaries: fcx (host: forge tokens, posting) and fc-runner (sandbox side:
   agent loop, DBOS durable runtime on SQLite, Docker sandbox, playwright-go,
   evidence capture). They talk through the JSON contract in schemas/.
   Read AGENTS.md first: it records decisions that are made, not options.
@@ -23,6 +23,6 @@ rules:
     - Keep each requirement section under 40 lines; split instead of appending
     - Until code lands a spec describes the target; once it lands, current behaviour
     - Write each requirement so one function or type could be anchored to it later
-    - Name the binary (fc or fc-runner) when a requirement lives on one side
+    - Name the binary (fcx or fc-runner) when a requirement lives on one side
   proposal:
     - Proposals are disposable; durable knowledge folds back into openspec/specs/

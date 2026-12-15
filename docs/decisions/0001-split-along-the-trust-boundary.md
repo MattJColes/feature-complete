@@ -1,5 +1,5 @@
 ---
-description: Why feature-complete ships as two Go binaries, fc and fc-runner, split where trusted code meets pull request code.
+description: Why feature-complete ships as two Go binaries, fcx and fc-runner, split where trusted code meets pull request code.
 ---
 
 # 0001: Split Along the Trust Boundary
@@ -32,17 +32,17 @@ feature-complete is two binaries built from one Go module.
 
 | Binary | Owns | Holds | Never |
 |---|---|---|---|
-| `fc` (host) | CLI, config, PR context, posting, check runs, slash commands, OIDC and WIF federation, bot identity, evidence upload | code host tokens, store credentials | runs PR code, imports runner packages |
+| `fcx` (host) | CLI, config, PR context, posting, check runs, slash commands, OIDC and WIF federation, bot identity, evidence upload | code host tokens, store credentials | runs PR code, imports runner packages |
 | `fc-runner` | agent loop, durable runtime, sandbox driver, tools, evidence capture, the first [verdict](../reference/glossary.md#verdict) | model credentials, passed in as environment | holds a code host token, imports host packages |
 
 They talk through a versioned JSON contract, described in the
 [run contract reference](../reference/run-contract.md):
 
-1. `fc` writes `run-request.json` and starts `fc-runner`.
+1. `fcx` writes `run-request.json` and starts `fc-runner`.
 2. `fc-runner` streams NDJSON progress events on stdout.
 3. `fc-runner` writes `run-result.json` and an `evidence/` folder.
 
-`fc` starts `fc-runner` with an allowlisted environment. Only the
+`fcx` starts `fc-runner` with an allowlisted environment. Only the
 credentials for the configured `model.provider`, the runtime's own settings
 and the container runtime socket pass through. For a keyless cloud model that
 means the cloud's own credential chain: the `AWS_*` variables for Bedrock
@@ -51,7 +51,7 @@ and the `AZURE_*` variables for Azure. Those pass only when that cloud is the
 model provider. Every `*_TOKEN` variable, every [forge](../reference/glossary.md#forge) variable and every store
 credential is dropped.
 
-The import rule is enforced by a test: `go list -deps ./cmd/fc` must not
+The import rule is enforced by a test: `go list -deps ./cmd/fcx` must not
 contain `internal/runner/...`, and `go list -deps ./cmd/fc-runner` must not
 contain `internal/host/...`. Shared, pure code lives in `internal/core/...`
 and `internal/contract/...`, which import neither side.
@@ -63,9 +63,9 @@ and `internal/contract/...`, which import neither side.
 - In CI the runner and the poster can run in different jobs with different
   permissions ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 - The contract is a real API with versioning rules. Both binaries ship from
-  one release, but a CI job can still pair an older `fc` with a newer image,
+  one release, but a CI job can still pair an older `fcx` with a newer image,
   so the compatibility rules in the contract still matter.
-- Locally, `fc verify` needs both binaries installed. Every distribution
+- Locally, `fcx verify` needs both binaries installed. Every distribution
   channel ships them together.
 
 ## Sources

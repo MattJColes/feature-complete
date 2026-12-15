@@ -75,7 +75,7 @@ Then fixed rules, not the model, settle each proposal:
 - The criteria that remain are numbered from 1.
 
 The runner emits the criteria as a `criteria_proposed` event the moment they
-exist, so `fc` can post them while the run goes on.
+exist, so `fcx` can post them while the run goes on.
 
 ## What Counts as Evidence
 

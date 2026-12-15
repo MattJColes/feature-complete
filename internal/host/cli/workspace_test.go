@@ -8,7 +8,7 @@ import (
 )
 
 // The app's build reads the checkout as whoever its image runs as, often
-// not the user fc runs as, so a checkout is readable by everyone, as a git
+// not the user fcx runs as, so a checkout is readable by everyone, as a git
 // clone is, and keeps the executable bit.
 func TestCheckoutsAreReadableByTheAppsBuild(t *testing.T) {
 	old := syscall.Umask(0o022)

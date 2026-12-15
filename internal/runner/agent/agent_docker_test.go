@@ -135,7 +135,7 @@ func TestCriteriaAgainstTheInvoicesApp(t *testing.T) {
 			har.RequestsCompleted == nil || *har.RequestsCompleted < 2 {
 			t.Errorf("HAR = %+v, want the page load and the form post counted", har)
 		}
-		// Every item the attempt recorded must meet the contract, or fc
+		// Every item the attempt recorded must meet the contract, or fcx
 		// rejects the run's evidence_recorded events.
 		v, err := contract.NewValidator()
 		if err != nil {

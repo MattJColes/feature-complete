@@ -83,7 +83,7 @@ func TestDraftMarksEveryGuessWithTODO(t *testing.T) {
 			t.Errorf("the draft has no %q\n%s", want, d)
 		}
 	}
-	if !strings.HasPrefix(d, "# Drafted by fc init.") {
+	if !strings.HasPrefix(d, "# Drafted by fcx init.") {
 		t.Errorf("the draft does not say it is a draft:\n%s", d)
 	}
 }
@@ -146,7 +146,7 @@ func TestComposeFilePreference(t *testing.T) {
 	write(t, dir, map[string]string{"docker-compose.yml": svc, "compose.fc.yaml": svc, "go.mod": "module x\n"})
 	m := parse(t, "the draft", []byte(draft(t, dir)))
 	if m.App.Build != "docker compose -f compose.fc.yaml build" {
-		t.Errorf("build %q, want the fc compose file first", m.App.Build)
+		t.Errorf("build %q, want the fcx compose file first", m.App.Build)
 	}
 	if m.App.BaseURL != "http://app:9000" {
 		t.Errorf("base_url %q, want the exposed port", m.App.BaseURL)
@@ -235,7 +235,7 @@ func TestWriteRefusesToOverwriteWithoutForce(t *testing.T) {
 	if _, err := Write(dir, true); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := os.ReadFile(path); !strings.HasPrefix(string(got), "# Drafted by fc init.") {
+	if got, _ := os.ReadFile(path); !strings.HasPrefix(string(got), "# Drafted by fcx init.") {
 		t.Fatalf("--force did not overwrite: %q", got)
 	}
 }

@@ -16,7 +16,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/host/local"
 )
 
-// newDriveCmd is fc drive. It is hidden until open question 25 settles
+// newDriveCmd is fcx drive. It is hidden until open question 25 settles
 // where a headed browser may run: the checks it can make today are real,
 // but it ends by saying why it cannot open the browser.
 func newDriveCmd() *cobra.Command {
@@ -44,13 +44,13 @@ func newDriveCmd() *cobra.Command {
 // systems need X or Wayland. CI has no one to hand the browser to.
 func displayProblem(goos string, getenv func(string) string) string {
 	if ci := strings.ToLower(getenv("CI")); ci != "" && ci != "false" && ci != "0" {
-		return "fc drive hands a browser to a person, and CI has no one at the screen"
+		return "fcx drive hands a browser to a person, and CI has no one at the screen"
 	}
 	if goos == "darwin" || goos == "windows" {
 		return ""
 	}
 	if strings.TrimSpace(getenv("DISPLAY")) == "" && strings.TrimSpace(getenv("WAYLAND_DISPLAY")) == "" {
-		return "fc drive needs a display: set DISPLAY or WAYLAND_DISPLAY, or run it from a desktop session"
+		return "fcx drive needs a display: set DISPLAY or WAYLAND_DISPLAY, or run it from a desktop session"
 	}
 	return ""
 }
@@ -81,7 +81,7 @@ func drive(ctx context.Context, base, role, goos string, getenv func(string) str
 	if err := checkRole(loaded.Manifest, role); err != nil {
 		return err
 	}
-	return errors.New("fc drive cannot hand you a browser yet: ADR 0012 keeps the browser inside the closed " +
+	return errors.New("fcx drive cannot hand you a browser yet: ADR 0012 keeps the browser inside the closed " +
 		"run network, and showing it on your display is open question 25 in docs/decisions/open-questions.md")
 }
 

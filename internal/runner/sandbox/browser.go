@@ -19,7 +19,7 @@ import (
 )
 
 // DefaultBrowserImage is the Playwright image the browser server is built
-// on. It lives in buildinfo so fc doctor can check for it too.
+// on. It lives in buildinfo so fcx doctor can check for it too.
 const DefaultBrowserImage = buildinfo.BrowserImage
 
 // browserPort is the port `playwright run-server` listens on.

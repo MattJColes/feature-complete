@@ -1,5 +1,5 @@
 ---
-description: Why fc and fc-runner are both written in Go, what that costs against the product spec's Python and TypeScript plan, and what it buys.
+description: Why fcx and fc-runner are both written in Go, what that costs against the product spec's Python and TypeScript plan, and what it buys.
 ---
 
 # 0010: Go for Both Binaries
@@ -12,7 +12,7 @@ description: Why fc and fc-runner are both written in Go, what that costs agains
 
 The product spec and the original brief planned two languages:
 
-- `fc` in Python 3.11+, importing lgtmaybe as a library;
+- `fcx` in Python 3.11+, importing lgtmaybe as a library;
 - `fc-runner` in TypeScript on Node 22+, using Pi Durable for the agent loop
   and pi-ai for model access.
 
@@ -29,7 +29,7 @@ Go. Four options were weighed:
 ## Decision
 
 All Go. One module, `github.com/MattJColes/feature-complete`, two binaries in
-`cmd/fc` and `cmd/fc-runner`. The trust boundary stays a process boundary
+`cmd/fcx` and `cmd/fc-runner`. The trust boundary stays a process boundary
 ([0001](0001-split-along-the-trust-boundary.md)).
 
 Each lost piece has a replacement:
@@ -64,7 +64,7 @@ built yet stay in `docs/cli-planned.yml`.
 - The ChatGPT subscription provider has no Go client, so it is dropped
   ([0011](0011-model-access.md)).
 - Node is still present at run time, inside playwright-go's driver. It never
-  runs fc's own logic.
+  runs fcx's own logic.
 - The product spec's "Built on" column is out of date. The spec doc is the
   maintainer's to update; `docs/decisions/open-questions.md` lists the
   differences.

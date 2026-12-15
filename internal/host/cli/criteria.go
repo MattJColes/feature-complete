@@ -19,7 +19,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/host/local"
 )
 
-// criteriaFormats are fc criteria's --format values.
+// criteriaFormats are fcx criteria's --format values.
 func criteriaFormats() []string { return []string{"human", "json", "markdown"} }
 
 func newCriteriaCmd(configPath *string, quiet *bool) *cobra.Command {
@@ -31,7 +31,7 @@ func newCriteriaCmd(configPath *string, quiet *bool) *cobra.Command {
 			"Feature Map and asks the model for the criteria. It boots nothing and starts no container, so it " +
 			"is a cheap look at what feature-complete thinks a change does before a full run. It writes its " +
 			"request and fc-runner's log under .fc/criteria/<run id>/. It exits 0 with the criteria, 2 when " +
-			"the change cannot run, and 3 when fc or fc-runner failed.",
+			"the change cannot run, and 3 when fcx or fc-runner failed.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			progressOut := cmd.ErrOrStderr()
@@ -57,7 +57,7 @@ func criteria(ctx context.Context, o verifyOptions, configPath string, stdout, s
 	case !slices.Contains(criteriaFormats(), o.format):
 		return fmt.Errorf("--format %q is not one of %s", o.format, strings.Join(criteriaFormats(), ", "))
 	case o.pr != "":
-		return errors.New("--pr needs a forge adapter, which arrives in phase 2; check out the branch and run fc criteria instead")
+		return errors.New("--pr needs a forge adapter, which arrives in phase 2; check out the branch and run fcx criteria instead")
 	}
 	wd, err := os.Getwd()
 	if err != nil {
@@ -113,7 +113,7 @@ func criteria(ctx context.Context, o verifyOptions, configPath string, stdout, s
 	return printCriteria(stdout, o.format, out)
 }
 
-// criteriaJSON is fc criteria's --format json.
+// criteriaJSON is fcx criteria's --format json.
 type criteriaJSON struct {
 	Criteria []contract.Criterion `json:"criteria"`
 	Warnings []contract.Warning   `json:"warnings"`
@@ -124,7 +124,7 @@ type criteriaJSON struct {
 func printCriteria(w io.Writer, format string, out *launch.CriteriaOutcome) error {
 	var b strings.Builder
 	skipped := "No criteria: intake classed the change as " + strings.ReplaceAll(out.Reason, "_", " ") +
-		", so fc verify would end not_applicable."
+		", so fcx verify would end not_applicable."
 	switch format {
 	case "json":
 		doc := criteriaJSON{Criteria: out.Criteria, Warnings: out.Warnings, Skipped: out.Skipped, Reason: out.Reason}

@@ -31,7 +31,7 @@ func newRepo(t *testing.T) *repo {
 	r.git("config", "user.email", "fc@example.test")
 	r.git("config", "user.name", "fc test")
 	r.git("config", "commit.gpgsign", "false")
-	// A user's diff settings must not change what fc reads.
+	// A user's diff settings must not change what fcx reads.
 	r.git("config", "diff.noprefix", "true")
 	r.git("config", "color.diff", "always")
 	return r
@@ -421,9 +421,9 @@ func TestDescribeNamesTheBaseAndRunKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := Describe(pr, key)
-	want := "fc: base origin/main at " + base[:12] + "\n" +
-		"fc: head feat/export at " + pr.Head.SHA[:12] + ", 3 files changed\n" +
-		"fc: run key " + key + "\n"
+	want := "fcx: base origin/main at " + base[:12] + "\n" +
+		"fcx: head feat/export at " + pr.Head.SHA[:12] + ", 3 files changed\n" +
+		"fcx: run key " + key + "\n"
 	if got != want {
 		t.Errorf("Describe:\n%s\nwant:\n%s", got, want)
 	}

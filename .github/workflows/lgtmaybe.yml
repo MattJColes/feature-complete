@@ -1,5 +1,5 @@
 # Dogfood: lgtmaybe reviews this repo's pull requests. lgtmaybe reads the
-# diff; feature-complete will run it. Once fc can verify itself, a second
+# diff; feature-complete will run it. Once fcx can verify itself, a second
 # workflow adds that.
 #
 # The settings mirror lgtmaybe's own dogfood workflow (lgtmaybe

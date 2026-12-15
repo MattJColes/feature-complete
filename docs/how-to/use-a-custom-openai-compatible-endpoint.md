@@ -13,7 +13,7 @@ calls to that server's base URL, with a key if the server wants one.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed, and a
+- `fcx` and `fc-runner` installed, and a
   [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - The server's base URL, ending in `/v1` where the server expects it.
@@ -43,7 +43,7 @@ calls to that server's base URL, with a key if the server wants one.
     `api_base` ([ADR 0011](../decisions/0011-model-access.md)).
 
 4. **Supply a key if the server wants one.** Put it in the environment, never
-   in the manifest. `fc config set` refuses any key or token. lgtmaybe's
+   in the manifest. `fcx config set` refuses any key or token. lgtmaybe's
    credential chain, which `fc-runner` ports, reads
    `OPENAI_COMPATIBLE_API_KEY`. TODO(later): confirm the variable name, and
    what is sent when the server needs no key.
@@ -51,8 +51,8 @@ calls to that server's base URL, with a key if the server wants one.
    [redacted](../reference/glossary.md#redaction) before it is sent, but the
    server still sees page content and pull request text. Use a server you
    trust. See [Data and privacy](../explanation/data-and-privacy.md).
-6. **Run the intent stage, then a full run.** `fc criteria` is a quick test
-   that the server answers with valid JSON. Then run `fc verify`.
+6. **Run the intent stage, then a full run.** `fcx criteria` is a quick test
+   that the server answers with valid JSON. Then run `fcx verify`.
 7. **Add it to CI.** The verify job must reach the server, and gets the key
    as its only secret. TODO(phase-2): confirm the composite Action's inputs.
 

@@ -13,7 +13,7 @@ build towards.
 ## Design in One Breath
 
 Two binaries from one Go module, split where trusted code meets pull request
-code. `fc` is the host: it reads the pull request, holds the code host
+code. `fcx` is the host: it reads the pull request, holds the code host
 tokens and posts. `fc-runner` is the sandbox side: it runs the agent loop,
 boots the app in containers, drives it and records evidence. They share pure
 code (verdict rules, redaction, rendering, the contract types) and nothing
@@ -21,7 +21,7 @@ else.
 
 ```mermaid
 flowchart LR
-  subgraph Host["fc (holds forge tokens)"]
+  subgraph Host["fcx (holds forge tokens)"]
     CLI[CLI / CI entrypoint]
     Forge[Forge adapters<br/>GitHub, GitLab, Gitea, Azure DevOps, local]
     Post[Validate, re-run rules,<br/>render, post]
@@ -65,7 +65,7 @@ feature-complete/
 │   │   ├── comment/           #   markers, watermarks, defang, code spans
 │   │   ├── featuremap/        #   Feature Map parsing; the entries for a criterion
 │   │   └── render/            #   report.md, report.json, report.html, SARIF, terminal
-│   ├── host/                  # fc only
+│   ├── host/                  # fcx only
 │   │   ├── cli/               #   Cobra commands: verify, doctor, criteria, post, mcp
 │   │   ├── config/            #   defaults, user file, repo manifest, flags
 │   │   ├── forge/             #   Forge, PRLocator, ReviewGateway-style port, Supports*
@@ -79,7 +79,7 @@ feature-complete/
 │   │   ├── evidencestore/     #   EvidenceStore port; s3, gcs, azblob, branch, artifact
 │   │   ├── artifact/          #   post-side validation of the runner's output
 │   │   ├── launch/            #   starts fc-runner with the allowlisted env
-│   │   └── mcp/               #   fc mcp: verify_changes over stdio
+│   │   └── mcp/               #   fcx mcp: verify_changes over stdio
 │   └── runner/                # fc-runner only
 │       ├── app/               #   wiring: reads the request, starts the workflow
 │       ├── runtime/           #   Runtime interface; runtime/dbos is the only adapter
@@ -102,7 +102,7 @@ feature-complete/
 └── testdata/lgtmaybe/         # fixtures copied from lgtmaybe for parity tests
 ```
 
-`tests/boundary_test.go` holds the import rule: `go list -deps ./cmd/fc`
+`tests/boundary_test.go` holds the import rule: `go list -deps ./cmd/fcx`
 contains no `internal/runner/...` package, and `./cmd/fc-runner` contains no
 `internal/host/...` package. `internal/core/...` and `internal/contract/...`
 link neither side. Each command must also link its own side, so the rule can
@@ -125,7 +125,7 @@ never pass by testing nothing.
 
 ## One Run, Step by Step
 
-1. **Resolve.** `fc verify` or a CI entrypoint builds a `PRLocator`, fetches
+1. **Resolve.** `fcx verify` or a CI entrypoint builds a `PRLocator`, fetches
    the pull request context through the forge, and reads the manifest and
    Feature Map from the base branch. No manifest means `not_runnable`.
 2. **Triage.** Docs-only, config-only, infrastructure-only or
@@ -135,7 +135,7 @@ never pass by testing nothing.
    and starts `fc-runner` with an allowlisted environment.
 4. **Intent.** The runner turns the pull request into numbered criteria,
    each tagged `ui`, `api` or `cli`, with a risk and a `stated` or `assumed`
-   source. The criteria event lets `fc` post them before the rest finishes.
+   source. The criteria event lets `fcx` post them before the rest finishes.
 5. **Boot.** The sandbox driver builds the head image through the build
    proxy, then starts the app and its services on an internal network with a
    Playwright server beside it. It waits for `app.health`.
@@ -151,7 +151,7 @@ never pass by testing nothing.
 9. **Verdict.** The runner proposes per-criterion results; the rules in
    `internal/core/verdict` check evidence and decide. The runner writes
    `run-result.json` and `evidence/evidence.json`.
-10. **Post.** `fc` validates the output, re-runs the rules, renders the
+10. **Post.** `fcx` validates the output, re-runs the rules, renders the
     reports, uploads evidence to the store, and posts the sticky summary,
     inline findings and check run. The exit code follows the gate.
 

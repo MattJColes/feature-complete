@@ -62,7 +62,7 @@ pieces are:
   keys;
 - config layering, the model credential chain and CI federation to AWS, GCP
   and Azure;
-- the MCP server, as `fc mcp` with one tool, `verify_changes`.
+- the MCP server, as `fcx mcp` with one tool, `verify_changes`.
 
 Porting has a cost: every module is rewritten and tested, and the two copies
 can drift. The fixtures make drift visible. Each fixture file records the

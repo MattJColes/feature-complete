@@ -16,7 +16,7 @@ import (
 type ToolOptions struct {
 	// Runner is the fc-runner binary. Empty finds it with FindRunner.
 	Runner string
-	// Environ is fc's environment, filtered by BaseEnviron. Nil means
+	// Environ is fcx's environment, filtered by BaseEnviron. Nil means
 	// os.Environ().
 	Environ []string
 	// Args are fc-runner's command and flags. Tool adds --request.
@@ -50,7 +50,7 @@ func Tool(ctx context.Context, req contract.Request, opts ToolOptions) error {
 		}
 	}
 	args := append(append([]string{}, opts.Args...), "--request", reqPath)
-	cmd := exec.CommandContext(ctx, runner, args...) //nolint:gosec // our own runner binary, arguments fc built
+	cmd := exec.CommandContext(ctx, runner, args...) //nolint:gosec // our own runner binary, arguments fcx built
 	cmd.Env = BaseEnviron(environ)
 	cmd.Dir = req.Workspace.Dir
 	cmd.WaitDelay = waitDelay

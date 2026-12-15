@@ -20,7 +20,7 @@ project:
   domain: CI tool that runs untrusted pull request code in a sandbox
   notes: >-
     feature-complete boots pull request code in a sandbox and drives it with a
-    model. fc holds forge tokens, fc-runner holds model credentials only, and
+    model. fcx holds forge tokens, fc-runner holds model credentials only, and
     the sandbox holds nothing. A change that runs pull request code outside
     the sandbox, passes a secret into fc-runner or the sandbox, weakens
     redaction, injection markers, the target lock or egress rules, or lets the

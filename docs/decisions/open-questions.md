@@ -16,7 +16,7 @@ written from it. This repo differs from both in these places.
 
 | Topic | Product spec | Brief | This repo | Why |
 |---|---|---|---|---|
-| Languages | Python `fc`, TypeScript `fc-runner` | same | Go for both | Maintainer's decision during this pass ([0010](0010-go-for-both-binaries.md)) |
+| Languages | Python `fcx`, TypeScript `fc-runner` | same | Go for both | Maintainer's decision during this pass ([0010](0010-go-for-both-binaries.md)) |
 | lgtmaybe reuse | import as a library | import, extend, port or copy | port and copy only | Go cannot import Python ([0002](0002-reuse-lgtmaybe-by-porting.md)) |
 | Durable runtime | Pi Durable | Pi Durable | DBOS Transact Go on SQLite | Pi Durable is TypeScript only ([0007](0007-durability.md)) |
 | Model layer | pi-ai | pi-ai | official Go SDKs behind `ModelClient` | [0011](0011-model-access.md) |
@@ -61,16 +61,18 @@ the maintainer's call.
 8. **Name.** **Default:** keep `feature-complete`. The spec floats `wfmaybe`
    to pair with lgtmaybe. With Go, PyPI and npm names no longer matter; the
    names to check are the GitHub repo, the Homebrew formula, the GHCR image,
-   the bot name and the docs subdomain.
+   the bot name and the docs subdomain. The host binary is `fcx`, not `fc`:
+   bash and zsh have an `fc` builtin that wins over `PATH`, so `fc verify`
+   printed nothing and exited 0. The runner keeps the name `fc-runner`.
 9. **GoatCounter site.** Closed, see below. The number stays so links to the
    questions after it still hold.
 10. **Local browser on macOS and Windows.** Docker Desktop hosts cannot reach a
-    container on an `--internal` network. **Default:** on those hosts `fc
+    container on an `--internal` network. **Default:** on those hosts `fcx
     verify` runs `fc-runner` inside the release image, next to the Playwright
     server container. On Linux it may run on the host
-    ([0012](0012-browser-automation.md)). `fc doctor`'s boot from the
+    ([0012](0012-browser-automation.md)). `fcx doctor`'s boot from the
     release image depends on this too, so until it is built the image runs
-    `fc doctor --no-boot`.
+    `fcx doctor --no-boot`.
 11. **Playwright version lag.** playwright-go v0.6401.0 pins driver 1.64.1;
     Playwright's latest is 1.66.0. **Default:** follow playwright-go; do not
     patch the driver version.
@@ -135,7 +137,7 @@ the maintainer's call.
     for a second pull request on the same base. Image reuse may come back
     keyed by the whole build context, measured against the build time it
     saves.
-25. **Where does `fc drive`'s headed browser run?** `fc drive` hands a
+25. **Where does `fcx drive`'s headed browser run?** `fcx drive` hands a
     developer a browser on the booted app. [ADR 0012](0012-browser-automation.md)
     dropped the host browser and keeps the browser in the closed run network,
     so the app's own pages never run on the host. There are three ways to
@@ -146,7 +148,7 @@ the maintainer's call.
     layer. A host browser behind a loopback proxy locked to the sandbox
     origin runs the pull request's page code on the host, inside Chromium's
     own sandbox.
-    **Default:** none yet. `fc drive` is hidden; it checks the display, the
+    **Default:** none yet. `fcx drive` is hidden; it checks the display, the
     manifest and `--role`, then says it cannot open the browser.
 
 ## Closed

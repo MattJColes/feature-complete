@@ -5,7 +5,7 @@ Run with:
 
 manifest.md comes from schemas/manifest.schema.json, so the page and the
 validator can never disagree. cli.md comes from docs/cli-tree.json, a dump
-of fc's Cobra tree that a Go test keeps fresh, then from docs/cli-planned.yml
+of fcx's Cobra tree that a Go test keeps fresh, then from docs/cli-planned.yml
 for the commands not built yet. Refresh the dump first with
     FC_UPDATE_GOLDEN=1 go test ./internal/host/cli -run TestCLITreeIsCurrent
 
@@ -179,15 +179,15 @@ def generate_cli() -> str:
     planned = yaml.safe_load(CLI_PLANNED_PATH.read_text(encoding="utf-8"))
     parts: list[str] = [
         "---",
-        "description: Every fc command and flag, generated from the Cobra command tree,"
+        "description: Every fcx command and flag, generated from the Cobra command tree,"
         " then the commands still planned.",
         "---",
         "",
         _BANNER.format(source="docs/cli-tree.json and docs/cli-planned.yml"),
         "# CLI Reference",
         "",
-        "The built commands come from `fc`'s own command tree, so this page matches",
-        "`fc <command> --help`. The [planned commands](#planned-commands) follow,",
+        "The built commands come from `fcx`'s own command tree, so this page matches",
+        "`fcx <command> --help`. The [planned commands](#planned-commands) follow,",
         "each with the MVP task that builds it.",
         "",
         "Every command that produces a verdict exits with the gate's code, listed in",

@@ -12,7 +12,7 @@ Specification is done. Implementation follows the MVP task list in
 [`openspec/changes/0001-mvp/tasks.md`](openspec/changes/0001-mvp/tasks.md),
 one task per pull request, in order; the ticked boxes there show how far it
 has got. Each task names its spec requirement,
-its side (`fc` or `fc-runner`), its acceptance test and the docs pages it
+its side (`fcx` or `fc-runner`), its acceptance test and the docs pages it
 completes. [`plan/README.md`](plan/README.md) tracks phases and gates.
 
 ## What This Is
@@ -39,9 +39,9 @@ and macOS; the runner's sandbox needs Linux containers.
 - **Never run pull request code outside the sandbox.** No `go run`, `npm
   install`, `make` or test command from the pull request head runs on the CI
   runner or your machine. It runs in a container started by `fc-runner`.
-- **The sandbox and `fc-runner` hold no secrets.** `fc` holds code host
+- **The sandbox and `fc-runner` hold no secrets.** `fcx` holds code host
   tokens and store credentials. `fc-runner` holds model credentials only. The
-  sandbox holds nothing. `fc` starts `fc-runner` with an allowlisted
+  sandbox holds nothing. `fcx` starts `fc-runner` with an allowlisted
   environment, never the full one ([0001](docs/decisions/0001-split-along-the-trust-boundary.md)).
 - **Evidence or it did not happen.** A criterion is `verified` only when
   [`internal/core/verdict`](docs/decisions/0009-verdict-rules.md) finds valid
@@ -62,7 +62,7 @@ Each one has an ADR in [`docs/decisions/`](docs/decisions/).
 
 - **Language:** Go for both binaries, one module
   ([0010](docs/decisions/0010-go-for-both-binaries.md)). **Licence:** MIT.
-- **Two binaries split on the trust boundary:** `fc` (host) and `fc-runner`
+- **Two binaries split on the trust boundary:** `fcx` (host) and `fc-runner`
   (sandbox side), talking through `run-request.json`, NDJSON events and
   `run-result.json` ([0001](docs/decisions/0001-split-along-the-trust-boundary.md)).
 - **lgtmaybe is ported, never imported.** Its forge gateways, redaction,
@@ -107,7 +107,7 @@ from the default; do not block on the question.
 Detail: [`ARCHITECTURE.md`](ARCHITECTURE.md) and
 [`docs/explanation/how-a-run-works.md`](docs/explanation/how-a-run-works.md).
 
-- `cmd/fc` and `cmd/fc-runner` are thin; wiring lives in
+- `cmd/fcx` and `cmd/fc-runner` are thin; wiring lives in
   `internal/host/cli` and `internal/runner/app`.
 - `internal/host/...` may import `internal/core/...` and
   `internal/contract/...`, never `internal/runner/...`. The reverse holds for
@@ -126,7 +126,7 @@ Detail: [`ARCHITECTURE.md`](ARCHITECTURE.md) and
   security probe, verdict. Each stage is a durable step or child workflow;
   each criterion attempt is a child workflow.
 - **The contract is versioned.** `contract_version` is `MAJOR.MINOR`. A new
-  optional field is a minor bump; anything else is major. `fc` rejects a
+  optional field is a minor bump; anything else is major. `fcx` rejects a
   result from a different major.
 - **Deliberately skipped** (do not add without a written reason): plugin
   framework, event bus, a second durable backend.

@@ -32,7 +32,7 @@ const (
 )
 
 // A checkout's modes are a git clone's. The app's build reads it as
-// whoever its image runs as, which is often not the user fc runs as.
+// whoever its image runs as, which is often not the user fcx runs as.
 const (
 	checkoutDir  os.FileMode = 0o755
 	checkoutFile os.FileMode = 0o644
@@ -80,8 +80,8 @@ func ignoreRuns(root string) error {
 }
 
 // checkout writes the tree of commit into dir with git archive. Nothing in
-// the tree runs: fc only writes files, and every write goes through an
-// os.Root, so a symlink in the change cannot make fc write outside dir.
+// the tree runs: fcx only writes files, and every write goes through an
+// os.Root, so a symlink in the change cannot make fcx write outside dir.
 func checkout(ctx context.Context, repo, commit, dir string) error {
 	cmd := exec.CommandContext(ctx, "git", "-C", repo, "archive", "--format=tar", commit) //nolint:gosec // fixed binary; commit is a SHA git resolved
 	var stderr bytes.Buffer

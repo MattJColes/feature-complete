@@ -42,9 +42,9 @@ func TestBootInvoicesHardenedAndClosed(t *testing.T) {
 		}
 	})
 
-	t.Run("the build reached fc's own registry mirror", func(t *testing.T) {
+	t.Run("the build reached fcx's own registry mirror", func(t *testing.T) {
 		// sandboxtest sets the mirror without listing it in egress.build,
-		// as fc does: the proxy must let it through by itself.
+		// as fcx does: the proxy must let it through by itself.
 		if len(opts.RegistryMirrors) == 0 {
 			t.Skip("no FC_TEST_REGISTRY_MIRROR")
 		}

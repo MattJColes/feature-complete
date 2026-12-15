@@ -30,7 +30,7 @@ const idLength = 16
 
 // diffArgs is git diff with its output shape pinned, so a user's
 // diff.noprefix, colour, external diff or textconv settings cannot change
-// what fc reads.
+// what fcx reads.
 func diffArgs(extra ...string) []string {
 	return append([]string{"diff", "--no-color", "--no-ext-diff", "--no-textconv",
 		"--src-prefix=a/", "--dst-prefix=b/"}, extra...)
@@ -66,7 +66,7 @@ var _ forge.Gateway = (*Gateway)(nil)
 func New(ctx context.Context, opts Options) (*Gateway, error) {
 	out, err := git(ctx, opts.Dir, "rev-parse", "--show-toplevel")
 	if err != nil {
-		return nil, fmt.Errorf("not a git repository (run fc from inside one): %w", err)
+		return nil, fmt.Errorf("not a git repository (run fcx from inside one): %w", err)
 	}
 	g := &Gateway{root: strings.TrimSpace(string(out)), working: opts.Working}
 	if _, err := g.git(ctx, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err != nil {
@@ -467,7 +467,7 @@ func fileState(path string) (string, error) {
 	return info.Mode().Type().String(), nil
 }
 
-// Describe is the first lines fc prints for a local run: the base it
+// Describe is the first lines fcx prints for a local run: the base it
 // resolved, the head and how much changed, and the run key.
 func Describe(pr *forge.PRContext, runKey string) string {
 	short := func(sha string) string { return sha[:min(12, len(sha))] }
@@ -479,7 +479,7 @@ func Describe(pr *forge.PRContext, runKey string) string {
 	if len(pr.Files) == 1 {
 		noun = "file"
 	}
-	return fmt.Sprintf("fc: base %s at %s\nfc: head %s at %s, %d %s changed\nfc: run key %s\n",
+	return fmt.Sprintf("fcx: base %s at %s\nfcx: head %s at %s, %d %s changed\nfcx: run key %s\n",
 		pr.Base.Ref, short(pr.Base.SHA), head, short(pr.Head.SHA), len(pr.Files), noun, runKey)
 }
 

@@ -103,7 +103,7 @@ nav:
           - Install the CLI: how-to/install-the-cli.md
           - Write a manifest: how-to/write-a-manifest.md
           - Write a Feature Map: how-to/write-a-feature-map.md
-          - Check your setup with fc doctor: how-to/check-your-setup-with-fc-doctor.md
+          - Check your setup with fcx doctor: how-to/check-your-setup-with-fcx-doctor.md
           - Verify before you push: how-to/verify-before-you-push.md
           - Use as a GitHub Action: how-to/use-as-github-action.md
           - Post as a GitHub App: how-to/post-as-a-github-app.md

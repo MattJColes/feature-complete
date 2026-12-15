@@ -36,7 +36,7 @@ Use **DBOS Transact for Go** (`github.com/dbos-inc/dbos-transact-golang`,
 v1.10.0) with its SQLite system database, behind an internal `Runtime`
 interface in `internal/runner/runtime`.
 
-| Concept | Pi Durable (spec) | fc on DBOS |
+| Concept | Pi Durable (spec) | fcx on DBOS |
 |---|---|---|
 | Store | `openNodeSqliteStorage(file)` | `Config.DatabaseURL: "sqlite:<file>"` with the pure-Go driver (`modernc.org/sqlite`), no cgo |
 | One run | one conversation | one workflow, ID = the [run key](../reference/glossary.md#run-key) |
@@ -109,7 +109,7 @@ in-memory implementation backs unit tests.
   steps in the same order. Every model call and every tool call is a step, so
   the loop is deterministic given recorded outputs. Clock reads and random IDs
   go through steps too.
-- DBOS v1.10.0 needs Go 1.26 (its `go.mod`). That sets fc's minimum Go
+- DBOS v1.10.0 needs Go 1.26 (its `go.mod`). That sets fcx's minimum Go
   version.
 
 ## Sources

@@ -59,7 +59,7 @@ func TestMapInitWritesTheDraft(t *testing.T) {
 	if !strings.Contains(string(draft), "## Team\n") || len(featuremap.Lint(string(draft))) != 0 {
 		t.Errorf("the draft written is not the crawl's:\n%s", draft)
 	}
-	if stdout != "Drafted 2 feature entries in "+out+". Edit every TODO, then run fc map lint.\n" {
+	if stdout != "Drafted 2 feature entries in "+out+". Edit every TODO, then run fcx map lint.\n" {
 		t.Errorf("stdout %q", stdout)
 	}
 	if got.maxPages != 7 || got.o.Request.RunKey == "" || got.o.RegistryCA != "/ca.pem" ||

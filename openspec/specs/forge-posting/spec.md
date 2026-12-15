@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How `fc` reads pull request context from, and posts results to, GitHub,
+How `fcx` reads pull request context from, and posts results to, GitHub,
 GitLab, Gitea and Azure DevOps, through gateways ported from lgtmaybe.
 Decisions: ADR 0002 (porting), ADR 0003 (verify and post jobs).
 
@@ -10,7 +10,7 @@ Decisions: ADR 0002 (porting), ADR 0003 (verify and post jobs).
 
 ### Requirement: Forges are adapters behind lgtmaybe's port
 
-`fc` SHALL reach every code host through a `Gateway` with three methods
+`fcx` SHALL reach every code host through a `Gateway` with three methods
 (context, summary, issue comment) and optional `Supports*` interfaces
 (`SupportsStickyComment`, `SupportsEvidenceUpload`, `SupportsInlineFindings`,
 `SupportsCheckRun`). An adapter SHALL declare only capabilities its host can
@@ -19,12 +19,12 @@ serve, and the host code MUST skip an undeclared one.
 <!-- anchor: forge-posting.gateway -->
 
 #### Scenario: Gitea has no upload API
-- **WHEN** `fc` posts to a Gitea pull request
+- **WHEN** `fcx` posts to a Gitea pull request
 - **THEN** the summary links to the artifact and no upload is attempted
 
 ### Requirement: Markers use the fc- family
 
-Every hidden marker `fc` writes SHALL start with `fc-` (`fc-run`,
+Every hidden marker `fcx` writes SHALL start with `fc-` (`fc-run`,
 `fc-criteria`, `fc-summary`, `fc-finding`), so feature-complete and lgtmaybe
 never read or edit each other's comments. Marker text from any untrusted
 string MUST be stripped before posting.
@@ -53,7 +53,7 @@ shown inline, a sticky note and a commit status. Gitea and Azure DevOps SHALL
 get a sticky comment with links and a commit status where supported.
 
 #### Scenario: a GitLab merge request
-- **WHEN** `fc gitlab-ci post` runs with a project access token
+- **WHEN** `fcx gitlab-ci post` runs with a project access token
 - **THEN** the note shows the GIF previews inline from `/uploads/` links and the pipeline has a `feature-complete` commit status
 
 ### Requirement: Every posted string is defanged

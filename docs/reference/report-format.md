@@ -5,7 +5,7 @@ description: The shape of report.md, report.html, the agent and SARIF outputs, t
 # Report Format
 
 A run produces the same result in several forms. All of them are rendered by
-`fc` from the validated `run-result.json` and the
+`fcx` from the validated `run-result.json` and the
 [evidence index](evidence-index.md). In CI only the post job renders what is
 published, so nothing the verify job built reaches a reader. The
 [sample report](https://github.com/MattJColes/feature-complete/tree/main/examples/report)
@@ -16,7 +16,7 @@ one.
 |---|---|---|
 | `report.md` | The run folder, and the sticky comment on the pull request | Reviewers on the [forge](glossary.md#forge) |
 | `report.html` | The run folder and the CI artifact | Anyone who wants the full evidence offline |
-| `--format human` | The terminal | A developer running `fc verify` |
+| `--format human` | The terminal | A developer running `fcx verify` |
 | `--format json` | stdout | Scripts. It is `run-result.json` |
 | `--format agent` | stdout | Coding agents |
 | `--sarif <path>` | A file | GitHub code scanning |
@@ -100,7 +100,7 @@ sample
 
 `--format human` is the terminal summary: the verdict, the criteria, the
 findings worst first, then the tests, security and runtime lines. It uses
-colour only when the caller asks for it, which `fc` does when stdout is a
+colour only when the caller asks for it, which `fcx` does when stdout is a
 terminal. Like the agent format, it strips control characters from the
 result, so a hostile title cannot move the cursor or rewrite the screen.
 See the sample

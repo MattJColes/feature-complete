@@ -1,4 +1,4 @@
-// Command fc is the host side of feature-complete. It holds forge tokens and
+// Command fcx is the host side of feature-complete. It holds forge tokens and
 // store credentials, builds the run request and posts the result. The
 // wiring lives in internal/host/cli.
 package main

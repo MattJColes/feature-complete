@@ -20,10 +20,10 @@ different.
 | Recipient | What it gets | Sent by |
 |---|---|---|
 | Model provider | Redacted pull request text, diff, page text, logs, new tests, photos for visual judgement | `fc-runner` |
-| [Forge](../reference/glossary.md#forge) | The rendered report, criteria comment, check run and inline findings | `fc` |
-| [Evidence store](../reference/glossary.md#evidence-store) | Redacted evidence files: videos, photos, traces, HARs, logs | `fc` |
+| [Forge](../reference/glossary.md#forge) | The rendered report, criteria comment, check run and inline findings | `fcx` |
+| [Evidence store](../reference/glossary.md#evidence-store) | Redacted evidence files: videos, photos, traces, HARs, logs | `fcx` |
 
-A local run with `fc verify` posts nothing, so only the model provider is
+A local run with `fcx verify` posts nothing, so only the model provider is
 involved. With ollama or another model you host, nothing leaves your network
 at all.
 
@@ -54,7 +54,7 @@ lists the options.
 
 ## What Never Leaves
 
-- **Forge tokens and store credentials.** They stay with `fc` and never reach
+- **Forge tokens and store credentials.** They stay with `fcx` and never reach
   `fc-runner` or the sandbox ([0001](../decisions/0001-split-along-the-trust-boundary.md)).
 - **Model credentials.** They stay with `fc-runner` and never enter a
   container.
@@ -112,7 +112,7 @@ Redaction runs at two points:
 1. **In `fc-runner`, before indexing.** HAR files, HTTP exchanges, logs and
    transcripts are redacted, and so is every block sent to the model.
    An `authorization` header shows as `[REDACTED]`.
-2. **In the post job, before upload.** `fc` runs redaction again, so a gap in
+2. **In the post job, before upload.** `fcx` runs redaction again, so a gap in
    the runner's pass is caught on the trusted side.
 
 Each evidence item records its redaction result: `applied`, `not_needed` or
@@ -148,7 +148,7 @@ These are defaults to tune, not measured needs:
 
 | Where | Default | Set by |
 |---|---|---|
-| Bucket stores | 30 days | `evidence.store.ttl_days`, as a lifecycle rule `fc doctor` checks |
+| Bucket stores | 30 days | `evidence.store.ttl_days`, as a lifecycle rule `fcx doctor` checks |
 | `fc-evidence` branch | 30 days | the post job prunes older run folders in the same push |
 | CI artifact | 14 days | `retention-days` in the workflow |
 | GitLab uploads | until the merge request is deleted | GitLab |
@@ -156,8 +156,8 @@ These are defaults to tune, not measured needs:
 
 ## Local Runs
 
-`fc verify` on your machine writes the reports and evidence under
-`.fc/runs/` and posts nothing, unless you pass `--post` to `fc verify --pr`.
+`fcx verify` on your machine writes the reports and evidence under
+`.fc/runs/` and posts nothing, unless you pass `--post` to `fcx verify --pr`.
 The run's durable state sits in `.fc/state/`. Keep `.fc/` out of version
 control, because evidence does not belong in the repo. The model calls still go to your
 chosen provider, with the same redaction.
@@ -165,5 +165,5 @@ chosen provider, with the same redaction.
 ## The Docs Site
 
 This documentation site runs no analytics, so there is no consent banner. No
-decision record or spec adds usage telemetry to `fc` or `fc-runner`, and the
+decision record or spec adds usage telemetry to `fcx` or `fc-runner`, and the
 probe tools run with their own telemetry off.

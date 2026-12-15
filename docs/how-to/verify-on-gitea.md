@@ -42,7 +42,7 @@ gateway ([ADR 0002](../decisions/0002-reuse-lgtmaybe-by-porting.md)).
    reads. TODO(phase-3): how to keep it from the post job on Gitea.
 
 5. **Add the workflows.** TODO(phase-3): the example workflow files, where
-   to copy them, and the `fc` entrypoint each one calls.
+   to copy them, and the `fcx` entrypoint each one calls.
 
 6. **Choose when it runs.** Runs start on a label, a path trigger or
    `/fc verify`. See [Set budgets and triggers](set-budgets-and-triggers.md).

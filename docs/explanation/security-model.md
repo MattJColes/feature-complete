@@ -26,13 +26,13 @@ The tool is two binaries, split where trusted code meets pull request code
 
 | Part | Holds | Never |
 |---|---|---|
-| `fc` (host) | [forge](../reference/glossary.md#forge) tokens, evidence store credentials | runs pull request code |
+| `fcx` (host) | [forge](../reference/glossary.md#forge) tokens, evidence store credentials | runs pull request code |
 | `fc-runner` | model credentials only | holds a forge token |
 | [Sandbox](../reference/glossary.md#sandbox) | seeded fake passwords and non-secret settings | holds any real credential |
 
-`fc` starts `fc-runner` with an allowlisted environment, never its own full
+`fcx` starts `fc-runner` with an allowlisted environment, never its own full
 one. Every `*_TOKEN` variable, forge variable and store credential is dropped.
-A test checks that `fc` never imports runner packages and the runner never
+A test checks that `fcx` never imports runner packages and the runner never
 imports host packages. So a bug in the runner cannot leak a forge token: the
 runner process never has one.
 
@@ -108,7 +108,7 @@ listed name that resolves to a private, loopback or link-local address, such
 as a cloud metadata service. Base image pulls go through the same proxy, so
 the registry hosts must be listed too. The one addition is a registry mirror
 the operator set in `FC_REGISTRY_MIRRORS`: the proxy lets that host through
-for pulls. Only `fc`'s own environment sets it, so neither the manifest nor
+for pulls. Only `fcx`'s own environment sets it, so neither the manifest nor
 the pull request can add a host this way. A direct connection from a `RUN` step
 has no route out, and a proxied one to an unlisted host gets `403`. The
 proxy's refusals go into the boot log, so an author can see what to list.

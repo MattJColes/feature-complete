@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://feature-complete.coles.codes/schemas/v1/run-request.schema.json",
   "title": "feature-complete run request",
-  "description": "`run-request.json`: everything `fc` hands `fc-runner` for one run. It holds no code host token and no store credential.",
+  "description": "`run-request.json`: everything `fcx` hands `fc-runner` for one run. It holds no code host token and no store credential.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -201,7 +201,7 @@
       "$ref": "manifest.schema.json"
     },
     "manifest_source": {
-      "description": "base in CI, always. head only with `fc verify --use-head-manifest` locally.",
+      "description": "base in CI, always. head only with `fcx verify --use-head-manifest` locally.",
       "enum": [
         "base",
         "head"

@@ -67,7 +67,7 @@ func first(env func(string) string, names ...string) string {
 // ResolveCredentials finds how to reach a provider, ported from lgtmaybe's
 // credential chain: the manifest's api_base, then the provider's variables,
 // then an error that names the variable to set. env is os.Getenv in
-// fc-runner, whose environment fc has already cut down to the provider's
+// fc-runner, whose environment fcx has already cut down to the provider's
 // allowlist.
 func ResolveCredentials(p Provider, apiBase string, env func(string) string) (Auth, error) {
 	a := Auth{Provider: p}

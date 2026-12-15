@@ -4,7 +4,7 @@
 *[OIDC]: OpenID Connect: short-lived tokens that prove which workflow is running, traded for cloud credentials
 *[WIF]: Workload Identity Federation: Google Cloud access for a workflow without a key file
 *[SARIF]: Static Analysis Results Interchange Format: the file format code scanning reads
-*[MCP]: Model Context Protocol: how coding agents call tools such as fc
+*[MCP]: Model Context Protocol: how coding agents call tools such as fcx
 *[IAM]: Identity and Access Management: a cloud account's permission system
 *[SHA]: The ID of a git commit, or a SHA-256 hash of a file
 *[HAR]: HTTP Archive: a recording of every request and response a browser made

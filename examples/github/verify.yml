@@ -24,7 +24,7 @@ jobs:
   verify:
     # Runs on the `verify` label. To also run on path triggers
     # (`triggers.paths`), drop this `if:` so every pull request starts the
-    # job; fc then reads the base branch's .feature-complete.yml, and with no
+    # job; fcx then reads the base branch's .feature-complete.yml, and with no
     # matching label, path or slash command it exits 0 and posts nothing.
     if: contains(github.event.pull_request.labels.*.name, 'verify')
     runs-on: ubuntu-latest

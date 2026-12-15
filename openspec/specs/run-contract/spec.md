@@ -2,16 +2,16 @@
 
 ## Purpose
 
-The versioned JSON contract between `fc` and `fc-runner`: one request file
+The versioned JSON contract between `fcx` and `fc-runner`: one request file
 in, an NDJSON event stream out, one result file and an evidence folder at the
 end. The schemas in `schemas/` are the source of truth; this spec states the
 rules around them. Decision: ADR 0001.
 
 ## Requirements
 
-### Requirement: fc writes one request and starts the runner
+### Requirement: fcx writes one request and starts the runner
 
-`fc` SHALL write `run-request.json` valid against
+`fcx` SHALL write `run-request.json` valid against
 `schemas/run-request.schema.json` into the run directory and start
 `fc-runner run --request <path>`. The request MUST NOT contain a code host
 token or store credential; model credentials travel only as environment.
@@ -19,18 +19,18 @@ token or store credential; model credentials travel only as environment.
 <!-- anchor: run-contract.launch -->
 
 #### Scenario: a request is written
-- **WHEN** `fc verify` starts a run
+- **WHEN** `fcx verify` starts a run
 - **THEN** the run directory holds a schema-valid `run-request.json` with `rules_version` 1
 
 #### Scenario: a token in the environment
-- **WHEN** `GITHUB_TOKEN` is set in `fc`'s environment
+- **WHEN** `GITHUB_TOKEN` is set in `fcx`'s environment
 - **THEN** `fc-runner`'s environment does not contain it
 
 ### Requirement: The runner streams NDJSON events on stdout
 
 `fc-runner` SHALL write one JSON object per line on stdout, each valid against
 `schemas/run-event.schema.json`, with a `seq` that increases by one. Logs MUST
-go to stderr, never stdout. Events are progress only; `fc` SHALL NOT derive
+go to stderr, never stdout. Events are progress only; `fcx` SHALL NOT derive
 the verdict from them.
 
 #### Scenario: a stray log line
@@ -46,7 +46,7 @@ the verdict from them.
 On every exit path except a crash, `fc-runner` SHALL write
 `run-result.json` (valid against `run-result.schema.json`) and
 `evidence/evidence.json` (valid against `evidence.schema.json`), then exit
-0. A non-zero runner exit SHALL mean the runner itself failed, and `fc`
+0. A non-zero runner exit SHALL mean the runner itself failed, and `fcx`
 reports `not_runnable` with reason `sandbox_unavailable` when no result exists.
 
 <!-- anchor: run-contract.result -->
@@ -71,20 +71,20 @@ MAJOR and MUST ignore unknown fields only within the same MAJOR.
 
 <!-- anchor: run-contract.versions -->
 
-#### Scenario: an older fc reads a newer minor
-- **WHEN** `fc` 1.2 reads a result with `contract_version` 1.4
+#### Scenario: an older fcx reads a newer minor
+- **WHEN** `fcx` 1.2 reads a result with `contract_version` 1.4
 - **THEN** it accepts the result
 
 #### Scenario: a major mismatch
-- **WHEN** `fc` reads a result with `contract_version` 2.0
+- **WHEN** `fcx` reads a result with `contract_version` 2.0
 - **THEN** it refuses it and names both versions
 
 ### Requirement: Paths in the contract stay inside the run directory
 
 Every path in a result or evidence index SHALL be relative and resolve
-inside the run directory's `evidence/` folder. `fc` MUST refuse a result
+inside the run directory's `evidence/` folder. `fcx` MUST refuse a result
 with an absolute path, a `..` segment or a symlink that leaves `evidence/`.
 
 #### Scenario: a hostile path
 - **WHEN** an evidence item's path is `../../.git/config`
-- **THEN** the schema rejects it and `fc` refuses the result
+- **THEN** the schema rejects it and `fcx` refuses the result

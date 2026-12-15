@@ -69,7 +69,7 @@ jobs:
       - name: Modules are tidy
         run: go mod tidy -diff
       - name: Build both binaries
-        run: CGO_ENABLED=0 go build -o bin/ ./cmd/fc ./cmd/fc-runner
+        run: CGO_ENABLED=0 go build -o bin/ ./cmd/fcx ./cmd/fc-runner
       - name: Vet
         run: go vet ./...
       - name: Lint
@@ -95,7 +95,7 @@ jobs:
           FC_REQUIRE_FFMPEG: ${{ runner.os == 'Linux' && '1' || '' }}
           # The report.html test opens the page in the runner image's Chrome.
           FC_REQUIRE_BROWSER: ${{ runner.os == 'Linux' && '1' || '' }}
-        # The tests package runs two fc verify end-to-end runs in series,
+        # The tests package runs two fcx verify end-to-end runs in series,
         # about 8.5 minutes under -race locally, near go test's 10 minute
         # default. 20 minutes is a default to tune.
         run: go test -race -timeout 20m ./...
@@ -123,7 +123,7 @@ jobs:
           args: release --snapshot --clean --skip=docker
       - name: Every target was built
         run: |
-          test "$(find dist -name fc -o -name fc.exe | wc -l)" -eq 6
+          test "$(find dist -name fcx -o -name fcx.exe | wc -l)" -eq 6
           test "$(find dist -name fc-runner -o -name fc-runner.exe | wc -l)" -eq 6
           test "$(wc -l < dist/checksums.txt)" -eq 6
           test -f dist/homebrew/Casks/feature-complete.rb

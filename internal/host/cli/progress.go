@@ -14,7 +14,7 @@ import (
 // terminal makes untrusted text safe to print: control characters, escape
 // sequences' ESC included, are dropped, and line breaks and tabs become
 // spaces, so text from a pull request or the app can neither move the
-// cursor nor forge a line of fc's own output.
+// cursor nor forge a line of fcx's own output.
 func terminal(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch {
@@ -49,7 +49,7 @@ func progress(w io.Writer) func(contract.Event) {
 		case *contract.CriteriaProposed:
 			line = fmt.Sprintf("%d %s", len(d.Criteria), plural(len(d.Criteria), "criterion", "criteria"))
 			for _, c := range d.Criteria {
-				line += fmt.Sprintf("\nfc:   %d. %s", c.Number, terminal(c.Then))
+				line += fmt.Sprintf("\nfcx:   %d. %s", c.Number, terminal(c.Then))
 			}
 		case *contract.AttemptStarted:
 			line = fmt.Sprintf("criterion %s, attempt %d", d.CriterionID, d.Attempt)
@@ -60,14 +60,14 @@ func progress(w io.Writer) func(contract.Event) {
 		case *contract.FindingRecorded:
 			line = fmt.Sprintf("finding: %s %s", d.Severity, d.Title)
 		default:
-			// Evidence and budget events are not worth a line. fc prints
+			// Evidence and budget events are not worth a line. fcx prints
 			// the verdict of run_finished itself, once it has checked the
 			// result.
 			return
 		}
 		for i, l := range strings.Split(line, "\n") {
 			if i == 0 {
-				l = "fc: " + l
+				l = "fcx: " + l
 			}
 			_, _ = fmt.Fprintln(w, terminal(l))
 		}

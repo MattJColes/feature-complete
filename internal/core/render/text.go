@@ -43,7 +43,7 @@ func Agent(r contract.Result, idx contract.EvidenceIndex) string {
 		fmt.Fprintf(&b, "Reason: %s.\n", plainWords(r.Reason))
 	}
 	b.WriteString("Act as the developer: fix each criterion that is not verified and each confirmed finding below, " +
-		"then re-run `fc verify` to confirm. Evidence paths are relative to the run folder.\n")
+		"then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.\n")
 	for _, w := range r.Warnings {
 		fmt.Fprintf(&b, "warning %s: %s\n", plain(w.Code), plain(w.Message))
 	}

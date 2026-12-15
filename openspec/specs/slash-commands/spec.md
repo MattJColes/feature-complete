@@ -9,7 +9,7 @@ with the permission gate ported from lgtmaybe's `execute_comment`.
 
 ### Requirement: Only new comments from writers are obeyed
 
-`fc` SHALL act on a slash command only for a comment `created` event (never
+`fcx` SHALL act on a slash command only for a comment `created` event (never
 `edited` or `deleted`), and only when the commenter has write access to the
 repo, checked through the forge API. The check MUST fail closed: an API
 error means no action.
@@ -20,7 +20,7 @@ error means no action.
 
 #### Scenario: a read-only user
 - **WHEN** a user with read access comments `/fc verify`
-- **THEN** nothing runs and `fc` replies that the command needs write access
+- **THEN** nothing runs and `fcx` replies that the command needs write access
 
 ### Requirement: /fc verify starts a run, even when triage would skip
 

@@ -67,7 +67,7 @@ func TestAStreamThatCannotWriteSaysSo(t *testing.T) {
 	if err := s.Emit(t.Context(), &contract.StageStarted{Stage: contract.StageBoot}); err == nil {
 		t.Fatal("a failed write is an error")
 	}
-	// The failed event used its number, so fc sees a gap, not a reuse.
+	// The failed event used its number, so fcx sees a gap, not a reuse.
 	if s.Seq() != 1 {
 		t.Errorf("Seq = %d after a failed write, want 1", s.Seq())
 	}

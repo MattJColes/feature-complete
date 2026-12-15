@@ -86,7 +86,7 @@ An item over its cap is kept in the bundle when the bundle cap allows, and
 left out of the comment with a note. The run never fails because of a cap.
 
 **Retention.** Object stores: 30 days by default (`evidence.store.ttl_days`),
-set as a bucket lifecycle rule that `fc doctor` checks. Workflow artifacts: 14
+set as a bucket lifecycle rule that `fcx doctor` checks. Workflow artifacts: 14
 days by default (`retention-days`), within the host's limits (GitHub allows 1
 to 90 days on public repos and 1 to 400 on private ones).
 

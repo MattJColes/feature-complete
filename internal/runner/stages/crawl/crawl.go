@@ -1,4 +1,4 @@
-// Package crawl is fc map init's crawl: breadth-first over the app's
+// Package crawl is fcx map init's crawl: breadth-first over the app's
 // same-origin links as each role, reading each page's title, heading, links
 // and forms for a draft Feature Map. It opens pages and nothing more: it
 // never clicks, fills or submits, and the browser's scan refuses any write a

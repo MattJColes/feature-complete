@@ -1,15 +1,17 @@
 ---
-description: Install the fc and fc-runner binaries from a release, Homebrew, the container image or source, and check that their versions match.
+description: Install the fcx and fc-runner binaries from a release, Homebrew, the container image or source, and check that their versions match.
 ---
 
 # Install the CLI
 
 **Goal.** This page is for a developer who wants to run feature-complete on
-their own machine. At the end you have `fc` and `fc-runner` on your `PATH`,
+their own machine. At the end you have `fcx` and `fc-runner` on your `PATH`,
 at the same version, and you know where the browser and ffmpeg come from.
-`fc` is the host side and `fc-runner` is the sandbox side
+`fcx` is the host side and `fc-runner` is the sandbox side
 ([ADR 0001](../decisions/0001-split-along-the-trust-boundary.md)). Every
-channel ships both, and `fc verify` needs both.
+channel ships both, and `fcx verify` needs both. The name is `fcx`, not
+`fc`, because bash and zsh have an `fc` builtin that runs before anything on
+your `PATH`.
 
 ## Before You Start
 
@@ -36,7 +38,7 @@ channel ships both, and `fc verify` needs both.
    Archives are named `feature-complete_<version>_<os>_<arch>`, where
    `<os>` is `linux`, `darwin` or `windows` and `<arch>` is `amd64` or
    `arm64`. They are `.tar.gz` files, except on Windows, which gets a
-   `.zip`. Each holds `fc`, `fc-runner`, the licence and the README.
+   `.zip`. Each holds `fcx`, `fc-runner`, the licence and the README.
    `checksums.txt` lists the SHA-256 of every archive, and one build
    provenance attestation covers them all. Check both before you unpack:
 
@@ -45,7 +47,7 @@ channel ships both, and `fc verify` needs both.
     gh attestation verify <archive> --repo MattJColes/feature-complete
     ```
 
-    Put `fc` and `fc-runner` in the same folder on your `PATH`.
+    Put `fcx` and `fc-runner` in the same folder on your `PATH`.
 
 4. **Container image.** The image holds both binaries, ffmpeg, git, the
    docker CLI with its compose and buildx plugins, and playwright-go's
@@ -59,7 +61,7 @@ channel ships both, and `fc verify` needs both.
     docker pull ghcr.io/mattjcoles/feature-complete:1
     ```
 
-    The image runs `fc`. It runs as a non-root user, so give it the
+    The image runs `fcx`. It runs as a non-root user, so give it the
     Docker socket's group. To check the image's tools against a repo,
     mount the socket and the repo and pass `--no-boot`:
 
@@ -72,18 +74,18 @@ channel ships both, and `fc verify` needs both.
     ```
 
     `--no-boot` skips booting the app, so the last line reads `5 passed,
-    0 failed, 1 skipped`. Booting from the image, and `fc verify`, do not
+    0 failed, 1 skipped`. Booting from the image, and `fcx verify`, do not
     work yet. The runner inside the
     container would have to join the
     [sandbox](../reference/glossary.md#sandbox)'s run network to reach the
     app, and that arrives with the composite GitHub Action in phase 2.
 
 5. **macOS and Windows.** Docker Desktop cannot reach a container on an
-   internal network from the host. So on those hosts `fc verify` is meant
+   internal network from the host. So on those hosts `fcx verify` is meant
    to run `fc-runner` inside the release image, next to the Playwright
    server container ([open question 10](../decisions/open-questions.md)).
-   That is not built yet. Today `fc verify` needs Linux, where `fc-runner`
-   runs on the host. `fc doctor --no-boot` works from the image on any host
+   That is not built yet. Today `fcx verify` needs Linux, where `fc-runner`
+   runs on the host. `fcx doctor --no-boot` works from the image on any host
    (step 4).
 
 6. **Build from source.** Clone the repo and build both commands with Go
@@ -93,7 +95,7 @@ channel ships both, and `fc verify` needs both.
     ```bash
     git clone https://github.com/MattJColes/feature-complete.git
     cd feature-complete
-    CGO_ENABLED=0 go build -o bin/ ./cmd/fc ./cmd/fc-runner
+    CGO_ENABLED=0 go build -o bin/ ./cmd/fcx ./cmd/fc-runner
     ```
 
     `go.mod` has a `toolchain` line, so the `go` command fetches that
@@ -106,7 +108,7 @@ channel ships both, and `fc verify` needs both.
     playwright-go downloads its driver and Node from npm and nodejs.org on
     first run ([ADR 0012](../decisions/0012-browser-automation.md)). An
     offline machine sets `PLAYWRIGHT_DRIVER_PATH`, and optionally
-    `PLAYWRIGHT_NODEJS_PATH`, to a driver it already has. `fc` passes both
+    `PLAYWRIGHT_NODEJS_PATH`, to a driver it already has. `fcx` passes both
     to `fc-runner`. `fc-runner driver` prints the driver's folder, and
     downloads the driver first if it is missing, so offline it fails on a
     missing driver instead of starting a run that cannot open a browser.
@@ -115,7 +117,7 @@ channel ships both, and `fc verify` needs both.
    contract version:
 
     ```bash
-    fc version
+    fcx version
     fc-runner version
     ```
 
@@ -123,19 +125,19 @@ channel ships both, and `fc verify` needs both.
     version:
 
     ```text
-    fc 1.4.2
+    fcx 1.4.2
     contract 1.2
     ```
 
 ## Check It Worked
 
-- `fc version` and `fc-runner version` print the same release.
+- `fcx version` and `fc-runner version` print the same release.
 - Both print the same major
-  [contract version](../reference/glossary.md#contract-version). `fc`
+  [contract version](../reference/glossary.md#contract-version). `fcx`
   refuses a result from a different major.
-- `fc doctor`, run in a repo with a manifest, passes its container runtime
+- `fcx doctor`, run in a repo with a manifest, passes its container runtime
   and ffmpeg checks. See
-  [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
+  [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
 
 ## Related
 

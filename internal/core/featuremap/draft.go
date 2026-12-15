@@ -12,7 +12,7 @@ var (
 	slugBreak = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
-// Crawl is what fc map init saw: each page it opened, by first visit, and
+// Crawl is what fcx map init saw: each page it opened, by first visit, and
 // the links it chose not to follow.
 type Crawl struct {
 	// Roles are the roles it crawled as; empty means logged out.
@@ -90,7 +90,7 @@ func Draft(c Crawl) string {
 	groups := groupPages(c.Pages)
 	var b strings.Builder
 	b.WriteString("# Feature Map\n\n")
-	fmt.Fprintf(&b, "Drafted by `fc map init` from %d %s, crawled as %s. Edit every TODO, then check the map with\n`fc map lint`.",
+	fmt.Fprintf(&b, "Drafted by `fcx map init` from %d %s, crawled as %s. Edit every TODO, then check the map with\n`fcx map lint`.",
 		len(c.Pages), plural(len(c.Pages), "page", "pages"), roleList(c.Roles, "a logged-out visitor"))
 	if len(c.Skipped) > 0 {
 		var skipped []string

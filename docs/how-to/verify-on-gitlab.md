@@ -44,8 +44,8 @@ for Phase 3.
 4. **Add the pipeline.** Copy
    [`examples/gitlab/.gitlab-ci.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/gitlab/.gitlab-ci.yml)
    into your `.gitlab-ci.yml`. The verify job fetches the target branch and
-   runs `fc gitlab-ci verify`, which reads the manifest from it with
-   `git show`. The post job runs `fc gitlab-ci post`. TODO(phase-3): the
+   runs `fcx gitlab-ci verify`, which reads the manifest from it with
+   `git show`. The post job runs `fcx gitlab-ci post`. TODO(phase-3): the
    `include:` line for the published template and its version tag.
 
 5. **Protect the pipeline file.** A merge request pipeline runs the CI file

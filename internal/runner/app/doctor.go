@@ -26,7 +26,7 @@ func doctorCommand(stderr io.Writer, deps doctorDeps) *cobra.Command {
 	var requestPath, output string
 	cmd := &cobra.Command{
 		Use:   "doctor",
-		Short: "Boot the head app for fc doctor and report each step",
+		Short: "Boot the head app for fcx doctor and report each step",
 		Long: "doctor boots the head app from run-request.json as a run does, logs in as each test user and takes one " +
 			"photo of app.base_url per role. It writes " + contract.DoctorFile + " and photos/ into --output. A step " +
 			"that fails is reported there, not as an error. It needs no model.",

@@ -1,4 +1,4 @@
-# GoReleaser builds every release of fc and fc-runner (MVP task 24).
+# GoReleaser builds every release of fcx and fc-runner (MVP task 24).
 # release.yml runs it when release-please tags vX.Y.Z; ci.yml runs it as a
 # snapshot on every pull request. Check it with `goreleaser check`.
 version: 2
@@ -7,9 +7,9 @@ project_name: feature-complete
 
 builds:
   - &build
-    id: fc
-    main: ./cmd/fc
-    binary: fc
+    id: fcx
+    main: ./cmd/fcx
+    binary: fcx
     env:
       - CGO_ENABLED=0
     goos: [linux, darwin, windows]
@@ -27,9 +27,9 @@ builds:
     binary: fc-runner
 
 archives:
-  # Both binaries in one archive: fc needs fc-runner next to it.
+  # Both binaries in one archive: fcx needs fc-runner next to it.
   - id: feature-complete
-    ids: [fc, fc-runner]
+    ids: [fcx, fc-runner]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats: [tar.gz]
     format_overrides:
@@ -55,7 +55,7 @@ release:
   mode: keep-existing
 
 dockers_v2:
-  - ids: [fc, fc-runner]
+  - ids: [fcx, fc-runner]
     dockerfile: Dockerfile
     images:
       - ghcr.io/mattjcoles/feature-complete
@@ -78,7 +78,7 @@ homebrew_casks:
   # tap update (homebrew.yml) is later work.
   - name: feature-complete
     ids: [feature-complete]
-    binaries: [fc, fc-runner]
+    binaries: [fcx, fc-runner]
     skip_upload: "true"
     repository:
       owner: MattJColes
@@ -91,5 +91,5 @@ homebrew_casks:
         # The binaries are not notarised, so macOS would quarantine them.
         install_steps: |
           if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/fc", "#{staged_path}/fc-runner"]
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/fcx", "#{staged_path}/fc-runner"]
           end

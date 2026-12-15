@@ -1,7 +1,7 @@
 # Invoices App Changes
 
 Pull request changes to the invoices app, for the acceptance tests of the
-test audit and `fc verify`. Each folder holds the files a change adds or
+test audit and `fcx verify`. Each folder holds the files a change adds or
 modifies, laid over `../invoices`, and `change.diff`, the change as a
 unified diff.
 
@@ -12,6 +12,6 @@ unified diff.
 - `export` adds a date to each invoice and `GET /api/invoices/export`,
   which answers CSV. Its description says `from` and `to` filter the
   export by date, but the handler ignores them. Its one test passes. The
-  `fc verify` end-to-end test and the first-change tutorial use it, so the
+  `fcx verify` end-to-end test and the first-change tutorial use it, so the
   filter criterion fails. It holds only `change.diff`, applied with `git
   apply`, so it still applies when `main.go` changes elsewhere.

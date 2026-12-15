@@ -82,8 +82,8 @@ requests.
       triage_model: claude-haiku-5-5
     ```
 
-7. **Try candidates on your own changes.** `fc criteria` runs only the intent
-   stage, so it is a cheap first look. Then run `fc verify --model <name>` on
+7. **Try candidates on your own changes.** `fcx criteria` runs only the intent
+   stage, so it is a cheap first look. Then run `fcx verify --model <name>` on
    the same change for each candidate and compare the reports.
    TODO(later): show a worked comparison from the first benchmark run.
 8. **Do not wait for a league table.** There are no measured results for

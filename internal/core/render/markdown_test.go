@@ -133,7 +133,7 @@ func TestHostileTextRendersAsText(t *testing.T) {
 		}
 	}
 	if strings.Count(md, "<!-- fc-run:") != 1 {
-		t.Error("only fc's own run marker may appear")
+		t.Error("only fcx's own run marker may appear")
 	}
 }
 

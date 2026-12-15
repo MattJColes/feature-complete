@@ -484,7 +484,7 @@ func (s *Sandbox) build(ctx context.Context, c Command) error {
 
 // buildAllowlist is the hosts the build proxy lets through: the manifest's
 // egress.build, then the host of each registry mirror not already listed.
-// The mirrors are fc-runner's own setting (FC_REGISTRY_MIRRORS, which fc
+// The mirrors are fc-runner's own setting (FC_REGISTRY_MIRRORS, which fcx
 // passes on), so neither the manifest nor the pull request can add one.
 func buildAllowlist(egress, mirrors []string) []string {
 	allow := slices.Clone(egress)

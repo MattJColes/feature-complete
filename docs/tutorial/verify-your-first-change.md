@@ -1,11 +1,11 @@
 ---
-description: Run fc verify on a small sample app, from install to report, and learn to read the verdict and the evidence behind it.
+description: Run fcx verify on a small sample app, from install to report, and learn to read the verdict and the evidence behind it.
 ---
 
 # Verify Your First Change
 
 **Goal.** This tutorial is for an engineer who has never used
-feature-complete. You run `fc verify` on a small invoices app. Its branch
+feature-complete. You run `fcx verify` on a small invoices app. Its branch
 adds a CSV export, but the export ignores the date filter. At the end you
 have a report with a [verdict](../reference/glossary.md#verdict) of
 `failed`, one failed [criterion](../reference/glossary.md#criterion), and
@@ -15,9 +15,9 @@ and run it again.
 ## Before You Start
 
 - A Linux or macOS machine with Docker running. The app always runs in
-  containers, never on your machine. On macOS, `fc` runs `fc-runner` inside
+  containers, never on your machine. On macOS, `fcx` runs `fc-runner` inside
   the release image ([open question 10](../decisions/open-questions.md)).
-- `fc` and `fc-runner` installed. See [Install the CLI](../how-to/install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](../how-to/install-the-cli.md).
 - git, and a clone you can switch branches in.
 - A model API key. This tutorial uses Anthropic. Other models are in
   [Choose a model](../how-to/choose-a-model.md).
@@ -80,19 +80,19 @@ and run it again.
     git commit -m "The invoices app"
     ```
 
-4. **Set your model key.** Export it in the shell you will run `fc` from.
-   `fc` passes model credentials to `fc-runner` and nothing else. The app's
+4. **Set your model key.** Export it in the shell you will run `fcx` from.
+   `fcx` passes model credentials to `fc-runner` and nothing else. The app's
    containers get no credentials at all.
 
     ```bash
     export ANTHROPIC_API_KEY=...
     ```
 
-5. **Check the setup.** If your `fc` has `fc doctor`, run it on `main`.
+5. **Check the setup.** If your `fcx` has `fcx doctor`, run it on `main`.
    It boots the app, logs in as each test user and takes one photo per
    role, without verifying anything. Every check prints pass or fail with a
    fix. See
-   [Check your setup with fc doctor](../how-to/check-your-setup-with-fc-doctor.md).
+   [Check your setup with fcx doctor](../how-to/check-your-setup-with-fcx-doctor.md).
    You can skip this step.
 
 6. **Make the change.** Create the branch and apply the change that adds
@@ -109,39 +109,39 @@ and run it again.
 7. **Run the verification.** Compare the branch with `main`:
 
     ```bash
-    fc verify --base main
+    fcx verify --base main
     ```
 
-    Progress goes to stderr. `fc` first prints what it compares and the
+    Progress goes to stderr. `fcx` first prints what it compares and the
     [run key](../reference/glossary.md#run-key). Then each stage prints a
     line as it starts and ends. The intent stage lists the criteria the
     model wrote, so your wording will differ:
 
     ```text
-    fc: base main at 0745ce28e620
-    fc: head export-csv at 2e5a5b61d236, 2 files changed
-    fc: run key fc/1/local/e52c1011d531bec5/2e5a5b61d236f988f019c056ff8a63f5118c8b46/e3b0c44298fc1c14
-    fc: fc-runner 0.1.0, model claude-sonnet-5-5
-    fc: intent...
-    fc: 2 criteria
-    fc:   1. the reply is CSV with a row for the invoice
-    fc:   2. the CSV lists only the March invoice
-    fc: intent ok
-    fc: boot...
-    fc: boot ok
-    fc: sweep...
-    fc: sweep ok
-    fc: exercise...
-    fc: criterion ac-1, attempt 1
-    fc: criterion ac-1: the model proposed verified
-    fc: criterion ac-2, attempt 1
-    fc: criterion ac-2: the model proposed failed
-    fc: exercise ok
-    fc: test_audit...
-    fc: test_audit ok
-    fc: verdict...
-    fc: verdict ok
-    fc: failed
+    fcx: base main at 0745ce28e620
+    fcx: head export-csv at 2e5a5b61d236, 2 files changed
+    fcx: run key fc/1/local/e52c1011d531bec5/2e5a5b61d236f988f019c056ff8a63f5118c8b46/e3b0c44298fc1c14
+    fcx: fc-runner 0.1.0, model claude-sonnet-5-5
+    fcx: intent...
+    fcx: 2 criteria
+    fcx:   1. the reply is CSV with a row for the invoice
+    fcx:   2. the CSV lists only the March invoice
+    fcx: intent ok
+    fcx: boot...
+    fcx: boot ok
+    fcx: sweep...
+    fcx: sweep ok
+    fcx: exercise...
+    fcx: criterion ac-1, attempt 1
+    fcx: criterion ac-1: the model proposed verified
+    fcx: criterion ac-2, attempt 1
+    fcx: criterion ac-2: the model proposed failed
+    fcx: exercise ok
+    fcx: test_audit...
+    fcx: test_audit ok
+    fcx: verdict...
+    fcx: verdict ok
+    fcx: failed
     ```
 
     The first run also builds the app's images, so it is the slowest.
@@ -168,7 +168,7 @@ and run it again.
     run, and 3 means the tool itself broke. See
     [Exit codes](../reference/exit-codes.md).
 
-9. **Open the report.** `fc verify` writes `run-result.json`, `report.md`,
+9. **Open the report.** `fcx verify` writes `run-result.json`, `report.md`,
    `report.html` and `evidence/` under `.fc/runs/<run id>/`. The `.fc`
    folder ignores itself, so git does not see it. Open `report.html` in a
    browser. It is one offline file and loads nothing from the network.
@@ -204,7 +204,7 @@ and run it again.
 
     ```bash
     git commit -am "Apply the export's date filter"
-    fc verify --base main
+    fcx verify --base main
     ```
 
     The new commit gives a new run key, so this is a fresh run. Running

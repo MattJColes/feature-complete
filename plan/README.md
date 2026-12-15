@@ -42,7 +42,7 @@ findings are folded into the specs.
 
 ## Phase 1: CLI MVP
 
-`fc verify` on a local diff of a web app with an HTTP API: intent, boot,
+`fcx verify` on a local diff of a web app with an HTTP API: intent, boot,
 exercise, video, photo, trace and HAR capture, `report.html`, exit codes.
 
 **Gate:** boots and verifies your own repos locally.

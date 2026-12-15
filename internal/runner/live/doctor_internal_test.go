@@ -193,7 +193,7 @@ func TestPhotoNamesAreSafeFileNames(t *testing.T) {
 }
 
 // TestTheRegistryMirrorIsNotTheAppsHost checks doctor's fix line leaves
-// fc's own mirror out. The build proxy lets the mirror's host through, so
+// fcx's own mirror out. The build proxy lets the mirror's host through, so
 // it is refused only on another port or at an address that is not public:
 // egress.build cannot fix either.
 func TestTheRegistryMirrorIsNotTheAppsHost(t *testing.T) {

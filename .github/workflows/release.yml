@@ -4,7 +4,7 @@ name: release
 # it once it has created vX.Y.Z and the GitHub release; workflow_dispatch
 # re-publishes an existing tag by hand after a fix.
 #
-# GoReleaser (.goreleaser.yaml) builds fc and fc-runner for Linux, macOS and
+# GoReleaser (.goreleaser.yaml) builds fcx and fc-runner for Linux, macOS and
 # Windows on amd64 and arm64, uploads the archives and checksums.txt to the
 # release, and pushes ghcr.io/mattjcoles/feature-complete for linux/amd64
 # and linux/arm64. The job then attests the archives and the image, and keeps

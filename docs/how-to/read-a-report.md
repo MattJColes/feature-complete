@@ -18,7 +18,7 @@ report:
 
 ## Before You Start
 
-- A report: a posted comment, or a run folder from `fc verify` or a CI
+- A report: a posted comment, or a run folder from `fcx verify` or a CI
   artifact. The folder holds `report.md`, `report.html` and `evidence/`.
 - To view the sample HTML, download it with its `evidence/` folder and open
   it from disk. It loads nothing from the network.

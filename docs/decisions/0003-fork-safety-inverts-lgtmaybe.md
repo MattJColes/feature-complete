@@ -31,7 +31,7 @@ pipeline (GitLab).
   and the [Feature Map](../reference/glossary.md#feature-map)
   ([0004](0004-manifest-and-feature-map-from-base.md)), and the pull request
   head for the code under test.
-- Runs `fc` in `verify` mode, which runs `fc-runner`.
+- Runs `fcx` in `verify` mode, which runs `fc-runner`.
 - Uploads `run-result.json`, `report.*` and `evidence/` as one artifact.
 - Posts nothing.
 

@@ -36,7 +36,7 @@ func TestADraftFollowsTheContract(t *testing.T) {
 	}
 	for _, want := range []string{
 		"# Feature Map\n",
-		"Drafted by `fc map init` from 4 pages, crawled as `admin`, `member`.",
+		"Drafted by `fcx map init` from 4 pages, crawled as `admin`, `member`.",
 		"## Invoices\n",
 		"## Team\n",
 		"## Invoice #7\n",

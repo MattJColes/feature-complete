@@ -24,7 +24,7 @@ run carries on and warns `feature_map_missing`.
 
 ## Steps
 
-1. **Draft it with fc map init.** It boots the app, logs in as each role and
+1. **Draft it with fcx map init.** It boots the app, logs in as each role and
    follows same-origin links breadth-first. A page group is a path with its
    IDs replaced, so `/invoices/7` and `/invoices/8` are one group,
    `/invoices/:id`. It writes one draft entry per page group, with `TODO`
@@ -33,7 +33,7 @@ run carries on and warns `feature_map_missing`.
    defaults to 50, a default to tune.
 
     ```bash
-    fc map init --output .feature-complete/feature-map.md
+    fcx map init --output .feature-complete/feature-map.md
     ```
 
     The crawl only opens pages. It never clicks, fills or submits a form,
@@ -44,7 +44,7 @@ run carries on and warns `feature_map_missing`.
     six seconds and prints:
 
     ```text
-    Drafted 2 feature entries in .feature-complete/feature-map.md. Edit every TODO, then run fc map lint.
+    Drafted 2 feature entries in .feature-complete/feature-map.md. Edit every TODO, then run fcx map lint.
     ```
 
     Part of that draft:
@@ -88,9 +88,9 @@ run carries on and warns `feature_map_missing`.
     Keep implementation details out. A large app can move a feature into
     `.feature-complete/features/<id>.md` and link it from the map.
 
-4. **Lint it.** `fc` lints the map on every run. Each break is a
+4. **Lint it.** `fcx` lints the map on every run. Each break is a
    `feature_map_invalid` warning that names the feature, never a failed run.
-   To check the map on its own, run `fc map lint`. It reads
+   To check the map on its own, run `fcx map lint`. It reads
    `.feature-complete/feature-map.md`, or the path you give it. It prints
    one warning per feature that breaks the contract and exits 1, so CI can
    run it:
@@ -128,12 +128,12 @@ run carries on and warns `feature_map_missing`.
     [run contract](../reference/run-contract.md).
 
 7. **Keep it current.** Add a gotcha whenever one costs a run. After merges,
-   `fc map refresh` will propose updates as a pull request; it is planned for
-   a later phase. TODO(phase-3): how to schedule `fc map refresh` in CI.
+   `fcx map refresh` will propose updates as a pull request; it is planned for
+   a later phase. TODO(phase-3): how to schedule `fcx map refresh` in CI.
 
 ## Check It Worked
 
-- `fc map lint` prints `no problems.`
+- `fcx map lint` prints `no problems.`
 - A run reports no `feature_map_missing` or `feature_map_invalid` warning.
 - Criteria name the routes and roles from your map.
 - Each criterion's attempt lists the entry you expect in `feature_entries`.

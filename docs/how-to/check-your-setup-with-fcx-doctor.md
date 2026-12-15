@@ -1,14 +1,14 @@
 ---
-description: Run fc doctor to prove your manifest boots the app and logs in as every role, and fix each check that fails.
+description: Run fcx doctor to prove your manifest boots the app and logs in as every role, and fix each check that fails.
 ---
 
-# Check Your Setup with fc doctor
+# Check Your Setup with fcx doctor
 
 !!! note "Outline"
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal.** This page is for anyone setting up feature-complete on a repo or a
-machine. `fc doctor` checks the repo's manifest and the tools a run needs,
+machine. `fcx doctor` checks the repo's manifest and the tools a run needs,
 then boots the app in the [sandbox](../reference/glossary.md#sandbox) and
 logs in as each test user. It verifies nothing. At the end every check
 passes, so a real run fails only because of the change under test, not the
@@ -16,7 +16,7 @@ setup. Nothing from the repo runs outside the sandbox.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A [manifest](../reference/glossary.md#manifest) in the repo. See
   [Write a manifest](write-a-manifest.md).
 - Docker running.
@@ -26,7 +26,7 @@ setup. Nothing from the repo runs outside the sandbox.
 1. **Run it from the repo root.**
 
     ```bash
-    fc doctor
+    fcx doctor
     ```
 
     It boots the repo as it is on disk, so uncommitted edits to the manifest
@@ -52,14 +52,14 @@ setup. Nothing from the repo runs outside the sandbox.
     pass  login              admin, member logged in
     pass  photo admin        http://app:8080/ answered 200, photos/admin.png
     pass  photo member       http://app:8080/ answered 200, photos/member.png
-    fc doctor: 13 passed, 0 failed, 0 skipped
+    fcx doctor: 13 passed, 0 failed, 0 skipped
     ```
 
     The checks are:
 
     - the [manifest](../reference/glossary.md#manifest) validates against
       the schema;
-    - `fc-runner` is next to `fc` or on `PATH`;
+    - `fc-runner` is next to `fcx` or on `PATH`;
     - the container runtime answers;
     - ffmpeg is on `PATH`, to record videos;
     - the browser image fc-runner builds on is present;
@@ -86,12 +86,12 @@ setup. Nothing from the repo runs outside the sandbox.
           fix: start Docker
     skip  browser image      needs the container runtime
     skip  boot and login     needs the container runtime, the browser image
-    fc doctor: 3 passed, 1 failed, 2 skipped
+    fcx doctor: 3 passed, 1 failed, 2 skipped
     ```
 
-    Start Docker and run `fc doctor` again. With no `docker` command at all
+    Start Docker and run `fcx doctor` again. With no `docker` command at all
     the fix is "install Docker". A missing browser image gives the
-    `docker pull` command to run. A missing manifest gives "run fc init".
+    `docker pull` command to run. A missing manifest gives "run fcx init".
 
 4. **Fix a boot failure.** The output names the failing step, such as
    `setup[1]`, with its exit code and the last line of its output. The
@@ -125,7 +125,7 @@ setup. Nothing from the repo runs outside the sandbox.
    failing step, which tells you the same thing.
 
 8. **Check only the tools with `--no-boot`.** Where the app cannot boot,
-   `fc doctor --no-boot` runs the manifest, `fc-runner`, runtime, ffmpeg
+   `fcx doctor --no-boot` runs the manifest, `fc-runner`, runtime, ffmpeg
    and browser image checks and skips the rest. It does not start
    `fc-runner` and does not need a git repo. It exits 0 when every check
    it ran passed:
@@ -133,17 +133,17 @@ setup. Nothing from the repo runs outside the sandbox.
     ```text
     pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05...
     skip  boot and login     --no-boot
-    fc doctor: 5 passed, 0 failed, 1 skipped
+    fcx doctor: 5 passed, 0 failed, 1 skipped
     ```
 
     The release image is one such place. Its `fc-runner` would have to join
     the sandbox's run network to reach the app, and that is not built yet
     ([open question 10](../decisions/open-questions.md)). Run the full
-    `fc doctor` on the host to prove the boot.
+    `fcx doctor` on the host to prove the boot.
 
 ## Check It Worked
 
-- No check prints `fail`, and `fc doctor` exits 0. The last line reads
+- No check prints `fail`, and `fcx doctor` exits 0. The last line reads
   `0 failed`.
 - The output folder's `photos/` holds one photo per role.
 

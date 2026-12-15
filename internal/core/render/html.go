@@ -18,7 +18,7 @@ import (
 var reportTemplate string
 
 // HTMLOptions carry what report.html shows that the result does not hold.
-// They come from fc's own request and configuration, never from the result.
+// They come from fcx's own request and configuration, never from the result.
 type HTMLOptions struct {
 	// Repo is owner/name on the forge, empty in local mode.
 	Repo string

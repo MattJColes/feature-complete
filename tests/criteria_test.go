@@ -15,7 +15,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox/sandboxtest"
 )
 
-// nativeRunner builds fc-runner for this machine. fc criteria never starts
+// nativeRunner builds fc-runner for this machine. fcx criteria never starts
 // a container, so it needs no Linux build.
 func nativeRunner(t *testing.T) string {
 	t.Helper()
@@ -120,11 +120,11 @@ func TestCriteriaForACSVExportStartsNoContainer(t *testing.T) {
 	}
 	for _, gone := range []string{"head", "base", "evidence", "run-result.json"} {
 		if _, err := os.Stat(filepath.Join(dirs[0], gone)); err == nil {
-			t.Errorf("fc criteria wrote %s", gone)
+			t.Errorf("fcx criteria wrote %s", gone)
 		}
 	}
 	if runs, _ := filepath.Glob(filepath.Join(repo, ".fc", "runs", "*")); len(runs) != 0 {
-		t.Errorf("fc criteria made run folders %v", runs)
+		t.Errorf("fcx criteria made run folders %v", runs)
 	}
 	t.Logf("stderr:\n%s", stderr.String())
 }

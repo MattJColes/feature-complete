@@ -8,12 +8,12 @@ description: Run feature-complete with an OpenAI model through the OpenAI API, w
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal:** you have an OpenAI API key and want an OpenAI model to drive your
-runs. At the end, `fc verify` works on your machine with the key in your
+runs. At the end, `fcx verify` works on your machine with the key in your
 shell, and your CI verify job gets the key as its only secret.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - An API key from the [OpenAI platform](https://platform.openai.com/).
@@ -37,7 +37,7 @@ shell, and your CI verify job gets the key as its only secret.
     chat completions with tools ([ADR 0011](../decisions/0011-model-access.md)).
 
 2. **Put the key in your environment, never in a file.** The manifest has no
-   key field, and `fc config set` refuses any key or token with exit code 3.
+   key field, and `fcx config set` refuses any key or token with exit code 3.
    `fc-runner` reads `OPENAI_API_KEY`, as lgtmaybe's credential chain does.
    `OPENAI_BASE_URL`, if set, sends the calls to that address instead, unless
    the manifest sets `model.api_base`. A missing key stops the run before
@@ -47,12 +47,12 @@ shell, and your CI verify job gets the key as its only secret.
     export OPENAI_API_KEY=...
     ```
 
-3. **Know where the key goes.** `fc` passes model credentials to `fc-runner`
+3. **Know where the key goes.** `fcx` passes model credentials to `fc-runner`
    through an allowlisted environment and drops everything else. The
    [sandbox](../reference/glossary.md#sandbox) never sees the key.
-4. **Try the intent stage first.** `fc criteria` prints the
+4. **Try the intent stage first.** `fcx criteria` prints the
    [criteria](../reference/glossary.md#criterion) for your branch without
-   booting anything. Then run `fc verify` for the whole pipeline.
+   booting anything. Then run `fcx verify` for the whole pipeline.
 5. **Add the key to CI.** On GitHub, add a repository secret and pass it to
    the verify step only. Follow the shape of
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml),

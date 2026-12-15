@@ -19,7 +19,7 @@ type MarkdownOptions struct {
 	// Limit is the host's comment limit in bytes. Zero means no limit.
 	Limit int
 	// ReportURL links the full report, when the evidence store gives it
-	// one. It comes from fc's own configuration, never from the result.
+	// one. It comes from fcx's own configuration, never from the result.
 	ReportURL string
 }
 

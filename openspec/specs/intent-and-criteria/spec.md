@@ -96,7 +96,7 @@ or a sweep target, marked `assumed`, and SHALL ignore the rest.
 
 ### Requirement: Criteria post early and the author can correct them
 
-`fc` SHALL post the criteria as a sticky comment as soon as the
+`fcx` SHALL post the criteria as a sticky comment as soon as the
 `criteria_proposed` event arrives, without waiting for the run. The run MUST
 NOT wait for a reply. `/fc criteria` with an edited list SHALL rerun only the
 changed or added criteria, marking them `edited_by_author`.

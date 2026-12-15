@@ -37,7 +37,7 @@ comment links to it by a
    TODO(phase-2): test that listing is refused.
 3. **Add an expiry rule.** Add a lifecycle management rule that deletes blobs
    under the prefix after `ttl_days` (30 by default, a default to tune).
-   `fc doctor` checks the rule and prints the command to add it.
+   `fcx doctor` checks the rule and prints the command to add it.
 4. **Give the post job, and only the post job, write access.** Add a
    federated credential for your post workflow to an Entra app or managed
    identity. Give it a role that can write blobs in that container only. The

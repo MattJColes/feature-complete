@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 #
 # The release image ghcr.io/mattjcoles/feature-complete (MVP task 24). It
-# holds fc and fc-runner, ffmpeg, git, the docker CLI with its compose and
+# holds fcx and fc-runner, ffmpeg, git, the docker CLI with its compose and
 # buildx plugins, and playwright-go's driver: Playwright 1.64.1 and Node
 # 24.21.0. axe-core is embedded in fc-runner. The browser itself, Chromium
 # 1248, runs from the Playwright server image pinned in
@@ -12,7 +12,7 @@
 # `fc-runner driver` checks it while the image builds.
 #
 # GoReleaser (dockers_v2) puts each platform's binaries at
-# $TARGETPLATFORM/fc and $TARGETPLATFORM/fc-runner in the build context.
+# $TARGETPLATFORM/fcx and $TARGETPLATFORM/fc-runner in the build context.
 # tests/image_docker_test.go builds the same layout for linux/amd64.
 
 # Node for the driver. playwright-go v0.6401.0 pins Node 24.21.0.
@@ -40,19 +40,19 @@ COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
 COPY --from=driver /opt/playwright-driver /opt/playwright-driver
-COPY $TARGETPLATFORM/fc $TARGETPLATFORM/fc-runner /usr/local/bin/
+COPY $TARGETPLATFORM/fcx $TARGETPLATFORM/fc-runner /usr/local/bin/
 ENV PLAYWRIGHT_DRIVER_PATH=/opt/playwright-driver
 # Checks the driver is the version playwright-go wants and applies
 # playwright-go's patch to it now, so the driver folder is never written at
 # run time. The registry and mirror point nowhere, so a driver that would
 # need a download fails the build instead of fetching one.
 RUN PLAYWRIGHT_GO_NPM_REGISTRY=http://127.0.0.1:9 NODE_MIRROR=http://127.0.0.1:9 fc-runner driver \
- && fc version && fc-runner version \
+ && fcx version && fc-runner version \
  && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264 \
  && docker compose version && docker buildx version
 # A non-root user. To use the host's Docker, add the socket's group with
 # `--group-add`.
-RUN useradd --uid 65532 --create-home --shell /usr/sbin/nologin fc
+RUN useradd --uid 65532 --create-home --shell /usr/sbin/nologin fcx
 USER 65532
 WORKDIR /repo
-ENTRYPOINT ["fc"]
+ENTRYPOINT ["fcx"]

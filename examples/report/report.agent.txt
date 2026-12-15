@@ -1,5 +1,5 @@
 feature-complete ran this change: failed, 3 of 5 criteria verified (rules v1, rule V4, exit 1).
-Act as the developer: fix each criterion that is not verified and each confirmed finding below, then re-run `fc verify` to confirm. Evidence paths are relative to the run folder.
+Act as the developer: fix each criterion that is not verified and each confirmed finding below, then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.
 
 criterion 1: verified (C7 ok). Given a member of Acme on the Invoices page, when they choose Export CSV, then a CSV of every invoice they can see downloads. Model: The export ran and the status confirmed 24 rows, matching the visible list. Evidence: evidence/ac-1/a1/video.mp4, evidence/ac-1/a1/after-export.png, evidence/ac-1/a1/trace.zip, evidence/ac-1/a1/network.har.zip
 criterion 2: failed (C2 check failed). Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: With a March filter applied the export still held all 24 invoices. Evidence: evidence/ac-2/a1/check-export-filter.json, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/after-export.png, evidence/ac-2/a1/trace.zip

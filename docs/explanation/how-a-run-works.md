@@ -10,7 +10,7 @@ description: One feature-complete run from pull request to posted verdict, stage
 
 A run turns one pull request into a posted [verdict](../reference/glossary.md#verdict).
 Two binaries share the work, split where trusted code meets pull request code
-([0001](../decisions/0001-split-along-the-trust-boundary.md)). `fc` reads the
+([0001](../decisions/0001-split-along-the-trust-boundary.md)). `fcx` reads the
 pull request and posts. `fc-runner` boots the app, drives it and records
 [evidence](../reference/glossary.md#evidence).
 
@@ -32,7 +32,7 @@ flowchart TD
 
 ## The Two Processes
 
-`fc` starts `fc-runner` with an allowlisted environment. The runner gets the
+`fcx` starts `fc-runner` with an allowlisted environment. The runner gets the
 credentials of the configured `model.provider` and nothing else: with
 `anthropic` that is `ANTHROPIC_API_KEY`, and with `bedrock` it is the AWS
 credential chain, `AWS_SESSION_TOKEN` included. It also gets the basics a
@@ -43,38 +43,38 @@ holds registry logins.
 
 ```mermaid
 sequenceDiagram
-  participant fc as fc (forge tokens)
+  participant fcx as fcx (forge tokens)
   participant runner as fc-runner (model credentials)
   participant sandbox as Sandbox (no secrets)
-  fc->>fc: check run-request.json against its schema, then write it
+  fc->>fcx: check run-request.json against its schema, then write it
   fc->>runner: fc-runner run --request run-request.json, allowlisted environment
   runner->>sandbox: build, start, drive
   loop every stdout line
-    runner-->>fc: one NDJSON event
-    fc->>fc: check schema, run key and seq
+    runner-->>fcx: one NDJSON event
+    fc->>fcx: check schema, run key and seq
   end
   alt a line fails a check
     fc->>runner: stop the runner
-    fc->>fc: fail the run, naming the line
+    fc->>fcx: fail the run, naming the line
   else runner exits non-zero with no result
-    fc->>fc: write not_runnable, reason sandbox_unavailable
+    fc->>fcx: write not_runnable, reason sandbox_unavailable
   else runner writes its result
-    runner-->>fc: run-result.json and evidence/
-    fc->>fc: check the result, re-run rules, render, post
+    runner-->>fcx: run-result.json and evidence/
+    fc->>fcx: check the result, re-run rules, render, post
   end
 ```
 
-Events are progress only; `fc` reads the verdict from the result file. A line
+Events are progress only; `fcx` reads the verdict from the result file. A line
 on stdout that is not a valid event means the runner broke the contract, so
-`fc` stops it and fails the run with an error that quotes the line. Logs
-belong on stderr, which `fc` passes through. A runner that crashes before it
+`fcx` stops it and fails the run with an error that quotes the line. Logs
+belong on stderr, which `fcx` passes through. A runner that crashes before it
 writes a result gives a `not_runnable` result with reason
 `sandbox_unavailable`, and the last lines of its stderr, redacted, say why.
 The [run contract](../reference/run-contract.md) has the file formats.
 
 ## Intake and Triage
 
-`fc` resolves the pull request through its forge and reads the manifest and
+`fcx` resolves the pull request through its forge and reads the manifest and
 [Feature Map](../reference/glossary.md#feature-map) from the base branch with
 `git show` ([0004](../decisions/0004-manifest-and-feature-map-from-base.md)).
 A pull request that edits either file runs with the base copy and gets a
@@ -99,7 +99,7 @@ on a surface the manifest turns off is dropped, and the report names it.
 
 The pull request text reaches the model only after
 [redaction](../reference/glossary.md#redaction), inside marker blocks
-([Security model](security-model.md)). As soon as the criteria exist, `fc`
+([Security model](security-model.md)). As soon as the criteria exist, `fcx`
 posts them as a sticky comment. The run does not wait for a reply. If the
 author answers with `/fc criteria` and an edited list, only the changed
 criteria run again.
@@ -182,7 +182,7 @@ only when the native client replays it and sees the issue again.
 
 The model proposes a status for each criterion, and rules over the evidence
 index decide ([0009](../decisions/0009-verdict-rules.md)). The runner writes
-`run-result.json` and `evidence/evidence.json`. `fc` validates both, re-runs
+`run-result.json` and `evidence/evidence.json`. `fcx` validates both, re-runs
 the rules, renders the reports and uploads the evidence to the
 [evidence store](../reference/glossary.md#evidence-store). It posts a sticky
 summary, inline findings and a check run, then exits with the

@@ -96,7 +96,7 @@ or a fresh VM. You can also check the
 
 - A fork pull request ends `not_runnable`, reason `no_model_credentials`,
   without a maintainer's comment.
-- `/fc verify` from a user without write access starts nothing, and `fc`
+- `/fc verify` from a user without write access starts nothing, and `fcx`
   replies that the command needs write access.
 - An opted-in fork run on a runner without `runsc` ends `not_runnable`.
 - TODO(phase-2): where the report shows that gVisor was used.

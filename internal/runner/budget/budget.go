@@ -14,7 +14,7 @@ type Budget struct {
 	MaxUSD     float64
 }
 
-// Of is the request's budget, which fc fills in after flags, else the
+// Of is the request's budget, which fcx fills in after flags, else the
 // manifest's, else the defaults.
 func Of(req contract.Request) Budget {
 	if req.Budget != nil {

@@ -2,7 +2,7 @@ package contract
 
 import "time"
 
-// Request is run-request.json, written by fc and read by fc-runner
+// Request is run-request.json, written by fcx and read by fc-runner
 // (schemas/run-request.schema.json). It never holds a forge token or store
 // credential; model credentials travel as environment.
 type Request struct {

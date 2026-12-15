@@ -72,11 +72,11 @@ func repoRootDir(t *testing.T) string {
 const versionFlag = "-X " + module + "/internal/core/buildinfo.version={{.Version}}"
 
 // TestReleaseBuildsBothBinariesForEveryPlatform holds the distribution
-// spec: fc and fc-runner for Linux, macOS and Windows on amd64 and arm64,
+// spec: fcx and fc-runner for Linux, macOS and Windows on amd64 and arm64,
 // with CGO off and the version linked in.
 func TestReleaseBuildsBothBinariesForEveryPlatform(t *testing.T) {
 	g := readGoreleaser(t)
-	want := map[string]string{"fc": "./cmd/fc", "fc-runner": "./cmd/fc-runner"}
+	want := map[string]string{"fcx": "./cmd/fcx", "fc-runner": "./cmd/fc-runner"}
 	if len(g.Builds) != len(want) {
 		t.Fatalf("%d builds, want %d", len(g.Builds), len(want))
 	}
@@ -95,7 +95,7 @@ func TestReleaseBuildsBothBinariesForEveryPlatform(t *testing.T) {
 			t.Errorf("build %q does not link the version: %v", b.ID, b.Ldflags)
 		}
 	}
-	if len(g.Archives) != 1 || !slices.Equal(slices.Sorted(slices.Values(g.Archives[0].IDs)), []string{"fc", "fc-runner"}) {
+	if len(g.Archives) != 1 || !slices.Equal(slices.Sorted(slices.Values(g.Archives[0].IDs)), []string{"fc-runner", "fcx"}) {
 		t.Errorf("archives %+v, want one archive holding both binaries", g.Archives)
 	}
 	if g.Checksum.Algorithm != "sha256" {
@@ -121,7 +121,7 @@ func TestReleaseMakesTheImageAndTheCask(t *testing.T) {
 	if !slices.Equal(slices.Sorted(slices.Values(d.Platforms)), []string{"linux/amd64", "linux/arm64"}) {
 		t.Errorf("image platforms %v", d.Platforms)
 	}
-	if !slices.Equal(slices.Sorted(slices.Values(d.IDs)), []string{"fc", "fc-runner"}) {
+	if !slices.Equal(slices.Sorted(slices.Values(d.IDs)), []string{"fc-runner", "fcx"}) {
 		t.Errorf("image binaries %v", d.IDs)
 	}
 	if len(g.Casks) != 1 {
@@ -131,19 +131,19 @@ func TestReleaseMakesTheImageAndTheCask(t *testing.T) {
 	if c.SkipUpload != "true" || c.Repository.Owner != "MattJColes" || c.Repository.Name != "homebrew-tap" {
 		t.Errorf("cask %+v, want MattJColes/homebrew-tap with skip_upload true", c)
 	}
-	if !slices.Equal(slices.Sorted(slices.Values(c.Binaries)), []string{"fc", "fc-runner"}) {
+	if !slices.Equal(slices.Sorted(slices.Values(c.Binaries)), []string{"fc-runner", "fcx"}) {
 		t.Errorf("cask binaries %v", c.Binaries)
 	}
 }
 
-// TestTheReleaseLdflagsSetTheVersion builds fc with the release's own
+// TestTheReleaseLdflagsSetTheVersion builds fcx with the release's own
 // linker flags, so a renamed variable or a wrong package path fails here
 // rather than in a release that prints "dev".
 func TestTheReleaseLdflagsSetTheVersion(t *testing.T) {
 	g := readGoreleaser(t)
 	var flags string
 	for _, b := range g.Builds {
-		if b.ID == "fc" {
+		if b.ID == "fcx" {
 			flags = strings.Join(b.Ldflags, " ")
 		}
 	}
@@ -151,18 +151,18 @@ func TestTheReleaseLdflagsSetTheVersion(t *testing.T) {
 	if strings.Contains(flags, "{{") {
 		t.Fatalf("ldflags use a template this test does not fill: %s", flags)
 	}
-	bin := filepath.Join(t.TempDir(), "fc")
-	build := exec.CommandContext(t.Context(), "go", "build", "-ldflags", flags, "-o", bin, "./cmd/fc")
+	bin := filepath.Join(t.TempDir(), "fcx")
+	build := exec.CommandContext(t.Context(), "go", "build", "-ldflags", flags, "-o", bin, "./cmd/fcx")
 	build.Dir = repoRootDir(t)
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build fc: %v\n%s", err, out)
+		t.Fatalf("build fcx: %v\n%s", err, out)
 	}
 	out, err := exec.CommandContext(t.Context(), bin, "version").CombinedOutput()
 	if err != nil {
-		t.Fatalf("fc version: %v\n%s", err, out)
+		t.Fatalf("fcx version: %v\n%s", err, out)
 	}
-	if !strings.HasPrefix(string(out), "fc 9.8.7\n") {
-		t.Errorf("fc version printed %q, want fc 9.8.7", out)
+	if !strings.HasPrefix(string(out), "fcx 9.8.7\n") {
+		t.Errorf("fcx version printed %q, want fcx 9.8.7", out)
 	}
 }

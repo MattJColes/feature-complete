@@ -50,7 +50,7 @@ the MVP.
 
 **Credentials.** The resolver is a port of lgtmaybe's
 `providers/credentials.py` chain: explicit key, then the provider's ambient
-mode, then a clear "how to authenticate this provider" error. In CI, `fc`
+mode, then a clear "how to authenticate this provider" error. In CI, `fcx`
 mints cloud credentials with a port of `providers/federation.py` and passes
 them to `fc-runner` as environment variables
 ([0001](0001-split-along-the-trust-boundary.md)).

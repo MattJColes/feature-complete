@@ -11,7 +11,7 @@ Fields: `schemas/manifest.schema.json`.
 
 ### Requirement: The manifest is read from the base branch in CI
 
-`fc` SHALL read the manifest with `git show <base_sha>:.feature-complete.yml`
+`fcx` SHALL read the manifest with `git show <base_sha>:.feature-complete.yml`
 in every CI entrypoint, and SHALL set `config_changed` with a warning when
 the pull request changes it. `--use-head-manifest` MUST be refused in CI and
 allowed only for a local run.
@@ -29,7 +29,7 @@ allowed only for a local run.
 ### Requirement: A missing or invalid manifest is not runnable
 
 A run with no manifest on the base branch SHALL end `not_runnable` with
-reason `no_manifest` and a suggested manifest from `fc init` detection. A
+reason `no_manifest` and a suggested manifest from `fcx init` detection. A
 manifest that fails the schema SHALL end `not_runnable` with reason
 `manifest_invalid` and each schema error.
 
@@ -77,9 +77,9 @@ each value as a secret.
 - **WHEN** the `admin` login fails at boot
 - **THEN** the run ends `not_runnable`, reason `boot_failed`, naming the role, and the password does not appear in the output
 
-### Requirement: fc init drafts a manifest from what the repo has
+### Requirement: fcx init drafts a manifest from what the repo has
 
-`fc init` SHALL detect a compose file, a Dockerfile, or package scripts
+`fcx init` SHALL detect a compose file, a Dockerfile, or package scripts
 (`package.json`, `pyproject.toml`, `Gemfile`, `go.mod`) and write a draft
 `.feature-complete.yml` with `TODO` comments where it guessed. It MUST NOT
 overwrite an existing manifest without `--force`.
@@ -87,12 +87,12 @@ overwrite an existing manifest without `--force`.
 <!-- anchor: manifest-and-boot.init -->
 
 #### Scenario: a Next.js repo with compose
-- **WHEN** `fc init` runs in a repo with `compose.yml` and `package.json`
+- **WHEN** `fcx init` runs in a repo with `compose.yml` and `package.json`
 - **THEN** the draft uses `docker compose` for build and start, and runs `npm test --` in the main service with `docker compose exec` for tests
 
-### Requirement: fc doctor proves the manifest works
+### Requirement: fcx doctor proves the manifest works
 
-`fc doctor` SHALL validate the manifest, boot the app in the sandbox, hit the
+`fcx doctor` SHALL validate the manifest, boot the app in the sandbox, hit the
 health check, log in as every role and take one photo per role of
 `app.base_url`, then stop. It SHALL also check the container runtime,
 ffmpeg, the browser image, and the evidence store's lifecycle rule when one
@@ -103,9 +103,9 @@ as skipped, and exit 0 when every check it ran passed.
 <!-- anchor: manifest-and-boot.doctor -->
 
 #### Scenario: Docker is not running
-- **WHEN** `fc doctor` runs and the Docker socket is unreachable
+- **WHEN** `fcx doctor` runs and the Docker socket is unreachable
 - **THEN** the container runtime check fails with the fix "start Docker" and the command exits 2
 
 #### Scenario: checking the tools without a boot
-- **WHEN** `fc doctor --no-boot` runs where every tool check passes
+- **WHEN** `fcx doctor --no-boot` runs where every tool check passes
 - **THEN** it prints the boot as skipped for `--no-boot`, starts no fc-runner, and exits 0

@@ -16,7 +16,7 @@ const (
 	runnerPkgs = module + "/internal/runner"
 )
 
-// TestTrustBoundary holds the import rule from ADR 0001: fc never links
+// TestTrustBoundary holds the import rule from ADR 0001: fcx never links
 // runner code, fc-runner never links host code, and the shared packages link
 // neither side. A side that links the other could carry its secrets or its
 // sandbox duties across the boundary.
@@ -27,7 +27,7 @@ func TestTrustBoundary(t *testing.T) {
 		mustReach string
 		forbidden []string
 	}{
-		{"fc never reaches the runner", "./cmd/fc", hostPkgs, []string{runnerPkgs}},
+		{"fcx never reaches the runner", "./cmd/fcx", hostPkgs, []string{runnerPkgs}},
 		{"fc-runner never reaches the host", "./cmd/fc-runner", runnerPkgs, []string{hostPkgs}},
 		{"core reaches neither side", "./internal/core/...", "", []string{hostPkgs, runnerPkgs}},
 		{"contract reaches neither side", "./internal/contract/...", "", []string{hostPkgs, runnerPkgs}},

@@ -8,12 +8,12 @@ description: Run feature-complete with a Z.ai GLM model through the zai provider
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal:** you want a GLM model from [Z.ai](https://z.ai/) to drive your runs.
-At the end, `fc verify` works on your machine with the Z.ai key in your shell,
+At the end, `fcx verify` works on your machine with the Z.ai key in your shell,
 and your CI verify job gets that key as its only secret.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - An API key from the Z.ai developer console. See the
@@ -40,7 +40,7 @@ and your CI verify job gets that key as its only secret.
     regional or plan endpoints, if the provider supports them.
 
 3. **Put the key in your environment, never in a file.** The manifest has no
-   key field, and `fc config set` refuses any key or token with exit code 3.
+   key field, and `fcx config set` refuses any key or token with exit code 3.
    lgtmaybe's credential chain, which `fc-runner` ports, reads `ZAI_API_KEY`.
    TODO(later): confirm the variable name the port reads.
 
@@ -48,12 +48,12 @@ and your CI verify job gets that key as its only secret.
     export ZAI_API_KEY=...
     ```
 
-4. **Know where the key goes.** `fc` passes model credentials to `fc-runner`
+4. **Know where the key goes.** `fcx` passes model credentials to `fc-runner`
    through an allowlisted environment. The
    [sandbox](../reference/glossary.md#sandbox) never sees the key.
-5. **Try the intent stage, then a full run.** `fc criteria` prints the
+5. **Try the intent stage, then a full run.** `fcx criteria` prints the
    [criteria](../reference/glossary.md#criterion) without booting anything.
-   Then run `fc verify`.
+   Then run `fcx verify`.
 6. **Add the key to CI.** Pass it to the verify step only, as in
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml),
    with `ZAI_API_KEY` in place of `ANTHROPIC_API_KEY`. The post job never

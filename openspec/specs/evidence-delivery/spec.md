@@ -9,9 +9,9 @@ redaction and retention. Decision: ADR 0008. Reference:
 
 ## Requirements
 
-### Requirement: report.html is one offline file rendered by fc
+### Requirement: report.html is one offline file rendered by fcx
 
-`fc` SHALL render `report.html` from the validated result and evidence index
+`fcx` SHALL render `report.html` from the validated result and evidence index
 as one self-contained HTML file with inline CSS and script, a
 Content-Security-Policy that allows only `'self'` media, and relative links
 into `evidence/`. It MUST load nothing from the network, and MUST escape every
@@ -48,7 +48,7 @@ findings first.
 
 ### Requirement: Evidence stores are adapters behind one port
 
-`fc` SHALL upload media through `SupportsEvidenceUpload` (GitLab uploads) or
+`fcx` SHALL upload media through `SupportsEvidenceUpload` (GitLab uploads) or
 an `EvidenceStore` adapter (`branch`, `s3`, `r2`, `gcs`, `azure_blob`), or
 skip upload (`artifact`, the default for private GitHub repos). Bucket
 objects SHALL be stored at `<prefix>/<256-bit random token>/<sha256>.<ext>`
@@ -92,7 +92,7 @@ redaction failed SHALL be marked `failed` and never uploaded.
 ### Requirement: Evidence expires
 
 Bucket stores SHALL rely on a lifecycle rule of `evidence.store.ttl_days`
-(default 30) that `fc doctor` checks. The `branch` store SHALL prune run
+(default 30) that `fcx doctor` checks. The `branch` store SHALL prune run
 folders older than the TTL in the same push. Workflow artifacts SHALL use
 `retention-days` 14 by default.
 

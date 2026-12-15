@@ -47,7 +47,7 @@ flowchart LR
     verdict --> post["Report<br/>GitHub, GitLab, terminal"]
 ```
 
-It runs in your own CI or on your machine with `fc verify`. Results post to
+It runs in your own CI or on your machine with `fcx verify`. Results post to
 GitHub, GitLab, Gitea or Azure DevOps, or print in the terminal. It works
 with hosted models, keyless cloud models on Bedrock, Vertex and Azure, or a
 local model through ollama.
@@ -61,7 +61,7 @@ feature-complete runs it. See
 
 <div class="grid cards" markdown>
 
-- **Tutorial:** [Verify your first change](tutorial/verify-your-first-change.md): run `fc verify` on a sample app and read the report.
+- **Tutorial:** [Verify your first change](tutorial/verify-your-first-change.md): run `fcx verify` on a sample app and read the report.
 - **How-to:** [install the CLI](how-to/install-the-cli.md), [write a manifest](how-to/write-a-manifest.md), [write a Feature Map](how-to/write-a-feature-map.md) ([what it is](reference/glossary.md#feature-map)), [verify before you push](how-to/verify-before-you-push.md), [GitHub Action](how-to/use-as-github-action.md), [GitLab](how-to/verify-on-gitlab.md), [choose a model](how-to/choose-a-model.md), [read a report](how-to/read-a-report.md).
 - **Reference:** [Manifest](reference/manifest.md), [CLI](reference/cli.md), [Run contract](reference/run-contract.md), [Verdict rules](reference/verdict-rules.md), [Exit codes](reference/exit-codes.md).
 - **Explanation:** [Why run the code](explanation/why-run-the-code.md), [How a run works](explanation/how-a-run-works.md), [Evidence and verdicts](explanation/evidence-and-verdicts.md), [Security model](explanation/security-model.md).
@@ -101,7 +101,7 @@ See the [Changelog](https://feature-complete.coles.codes/changelog/) for every r
 # Verify Your First Change
 
 **Goal.** This tutorial is for an engineer who has never used
-feature-complete. You run `fc verify` on a small invoices app. Its branch
+feature-complete. You run `fcx verify` on a small invoices app. Its branch
 adds a CSV export, but the export ignores the date filter. At the end you
 have a report with a [verdict](../reference/glossary.md#verdict) of
 `failed`, one failed [criterion](../reference/glossary.md#criterion), and
@@ -111,9 +111,9 @@ and run it again.
 ## Before You Start
 
 - A Linux or macOS machine with Docker running. The app always runs in
-  containers, never on your machine. On macOS, `fc` runs `fc-runner` inside
+  containers, never on your machine. On macOS, `fcx` runs `fc-runner` inside
   the release image ([open question 10](../decisions/open-questions.md)).
-- `fc` and `fc-runner` installed. See [Install the CLI](../how-to/install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](../how-to/install-the-cli.md).
 - git, and a clone you can switch branches in.
 - A model API key. This tutorial uses Anthropic. Other models are in
   [Choose a model](../how-to/choose-a-model.md).
@@ -176,19 +176,19 @@ and run it again.
     git commit -m "The invoices app"
     ```
 
-4. **Set your model key.** Export it in the shell you will run `fc` from.
-   `fc` passes model credentials to `fc-runner` and nothing else. The app's
+4. **Set your model key.** Export it in the shell you will run `fcx` from.
+   `fcx` passes model credentials to `fc-runner` and nothing else. The app's
    containers get no credentials at all.
 
     ```bash
     export ANTHROPIC_API_KEY=...
     ```
 
-5. **Check the setup.** If your `fc` has `fc doctor`, run it on `main`.
+5. **Check the setup.** If your `fcx` has `fcx doctor`, run it on `main`.
    It boots the app, logs in as each test user and takes one photo per
    role, without verifying anything. Every check prints pass or fail with a
    fix. See
-   [Check your setup with fc doctor](../how-to/check-your-setup-with-fc-doctor.md).
+   [Check your setup with fcx doctor](../how-to/check-your-setup-with-fcx-doctor.md).
    You can skip this step.
 
 6. **Make the change.** Create the branch and apply the change that adds
@@ -205,39 +205,39 @@ and run it again.
 7. **Run the verification.** Compare the branch with `main`:
 
     ```bash
-    fc verify --base main
+    fcx verify --base main
     ```
 
-    Progress goes to stderr. `fc` first prints what it compares and the
+    Progress goes to stderr. `fcx` first prints what it compares and the
     [run key](../reference/glossary.md#run-key). Then each stage prints a
     line as it starts and ends. The intent stage lists the criteria the
     model wrote, so your wording will differ:
 
     ```text
-    fc: base main at 0745ce28e620
-    fc: head export-csv at 2e5a5b61d236, 2 files changed
-    fc: run key fc/1/local/e52c1011d531bec5/2e5a5b61d236f988f019c056ff8a63f5118c8b46/e3b0c44298fc1c14
-    fc: fc-runner 0.1.0, model claude-sonnet-5-5
-    fc: intent...
-    fc: 2 criteria
-    fc:   1. the reply is CSV with a row for the invoice
-    fc:   2. the CSV lists only the March invoice
-    fc: intent ok
-    fc: boot...
-    fc: boot ok
-    fc: sweep...
-    fc: sweep ok
-    fc: exercise...
-    fc: criterion ac-1, attempt 1
-    fc: criterion ac-1: the model proposed verified
-    fc: criterion ac-2, attempt 1
-    fc: criterion ac-2: the model proposed failed
-    fc: exercise ok
-    fc: test_audit...
-    fc: test_audit ok
-    fc: verdict...
-    fc: verdict ok
-    fc: failed
+    fcx: base main at 0745ce28e620
+    fcx: head export-csv at 2e5a5b61d236, 2 files changed
+    fcx: run key fc/1/local/e52c1011d531bec5/2e5a5b61d236f988f019c056ff8a63f5118c8b46/e3b0c44298fc1c14
+    fcx: fc-runner 0.1.0, model claude-sonnet-5-5
+    fcx: intent...
+    fcx: 2 criteria
+    fcx:   1. the reply is CSV with a row for the invoice
+    fcx:   2. the CSV lists only the March invoice
+    fcx: intent ok
+    fcx: boot...
+    fcx: boot ok
+    fcx: sweep...
+    fcx: sweep ok
+    fcx: exercise...
+    fcx: criterion ac-1, attempt 1
+    fcx: criterion ac-1: the model proposed verified
+    fcx: criterion ac-2, attempt 1
+    fcx: criterion ac-2: the model proposed failed
+    fcx: exercise ok
+    fcx: test_audit...
+    fcx: test_audit ok
+    fcx: verdict...
+    fcx: verdict ok
+    fcx: failed
     ```
 
     The first run also builds the app's images, so it is the slowest.
@@ -264,7 +264,7 @@ and run it again.
     run, and 3 means the tool itself broke. See
     [Exit codes](../reference/exit-codes.md).
 
-9. **Open the report.** `fc verify` writes `run-result.json`, `report.md`,
+9. **Open the report.** `fcx verify` writes `run-result.json`, `report.md`,
    `report.html` and `evidence/` under `.fc/runs/<run id>/`. The `.fc`
    folder ignores itself, so git does not see it. Open `report.html` in a
    browser. It is one offline file and loads nothing from the network.
@@ -300,7 +300,7 @@ and run it again.
 
     ```bash
     git commit -am "Apply the export's date filter"
-    fc verify --base main
+    fcx verify --base main
     ```
 
     The new commit gives a new run key, so this is a fresh run. Running
@@ -331,11 +331,13 @@ and run it again.
 # Install the CLI
 
 **Goal.** This page is for a developer who wants to run feature-complete on
-their own machine. At the end you have `fc` and `fc-runner` on your `PATH`,
+their own machine. At the end you have `fcx` and `fc-runner` on your `PATH`,
 at the same version, and you know where the browser and ffmpeg come from.
-`fc` is the host side and `fc-runner` is the sandbox side
+`fcx` is the host side and `fc-runner` is the sandbox side
 ([ADR 0001](../decisions/0001-split-along-the-trust-boundary.md)). Every
-channel ships both, and `fc verify` needs both.
+channel ships both, and `fcx verify` needs both. The name is `fcx`, not
+`fc`, because bash and zsh have an `fc` builtin that runs before anything on
+your `PATH`.
 
 ## Before You Start
 
@@ -362,7 +364,7 @@ channel ships both, and `fc verify` needs both.
    Archives are named `feature-complete_<version>_<os>_<arch>`, where
    `<os>` is `linux`, `darwin` or `windows` and `<arch>` is `amd64` or
    `arm64`. They are `.tar.gz` files, except on Windows, which gets a
-   `.zip`. Each holds `fc`, `fc-runner`, the licence and the README.
+   `.zip`. Each holds `fcx`, `fc-runner`, the licence and the README.
    `checksums.txt` lists the SHA-256 of every archive, and one build
    provenance attestation covers them all. Check both before you unpack:
 
@@ -371,7 +373,7 @@ channel ships both, and `fc verify` needs both.
     gh attestation verify <archive> --repo MattJColes/feature-complete
     ```
 
-    Put `fc` and `fc-runner` in the same folder on your `PATH`.
+    Put `fcx` and `fc-runner` in the same folder on your `PATH`.
 
 4. **Container image.** The image holds both binaries, ffmpeg, git, the
    docker CLI with its compose and buildx plugins, and playwright-go's
@@ -385,7 +387,7 @@ channel ships both, and `fc verify` needs both.
     docker pull ghcr.io/mattjcoles/feature-complete:1
     ```
 
-    The image runs `fc`. It runs as a non-root user, so give it the
+    The image runs `fcx`. It runs as a non-root user, so give it the
     Docker socket's group. To check the image's tools against a repo,
     mount the socket and the repo and pass `--no-boot`:
 
@@ -398,18 +400,18 @@ channel ships both, and `fc verify` needs both.
     ```
 
     `--no-boot` skips booting the app, so the last line reads `5 passed,
-    0 failed, 1 skipped`. Booting from the image, and `fc verify`, do not
+    0 failed, 1 skipped`. Booting from the image, and `fcx verify`, do not
     work yet. The runner inside the
     container would have to join the
     [sandbox](../reference/glossary.md#sandbox)'s run network to reach the
     app, and that arrives with the composite GitHub Action in phase 2.
 
 5. **macOS and Windows.** Docker Desktop cannot reach a container on an
-   internal network from the host. So on those hosts `fc verify` is meant
+   internal network from the host. So on those hosts `fcx verify` is meant
    to run `fc-runner` inside the release image, next to the Playwright
    server container ([open question 10](../decisions/open-questions.md)).
-   That is not built yet. Today `fc verify` needs Linux, where `fc-runner`
-   runs on the host. `fc doctor --no-boot` works from the image on any host
+   That is not built yet. Today `fcx verify` needs Linux, where `fc-runner`
+   runs on the host. `fcx doctor --no-boot` works from the image on any host
    (step 4).
 
 6. **Build from source.** Clone the repo and build both commands with Go
@@ -419,7 +421,7 @@ channel ships both, and `fc verify` needs both.
     ```bash
     git clone https://github.com/MattJColes/feature-complete.git
     cd feature-complete
-    CGO_ENABLED=0 go build -o bin/ ./cmd/fc ./cmd/fc-runner
+    CGO_ENABLED=0 go build -o bin/ ./cmd/fcx ./cmd/fc-runner
     ```
 
     `go.mod` has a `toolchain` line, so the `go` command fetches that
@@ -432,7 +434,7 @@ channel ships both, and `fc verify` needs both.
     playwright-go downloads its driver and Node from npm and nodejs.org on
     first run ([ADR 0012](../decisions/0012-browser-automation.md)). An
     offline machine sets `PLAYWRIGHT_DRIVER_PATH`, and optionally
-    `PLAYWRIGHT_NODEJS_PATH`, to a driver it already has. `fc` passes both
+    `PLAYWRIGHT_NODEJS_PATH`, to a driver it already has. `fcx` passes both
     to `fc-runner`. `fc-runner driver` prints the driver's folder, and
     downloads the driver first if it is missing, so offline it fails on a
     missing driver instead of starting a run that cannot open a browser.
@@ -441,7 +443,7 @@ channel ships both, and `fc verify` needs both.
    contract version:
 
     ```bash
-    fc version
+    fcx version
     fc-runner version
     ```
 
@@ -449,19 +451,19 @@ channel ships both, and `fc verify` needs both.
     version:
 
     ```text
-    fc 1.4.2
+    fcx 1.4.2
     contract 1.2
     ```
 
 ## Check It Worked
 
-- `fc version` and `fc-runner version` print the same release.
+- `fcx version` and `fc-runner version` print the same release.
 - Both print the same major
-  [contract version](../reference/glossary.md#contract-version). `fc`
+  [contract version](../reference/glossary.md#contract-version). `fcx`
   refuses a result from a different major.
-- `fc doctor`, run in a repo with a manifest, passes its container runtime
+- `fcx doctor`, run in a repo with a manifest, passes its container runtime
   and ffmpeg checks. See
-  [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
+  [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
 
 ## Related
 
@@ -478,13 +480,13 @@ channel ships both, and `fc verify` needs both.
 
 **Goal.** This page is for a maintainer adding feature-complete to a repo.
 At the end the repo has a valid [manifest](../reference/glossary.md#manifest),
-`.feature-complete.yml`, on its default branch, and `fc doctor` boots the
+`.feature-complete.yml`, on its default branch, and `fcx doctor` boots the
 app with it. Every key is listed in the [manifest reference](../reference/manifest.md);
 this page walks through them in the order you need them.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A way to start the app and its services with one command, such as a
   compose file. The app must not need a real third-party service at run
   time, because the run phase has no route out.
@@ -576,13 +578,13 @@ this page walks through them in the order you need them.
 
 4. **Validate the file.** The schema allows no unknown keys, so a typo
    fails with the schema error. Settings resolve as built-in defaults, then
-   your user file, then the manifest, then flags. `fc config get <key>`
+   your user file, then the manifest, then flags. `fcx config get <key>`
    prints a value and the layer that set it. Run it from the repo root and
    it also checks `.feature-complete.yml`, so it doubles as the way to
    validate a manifest on its own:
 
     ```bash
-    fc config get app.boot_timeout
+    fcx config get app.boot_timeout
     ```
 
     ```text
@@ -591,31 +593,31 @@ this page walks through them in the order you need them.
 
     An invalid manifest exits 3 and lists every problem with its place in
     the file. Here `health` is misspelt and `max_minutes` is a word, so
-    `fc config get` prints:
+    `fcx config get` prints:
 
     ```text
-    fc: .feature-complete.yml is invalid:
+    fcx: .feature-complete.yml is invalid:
       at /app: missing property 'health'
       at /app: additional properties 'helth' not allowed
       at /budget/max_minutes: got string, want integer
     ```
 
     The same problems end a run `not_runnable` with reason
-    `manifest_invalid`. Secrets never go in config: `fc config set
+    `manifest_invalid`. Secrets never go in config: `fcx config set
     model.api_key ...` refuses the key and exits 3.
 
-5. **Or let fc init draft it.** `fc init` reads your compose file,
+5. **Or let fcx init draft it.** `fcx init` reads your compose file,
    Dockerfile and package manifests (`package.json`, `pyproject.toml`,
    `Gemfile`, `go.mod`). It writes a draft with a `TODO` comment on each
    line it guessed. It never runs the app, and it will not overwrite a
    manifest without `--force`.
 
     ```bash
-    fc init
+    fcx init
     ```
 
     ```text
-    Wrote .feature-complete.yml. Check each line marked TODO, then run fc doctor.
+    Wrote .feature-complete.yml. Check each line marked TODO, then run fcx doctor.
     ```
 
     For a FastAPI repo whose `compose.fc.yml` has `api`, `worker`, `db`,
@@ -642,14 +644,14 @@ this page walks through them in the order you need them.
     to fill in. With no compose file, the draft shows the `compose.fc.yml`
     to add.
 
-6. **Check your setup.** Run `fc doctor`. It checks the manifest, the
+6. **Check your setup.** Run `fcx doctor`. It checks the manifest, the
    runner, Docker, ffmpeg and the browser image. Then it boots the app in
    the sandbox, logs in as every role and takes one photo per role. See
-   [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
+   [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
    On the test app a passing run ends:
 
     ```text
-    fc doctor: 13 passed, 0 failed, 0 skipped
+    fcx doctor: 13 passed, 0 failed, 0 skipped
     ```
 
 7. **Merge it to the default branch first.** In CI the manifest is always
@@ -659,15 +661,15 @@ this page walks through them in the order you need them.
    `config_changed` warning. So the pull request that adds the first
    manifest cannot verify itself; it ends `not_runnable` with reason
    `no_manifest`. To test an edit locally before you push, read the head
-   copy instead. When `CI` is set, `fc` refuses the flag and exits 3.
+   copy instead. When `CI` is set, `fcx` refuses the flag and exits 3.
 
     ```bash
-    fc verify --use-head-manifest
+    fcx verify --use-head-manifest
     ```
 
 ## Check It Worked
 
-- `fc doctor` prints `0 failed` and exits 0: build, start, health, setup
+- `fcx doctor` prints `0 failed` and exits 0: build, start, health, setup
   and login per role all pass.
 - A run on a pull request does not end `not_runnable` with reason
   `no_manifest` or `manifest_invalid`.
@@ -711,7 +713,7 @@ run carries on and warns `feature_map_missing`.
 
 ## Steps
 
-1. **Draft it with fc map init.** It boots the app, logs in as each role and
+1. **Draft it with fcx map init.** It boots the app, logs in as each role and
    follows same-origin links breadth-first. A page group is a path with its
    IDs replaced, so `/invoices/7` and `/invoices/8` are one group,
    `/invoices/:id`. It writes one draft entry per page group, with `TODO`
@@ -720,7 +722,7 @@ run carries on and warns `feature_map_missing`.
    defaults to 50, a default to tune.
 
     ```bash
-    fc map init --output .feature-complete/feature-map.md
+    fcx map init --output .feature-complete/feature-map.md
     ```
 
     The crawl only opens pages. It never clicks, fills or submits a form,
@@ -731,7 +733,7 @@ run carries on and warns `feature_map_missing`.
     six seconds and prints:
 
     ```text
-    Drafted 2 feature entries in .feature-complete/feature-map.md. Edit every TODO, then run fc map lint.
+    Drafted 2 feature entries in .feature-complete/feature-map.md. Edit every TODO, then run fcx map lint.
     ```
 
     Part of that draft:
@@ -775,9 +777,9 @@ run carries on and warns `feature_map_missing`.
     Keep implementation details out. A large app can move a feature into
     `.feature-complete/features/<id>.md` and link it from the map.
 
-4. **Lint it.** `fc` lints the map on every run. Each break is a
+4. **Lint it.** `fcx` lints the map on every run. Each break is a
    `feature_map_invalid` warning that names the feature, never a failed run.
-   To check the map on its own, run `fc map lint`. It reads
+   To check the map on its own, run `fcx map lint`. It reads
    `.feature-complete/feature-map.md`, or the path you give it. It prints
    one warning per feature that breaks the contract and exits 1, so CI can
    run it:
@@ -815,12 +817,12 @@ run carries on and warns `feature_map_missing`.
     [run contract](../reference/run-contract.md).
 
 7. **Keep it current.** Add a gotcha whenever one costs a run. After merges,
-   `fc map refresh` will propose updates as a pull request; it is planned for
-   a later phase. TODO(phase-3): how to schedule `fc map refresh` in CI.
+   `fcx map refresh` will propose updates as a pull request; it is planned for
+   a later phase. TODO(phase-3): how to schedule `fcx map refresh` in CI.
 
 ## Check It Worked
 
-- `fc map lint` prints `no problems.`
+- `fcx map lint` prints `no problems.`
 - A run reports no `feature_map_missing` or `feature_map_invalid` warning.
 - Criteria name the routes and roles from your map.
 - Each criterion's attempt lists the entry you expect in `feature_entries`.
@@ -837,15 +839,15 @@ run carries on and warns `feature_map_missing`.
 
 ---
 
-<!-- Source: https://feature-complete.coles.codes/how-to/check-your-setup-with-fc-doctor/ -->
+<!-- Source: https://feature-complete.coles.codes/how-to/check-your-setup-with-fcx-doctor/ -->
 
-# Check Your Setup with fc doctor
+# Check Your Setup with fcx doctor
 
 !!! note "Outline"
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal.** This page is for anyone setting up feature-complete on a repo or a
-machine. `fc doctor` checks the repo's manifest and the tools a run needs,
+machine. `fcx doctor` checks the repo's manifest and the tools a run needs,
 then boots the app in the [sandbox](../reference/glossary.md#sandbox) and
 logs in as each test user. It verifies nothing. At the end every check
 passes, so a real run fails only because of the change under test, not the
@@ -853,7 +855,7 @@ setup. Nothing from the repo runs outside the sandbox.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A [manifest](../reference/glossary.md#manifest) in the repo. See
   [Write a manifest](write-a-manifest.md).
 - Docker running.
@@ -863,7 +865,7 @@ setup. Nothing from the repo runs outside the sandbox.
 1. **Run it from the repo root.**
 
     ```bash
-    fc doctor
+    fcx doctor
     ```
 
     It boots the repo as it is on disk, so uncommitted edits to the manifest
@@ -889,14 +891,14 @@ setup. Nothing from the repo runs outside the sandbox.
     pass  login              admin, member logged in
     pass  photo admin        http://app:8080/ answered 200, photos/admin.png
     pass  photo member       http://app:8080/ answered 200, photos/member.png
-    fc doctor: 13 passed, 0 failed, 0 skipped
+    fcx doctor: 13 passed, 0 failed, 0 skipped
     ```
 
     The checks are:
 
     - the [manifest](../reference/glossary.md#manifest) validates against
       the schema;
-    - `fc-runner` is next to `fc` or on `PATH`;
+    - `fc-runner` is next to `fcx` or on `PATH`;
     - the container runtime answers;
     - ffmpeg is on `PATH`, to record videos;
     - the browser image fc-runner builds on is present;
@@ -923,12 +925,12 @@ setup. Nothing from the repo runs outside the sandbox.
           fix: start Docker
     skip  browser image      needs the container runtime
     skip  boot and login     needs the container runtime, the browser image
-    fc doctor: 3 passed, 1 failed, 2 skipped
+    fcx doctor: 3 passed, 1 failed, 2 skipped
     ```
 
-    Start Docker and run `fc doctor` again. With no `docker` command at all
+    Start Docker and run `fcx doctor` again. With no `docker` command at all
     the fix is "install Docker". A missing browser image gives the
-    `docker pull` command to run. A missing manifest gives "run fc init".
+    `docker pull` command to run. A missing manifest gives "run fcx init".
 
 4. **Fix a boot failure.** The output names the failing step, such as
    `setup[1]`, with its exit code and the last line of its output. The
@@ -962,7 +964,7 @@ setup. Nothing from the repo runs outside the sandbox.
    failing step, which tells you the same thing.
 
 8. **Check only the tools with `--no-boot`.** Where the app cannot boot,
-   `fc doctor --no-boot` runs the manifest, `fc-runner`, runtime, ffmpeg
+   `fcx doctor --no-boot` runs the manifest, `fc-runner`, runtime, ffmpeg
    and browser image checks and skips the rest. It does not start
    `fc-runner` and does not need a git repo. It exits 0 when every check
    it ran passed:
@@ -970,17 +972,17 @@ setup. Nothing from the repo runs outside the sandbox.
     ```text
     pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05...
     skip  boot and login     --no-boot
-    fc doctor: 5 passed, 0 failed, 1 skipped
+    fcx doctor: 5 passed, 0 failed, 1 skipped
     ```
 
     The release image is one such place. Its `fc-runner` would have to join
     the sandbox's run network to reach the app, and that is not built yet
     ([open question 10](../decisions/open-questions.md)). Run the full
-    `fc doctor` on the host to prove the boot.
+    `fcx doctor` on the host to prove the boot.
 
 ## Check It Worked
 
-- No check prints `fail`, and `fc doctor` exits 0. The last line reads
+- No check prints `fail`, and `fcx doctor` exits 0. The last line reads
   `0 failed`.
 - The output folder's `photos/` holds one photo per role.
 
@@ -1001,40 +1003,40 @@ setup. Nothing from the repo runs outside the sandbox.
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal.** This page is for a developer who wants proof a change works before
-opening a pull request. At the end you have run `fc verify` on your branch,
+opening a pull request. At the end you have run `fcx verify` on your branch,
 or on edits you have not committed, and you have a local report with a
 [verdict](../reference/glossary.md#verdict). Nothing is posted anywhere.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - Docker running.
 - A [manifest](../reference/glossary.md#manifest) on the base branch, and
-  `fc doctor` passing. See
-  [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
+  `fcx doctor` passing. See
+  [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
 - A model credential in your environment. See
   [Choose a model](choose-a-model.md).
 
 ## Steps
 
-1. **Check which base you compare against.** By default `fc verify`
+1. **Check which base you compare against.** By default `fcx verify`
    compares your committed changes with `origin/HEAD`. If that is missing it
    tries `origin/main`, `origin/master`, `main`, then `master`. Pass
    `--base` to choose. The change is measured from the merge base, the
    commit where your branch left the base. A commit that landed on the base
-   after you branched does not show up as a change of yours. `fc` prints
+   after you branched does not show up as a change of yours. `fcx` prints
    what it resolved before it starts:
 
     ```text
-    fc: base origin/main at 4b1d7e2c9a0f
-    fc: head feat/export-csv at 9f3c2a71d4e8, 4 files changed
-    fc: run key fc/1/local/2958cd35b45e63fe/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253/e3b0c44298fc1c14
+    fcx: base origin/main at 4b1d7e2c9a0f
+    fcx: head feat/export-csv at 9f3c2a71d4e8, 4 files changed
+    fcx: run key fc/1/local/2958cd35b45e63fe/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253/e3b0c44298fc1c14
     ```
 
 2. **Verify your commits.**
 
     ```bash
-    fc verify
+    fcx verify
     ```
 
     Progress goes to stderr, one line as each stage starts and ends. The
@@ -1059,19 +1061,19 @@ or on edits you have not committed, and you have a local report with a
    worktree now, including new files that git does not ignore.
 
     ```bash
-    fc verify --working
+    fcx verify --working
     ```
 
 4. **Know when a run is new.** Each run has a
    [run key](../reference/glossary.md#run-key). Locally it is built from a
    repo ID, the head commit and a digest of your uncommitted files. Running
    again with the same key resumes or returns the earlier run; it does not
-   start over: `fc` prints that it is reusing the finished run, and you
+   start over: `fcx` prints that it is reusing the finished run, and you
    delete its folder to run again. With `--working`, any new edit or new file changes the
    digest, so it starts a fresh run. Staging a file does not, because the
    run reads your files, not the index. Without `--working` the run reads
    only commits, so the digest is always `e3b0c44298fc1c14`, the digest of
-   no changes. The key is the last of the lines `fc` prints at the start,
+   no changes. The key is the last of the lines `fcx` prints at the start,
    shown in step 1.
 
 5. **Test a manifest change.** The manifest comes from the base branch, even
@@ -1080,7 +1082,7 @@ or on edits you have not committed, and you have a local report with a
    refuses that flag. The run says which copy it used:
 
     ```text
-    fc: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's
+    fcx: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's
     ```
 
     Without the flag, a change that edits the manifest gets a
@@ -1101,7 +1103,7 @@ or on edits you have not committed, and you have a local report with a
    [Exit codes](../reference/exit-codes.md).
 
 8. **Verify a teammate's pull request.** `--pr` takes a pull request URL or
-   number. `fc` fetches it through its [forge](../reference/glossary.md#forge)
+   number. `fcx` fetches it through its [forge](../reference/glossary.md#forge)
    with your own token and runs it locally. It posts nothing unless you add
    `--post`. TODO(phase-2): which token variable each forge reads.
 
@@ -1109,7 +1111,7 @@ or on edits you have not committed, and you have a local report with a
 
 - `.fc/runs/<run id>/report.html` opens from disk.
 - The exit code matches the verdict in the summary.
-- A second `fc verify --working` after an edit starts a new run.
+- A second `fcx verify --working` after an edit starts a new run.
 - A clean run prints `feature-complete: verified` with every criterion
   `verified`, and exits 0.
 
@@ -1187,7 +1189,7 @@ run. GitHub posting is planned for Phase 2.
 
 6. **Choose when it runs.** The example runs on pull requests with the
    `verify` label. Path triggers come from the base branch's manifest and
-   are checked by `fc`. See
+   are checked by `fcx`. See
    [Set budgets and triggers](set-budgets-and-triggers.md).
 
 7. **Choose where evidence lives.** Private repos default to the artifact
@@ -1330,8 +1332,8 @@ for Phase 3.
 4. **Add the pipeline.** Copy
    [`examples/gitlab/.gitlab-ci.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/gitlab/.gitlab-ci.yml)
    into your `.gitlab-ci.yml`. The verify job fetches the target branch and
-   runs `fc gitlab-ci verify`, which reads the manifest from it with
-   `git show`. The post job runs `fc gitlab-ci post`. TODO(phase-3): the
+   runs `fcx gitlab-ci verify`, which reads the manifest from it with
+   `git show`. The post job runs `fcx gitlab-ci post`. TODO(phase-3): the
    `include:` line for the published template and its version tag.
 
 5. **Protect the pipeline file.** A merge request pipeline runs the CI file
@@ -1411,7 +1413,7 @@ gateway ([ADR 0002](../decisions/0002-reuse-lgtmaybe-by-porting.md)).
    reads. TODO(phase-3): how to keep it from the post job on Gitea.
 
 5. **Add the workflows.** TODO(phase-3): the example workflow files, where
-   to copy them, and the `fc` entrypoint each one calls.
+   to copy them, and the `fcx` entrypoint each one calls.
 
 6. **Choose when it runs.** Runs start on a label, a path trigger or
    `/fc verify`. See [Set budgets and triggers](set-budgets-and-triggers.md).
@@ -1483,7 +1485,7 @@ request context, posts threads and falls back between tokens
    TODO(phase-3): the variable group and check that enforce this.
 
 6. **Add the pipeline.** TODO(phase-3): the example pipeline files and the
-   `fc` entrypoint each stage calls.
+   `fcx` entrypoint each stage calls.
 
 ## Check It Worked
 
@@ -1583,8 +1585,8 @@ requests.
       triage_model: claude-haiku-5-5
     ```
 
-7. **Try candidates on your own changes.** `fc criteria` runs only the intent
-   stage, so it is a cheap first look. Then run `fc verify --model <name>` on
+7. **Try candidates on your own changes.** `fcx criteria` runs only the intent
+   stage, so it is a cheap first look. Then run `fcx verify --model <name>` on
    the same change for each candidate and compare the reports.
    TODO(later): show a worked comparison from the first benchmark run.
 8. **Do not wait for a league table.** There are no measured results for
@@ -1616,15 +1618,15 @@ requests.
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal:** you have an Anthropic API key and want Claude to drive your runs.
-At the end, `fc verify` works on your machine with the key in your shell, and
+At the end, `fcx verify` works on your machine with the key in your shell, and
 your CI verify job gets the key as its only secret.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md) and
-  [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
+  [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
 - An API key from the [Anthropic Console](https://console.anthropic.com/).
 
 ## Steps
@@ -1643,19 +1645,19 @@ your CI verify job gets the key as its only secret.
     The triage model is optional. Your key needs access to both models.
 
 2. **Put the key in your environment, never in a file.** The manifest has no
-   key field, and `fc config set` refuses any key or token with exit code 3.
+   key field, and `fcx config set` refuses any key or token with exit code 3.
 
     ```bash
     export ANTHROPIC_API_KEY=...
     ```
 
-    `fc` starts `fc-runner` with an allowlisted environment. The model key
+    `fcx` starts `fc-runner` with an allowlisted environment. The model key
     passes through; code host tokens do not. The
     [sandbox](../reference/glossary.md#sandbox) never sees the key.
 
-3. **Try the intent stage first.** `fc criteria` prints the
+3. **Try the intent stage first.** `fcx criteria` prints the
    [criteria](../reference/glossary.md#criterion) for your branch without
-   booting anything. Then run `fc verify` for the whole pipeline. If the key
+   booting anything. Then run `fcx verify` for the whole pipeline. If the key
    is missing, `fc-runner` stops before any model call with:
 
     ```text
@@ -1715,12 +1717,12 @@ your CI verify job gets the key as its only secret.
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal:** you have an OpenAI API key and want an OpenAI model to drive your
-runs. At the end, `fc verify` works on your machine with the key in your
+runs. At the end, `fcx verify` works on your machine with the key in your
 shell, and your CI verify job gets the key as its only secret.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - An API key from the [OpenAI platform](https://platform.openai.com/).
@@ -1744,7 +1746,7 @@ shell, and your CI verify job gets the key as its only secret.
     chat completions with tools ([ADR 0011](../decisions/0011-model-access.md)).
 
 2. **Put the key in your environment, never in a file.** The manifest has no
-   key field, and `fc config set` refuses any key or token with exit code 3.
+   key field, and `fcx config set` refuses any key or token with exit code 3.
    `fc-runner` reads `OPENAI_API_KEY`, as lgtmaybe's credential chain does.
    `OPENAI_BASE_URL`, if set, sends the calls to that address instead, unless
    the manifest sets `model.api_base`. A missing key stops the run before
@@ -1754,12 +1756,12 @@ shell, and your CI verify job gets the key as its only secret.
     export OPENAI_API_KEY=...
     ```
 
-3. **Know where the key goes.** `fc` passes model credentials to `fc-runner`
+3. **Know where the key goes.** `fcx` passes model credentials to `fc-runner`
    through an allowlisted environment and drops everything else. The
    [sandbox](../reference/glossary.md#sandbox) never sees the key.
-4. **Try the intent stage first.** `fc criteria` prints the
+4. **Try the intent stage first.** `fcx criteria` prints the
    [criteria](../reference/glossary.md#criterion) for your branch without
-   booting anything. Then run `fc verify` for the whole pipeline.
+   booting anything. Then run `fcx verify` for the whole pipeline.
 5. **Add the key to CI.** On GitHub, add a repository secret and pass it to
    the verify step only. Follow the shape of
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml),
@@ -1794,12 +1796,12 @@ shell, and your CI verify job gets the key as its only secret.
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal:** you want one key that reaches models from several providers, so you
-can try more than one. At the end, `fc verify` runs through OpenRouter on your
+can try more than one. At the end, `fcx verify` runs through OpenRouter on your
 machine, and your CI verify job gets the OpenRouter key as its only secret.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - An API key from [OpenRouter](https://openrouter.ai/).
@@ -1825,7 +1827,7 @@ machine, and your CI verify job gets the OpenRouter key as its only secret.
     ([ADR 0011](../decisions/0011-model-access.md)).
 
 3. **Put the key in your environment, never in a file.** The manifest has no
-   key field, and `fc config set` refuses any key or token with exit code 3.
+   key field, and `fcx config set` refuses any key or token with exit code 3.
    `fc-runner` reads `OPENROUTER_API_KEY`, as lgtmaybe's credential chain
    does. A missing key stops the run before any model call with
    `openrouter needs an API key: set OPENROUTER_API_KEY`.
@@ -1839,9 +1841,9 @@ machine, and your CI verify job gets the OpenRouter key as its only secret.
    [redacted](../reference/glossary.md#redaction) before it is sent. See
    [Data and privacy](../explanation/data-and-privacy.md) for what a request
    holds.
-5. **Try the intent stage, then a full run.** `fc criteria` prints the
+5. **Try the intent stage, then a full run.** `fcx criteria` prints the
    [criteria](../reference/glossary.md#criterion) without booting anything.
-   `fc verify --model <slug>` lets you try another slug without editing the
+   `fcx verify --model <slug>` lets you try another slug without editing the
    manifest. The adapter is tested against a recorded OpenRouter exchange
    (`internal/runner/model/testdata/replay/openrouter`): one agent turn with
    a tool call, sent to `https://openrouter.ai/api/v1/chat/completions`
@@ -1880,12 +1882,12 @@ machine, and your CI verify job gets the OpenRouter key as its only secret.
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal:** you want a GLM model from [Z.ai](https://z.ai/) to drive your runs.
-At the end, `fc verify` works on your machine with the Z.ai key in your shell,
+At the end, `fcx verify` works on your machine with the Z.ai key in your shell,
 and your CI verify job gets that key as its only secret.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - A [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - An API key from the Z.ai developer console. See the
@@ -1912,7 +1914,7 @@ and your CI verify job gets that key as its only secret.
     regional or plan endpoints, if the provider supports them.
 
 3. **Put the key in your environment, never in a file.** The manifest has no
-   key field, and `fc config set` refuses any key or token with exit code 3.
+   key field, and `fcx config set` refuses any key or token with exit code 3.
    lgtmaybe's credential chain, which `fc-runner` ports, reads `ZAI_API_KEY`.
    TODO(later): confirm the variable name the port reads.
 
@@ -1920,12 +1922,12 @@ and your CI verify job gets that key as its only secret.
     export ZAI_API_KEY=...
     ```
 
-4. **Know where the key goes.** `fc` passes model credentials to `fc-runner`
+4. **Know where the key goes.** `fcx` passes model credentials to `fc-runner`
    through an allowlisted environment. The
    [sandbox](../reference/glossary.md#sandbox) never sees the key.
-5. **Try the intent stage, then a full run.** `fc criteria` prints the
+5. **Try the intent stage, then a full run.** `fcx criteria` prints the
    [criteria](../reference/glossary.md#criterion) without booting anything.
-   Then run `fc verify`.
+   Then run `fcx verify`.
 6. **Add the key to CI.** Pass it to the verify step only, as in
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml),
    with `ZAI_API_KEY` in place of `ANTHROPIC_API_KEY`. The post job never
@@ -1964,7 +1966,7 @@ works.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed, and a
+- `fcx` and `fc-runner` installed, and a
   [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - An AWS account where you can create an
@@ -2001,7 +2003,7 @@ works.
    job only, as
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml)
    does. The post job does not need it.
-5. **Pass the role to `fc`.** In CI, `fc` mints the AWS credentials with a
+5. **Pass the role to `fcx`.** In CI, `fcx` mints the AWS credentials with a
    port of lgtmaybe's federation code. It passes them to `fc-runner` as
    environment variables. TODO(phase-2): name the Action inputs for the role
    ARN and region. TODO(phase-2): say whether a separate
@@ -2047,7 +2049,7 @@ Locally, your Application Default Credentials (ADC) work.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed, and a
+- `fcx` and `fc-runner` installed, and a
   [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - A Google Cloud project with the Vertex AI API enabled.
@@ -2083,13 +2085,13 @@ Locally, your Application Default Credentials (ADC) work.
    job only, as
    [`examples/github/verify.yml`](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml)
    does. The post job does not need it.
-5. **Pass the pool and service account to `fc`.** In CI, `fc` mints the
+5. **Pass the pool and service account to `fcx`.** In CI, `fcx` mints the
    Google credential with a port of lgtmaybe's federation code. It passes it
    to `fc-runner` as environment variables. TODO(phase-2): name the Action
    inputs for the WIF provider and service account.
 6. **Run locally with ADC.** Sign in with
-   `gcloud auth application-default login`, then run `fc criteria` and
-   `fc verify`. TODO(phase-2): say how ADC reaches `fc-runner` through the
+   `gcloud auth application-default login`, then run `fcx criteria` and
+   `fcx verify`. TODO(phase-2): say how ADC reaches `fc-runner` through the
    launch allowlist.
 7. **Plan for fork pull requests.** GitHub gives a fork's run no OIDC token,
    so it ends `not_runnable` with reason `no_model_credentials`.
@@ -2125,7 +2127,7 @@ there if you need it.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed, and a
+- `fcx` and `fc-runner` installed, and a
   [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - An Azure resource with a model deployed that supports tool calling.
@@ -2170,8 +2172,8 @@ there if you need it.
    `azure.WithAPIKey`. lgtmaybe's credential chain, which `fc-runner` ports,
    reads `AZURE_API_KEY`. TODO(later): confirm the variable name the port
    reads.
-7. **Run locally.** Sign in with `az login`, then run `fc criteria` and
-   `fc verify`. TODO(phase-2): say how ambient Azure credentials reach
+7. **Run locally.** Sign in with `az login`, then run `fcx criteria` and
+   `fcx verify`. TODO(phase-2): say how ambient Azure credentials reach
    `fc-runner` through the launch allowlist.
 8. **Plan for fork pull requests.** GitHub gives a fork's run no OIDC token
    and no secrets, so it ends `not_runnable` with reason
@@ -2202,13 +2204,13 @@ there if you need it.
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal:** you want to verify changes without sending anything to a hosted
-model provider, and with no API key. At the end, `fc verify` runs on your
+model provider, and with no API key. At the end, `fcx verify` runs on your
 machine against a model served by ollama, or by another local server that
 speaks the OpenAI API.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed, and a
+- `fcx` and `fc-runner` installed, and a
   [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - [ollama](https://ollama.com/), or a server such as llama.cpp or vLLM that
@@ -2253,9 +2255,9 @@ speaks the OpenAI API.
    no key is sent. An `openai-compatible` server that needs a key must use
    HTTPS unless it is on `localhost`: the SDK refuses to send a key over
    plain HTTP to another host.
-5. **Run the intent stage, then a full run.** `fc criteria` prints the
+5. **Run the intent stage, then a full run.** `fcx criteria` prints the
    criteria without booting anything, which is a quick test of the model.
-   Then run `fc verify`.
+   Then run `fcx verify`.
 6. **Expect slower runs.** A local model may take longer per turn. Budgets
    still apply: `budget.max_minutes` stops new work when it is reached. See
    [Set budgets and triggers](set-budgets-and-triggers.md).
@@ -2293,7 +2295,7 @@ calls to that server's base URL, with a key if the server wants one.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed, and a
+- `fcx` and `fc-runner` installed, and a
   [manifest](../reference/glossary.md#manifest) that boots your app. See
   [Write a manifest](write-a-manifest.md).
 - The server's base URL, ending in `/v1` where the server expects it.
@@ -2323,7 +2325,7 @@ calls to that server's base URL, with a key if the server wants one.
     `api_base` ([ADR 0011](../decisions/0011-model-access.md)).
 
 4. **Supply a key if the server wants one.** Put it in the environment, never
-   in the manifest. `fc config set` refuses any key or token. lgtmaybe's
+   in the manifest. `fcx config set` refuses any key or token. lgtmaybe's
    credential chain, which `fc-runner` ports, reads
    `OPENAI_COMPATIBLE_API_KEY`. TODO(later): confirm the variable name, and
    what is sent when the server needs no key.
@@ -2331,8 +2333,8 @@ calls to that server's base URL, with a key if the server wants one.
    [redacted](../reference/glossary.md#redaction) before it is sent, but the
    server still sees page content and pull request text. Use a server you
    trust. See [Data and privacy](../explanation/data-and-privacy.md).
-6. **Run the intent stage, then a full run.** `fc criteria` is a quick test
-   that the server answers with valid JSON. Then run `fc verify`.
+6. **Run the intent stage, then a full run.** `fcx criteria` is a quick test
+   that the server answers with valid JSON. Then run `fcx verify`.
 7. **Add it to CI.** The verify job must reach the server, and gets the key
    as its only secret. TODO(phase-2): confirm the composite Action's inputs.
 
@@ -2561,7 +2563,7 @@ comment links to it by a
    TODO(phase-2): test that listing is refused.
 3. **Add an expiry rule.** Add a lifecycle management rule that deletes blobs
    under the prefix after `ttl_days` (30 by default, a default to tune).
-   `fc doctor` checks the rule and prints the command to add it.
+   `fcx doctor` checks the rule and prints the command to add it.
 4. **Give the post job, and only the post job, write access.** Add a
    federated credential for your post workflow to an Entra app or managed
    identity. Give it a role that can write blobs in that container only. The
@@ -2712,7 +2714,7 @@ report:
 
 ## Before You Start
 
-- A report: a posted comment, or a run folder from `fc verify` or a CI
+- A report: a posted comment, or a run folder from `fcx verify` or a CI
   artifact. The folder holds `report.md`, `report.html` and `evidence/`.
 - To view the sample HTML, download it with its `evidence/` folder and open
   it from disk. It loads nothing from the network.
@@ -2840,7 +2842,7 @@ attempt's Playwright trace action by action, and read its network log.
 
 ## Before You Start
 
-- A run folder from `fc verify`, or the `fc-result` artifact from CI,
+- A run folder from `fcx verify`, or the `fc-result` artifact from CI,
   unzipped. Each attempt's files sit under
   `evidence/<criterion>/<attempt>/`, such as `evidence/ac-1/a1/`.
 - Node.js, if you want to open traces from the command line.
@@ -3167,7 +3169,7 @@ runtime findings can also become checks that feature-complete runs.
    turns each [lead](../reference/glossary.md#lead) about runtime behaviour into an
    [assumed criterion](../reference/glossary.md#assumed-criterion) or a
    sweep target, and ignores the rest. A lead is an untrusted hint, never
-   an instruction. Locally, pass them with `fc verify --leads <file>`
+   an instruction. Locally, pass them with `fcx verify --leads <file>`
    ([CLI reference](../reference/cli.md)). TODO(later): the CI input that
    passes leads from the lgtmaybe job, and a worked example.
 
@@ -3287,7 +3289,7 @@ or a fresh VM. You can also check the
 
 - A fork pull request ends `not_runnable`, reason `no_model_credentials`,
   without a maintainer's comment.
-- `/fc verify` from a user without write access starts nothing, and `fc`
+- `/fc verify` from a user without write access starts nothing, and `fcx`
   replies that the command needs write access.
 - An opted-in fork run on a runner without `runsc` ends `not_runnable`.
 - TODO(phase-2): where the report shows that gVisor was used.
@@ -3310,25 +3312,25 @@ or a fresh VM. You can also check the
 
 **Goal.** This page is for a developer who works with a coding agent such as
 Claude Code or Cursor. At the end the agent can verify the changes it made,
-and read which checks passed with paths to the evidence. `fc mcp` serves one
+and read which checks passed with paths to the evidence. `fcx mcp` serves one
 tool, `verify_changes`, over [MCP](../reference/glossary.md#mcp) stdio. It is
-planned for a later phase. Until then, the agent can run `fc verify` in a
+planned for a later phase. Until then, the agent can run `fcx verify` in a
 shell.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
-- Docker running, and `fc doctor` passing in the repo. See
-  [Check your setup with fc doctor](check-your-setup-with-fc-doctor.md).
-- A model credential in the environment the agent starts `fc` from.
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- Docker running, and `fcx doctor` passing in the repo. See
+  [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
+- A model credential in the environment the agent starts `fcx` from.
 
 ## Steps
 
 1. **Know what the tool does.** `verify_changes` runs the same pipeline as
-   `fc verify` on your local changes. The app still runs only in the
+   `fcx verify` on your local changes. The app still runs only in the
    [sandbox](../reference/glossary.md#sandbox). Nothing is posted anywhere.
 
-2. **Register the server.** Add `fc mcp` to your agent's MCP settings, run
+2. **Register the server.** Add `fcx mcp` to your agent's MCP settings, run
    from the repo you want verified. TODO(later): the `claude mcp add` line
    and a JSON config block for other clients.
 
@@ -3342,11 +3344,11 @@ shell.
    [verdict](../reference/glossary.md#verdict) comes from rules over that
    evidence, so the agent cannot talk its way to a pass.
 
-5. **Until fc mcp exists, use the agent format.** The agent can run this in
+5. **Until fcx mcp exists, use the agent format.** The agent can run this in
    a shell and read stdout:
 
     ```bash
-    fc verify --working --format agent
+    fcx verify --working --format agent
     ```
 
     It prints one line per criterion and finding, with evidence paths and no
@@ -3381,13 +3383,13 @@ shell.
 
 **Goal.** This page is for a team that tracks alerts in GitHub code scanning
 or a SARIF viewer. At the end feature-complete's findings sit there next to
-your other alerts. `fc verify --sarif <path>` writes them as a
+your other alerts. `fcx verify --sarif <path>` writes them as a
 [SARIF](../reference/glossary.md#sarif) 2.1.0 log. The SARIF renderer is a
 port of lgtmaybe's.
 
 ## Before You Start
 
-- `fc` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
+- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
 - For upload: code scanning turned on for the repo.
 
 ## Steps
@@ -3395,7 +3397,7 @@ port of lgtmaybe's.
 1. **Write the log locally.** Add `--sarif` to any verify run:
 
     ```bash
-    fc verify --sarif fc.sarif
+    fcx verify --sarif fc.sarif
     ```
 
     The log holds findings, such as a failed
@@ -3540,7 +3542,7 @@ lgtmaybe's, with GoReleaser in place of PyPI
     from the Actions tab with the same tag. GoReleaser keeps the existing
     release and its notes.
 
-5. **Check the binaries.** GoReleaser builds `fc` and `fc-runner` for Linux,
+5. **Check the binaries.** GoReleaser builds `fcx` and `fc-runner` for Linux,
    macOS and Windows on amd64 and arm64, with `CGO_ENABLED=0` and the
    version linked in. Check an archive against its attestation:
 
@@ -3556,7 +3558,7 @@ lgtmaybe's, with GoReleaser in place of PyPI
    pull request runs the image smoke test, `tests/image_docker_test.go`, in
    the `go` job:
     - It builds the image for linux/amd64 from the repo's `Dockerfile`.
-    - It runs `fc doctor --no-boot` on the invoices test app inside the
+    - It runs `fcx doctor --no-boot` on the invoices test app inside the
       image, on an internal network whose only other member is a proxy that
       refuses and logs every request.
     - It passes when doctor passes and the proxy saw nothing.
@@ -3590,7 +3592,7 @@ lgtmaybe's, with GoReleaser in place of PyPI
   checksums.
 - `gh attestation verify` passes on a downloaded archive.
 - `docker pull ghcr.io/mattjcoles/feature-complete:X.Y.Z` works.
-- `fc version` from each channel prints the new version.
+- `fcx version` from each channel prints the new version.
 - The GitLab CI template is not published yet. It arrives in phase 3.
 
 ## Related
@@ -3656,7 +3658,7 @@ feature replaces its markers and removes the "Outline" note.
 - **Keep sentences short.** Aim for under 25 words. Split a sentence that has more than one "and", "which" or "because" in it.
 - **Explain a term the first time you use it,** or link it to the [glossary](../reference/glossary.md). Project words such as "[criterion](../reference/glossary.md#criterion)", "[verdict](../reference/glossary.md#verdict)" and "[run key](../reference/glossary.md#run-key)" must link to their glossary entry on every page that uses them.
 - **Show before you explain.** Give the command or the config first, then say what it does and why.
-- **Use the active voice.** Write "fc posts a comment", not "a comment is posted".
+- **Use the active voice.** Write "fcx posts a comment", not "a comment is posted".
 - **Use a list for anything that is a list.** Three or more items in a sentence usually read better as bullets.
 - **Keep facts exact.** Never change a config key, a default value, a command or an example to make a sentence shorter. Shorter wording, never fewer facts.
 - **Say what the reader will see.** "The run ends `not_runnable` with reason `boot_failed`" beats "an error occurs".
@@ -3667,7 +3669,7 @@ feature replaces its markers and removes the "Outline" note.
 
 - Headings use Title Case.
 - Spelling is Australian English: "behaviour", "colour", "organise", "licence" (the noun). A CI artifact keeps GitHub's spelling.
-- Write fc, fc-runner, feature-complete, lgtmaybe and ollama in lowercase, even at the start of a sentence.
+- Write fcx, fc-runner, feature-complete, lgtmaybe and ollama in lowercase, even at the start of a sentence.
 - A code host is a [forge](../reference/glossary.md#forge). A model has a provider. Never call a code host a provider.
 - Posted output names the model, never a cost. Docs follow the same rule for screenshots and examples.
 - Use " - " or a full stop, never an em dash.
@@ -3988,8 +3990,8 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 
 # CLI Reference
 
-The built commands come from `fc`'s own command tree, so this page matches
-`fc <command> --help`. The [planned commands](#planned-commands) follow,
+The built commands come from `fcx`'s own command tree, so this page matches
+`fcx <command> --help`. The [planned commands](#planned-commands) follow,
 each with the MVP task that builds it.
 
 Every command that produces a verdict exits with the gate's code, listed in
@@ -4003,35 +4005,35 @@ Every command that produces a verdict exits with the gate's code, listed in
 | `--no-color` | bool | `false` | Turn off colour in human output; also off when stdout is not a terminal or NO_COLOR is set. |
 | `--quiet` | bool | `false` | Print only the result and errors, no progress. |
 
-## `fc config get`
+## `fcx config get`
 
 Print the resolved value of a setting and where it came from.
 
 ```text
-fc config get <key>
+fcx config get <key>
 ```
 
 Print the resolved value of a setting and the layer that set it: default, user file, or the manifest in the current directory.
 
-## `fc config set`
+## `fcx config set`
 
 Set a value in the user config file.
 
 ```text
-fc config set <key> <value>
+fcx config set <key> <value>
 ```
 
 Set a value in the user config file. Refuses any key that holds an API key or token, and exits 3. Secrets come from the environment or the credential chain only.
 
-## `fc criteria`
+## `fcx criteria`
 
 Print the acceptance criteria for a change without running it.
 
 ```text
-fc criteria [flags]
+fcx criteria [flags]
 ```
 
-Criteria runs only the intent stage: fc-runner reads the change's description, its diff and the Feature Map and asks the model for the criteria. It boots nothing and starts no container, so it is a cheap look at what feature-complete thinks a change does before a full run. It writes its request and fc-runner's log under .fc/criteria/&lt;run id&gt;/. It exits 0 with the criteria, 2 when the change cannot run, and 3 when fc or fc-runner failed.
+Criteria runs only the intent stage: fc-runner reads the change's description, its diff and the Feature Map and asks the model for the criteria. It boots nothing and starts no container, so it is a cheap look at what feature-complete thinks a change does before a full run. It writes its request and fc-runner's log under .fc/criteria/&lt;run id&gt;/. It exits 0 with the criteria, 2 when the change cannot run, and 3 when fcx or fc-runner failed.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
@@ -4041,12 +4043,12 @@ Criteria runs only the intent stage: fc-runner reads the change's description, i
 | `--pr` | url or number |  | Read a remote pull request instead of the worktree (phase 2). |
 | `--working` | bool | `false` | Include uncommitted edits and untracked files; the worktree digest joins the run key. |
 
-## `fc doctor`
+## `fcx doctor`
 
 Check this repo and machine are ready to verify a change.
 
 ```text
-fc doctor [flags]
+fcx doctor [flags]
 ```
 
 Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass or fail for each with a fix, and exits 2 when a check fails. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, for a machine or image that cannot boot the app, such as the release image (it needs no git repo).
@@ -4056,12 +4058,12 @@ Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser im
 | `--no-boot` | bool | `false` | Check the tools only; skip booting the app, logging in and the photos. |
 | `--output` | string | `.fc/doctor` | Folder for doctor.log, runner.log and the photos. |
 
-## `fc init`
+## `fcx init`
 
 Draft a .feature-complete.yml for this repo.
 
 ```text
-fc init [flags]
+fcx init [flags]
 ```
 
 Reads the repo's compose file, Dockerfile and package manifests and writes a draft manifest, with a TODO comment on each line it guessed. It never runs the app, and keeps an existing manifest unless --force is given.
@@ -4070,12 +4072,12 @@ Reads the repo's compose file, Dockerfile and package manifests and writes a dra
 |---|---|---|---|
 | `--force` | bool | `false` | Overwrite an existing manifest. |
 
-## `fc map init`
+## `fcx map init`
 
 Draft a Feature Map by crawling the running app.
 
 ```text
-fc map init [flags]
+fcx map init [flags]
 ```
 
 init boots the head commit's app in the sandbox, logs in as each test user, follows same-origin links breadth-first and writes a draft Feature Map for you to edit. The crawl only opens pages: it never submits a form, and the browser refuses any request but GET or HEAD. It needs no model. The manifest comes from the base branch, as a run's does.
@@ -4087,25 +4089,25 @@ init boots the head commit's app in the sandbox, logs in as each test user, foll
 | `--output` | string |  | Where to write the draft. The default is the manifest's feature_map, else .feature-complete/feature-map.md. |
 | `--use-head-manifest` | bool | `false` | Local only. Read the manifest from your head, not the base. |
 
-## `fc map lint`
+## `fcx map lint`
 
 Check a Feature Map against the feature entry contract.
 
 ```text
-fc map lint [path]
+fcx map lint [path]
 ```
 
 lint prints one feature_map_invalid warning per break of the feature entry contract, as a run would, and exits 1 when there is any. path defaults to .feature-complete/feature-map.md.
 
-## `fc report`
+## `fcx report`
 
 Re-render the reports from a result folder.
 
 ```text
-fc report <result folder> [flags]
+fcx report <result folder> [flags]
 ```
 
-Report reads run-result.json, evidence/evidence.json and, when it is there, run-request.json from a run folder. It checks each against its schema and that all three are for the same run key, then rebuilds report.md and report.html and prints the chosen format. It exits with the gate's code, as fc verify does. It does not re-run the verdict rules or check the evidence files' sums: the post job does that, in phase 2.
+Report reads run-result.json, evidence/evidence.json and, when it is there, run-request.json from a run folder. It checks each against its schema and that all three are for the same run key, then rebuilds report.md and report.html and prints the chosen format. It exits with the gate's code, as fcx verify does. It does not re-run the verdict rules or check the evidence files' sums: the post job does that, in phase 2.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
@@ -4113,15 +4115,15 @@ Report reads run-result.json, evidence/evidence.json and, when it is there, run-
 | `--notice` | string |  | A banner across the top of report.html, such as a note that the report is a sample. |
 | `--sarif` | path |  | Also write findings as SARIF 2.1.0 to this path. |
 
-## `fc verify`
+## `fcx verify`
 
 Verify a local change, end to end.
 
 ```text
-fc verify [flags]
+fcx verify [flags]
 ```
 
-Verify builds a run request for the change, starts fc-runner, streams progress to stderr and writes run-result.json, report.md, report.html and evidence/ under the output folder. It exits with the gate's code: 0 verified or not_applicable, 1 failed, 1 or 0 partially_verified as gate.partial says, 2 not_runnable, 3 when fc itself failed.
+Verify builds a run request for the change, starts fc-runner, streams progress to stderr and writes run-result.json, report.md, report.html and evidence/ under the output folder. It exits with the gate's code: 0 verified or not_applicable, 1 failed, 1 or 0 partially_verified as gate.partial says, 2 not_runnable, 3 when fcx itself failed.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
@@ -4136,24 +4138,24 @@ Verify builds a run request for the change, starts fc-runner, streams progress t
 | `--use-head-manifest` | bool | `false` | Local only: read the manifest and Feature Map from your head, not the base. |
 | `--working` | bool | `false` | Include uncommitted edits and untracked files; the worktree digest joins the run key. |
 
-## `fc version`
+## `fcx version`
 
 Print the version and the run contract version.
 
 ```text
-fc version
+fcx version
 ```
 
 ## Planned Commands
 
 These commands are not built yet. Their flags may change when they are.
 
-### `fc drive`
+### `fcx drive`
 
 Boot the app in the sandbox and hand you an interactive browser. Planned for a later phase.
 
 ```text
-fc drive [flags]
+fcx drive [flags]
 ```
 
 For debugging a manifest or a failed criterion. The browser keeps the same origin lock as a run. Where the browser runs is open question 25, so the command is hidden until that question closes.
@@ -4162,32 +4164,32 @@ For debugging a manifest or a failed criterion. The browser keeps the same origi
 |---|---|---|---|
 | `--role` | string |  | Log in as this manifest role first. |
 
-### `fc map refresh`
+### `fcx map refresh`
 
 Propose Feature Map updates for routes the map does not cover. Planned for a later phase.
 
 ```text
-fc map refresh
+fcx map refresh
 ```
 
 Prints a patch. It never edits the map in place.
 
-### `fc mcp`
+### `fcx mcp`
 
 Serve verify_changes over MCP stdio for coding agents. Planned for a later phase.
 
 ```text
-fc mcp
+fcx mcp
 ```
 
-The same pipeline as fc verify, exposed as one MCP tool.
+The same pipeline as fcx verify, exposed as one MCP tool.
 
-### `fc github verify`
+### `fcx github verify`
 
 The GitHub Action's verify job. Planned for a later phase.
 
 ```text
-fc github verify [flags]
+fcx github verify [flags]
 ```
 
 Runs on pull_request with a read-only token and posts nothing. Reads the manifest from the base checkout.
@@ -4198,12 +4200,12 @@ Runs on pull_request with a read-only token and posts nothing. Reads the manifes
 | `--head-path` | path | `head` | Checkout of the pull request head. Never executed on the runner. |
 | `--output` | path | `fc-out` | Folder uploaded as the artifact. |
 
-### `fc github post`
+### `fcx github post`
 
 The GitHub Action's post job. Planned for a later phase.
 
 ```text
-fc github post [flags]
+fcx github post [flags]
 ```
 
 Runs on workflow_run. Validates the artifact, re-runs the verdict rules, re-renders the report and posts it.
@@ -4214,22 +4216,22 @@ Runs on workflow_run. Validates the artifact, re-runs the verdict rules, re-rend
 | `--run-id` | number |  | The verify workflow run, taken from the event, never from the artifact. |
 | `--head-sha` | sha |  | The head the result must match. |
 
-### `fc github comment`
+### `fcx github comment`
 
 Handle a /fc slash command from an issue_comment event. Planned for a later phase.
 
 ```text
-fc github comment
+fcx github comment
 ```
 
 Acts only on created events from users with write access, checked fail-closed.
 
-### `fc gitlab-ci verify`
+### `fcx gitlab-ci verify`
 
 The GitLab verify job. Planned for a later phase.
 
 ```text
-fc gitlab-ci verify [flags]
+fcx gitlab-ci verify [flags]
 ```
 
 Reads the manifest from the target branch with git show.
@@ -4238,12 +4240,12 @@ Reads the manifest from the target branch with git show.
 |---|---|---|---|
 | `--output` | path | `fc-out` | Folder kept as the job artifact. |
 
-### `fc gitlab-ci post`
+### `fcx gitlab-ci post`
 
 The GitLab post job. Planned for a later phase.
 
 ```text
-fc gitlab-ci post [flags]
+fcx gitlab-ci post [flags]
 ```
 
 Validates the verify job's artifact and posts the result to the merge request.
@@ -4258,7 +4260,7 @@ Validates the verify job's artifact and posts the result to the merge request.
 
 # Run Contract
 
-`fc` and `fc-runner` are separate programs on either side of the trust
+`fcx` and `fc-runner` are separate programs on either side of the trust
 boundary ([ADR 0001](../decisions/0001-split-along-the-trust-boundary.md)).
 They talk only through the files and stream on this page. The JSON schemas in
 [`schemas/`](https://github.com/MattJColes/feature-complete/tree/main/schemas)
@@ -4266,12 +4268,12 @@ are the source of truth. This page explains them.
 
 | Piece | Direction | Schema |
 |---|---|---|
-| `run-request.json` | `fc` to `fc-runner` | `run-request.schema.json` |
-| Event stream on stdout | `fc-runner` to `fc` | `run-event.schema.json` |
-| `run-result.json` | `fc-runner` to `fc` | `run-result.schema.json` |
-| `evidence/evidence.json` | `fc-runner` to `fc` | `evidence.schema.json` |
+| `run-request.json` | `fcx` to `fc-runner` | `run-request.schema.json` |
+| Event stream on stdout | `fc-runner` to `fcx` | `run-event.schema.json` |
+| `run-result.json` | `fc-runner` to `fcx` | `run-result.schema.json` |
+| `evidence/evidence.json` | `fc-runner` to `fcx` | `evidence.schema.json` |
 | A criterion, inside the request and result | both | `criterion.schema.json` |
-| A finding, inside the result | `fc-runner` to `fc` | `finding.schema.json` |
+| A finding, inside the result | `fc-runner` to `fcx` | `finding.schema.json` |
 
 Worked examples live in
 [`examples/contract/`](https://github.com/MattJColes/feature-complete/tree/main/examples/contract)
@@ -4280,7 +4282,7 @@ CI validates every example against its schema.
 
 ## Launch
 
-`fc` writes `run-request.json` into the run directory, then starts:
+`fcx` writes `run-request.json` into the run directory, then starts:
 
 ```bash
 fc-runner run --request <run dir>/run-request.json
@@ -4291,7 +4293,7 @@ runtime's settings and the container runtime socket pass through. Every
 `*_TOKEN` variable, every [forge](glossary.md#forge) variable and every store
 credential is dropped. The request itself never holds a secret.
 
-`fc map init` and `fc doctor` start a tool instead: `fc-runner map init`
+`fcx map init` and `fcx doctor` start a tool instead: `fc-runner map init`
 or `fc-runner doctor`, with `--request` last. A tool boots the head app but
 calls no model, so it gets no model credential either. `fc-runner doctor`
 writes `doctor.json`, checked against `doctor-report.schema.json`: one
@@ -4353,7 +4355,7 @@ The event types are:
 | `warning` | Something the result will also list, such as `config_changed` |
 | `run_finished` | Last, with the verdict |
 
-Events are progress only. `fc` shows them, but never decides anything from
+Events are progress only. `fcx` shows them, but never decides anything from
 them. The result file is the record.
 
 ## Run Result
@@ -4362,7 +4364,7 @@ them. The result file is the record.
 exit path except a crash, then exits 0. A runner that fails to start the app
 still writes a result: `not_runnable` with reason `boot_failed`. So does a
 runner with no model credentials, with reason `no_model_credentials`. A non-zero
-runner exit means the runner itself failed. If no result exists, `fc` reports
+runner exit means the runner itself failed. If no result exists, `fcx` reports
 `not_runnable` with reason `sandbox_unavailable`.
 
 The main fields:
@@ -4422,7 +4424,7 @@ confirmed is reported at `info`.
 `contract_version` is `MAJOR.MINOR`. A new optional field bumps the minor
 version. Any other change bumps the major version. Each side refuses input
 with a different major, naming both versions. Within one major, unknown fields
-are ignored, so `fc` 1.2 accepts a result written as 1.4.
+are ignored, so `fcx` 1.2 accepts a result written as 1.4.
 
 Both binaries do this through the Go package
 [`internal/contract`](https://github.com/MattJColes/feature-complete/tree/main/internal/contract).
@@ -4435,7 +4437,7 @@ unknown fields are let through.
 ## Paths
 
 Every path in a result or evidence index is relative and resolves inside the
-run directory's `evidence/` folder. `fc` refuses a result with an absolute
+run directory's `evidence/` folder. `fcx` refuses a result with an absolute
 path, a `..` segment, or a symlink that leaves `evidence/`.
 
 ---
@@ -4567,7 +4569,7 @@ criterion.
 # Report Format
 
 A run produces the same result in several forms. All of them are rendered by
-`fc` from the validated `run-result.json` and the
+`fcx` from the validated `run-result.json` and the
 [evidence index](evidence-index.md). In CI only the post job renders what is
 published, so nothing the verify job built reaches a reader. The
 [sample report](https://github.com/MattJColes/feature-complete/tree/main/examples/report)
@@ -4578,7 +4580,7 @@ one.
 |---|---|---|
 | `report.md` | The run folder, and the sticky comment on the pull request | Reviewers on the [forge](glossary.md#forge) |
 | `report.html` | The run folder and the CI artifact | Anyone who wants the full evidence offline |
-| `--format human` | The terminal | A developer running `fc verify` |
+| `--format human` | The terminal | A developer running `fcx verify` |
 | `--format json` | stdout | Scripts. It is `run-result.json` |
 | `--format agent` | stdout | Coding agents |
 | `--sarif <path>` | A file | GitHub code scanning |
@@ -4662,7 +4664,7 @@ sample
 
 `--format human` is the terminal summary: the verdict, the criteria, the
 findings worst first, then the tests, security and runtime lines. It uses
-colour only when the caller asks for it, which `fc` does when stdout is a
+colour only when the caller asks for it, which `fcx` does when stdout is a
 terminal. Like the agent format, it strips control characters from the
 result, so a hostile title cannot move the cursor or rewrite the screen.
 See the sample
@@ -4850,7 +4852,7 @@ know.
 
 # Exit Codes
 
-Every `fc` command that produces a [verdict](glossary.md#verdict) exits with
+Every `fcx` command that produces a [verdict](glossary.md#verdict) exits with
 the [gate](glossary.md#gate)'s code. CI can fail a job on the code alone. The
 rules that pick the verdict are on [Verdict rules](verdict-rules.md). The
 mapping is the `Gate` function in `internal/core/verdict`.
@@ -4879,7 +4881,7 @@ with `no_model_credentials`. Treat code 2 as "needs a person", not as a pass.
 
 ## Code 3
 
-A usage error, such as an unknown flag or format, or a failure inside `fc` or
+A usage error, such as an unknown flag or format, or a failure inside `fcx` or
 `fc-runner` itself. stderr says what went wrong. It is kept apart from 1 and
 2 so CI can tell "the tool broke" from "the change failed". Retrying a code 3
 is reasonable. Retrying a code 1 is not.
@@ -4940,9 +4942,9 @@ settings allow. See [ADR 0008](../decisions/0008-evidence-stores.md).
 
 ## Contract Version
 
-The `MAJOR.MINOR` version carried by every file `fc` and `fc-runner` swap. A
+The `MAJOR.MINOR` version carried by every file `fcx` and `fc-runner` swap. A
 new optional field bumps the minor version. Any other change bumps the major
-version, and `fc` refuses a result from a different major. See the
+version, and `fcx` refuses a result from a different major. See the
 [run contract](run-contract.md).
 
 ## Criterion
@@ -5031,13 +5033,13 @@ a pull request cannot close a block early and smuggle in instructions.
 
 ## MCP
 
-Model Context Protocol. The way coding agents call tools. `fc mcp` serves one
+Model Context Protocol. The way coding agents call tools. `fcx mcp` serves one
 tool, `verify_changes`, over MCP stdio.
 
 ## NDJSON
 
 Newline-delimited JSON: one JSON object per line. `fc-runner` streams its
-progress events to `fc` as NDJSON.
+progress events to `fcx` as NDJSON.
 
 ## OIDC
 
@@ -5084,7 +5086,7 @@ with every capability dropped, and have no route out during the run phase. See
 ## SARIF
 
 Static Analysis Results Interchange Format, the file format GitHub code
-scanning reads. `fc verify --sarif` writes findings in it.
+scanning reads. `fcx verify --sarif` writes findings in it.
 
 ## Security Probe
 
@@ -5399,7 +5401,7 @@ its reason, such as `boot_failed`. It never ends `verified` by guessing. See
 
 A run turns one pull request into a posted [verdict](../reference/glossary.md#verdict).
 Two binaries share the work, split where trusted code meets pull request code
-([0001](../decisions/0001-split-along-the-trust-boundary.md)). `fc` reads the
+([0001](../decisions/0001-split-along-the-trust-boundary.md)). `fcx` reads the
 pull request and posts. `fc-runner` boots the app, drives it and records
 [evidence](../reference/glossary.md#evidence).
 
@@ -5421,7 +5423,7 @@ flowchart TD
 
 ## The Two Processes
 
-`fc` starts `fc-runner` with an allowlisted environment. The runner gets the
+`fcx` starts `fc-runner` with an allowlisted environment. The runner gets the
 credentials of the configured `model.provider` and nothing else: with
 `anthropic` that is `ANTHROPIC_API_KEY`, and with `bedrock` it is the AWS
 credential chain, `AWS_SESSION_TOKEN` included. It also gets the basics a
@@ -5432,38 +5434,38 @@ holds registry logins.
 
 ```mermaid
 sequenceDiagram
-  participant fc as fc (forge tokens)
+  participant fcx as fcx (forge tokens)
   participant runner as fc-runner (model credentials)
   participant sandbox as Sandbox (no secrets)
-  fc->>fc: check run-request.json against its schema, then write it
+  fc->>fcx: check run-request.json against its schema, then write it
   fc->>runner: fc-runner run --request run-request.json, allowlisted environment
   runner->>sandbox: build, start, drive
   loop every stdout line
-    runner-->>fc: one NDJSON event
-    fc->>fc: check schema, run key and seq
+    runner-->>fcx: one NDJSON event
+    fc->>fcx: check schema, run key and seq
   end
   alt a line fails a check
     fc->>runner: stop the runner
-    fc->>fc: fail the run, naming the line
+    fc->>fcx: fail the run, naming the line
   else runner exits non-zero with no result
-    fc->>fc: write not_runnable, reason sandbox_unavailable
+    fc->>fcx: write not_runnable, reason sandbox_unavailable
   else runner writes its result
-    runner-->>fc: run-result.json and evidence/
-    fc->>fc: check the result, re-run rules, render, post
+    runner-->>fcx: run-result.json and evidence/
+    fc->>fcx: check the result, re-run rules, render, post
   end
 ```
 
-Events are progress only; `fc` reads the verdict from the result file. A line
+Events are progress only; `fcx` reads the verdict from the result file. A line
 on stdout that is not a valid event means the runner broke the contract, so
-`fc` stops it and fails the run with an error that quotes the line. Logs
-belong on stderr, which `fc` passes through. A runner that crashes before it
+`fcx` stops it and fails the run with an error that quotes the line. Logs
+belong on stderr, which `fcx` passes through. A runner that crashes before it
 writes a result gives a `not_runnable` result with reason
 `sandbox_unavailable`, and the last lines of its stderr, redacted, say why.
 The [run contract](../reference/run-contract.md) has the file formats.
 
 ## Intake and Triage
 
-`fc` resolves the pull request through its forge and reads the manifest and
+`fcx` resolves the pull request through its forge and reads the manifest and
 [Feature Map](../reference/glossary.md#feature-map) from the base branch with
 `git show` ([0004](../decisions/0004-manifest-and-feature-map-from-base.md)).
 A pull request that edits either file runs with the base copy and gets a
@@ -5488,7 +5490,7 @@ on a surface the manifest turns off is dropped, and the report names it.
 
 The pull request text reaches the model only after
 [redaction](../reference/glossary.md#redaction), inside marker blocks
-([Security model](security-model.md)). As soon as the criteria exist, `fc`
+([Security model](security-model.md)). As soon as the criteria exist, `fcx`
 posts them as a sticky comment. The run does not wait for a reply. If the
 author answers with `/fc criteria` and an edited list, only the changed
 criteria run again.
@@ -5571,7 +5573,7 @@ only when the native client replays it and sees the issue again.
 
 The model proposes a status for each criterion, and rules over the evidence
 index decide ([0009](../decisions/0009-verdict-rules.md)). The runner writes
-`run-result.json` and `evidence/evidence.json`. `fc` validates both, re-runs
+`run-result.json` and `evidence/evidence.json`. `fcx` validates both, re-runs
 the rules, renders the reports and uploads the evidence to the
 [evidence store](../reference/glossary.md#evidence-store). It posts a sticky
 summary, inline findings and a check run, then exits with the
@@ -5720,7 +5722,7 @@ Then fixed rules, not the model, settle each proposal:
 - The criteria that remain are numbered from 1.
 
 The runner emits the criteria as a `criteria_proposed` event the moment they
-exist, so `fc` can post them while the run goes on.
+exist, so `fcx` can post them while the run goes on.
 
 ## What Counts as Evidence
 
@@ -5891,13 +5893,13 @@ The tool is two binaries, split where trusted code meets pull request code
 
 | Part | Holds | Never |
 |---|---|---|
-| `fc` (host) | [forge](../reference/glossary.md#forge) tokens, evidence store credentials | runs pull request code |
+| `fcx` (host) | [forge](../reference/glossary.md#forge) tokens, evidence store credentials | runs pull request code |
 | `fc-runner` | model credentials only | holds a forge token |
 | [Sandbox](../reference/glossary.md#sandbox) | seeded fake passwords and non-secret settings | holds any real credential |
 
-`fc` starts `fc-runner` with an allowlisted environment, never its own full
+`fcx` starts `fc-runner` with an allowlisted environment, never its own full
 one. Every `*_TOKEN` variable, forge variable and store credential is dropped.
-A test checks that `fc` never imports runner packages and the runner never
+A test checks that `fcx` never imports runner packages and the runner never
 imports host packages. So a bug in the runner cannot leak a forge token: the
 runner process never has one.
 
@@ -5973,7 +5975,7 @@ listed name that resolves to a private, loopback or link-local address, such
 as a cloud metadata service. Base image pulls go through the same proxy, so
 the registry hosts must be listed too. The one addition is a registry mirror
 the operator set in `FC_REGISTRY_MIRRORS`: the proxy lets that host through
-for pulls. Only `fc`'s own environment sets it, so neither the manifest nor
+for pulls. Only `fcx`'s own environment sets it, so neither the manifest nor
 the pull request can add a host this way. A direct connection from a `RUN` step
 has no route out, and a proxied one to an unlisted host gets `403`. The
 proxy's refusals go into the boot log, so an author can see what to list.
@@ -6138,10 +6140,10 @@ different.
 | Recipient | What it gets | Sent by |
 |---|---|---|
 | Model provider | Redacted pull request text, diff, page text, logs, new tests, photos for visual judgement | `fc-runner` |
-| [Forge](../reference/glossary.md#forge) | The rendered report, criteria comment, check run and inline findings | `fc` |
-| [Evidence store](../reference/glossary.md#evidence-store) | Redacted evidence files: videos, photos, traces, HARs, logs | `fc` |
+| [Forge](../reference/glossary.md#forge) | The rendered report, criteria comment, check run and inline findings | `fcx` |
+| [Evidence store](../reference/glossary.md#evidence-store) | Redacted evidence files: videos, photos, traces, HARs, logs | `fcx` |
 
-A local run with `fc verify` posts nothing, so only the model provider is
+A local run with `fcx verify` posts nothing, so only the model provider is
 involved. With ollama or another model you host, nothing leaves your network
 at all.
 
@@ -6172,7 +6174,7 @@ lists the options.
 
 ## What Never Leaves
 
-- **Forge tokens and store credentials.** They stay with `fc` and never reach
+- **Forge tokens and store credentials.** They stay with `fcx` and never reach
   `fc-runner` or the sandbox ([0001](../decisions/0001-split-along-the-trust-boundary.md)).
 - **Model credentials.** They stay with `fc-runner` and never enter a
   container.
@@ -6230,7 +6232,7 @@ Redaction runs at two points:
 1. **In `fc-runner`, before indexing.** HAR files, HTTP exchanges, logs and
    transcripts are redacted, and so is every block sent to the model.
    An `authorization` header shows as `[REDACTED]`.
-2. **In the post job, before upload.** `fc` runs redaction again, so a gap in
+2. **In the post job, before upload.** `fcx` runs redaction again, so a gap in
    the runner's pass is caught on the trusted side.
 
 Each evidence item records its redaction result: `applied`, `not_needed` or
@@ -6266,7 +6268,7 @@ These are defaults to tune, not measured needs:
 
 | Where | Default | Set by |
 |---|---|---|
-| Bucket stores | 30 days | `evidence.store.ttl_days`, as a lifecycle rule `fc doctor` checks |
+| Bucket stores | 30 days | `evidence.store.ttl_days`, as a lifecycle rule `fcx doctor` checks |
 | `fc-evidence` branch | 30 days | the post job prunes older run folders in the same push |
 | CI artifact | 14 days | `retention-days` in the workflow |
 | GitLab uploads | until the merge request is deleted | GitLab |
@@ -6274,8 +6276,8 @@ These are defaults to tune, not measured needs:
 
 ## Local Runs
 
-`fc verify` on your machine writes the reports and evidence under
-`.fc/runs/` and posts nothing, unless you pass `--post` to `fc verify --pr`.
+`fcx verify` on your machine writes the reports and evidence under
+`.fc/runs/` and posts nothing, unless you pass `--post` to `fcx verify --pr`.
 The run's durable state sits in `.fc/state/`. Keep `.fc/` out of version
 control, because evidence does not belong in the repo. The model calls still go to your
 chosen provider, with the same redaction.
@@ -6283,7 +6285,7 @@ chosen provider, with the same redaction.
 ## The Docs Site
 
 This documentation site runs no analytics, so there is no consent banner. No
-decision record or spec adds usage telemetry to `fc` or `fc-runner`, and the
+decision record or spec adds usage telemetry to `fcx` or `fc-runner`, and the
 probe tools run with their own telemetry off.
 
 ---
@@ -6503,7 +6505,7 @@ pieces are:
   keys;
 - config layering, the model credential chain and CI federation to AWS, GCP
   and Azure;
-- the MCP server, as `fc mcp` with one tool, `verify_changes`.
+- the MCP server, as `fcx mcp` with one tool, `verify_changes`.
 
 Porting has a cost: every module is rewritten and tested, and the two copies
 can drift. The fixtures make drift visible. Each fixture file records the
@@ -6596,7 +6598,7 @@ written from it. This repo differs from both in these places.
 
 | Topic | Product spec | Brief | This repo | Why |
 |---|---|---|---|---|
-| Languages | Python `fc`, TypeScript `fc-runner` | same | Go for both | Maintainer's decision during this pass ([0010](0010-go-for-both-binaries.md)) |
+| Languages | Python `fcx`, TypeScript `fc-runner` | same | Go for both | Maintainer's decision during this pass ([0010](0010-go-for-both-binaries.md)) |
 | lgtmaybe reuse | import as a library | import, extend, port or copy | port and copy only | Go cannot import Python ([0002](0002-reuse-lgtmaybe-by-porting.md)) |
 | Durable runtime | Pi Durable | Pi Durable | DBOS Transact Go on SQLite | Pi Durable is TypeScript only ([0007](0007-durability.md)) |
 | Model layer | pi-ai | pi-ai | official Go SDKs behind `ModelClient` | [0011](0011-model-access.md) |
@@ -6641,16 +6643,18 @@ the maintainer's call.
 8. **Name.** **Default:** keep `feature-complete`. The spec floats `wfmaybe`
    to pair with lgtmaybe. With Go, PyPI and npm names no longer matter; the
    names to check are the GitHub repo, the Homebrew formula, the GHCR image,
-   the bot name and the docs subdomain.
+   the bot name and the docs subdomain. The host binary is `fcx`, not `fc`:
+   bash and zsh have an `fc` builtin that wins over `PATH`, so `fc verify`
+   printed nothing and exited 0. The runner keeps the name `fc-runner`.
 9. **GoatCounter site.** Closed, see below. The number stays so links to the
    questions after it still hold.
 10. **Local browser on macOS and Windows.** Docker Desktop hosts cannot reach a
-    container on an `--internal` network. **Default:** on those hosts `fc
+    container on an `--internal` network. **Default:** on those hosts `fcx
     verify` runs `fc-runner` inside the release image, next to the Playwright
     server container. On Linux it may run on the host
-    ([0012](0012-browser-automation.md)). `fc doctor`'s boot from the
+    ([0012](0012-browser-automation.md)). `fcx doctor`'s boot from the
     release image depends on this too, so until it is built the image runs
-    `fc doctor --no-boot`.
+    `fcx doctor --no-boot`.
 11. **Playwright version lag.** playwright-go v0.6401.0 pins driver 1.64.1;
     Playwright's latest is 1.66.0. **Default:** follow playwright-go; do not
     patch the driver version.
@@ -6715,7 +6719,7 @@ the maintainer's call.
     for a second pull request on the same base. Image reuse may come back
     keyed by the whole build context, measured against the build time it
     saves.
-25. **Where does `fc drive`'s headed browser run?** `fc drive` hands a
+25. **Where does `fcx drive`'s headed browser run?** `fcx drive` hands a
     developer a browser on the booted app. [ADR 0012](0012-browser-automation.md)
     dropped the host browser and keeps the browser in the closed run network,
     so the app's own pages never run on the host. There are three ways to
@@ -6726,7 +6730,7 @@ the maintainer's call.
     layer. A host browser behind a loopback proxy locked to the sandbox
     origin runs the pull request's page code on the host, inside Chromium's
     own sandbox.
-    **Default:** none yet. `fc drive` is hidden; it checks the display, the
+    **Default:** none yet. `fcx drive` is hidden; it checks the display, the
     manifest and `--role`, then says it cannot open the browser.
 
 ## Closed
@@ -6775,17 +6779,17 @@ feature-complete is two binaries built from one Go module.
 
 | Binary | Owns | Holds | Never |
 |---|---|---|---|
-| `fc` (host) | CLI, config, PR context, posting, check runs, slash commands, OIDC and WIF federation, bot identity, evidence upload | code host tokens, store credentials | runs PR code, imports runner packages |
+| `fcx` (host) | CLI, config, PR context, posting, check runs, slash commands, OIDC and WIF federation, bot identity, evidence upload | code host tokens, store credentials | runs PR code, imports runner packages |
 | `fc-runner` | agent loop, durable runtime, sandbox driver, tools, evidence capture, the first [verdict](../reference/glossary.md#verdict) | model credentials, passed in as environment | holds a code host token, imports host packages |
 
 They talk through a versioned JSON contract, described in the
 [run contract reference](../reference/run-contract.md):
 
-1. `fc` writes `run-request.json` and starts `fc-runner`.
+1. `fcx` writes `run-request.json` and starts `fc-runner`.
 2. `fc-runner` streams NDJSON progress events on stdout.
 3. `fc-runner` writes `run-result.json` and an `evidence/` folder.
 
-`fc` starts `fc-runner` with an allowlisted environment. Only the
+`fcx` starts `fc-runner` with an allowlisted environment. Only the
 credentials for the configured `model.provider`, the runtime's own settings
 and the container runtime socket pass through. For a keyless cloud model that
 means the cloud's own credential chain: the `AWS_*` variables for Bedrock
@@ -6794,7 +6798,7 @@ and the `AZURE_*` variables for Azure. Those pass only when that cloud is the
 model provider. Every `*_TOKEN` variable, every [forge](../reference/glossary.md#forge) variable and every store
 credential is dropped.
 
-The import rule is enforced by a test: `go list -deps ./cmd/fc` must not
+The import rule is enforced by a test: `go list -deps ./cmd/fcx` must not
 contain `internal/runner/...`, and `go list -deps ./cmd/fc-runner` must not
 contain `internal/host/...`. Shared, pure code lives in `internal/core/...`
 and `internal/contract/...`, which import neither side.
@@ -6806,9 +6810,9 @@ and `internal/contract/...`, which import neither side.
 - In CI the runner and the poster can run in different jobs with different
   permissions ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 - The contract is a real API with versioning rules. Both binaries ship from
-  one release, but a CI job can still pair an older `fc` with a newer image,
+  one release, but a CI job can still pair an older `fcx` with a newer image,
   so the compatibility rules in the contract still matter.
-- Locally, `fc verify` needs both binaries installed. Every distribution
+- Locally, `fcx verify` needs both binaries installed. Every distribution
   channel ships them together.
 
 ## Sources
@@ -6861,18 +6865,18 @@ names swapped. "Extend" means a port that adds something lgtmaybe lacks.
 | `src/lgtmaybe/core/ports.py` | `ReviewGateway` and the `Supports*` capability protocols | Extend: adds `SupportsStickyComment`, `SupportsEvidenceUpload`, `SupportsInlineFindings` | `internal/host/forge/ports.go` |
 | `src/lgtmaybe/core/comment.py` | `defang_fences`, `strip_markers`, `marker`, `code_span`, watermarks | Port, with the `fc-` [marker family](../reference/glossary.md#marker-family) | `internal/core/comment/` |
 | `src/lgtmaybe/core/models.py` | `ReviewFinding`, `Severity` | Port as the finding schema (see [0006](0006-verdict-from-rules-over-evidence.md)) | `schemas/finding.schema.json`, `internal/contract/` |
-| `src/lgtmaybe/github/rest_gateway.py` | PR context, comments, check runs, `has_repo_write` | Port the subset fc needs | `internal/host/github/` |
+| `src/lgtmaybe/github/rest_gateway.py` | PR context, comments, check runs, `has_repo_write` | Port the subset fcx needs | `internal/host/github/` |
 | `src/lgtmaybe/gitlab/gateway.py` | MR context, notes, commit status | Port, plus project uploads | `internal/host/gitlab/` |
 | `src/lgtmaybe/gitea/gateway.py` | PR context, comments, commit status, `has_repo_write` | Port | `internal/host/gitea/` |
 | `src/lgtmaybe/azure_devops/gateway.py` | PR context, threads, token fallback | Port | `internal/host/azuredevops/` |
 | `src/lgtmaybe/cli/commands.py`, `cli/__init__.py` | `action`, `gitlab-ci`, `azure-pipelines`, `comment` entrypoints; `execute_comment` gate | Port: `created`-only, fail-closed write check | `internal/host/cli/`, `internal/host/slash/` |
 | `src/lgtmaybe/cli/slash.py` | `parse_command`, `dispatch` | Port for `/fc verify`, `/fc criteria`, `/fc rerun` | `internal/host/slash/` |
 | `src/lgtmaybe/cli/render.py` | human, json, agent and SARIF renderers | Port; SARIF keeps the versioned `partialFingerprints` keys | `internal/core/render/` |
-| `src/lgtmaybe/cli/mcp_server.py` | local review over MCP stdio | Port as `fc mcp` with `verify_changes` | `internal/host/mcp/` |
+| `src/lgtmaybe/cli/mcp_server.py` | local review over MCP stdio | Port as `fcx mcp` with `verify_changes` | `internal/host/mcp/` |
 | `src/lgtmaybe/config/loader.py`, `config/store.py` | defaults, user file, repo file, flags; keys never stored | Port | `internal/host/config/` |
 | `src/lgtmaybe/providers/credentials.py` | provider credential chain | Port as the model credential resolver | `internal/runner/model/credentials.go` |
 | `src/lgtmaybe/providers/federation.py` | CI OIDC to AWS, GCP, Azure | Port | `internal/host/federation/` |
-| `src/lgtmaybe/engine/injection.py` | untrusted block families, `neutralise` | Port, with fc's own families | `internal/core/injection/` |
+| `src/lgtmaybe/engine/injection.py` | untrusted block families, `neutralise` | Port, with fcx's own families | `internal/core/injection/` |
 | `src/lgtmaybe/engine/redact.py` | secret patterns, line-preserving PEM redaction | Port, shared fixture test | `internal/core/redact/` |
 | `services/github_app_identity/`, `scripts/github-app-identity.py` | OIDC to App token broker | Reuse the broker shape for `feature-complete[bot]`, new audience | `services/github-app-identity/` (Phase 2) |
 | `action.yml`, `Dockerfile` | composite Action, OIDC steps, then `docker run` | Copy | `action.yml`, `Dockerfile` |
@@ -6897,13 +6901,13 @@ Two ports need care:
 
 - No version pin on lgtmaybe internals. There is no import, so there is no
   "stable public surface" problem (brief, Section 6 item 6): every module is
-  internal to lgtmaybe as far as fc is concerned.
+  internal to lgtmaybe as far as fcx is concerned.
 - Behaviour drift is the new risk. The fixture files carry the lgtmaybe commit
   they came from. A scheduled job (Phase 2) diffs them against lgtmaybe's
   `main` and opens an issue when they move.
 - The shared-package idea from the spec becomes a Go module
   (`forgekit`-style) that both tools could use, if lgtmaybe ever adds a Go
-  component. Until then, fc owns its ports.
+  component. Until then, fcx owns its ports.
 - The port is more work than an import. `tasks.md` sizes each gateway as its
   own task.
 
@@ -6948,7 +6952,7 @@ pipeline (GitLab).
   and the [Feature Map](../reference/glossary.md#feature-map)
   ([0004](0004-manifest-and-feature-map-from-base.md)), and the pull request
   head for the code under test.
-- Runs `fc` in `verify` mode, which runs `fc-runner`.
+- Runs `fcx` in `verify` mode, which runs `fc-runner`.
 - Uploads `run-result.json`, `report.*` and `evidence/` as one artifact.
 - Posts nothing.
 
@@ -7038,7 +7042,7 @@ comes from the base checkout and never from the head
 
 ## Decision
 
-- `fc` reads both files from the base commit with `git show
+- `fcx` reads both files from the base commit with `git show
   <base_sha>:<path>`, never from the working tree of the head checkout.
 - The base commit is the pull request's merge base with its target branch.
   Locally it is the resolved base (`origin/HEAD`, then `origin/main`,
@@ -7047,16 +7051,16 @@ comes from the base checkout and never from the head
   and adds a `config_changed` warning to the result. The summary names the
   changed file and says the change takes effect after merge.
 - A repo with no manifest on the base branch ends `not_runnable` with reason
-  `no_manifest` and a suggested manifest from `fc init` detection.
-- Locally, `fc verify --use-head-manifest` lets an author test a manifest
+  `no_manifest` and a suggested manifest from `fcx init` detection.
+- Locally, `fcx verify --use-head-manifest` lets an author test a manifest
   change before pushing. That flag is refused in every CI entrypoint.
 
 ## Consequences
 
 - A pull request that adds the first manifest cannot verify itself. The
-  author runs `fc verify --use-head-manifest` locally, and the next pull
+  author runs `fcx verify --use-head-manifest` locally, and the next pull
   request after merge is verified.
-- The Feature Map can lag behind the app. `fc map refresh` on `main` keeps it
+- The Feature Map can lag behind the app. `fcx map refresh` on `main` keeps it
   current ([feature map spec](https://github.com/MattJColes/feature-complete/blob/main/openspec/specs/feature-map/spec.md)).
 - Build scripts and compose files referenced by the manifest are still read
   from the head, because they are part of the code under test. They run only
@@ -7089,7 +7093,7 @@ page or a response can also try to steer the agent's tools at a real system.
 **No secrets inside.** The sandbox containers get only what the manifest
 declares: seeded test user passwords (fakes that exist only in the sandbox)
 and non-secret environment values. Model keys, code host tokens and cloud
-credentials stay with `fc` and `fc-runner` outside the containers.
+credentials stay with `fcx` and `fc-runner` outside the containers.
 `fc-runner` builds each container's environment from the manifest alone,
 never from its own environment.
 
@@ -7132,7 +7136,7 @@ fork runs ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 ## Consequences
 
 - Apps that call third-party APIs at runtime will see those calls fail. The
-  manifest must point them at stubs inside the sandbox. `fc doctor` reports
+  manifest must point them at stubs inside the sandbox. `fcx doctor` reports
   refused egress during boot so authors can see what to stub.
 - The two-phase network means a build that downloads at start-up (not build
   time) fails. That is reported as a boot failure with the refused host named.
@@ -7181,7 +7185,7 @@ Both, with the rules holding the veto.
 3. The run verdict is a pure function of the final criterion results and the
    confirmed findings.
 4. The same rule code runs in `fc-runner` (to write the result) and in the
-   `fc` post job (to check it). The post job refuses a result its own rule run
+   `fcx` post job (to check it). The post job refuses a result its own rule run
    does not reproduce ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 
 The rules use only fields `fc-runner` records itself: evidence kinds, hashes,
@@ -7253,7 +7257,7 @@ Use **DBOS Transact for Go** (`github.com/dbos-inc/dbos-transact-golang`,
 v1.10.0) with its SQLite system database, behind an internal `Runtime`
 interface in `internal/runner/runtime`.
 
-| Concept | Pi Durable (spec) | fc on DBOS |
+| Concept | Pi Durable (spec) | fcx on DBOS |
 |---|---|---|
 | Store | `openNodeSqliteStorage(file)` | `Config.DatabaseURL: "sqlite:<file>"` with the pure-Go driver (`modernc.org/sqlite`), no cgo |
 | One run | one conversation | one workflow, ID = the [run key](../reference/glossary.md#run-key) |
@@ -7326,7 +7330,7 @@ in-memory implementation backs unit tests.
   steps in the same order. Every model call and every tool call is a step, so
   the loop is deterministic given recorded outputs. Clock reads and random IDs
   go through steps too.
-- DBOS v1.10.0 needs Go 1.26 (its `go.mod`). That sets fc's minimum Go
+- DBOS v1.10.0 needs Go 1.26 (its `go.mod`). That sets fcx's minimum Go
   version.
 
 ## Sources
@@ -7434,7 +7438,7 @@ An item over its cap is kept in the bundle when the bundle cap allows, and
 left out of the comment with a note. The run never fails because of a cap.
 
 **Retention.** Object stores: 30 days by default (`evidence.store.ttl_days`),
-set as a bucket lifecycle rule that `fc doctor` checks. Workflow artifacts: 14
+set as a bucket lifecycle rule that `fcx doctor` checks. Workflow artifacts: 14
 days by default (`retention-days`), within the host's limits (GitHub allows 1
 to 90 days on public repos and 1 to 400 on private ones).
 
@@ -7599,7 +7603,7 @@ broke" from "the change failed"; it is never a verdict.
 
 The product spec and the original brief planned two languages:
 
-- `fc` in Python 3.11+, importing lgtmaybe as a library;
+- `fcx` in Python 3.11+, importing lgtmaybe as a library;
 - `fc-runner` in TypeScript on Node 22+, using Pi Durable for the agent loop
   and pi-ai for model access.
 
@@ -7616,7 +7620,7 @@ Go. Four options were weighed:
 ## Decision
 
 All Go. One module, `github.com/MattJColes/feature-complete`, two binaries in
-`cmd/fc` and `cmd/fc-runner`. The trust boundary stays a process boundary
+`cmd/fcx` and `cmd/fc-runner`. The trust boundary stays a process boundary
 ([0001](0001-split-along-the-trust-boundary.md)).
 
 Each lost piece has a replacement:
@@ -7651,7 +7655,7 @@ built yet stay in `docs/cli-planned.yml`.
 - The ChatGPT subscription provider has no Go client, so it is dropped
   ([0011](0011-model-access.md)).
 - Node is still present at run time, inside playwright-go's driver. It never
-  runs fc's own logic.
+  runs fcx's own logic.
 - The product spec's "Built on" column is out of date. The spec doc is the
   maintainer's to update; `docs/decisions/open-questions.md` lists the
   differences.
@@ -7715,7 +7719,7 @@ the MVP.
 
 **Credentials.** The resolver is a port of lgtmaybe's
 `providers/credentials.py` chain: explicit key, then the provider's ambient
-mode, then a clear "how to authenticate this provider" error. In CI, `fc`
+mode, then a clear "how to authenticate this provider" error. In CI, `fcx`
 mints cloud credentials with a port of `providers/federation.py` and passes
 them to `fc-runner` as environment variables
 ([0001](0001-split-along-the-trust-boundary.md)).

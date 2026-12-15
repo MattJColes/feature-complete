@@ -29,7 +29,7 @@ Both, with the rules holding the veto.
 3. The run verdict is a pure function of the final criterion results and the
    confirmed findings.
 4. The same rule code runs in `fc-runner` (to write the result) and in the
-   `fc` post job (to check it). The post job refuses a result its own rule run
+   `fcx` post job (to check it). The post job refuses a result its own rule run
    does not reproduce ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 
 The rules use only fields `fc-runner` records itself: evidence kinds, hashes,
