@@ -1,0 +1,535 @@
+package run_test
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/agent"
+	"github.com/MattJColes/feature-complete/internal/runner/capture"
+	"github.com/MattJColes/feature-complete/internal/runner/run"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
+	"github.com/MattJColes/feature-complete/internal/runner/stages/intent"
+	"github.com/MattJColes/feature-complete/internal/runner/stages/testaudit"
+)
+
+// fake stands in for the real stages: five api criteria, each attempt
+// recording one exchange and spending costPerAttempt.
+type fake struct {
+	t        *testing.T
+	w        *capture.Writer
+	criteria int
+	skip     string
+	bootErr  error
+	sweepErr error
+	// staleFirst makes each criterion's first attempt come back stale.
+	staleFirst bool
+	// noOutcome makes attempts end without a proposal.
+	noOutcome      bool
+	costPerAttempt float64
+
+	mu       sync.Mutex
+	booted   bool
+	closed   bool
+	tests    bool
+	attempts []string
+	// given counts the criteria the sweep and the test audit were handed.
+	given []int
+}
+
+func (f *fake) Intent(ctx context.Context, events intent.Emitter) (intent.Outcome, error) {
+	out := intent.Outcome{Class: intent.Runtime, Skip: f.skip != "", Reason: f.skip,
+		Warnings: []contract.Warning{{Code: "infra_not_verified", Message: "infra/main.tf got no criteria."}},
+		Spend:    runtime.Usage{InputTokens: 2000, CostUSD: 0.05, ModelCalls: 2}}
+	if f.skip != "" {
+		return out, nil
+	}
+	for n := 1; n <= f.criteria; n++ {
+		out.Criteria = append(out.Criteria, contract.Criterion{
+			ID: fmt.Sprintf("ac-%d", n), Number: n, Given: "a member", When: "they call the API", Then: "it answers",
+			Surface: contract.SurfaceAPI, Risk: "medium", Source: "stated", Quote: "It answers.",
+		})
+	}
+	return out, events.Emit(ctx, &contract.CriteriaProposed{Criteria: out.Criteria})
+}
+
+func (f *fake) Boot(context.Context) (run.Session, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.booted = true
+	if f.bootErr != nil {
+		return nil, f.bootErr
+	}
+	return f, nil
+}
+
+func (f *fake) Epoch() string { return "box-1" }
+
+func (f *fake) Sweep(_ context.Context, criteria []contract.Criterion) (run.SweepOutcome, error) {
+	f.mu.Lock()
+	f.given = append(f.given, len(criteria))
+	f.mu.Unlock()
+	pages := 2
+	return run.SweepOutcome{
+		Usage: runtime.Usage{InputTokens: 500, CostUSD: 0.01, ModelCalls: 1},
+		Sweep: &contract.Sweep{Pages: &pages},
+		Findings: []contract.Finding{{
+			ID: "f-1", Severity: contract.SeverityLow, Title: "Unlabelled button", Body: "b", Category: "accessibility",
+			Source: "sweep", Route: &contract.FindingRoute{Path: "/invoices"},
+		}},
+	}, f.sweepErr
+}
+
+func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string) (agent.AttemptResult, error) {
+	f.mu.Lock()
+	f.attempts = append(f.attempts, fmt.Sprintf("%s/%d@%s", c.ID, attempt, epoch))
+	f.mu.Unlock()
+	if f.staleFirst && attempt == 1 {
+		return agent.AttemptResult{Attempt: 1, Stale: true}, nil
+	}
+	if f.noOutcome {
+		return agent.AttemptResult{Attempt: attempt}, nil
+	}
+	if _, err := rt.Step(ctx, "turn", runtime.Safe, func(context.Context) ([]byte, runtime.Usage, error) {
+		return []byte("{}"), runtime.Usage{InputTokens: 1000, ModelCalls: 1, CostUSD: f.costPerAttempt}, nil
+	}); err != nil {
+		return agent.AttemptResult{}, err
+	}
+	one := 1
+	it, err := f.w.Write(ctx, fmt.Sprintf("exercise/%s/attempt-%d/http.json", c.ID, attempt),
+		[]byte(`{"request":{"method":"GET","url":"http://app:3000/api"},"response":{"status":200,"body":"{}"}}`),
+		capture.Meta{Kind: contract.EvidenceNetwork, Subkind: "exchange", MediaType: "application/json",
+			CriterionID: c.ID, Attempt: attempt, Stage: contract.StageExercise, Source: capture.SourceTool,
+			Tool: "http", Alt: "GET /api returned 200", RequestsCompleted: &one})
+	if err != nil {
+		return agent.AttemptResult{}, err
+	}
+	if err := f.w.Commit([]contract.EvidenceItem{it}); err != nil {
+		return agent.AttemptResult{}, err
+	}
+	return agent.AttemptResult{Attempt: attempt, Outcome: &agent.Outcome{
+		Proposal: agent.Proposal{Status: contract.StatusVerified, EvidenceIDs: []string{it.ID}, Reasoning: "It answered.", Reason: "proposed"},
+		Turns:    2, Items: []contract.EvidenceItem{it},
+	}}, nil
+}
+
+func (f *fake) Tests(_ context.Context, criteria []contract.Criterion) (testaudit.Result, error) {
+	f.mu.Lock()
+	f.tests = true
+	f.given = append(f.given, len(criteria))
+	f.mu.Unlock()
+	passed := 3
+	return testaudit.Result{Tests: contract.Tests{Command: "go test ./...", Outcome: "passed", Passed: &passed},
+		Spend: runtime.Usage{InputTokens: 300, CostUSD: 0.02, ModelCalls: 1}}, nil
+}
+
+func (f *fake) Close(context.Context) error {
+	f.mu.Lock()
+	f.closed = true
+	f.mu.Unlock()
+	return nil
+}
+
+// world is one run's request, workspace and stream.
+type world struct {
+	t      *testing.T
+	req    contract.Request
+	events bytes.Buffer
+	stream *run.Stream
+	w      *capture.Writer
+	clock  *clock
+}
+
+type clock struct {
+	mu   sync.Mutex
+	now  time.Time
+	step time.Duration
+}
+
+// Now is real time, which the evidence writer also reads, unless step is
+// set: then each reading moves the clock on by step.
+func (c *clock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.step == 0 {
+		return time.Now()
+	}
+	c.now = c.now.Add(c.step)
+	return c.now
+}
+
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	raw, err := os.ReadFile("../../../examples/contract/run-request.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var req contract.Request
+	if err := json.Unmarshal(raw, &req); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	req.Workspace = contract.Workspace{Dir: dir, HeadDir: "head", BaseDir: "base", EvidenceDir: "evidence", StateDir: "state"}
+	req.Budget = &contract.Budget{MaxMinutes: 25, MaxUSD: 1, MaxTurns: 40}
+	w, err := capture.NewWriter(filepath.Join(dir, "evidence"), req.RunKey, nil, capture.DefaultCaps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	wd := &world{t: t, req: req, w: w, clock: &clock{now: time.Now().UTC()}}
+	wd.stream = run.NewStream(&wd.events, req.RunKey, time.Now)
+	return wd
+}
+
+func (wd *world) run(f *fake) (contract.Result, error) {
+	f.t, f.w = wd.t, wd.w
+	r := run.New(run.Deps{
+		Request: wd.req, Stages: f, Events: wd.stream, Evidence: wd.w,
+		RunnerVersion: "0.1.0-test", Now: wd.clock.Now, MaxAttempts: 3,
+	})
+	rt := runtime.NewMemory(r.Workflows())
+	return r.Run(wd.t.Context(), rt)
+}
+
+func (wd *world) eventList() []contract.Event {
+	wd.t.Helper()
+	v, err := contract.NewValidator()
+	if err != nil {
+		wd.t.Fatal(err)
+	}
+	var out []contract.Event
+	sc := bufio.NewScanner(bytes.NewReader(wd.events.Bytes()))
+	sc.Buffer(nil, 4<<20)
+	for sc.Scan() {
+		if err := v.Validate(contract.KindEvent, sc.Bytes()); err != nil {
+			wd.t.Fatalf("event %d: %v\n%s", len(out), err, sc.Bytes())
+		}
+		var e contract.Event
+		if err := json.Unmarshal(sc.Bytes(), &e); err != nil {
+			wd.t.Fatal(err)
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// written reads and checks run-result.json and evidence/evidence.json.
+func (wd *world) written() contract.Result {
+	wd.t.Helper()
+	v, err := contract.NewValidator()
+	if err != nil {
+		wd.t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(wd.req.Workspace.Dir, run.ResultFile))
+	if err != nil {
+		wd.t.Fatal(err)
+	}
+	if err := v.Validate(contract.KindResult, raw); err != nil {
+		wd.t.Fatalf("run-result.json: %v\n%s", err, raw)
+	}
+	idx, err := os.ReadFile(filepath.Join(wd.req.Workspace.Dir, "evidence", capture.IndexFile))
+	if err != nil {
+		wd.t.Fatal(err)
+	}
+	if err := v.Validate(contract.KindEvidenceIndex, idx); err != nil {
+		wd.t.Fatalf("evidence.json: %v", err)
+	}
+	var res contract.Result
+	if err := json.Unmarshal(raw, &res); err != nil {
+		wd.t.Fatal(err)
+	}
+	return res
+}
+
+func statuses(res contract.Result) string {
+	var parts []string
+	for _, c := range res.Criteria {
+		parts = append(parts, fmt.Sprintf("%s:%s/%s", c.Criterion.ID, c.Status, c.Rule))
+	}
+	return strings.Join(parts, " ")
+}
+
+func kinds(events []contract.Event) []string {
+	var out []string
+	for _, e := range events {
+		s := string(e.Type)
+		switch d := e.Data.(type) {
+		case *contract.StageStarted:
+			s += ":" + string(d.Stage)
+		case *contract.StageFinished:
+			s += ":" + string(d.Stage) + ":" + d.Outcome
+		case *contract.AttemptStarted:
+			s += ":" + d.CriterionID
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func TestTheBudgetStopsNewWorkAfterCriterion3Of5(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{criteria: 5, costPerAttempt: 0.4}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := statuses(res); got != "ac-1:verified/C7 ac-2:verified/C7 ac-3:verified/C7 ac-4:unverified/C1 ac-5:unverified/C1" {
+		t.Errorf("criteria %s", got)
+	}
+	for _, c := range res.Criteria[3:] {
+		if c.ReasonCode != "not_attempted" {
+			t.Errorf("%s reason %s", c.Criterion.ID, c.ReasonCode)
+		}
+	}
+	if res.Verdict != contract.VerdictPartiallyVerified || res.VerdictRule != "V6" {
+		t.Errorf("verdict %s by %s", res.Verdict, res.VerdictRule)
+	}
+	i := slices.IndexFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "budget_exhausted" })
+	if i < 0 || !strings.Contains(res.Warnings[i].Message, "max_usd") || !strings.Contains(res.Warnings[i].Message, "ac-4 and ac-5") {
+		t.Errorf("warnings %+v", res.Warnings)
+	}
+	if strings.Join(f.attempts, " ") != "ac-1/1@box-1 ac-2/1@box-1 ac-3/1@box-1" {
+		t.Errorf("attempts %v", f.attempts)
+	}
+	if f.tests {
+		t.Error("the test audit started after the budget ran out")
+	}
+	if !f.closed {
+		t.Error("the session was not closed")
+	}
+	if res.Usage == nil || res.Usage.EstimatedUSD == nil || *res.Usage.EstimatedUSD < 1.26 || *res.Usage.ModelCalls != 6 {
+		t.Errorf("usage %+v", res.Usage)
+	}
+	if res.Sweep == nil || len(res.Findings) != 1 || res.Findings[0].ID != "f-1" {
+		t.Errorf("sweep %+v, findings %+v", res.Sweep, res.Findings)
+	}
+
+	written := wd.written()
+	if statuses(written) != statuses(res) || written.Verdict != res.Verdict {
+		t.Errorf("the file says %s %s", written.Verdict, statuses(written))
+	}
+
+	events := wd.eventList()
+	got := kinds(events)
+	want := []string{
+		"run_started", "stage_started:intent", "criteria_proposed", "stage_finished:intent:ok",
+		"stage_started:boot", "stage_finished:boot:ok",
+		"stage_started:sweep", "stage_finished:sweep:ok",
+		"stage_started:exercise",
+		"budget", "attempt_started:ac-1", "evidence_recorded", "attempt_finished",
+		"budget", "attempt_started:ac-2", "evidence_recorded", "attempt_finished",
+		"budget", "attempt_started:ac-3", "evidence_recorded", "attempt_finished",
+		"budget", "warning", "stage_finished:exercise:ok",
+		"stage_started:test_audit", "stage_finished:test_audit:skipped",
+		"stage_started:verdict", "finding_recorded", "stage_finished:verdict:ok",
+		"run_finished",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("events\n got %v\nwant %v", got, want)
+	}
+	var budgets []contract.BudgetUsed
+	for _, e := range events {
+		if b, ok := e.Data.(*contract.BudgetUsed); ok {
+			budgets = append(budgets, *b)
+		}
+	}
+	if len(budgets) != 4 || budgets[2].Exhausted != nil || budgets[3].Exhausted == nil || !*budgets[3].Exhausted ||
+		budgets[3].USDUsed < 1.26 || budgets[0].USDUsed < 0.06-1e-9 || budgets[0].USDUsed > 0.06+1e-9 {
+		t.Errorf("budget events %+v", budgets)
+	}
+	last := events[len(events)-1].Data.(*contract.RunFinished)
+	if last.Verdict != res.Verdict || last.ResultPath != run.ResultFile {
+		t.Errorf("run_finished %+v", last)
+	}
+}
+
+func TestSpendingTheBudgetOnTheLastCriterionStillWarns(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{criteria: 3, costPerAttempt: 0.4}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := statuses(res); got != "ac-1:verified/C7 ac-2:verified/C7 ac-3:verified/C7" {
+		t.Errorf("criteria %s", got)
+	}
+	i := slices.IndexFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "budget_exhausted" })
+	if i < 0 || strings.Contains(res.Warnings[i].Message, "not attempted") {
+		t.Errorf("warnings %+v, want budget_exhausted naming nothing left undone", res.Warnings)
+	}
+	if f.tests {
+		t.Error("the test audit started after the budget ran out")
+	}
+}
+
+func TestStageWarningsReachTheResult(t *testing.T) {
+	wd := newWorld(t)
+	changed := true
+	wd.req.ConfigChanged = &changed
+	res, err := wd.run(&fake{criteria: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var codes []string
+	for _, w := range res.Warnings {
+		codes = append(codes, w.Code)
+	}
+	if !slices.Contains(codes, "config_changed") || !slices.Contains(codes, "infra_not_verified") {
+		t.Errorf("warnings %v, want config_changed and the intent stage's infra_not_verified", codes)
+	}
+}
+
+// broken is an event sink that always fails.
+type broken struct{}
+
+func (broken) Write([]byte) (int, error) { return 0, errors.New("stdout closed") }
+
+func TestAnEventThatCannotBeWrittenFailsTheRun(t *testing.T) {
+	wd := newWorld(t)
+	wd.stream = run.NewStream(broken{}, wd.req.RunKey, time.Now)
+	if _, err := wd.run(&fake{criteria: 1}); err == nil || !strings.Contains(err.Error(), "stdout closed") {
+		t.Fatalf("Run error %v, want the write's", err)
+	}
+}
+
+func TestTheTimeBudgetStopsNewWorkToo(t *testing.T) {
+	wd := newWorld(t)
+	wd.req.Budget.MaxMinutes = 1
+	wd.clock.step = 25 * time.Second // each reading of the clock moves it on
+	res, err := wd.run(&fake{criteria: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(statuses(res), "C1") {
+		t.Errorf("criteria %s: the clock never stopped the run", statuses(res))
+	}
+	i := slices.IndexFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "budget_exhausted" })
+	if i < 0 || !strings.Contains(res.Warnings[i].Message, "max_minutes") {
+		t.Errorf("warnings %+v", res.Warnings)
+	}
+}
+
+func TestAFullRunAuditsTheTests(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{criteria: 2, costPerAttempt: 0.01}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Verdict != contract.VerdictVerified || !f.tests || res.Tests == nil || *res.Tests.Passed != 3 {
+		t.Errorf("verdict %s, tests %+v", res.Verdict, res.Tests)
+	}
+	if !slices.Equal(f.given, []int{2, 2}) {
+		t.Errorf("the sweep and test audit were given %v criteria, want 2 each", f.given)
+	}
+	if r := res.Criteria[0].Reasoning; r != "It answered." {
+		t.Errorf("reasoning %q, want the proposal's", r)
+	}
+	// intent 2, sweep 1, two attempts, test audit 1
+	if res.Usage == nil || *res.Usage.ModelCalls != 6 || *res.Usage.InputTokens != 2000+500+2*1000+300 {
+		t.Errorf("usage %+v, want every stage's spend counted", res.Usage)
+	}
+	if slices.ContainsFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "budget_exhausted" }) {
+		t.Error("a run inside its budget warned budget_exhausted")
+	}
+}
+
+func TestABootFailureStillWritesAResult(t *testing.T) {
+	cases := []struct {
+		err    error
+		reason string
+	}{
+		{&sandbox.BootError{Step: "health", ExitCode: 1, Output: "app never answered", Err: errors.New("unhealthy")}, "boot_failed"},
+		{&sandbox.UnavailableError{Err: errors.New("no docker")}, "sandbox_unavailable"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.reason, func(t *testing.T) {
+			wd := newWorld(t)
+			f := &fake{criteria: 2, bootErr: tc.err}
+			res, err := wd.run(f)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if res.Verdict != contract.VerdictNotRunnable || res.VerdictRule != "V1" || res.Reason != tc.reason {
+				t.Errorf("verdict %s by %s (%s)", res.Verdict, res.VerdictRule, res.Reason)
+			}
+			if statuses(res) != "ac-1:unverified/C1 ac-2:unverified/C1" || len(f.attempts) != 0 {
+				t.Errorf("criteria %s, attempts %v", statuses(res), f.attempts)
+			}
+			if wd.written().Reason != tc.reason {
+				t.Error("the file disagrees")
+			}
+			got := kinds(wd.eventList())
+			if !slices.Contains(got, "stage_finished:boot:failed") || got[len(got)-1] != "run_finished" {
+				t.Errorf("events %v", got)
+			}
+		})
+	}
+}
+
+func TestAChangeIntakeSkipsNeverBoots(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{skip: "docs_only"}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Verdict != contract.VerdictNotApplicable || res.Reason != "docs_only" || f.booted {
+		t.Errorf("verdict %s (%s), booted %v", res.Verdict, res.Reason, f.booted)
+	}
+	wd.written()
+}
+
+func TestAStaleAttemptIsStartedAgain(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{criteria: 1, staleFirst: true, costPerAttempt: 0.01}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(f.attempts, " ") != "ac-1/1@box-1 ac-1/2@box-1" {
+		t.Errorf("attempts %v", f.attempts)
+	}
+	if c := res.Criteria[0]; c.Status != contract.StatusVerified || c.Attempts != 2 {
+		t.Errorf("ac-1 %+v", c)
+	}
+}
+
+func TestAnAttemptWithoutAProposalIsUnverified(t *testing.T) {
+	wd := newWorld(t)
+	res, err := wd.run(&fake{criteria: 1, noOutcome: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := res.Criteria[0]; c.Status != contract.StatusUnverified {
+		t.Errorf("ac-1 %+v", c)
+	}
+	for _, e := range wd.eventList() { // each event validates
+		if d, ok := e.Data.(*contract.AttemptFinished); ok && d.ProposedStatus != contract.StatusUnverified {
+			t.Errorf("attempt_finished %+v", d)
+		}
+	}
+}
+
+func TestAStageErrorEndsTheRunWithAnError(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{criteria: 1, sweepErr: errors.New("browser went away")}
+	if _, err := wd.run(f); err == nil || !strings.Contains(err.Error(), "browser went away") {
+		t.Fatalf("Run error %v, want the sweep's", err)
+	}
+	if !f.closed {
+		t.Error("the session was not closed after the error")
+	}
+}

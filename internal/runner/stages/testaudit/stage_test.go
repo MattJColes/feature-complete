@@ -194,6 +194,11 @@ func TestTheStageRunsTheSuiteTheRevertCheckAndTheMapping(t *testing.T) {
 	if usage := out.Usage; usage.InputTokens != 10 {
 		t.Errorf("usage = %+v, want the mapping's", usage)
 	}
+	// deepseek/deepseek-chat has no list price here, so it is priced at the
+	// unknown-model rate rather than as free.
+	if got, want := out.Spend.CostUSD, (10*15+5*75)/1e6; out.Spend.ModelCalls != 1 || got < want-1e-12 || got > want+1e-12 {
+		t.Errorf("spend = %+v, want one call costing $%g", out.Spend, want)
+	}
 }
 
 func TestAFailingSuiteCitesItsReport(t *testing.T) {

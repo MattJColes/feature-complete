@@ -178,12 +178,13 @@ func TestForceRunsASkippedChange(t *testing.T) {
 
 func TestAUIFeatureBecomesNumberedCriteria(t *testing.T) {
 	req, m := recorded(t, "ui-feature")
+	req.Model.Model = "claude-opus-5-5"
 	out, ev := run(t, req, m, intent.Options{})
 
 	if out.Skip || out.Class != intent.Runtime {
 		t.Fatalf("outcome = %+v, want a runtime change", out)
 	}
-	if len(m.sent) != 2 || m.sent[0].Model != "triage-model" || m.sent[1].Model != "main-model" {
+	if len(m.sent) != 2 || m.sent[0].Model != "triage-model" || m.sent[1].Model != "claude-opus-5-5" {
 		t.Fatalf("calls went to %v, want the triage model then the main model", models(m.sent))
 	}
 
@@ -235,6 +236,11 @@ func TestAUIFeatureBecomesNumberedCriteria(t *testing.T) {
 	}
 	if got := out.Usage; got.InputTokens != 200 || got.OutputTokens != 40 {
 		t.Errorf("usage = %+v, want both calls summed", got)
+	} // Each call is priced for the model that answered it: the triage
+	// model's list price is unknown here, the main model's is not.
+	if got, want := out.Spend.CostUSD, (100*15+20*75+100*4+20*20)/1e6; got < want-1e-12 || got > want+1e-12 ||
+		out.Spend.ModelCalls != 2 || out.Spend.InputTokens != 200 {
+		t.Errorf("spend = %+v, want $%g over 2 calls", out.Spend, want)
 	}
 }
 

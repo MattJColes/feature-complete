@@ -27,9 +27,18 @@ or `budget.max_usd` is reached. A stopped run SHALL finish the verdict with
 the evidence it has, mark unstarted criteria `not_attempted`, and warn
 `budget_exhausted`.
 
+<!-- anchor: cost-and-budget.budgets -->
+
+The budget is checked before each criterion starts and once after the last,
+and each check emits a `budget` event. A stopped run skips the test audit.
+
 #### Scenario: the money runs out mid-run
 - **WHEN** spend reaches `max_usd` after criterion 3 of 5
 - **THEN** criteria 4 and 5 are `unverified` by rule C1 and the report says the budget ran out
+
+#### Scenario: a criterion is running when the money runs out
+- **WHEN** spend passes `max_usd` during criterion 3
+- **THEN** criterion 3 finishes, and the check before criterion 4 stops the run
 
 ### Requirement: Spend is estimated from tokens and list prices
 

@@ -16,6 +16,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/core/featuremap"
 	"github.com/MattJColes/feature-complete/internal/core/injection"
 	"github.com/MattJColes/feature-complete/internal/core/redact"
+	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 	"github.com/MattJColes/feature-complete/internal/runner/tools"
@@ -193,9 +194,11 @@ func modelTurn(ctx context.Context, cfg Config, turn int, req model.Request) (mo
 				return nil, runtime.Usage{}, fmt.Errorf("model turn %d: %w", turn, err)
 			}
 			b, err := json.Marshal(resp)
-			return b, runtime.Usage{
-				InputTokens: resp.Usage.InputTokens, OutputTokens: resp.Usage.OutputTokens, ModelCalls: 1,
-			}, err
+			name := resp.Model
+			if name == "" {
+				name = cfg.ModelName
+			}
+			return b, budget.Cost(name, resp.Usage, 1), err
 		})
 	if err != nil {
 		return model.Response{}, fmt.Errorf("agent: %w", err)

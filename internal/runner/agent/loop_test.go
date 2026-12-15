@@ -27,6 +27,9 @@ import (
 type scripted struct {
 	turns [][]model.ToolCall
 	sent  []model.Request
+	// silent leaves Response.Model empty, as a provider that does not echo
+	// the model would.
+	silent bool
 }
 
 func (s *scripted) Complete(_ context.Context, req model.Request) (model.Response, error) {
@@ -48,7 +51,11 @@ func (s *scripted) Complete(_ context.Context, req model.Request) (model.Respons
 		calls[i].ID = fmt.Sprintf("call_%d_%d", n, i)
 		calls[i].Input = json.RawMessage(strings.ReplaceAll(string(calls[i].Input), "{{first}}", first))
 	}
-	return model.Response{Model: req.Model, ToolCalls: calls, StopReason: model.StopToolUse,
+	answered := req.Model
+	if s.silent {
+		answered = ""
+	}
+	return model.Response{Model: answered, ToolCalls: calls, StopReason: model.StopToolUse,
 		Usage: model.Usage{InputTokens: 100, OutputTokens: 10}}, nil
 }
 
@@ -120,6 +127,20 @@ func setup(t *testing.T, baseURL string, turns ...[]model.ToolCall) (agent.Confi
 	return cfg, env, m, rt
 }
 
+func TestATurnIsPricedForTheModelAskedWhenTheReplyNamesNone(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, m, rt := setup(t, a.srv.URL,
+		[]model.ToolCall{use("propose", `{"status": "unverified", "evidence_ids": [], "reasoning": "nothing tried"}`)},
+	)
+	cfg.ModelName, m.silent = "claude-haiku-5-5", true
+	if _, err := agent.Loop(t.Context(), cfg, env, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := rt.Usage().CostUSD, (100*0.10+10*0.50)/1e6; got < want-1e-12 || got > want+1e-12 {
+		t.Errorf("spend $%g, want $%g at Claude Haiku 5.5's list price", got, want)
+	}
+}
+
 func TestAnAPICriterionEndsWithAProposalAndAnExchange(t *testing.T) {
 	a := newVoidApp(t)
 	cfg, env, m, rt := setup(t, a.srv.URL,
@@ -146,6 +167,11 @@ func TestAnAPICriterionEndsWithAProposalAndAnExchange(t *testing.T) {
 	}
 	if out.Usage.InputTokens != 300 {
 		t.Errorf("usage = %+v", out.Usage)
+	}
+	// main-model has no list price, so each turn is priced at the unknown
+	// rate: spend must never read as free.
+	if got, want := rt.Usage(), 3*(100*15+10*75)/1e6; got.ModelCalls != 3 || got.CostUSD < want-1e-12 || got.CostUSD > want+1e-12 {
+		t.Errorf("recorded spend = %+v, want $%g over 3 calls", got, want)
 	}
 
 	want := []string{

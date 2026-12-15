@@ -14,7 +14,9 @@ import (
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 	"github.com/MattJColes/feature-complete/schemas"
 )
 
@@ -51,6 +53,8 @@ type Outcome struct {
 	Warnings []contract.Warning
 	// Usage sums every model call the stage made.
 	Usage model.Usage
+	// Spend is Usage priced for the model that answered each call.
+	Spend runtime.Usage
 }
 
 // Token caps for the two calls. Both are defaults to tune.
@@ -88,7 +92,7 @@ func Run(ctx context.Context, s Stage, req contract.Request, opts Options) (Outc
 		out.Class = Runtime
 		if !opts.Force {
 			class, usage, err := triage(ctx, s.Model, triageModel(req.Model), in)
-			out.Usage = out.Usage.Add(usage)
+			out.spent(triageModel(req.Model), usage)
 			if err != nil {
 				return Outcome{}, err
 			}
@@ -112,7 +116,7 @@ func Run(ctx context.Context, s Stage, req contract.Request, opts Options) (Outc
 		out.Criteria, dropped = keepAuthorCriteria(req.Criteria, &req.Manifest)
 	} else {
 		proposed, usage, err := propose(ctx, s.Model, req.Model.Model, in, &req.Manifest)
-		out.Usage = out.Usage.Add(usage)
+		out.spent(req.Model.Model, usage)
 		if err != nil {
 			return Outcome{}, err
 		}
@@ -134,6 +138,12 @@ func skip(out Outcome, class Class) Outcome {
 	out.Skip = true
 	out.Reason = string(class)
 	return out
+}
+
+// spent adds one model call's usage, priced for the model that answered.
+func (o *Outcome) spent(name string, u model.Usage) {
+	o.Usage = o.Usage.Add(u)
+	o.Spend = o.Spend.Add(budget.Cost(name, u, 1))
 }
 
 func triageModel(m *contract.ModelChoice) string {
