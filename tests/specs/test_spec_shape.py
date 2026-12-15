@@ -2,7 +2,7 @@
 
 openspec validate checks most of this. These tests add the rules it does not:
 a 40-line cap per requirement section, and WHEN and THEN in every scenario.
-There are no ast-grep anchors yet; the first code task adds them.
+Anchors binding requirements to code are checked in test_anchors.py.
 """
 
 import re

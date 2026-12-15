@@ -57,6 +57,8 @@ reports `not_runnable` with reason `sandbox_unavailable` when no result exists.
 any other change bumps MAJOR. Each side MUST refuse input with a different
 MAJOR and MUST ignore unknown fields only within the same MAJOR.
 
+<!-- anchor: run-contract.versions -->
+
 #### Scenario: an older fc reads a newer minor
 - **WHEN** `fc` 1.2 reads a result with `contract_version` 1.4
 - **THEN** it accepts the result
