@@ -119,6 +119,27 @@ func (d *dockerCLI) run(ctx context.Context, stdin io.Reader, args ...string) (r
 	}
 }
 
+// capture runs docker quietly and keeps its output, stdout and stderr
+// together, up to max bytes. A non-zero exit is a result, not an error.
+func (d *dockerCLI) capture(ctx context.Context, max int, args ...string) (out []byte, truncated bool, exit int, err error) {
+	cmd := exec.CommandContext(ctx, d.bin, args...) //nolint:gosec // as in run
+	cmd.Env = d.env
+	cmd.Dir = d.dir
+	buf := &capped{max: max}
+	cmd.Stdout = buf
+	cmd.Stderr = buf
+	err = cmd.Run()
+	var exitErr *exec.ExitError
+	switch {
+	case err == nil:
+		return buf.buf.Bytes(), buf.truncated, 0, nil
+	case errors.As(err, &exitErr):
+		return buf.buf.Bytes(), buf.truncated, exitErr.ExitCode(), nil
+	default:
+		return buf.buf.Bytes(), buf.truncated, -1, fmt.Errorf("run docker %s: %w", firstWords(args), err)
+	}
+}
+
 // output runs docker quietly and returns its stdout, failing on a non-zero
 // exit.
 func (d *dockerCLI) output(ctx context.Context, args ...string) (string, error) {

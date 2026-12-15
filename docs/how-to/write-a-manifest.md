@@ -86,11 +86,24 @@ this page walks through them in the order you need them.
    [revert check](../reference/glossary.md#revert-check) on or off.
    `security.level` sets the [security probe](../reference/glossary.md#security-probe).
    `model` picks the provider and model; credentials never go here.
-   `budget`, `triggers` and `gate` have defaults to tune. Every key is
-   checked against the schema today, but the local MVP does not act on all
-   of them yet. `security` waits for the probe in Phase 3. `triggers`
-   matters only once the GitHub Action exists in Phase 2, and so does
-   `evidence.store`, because a local run keeps its evidence on disk.
+   `budget`, `triggers` and `gate` have defaults to tune.
+
+    `tests.command` is a `docker compose run` or `exec` on the same compose
+    files as `app.start`. Give the tests their own service, so the app's
+    container stays as it shipped. Print `go test -json` or JUnit XML to
+    standard output, so the audit can read each test's result. The sandbox
+    mounts `/tmp` without exec rights, so a Go service sets `GOTMPDIR` to a
+    tmpfs it declares with `exec`. The invoices test app does it this way:
+
+    ```yaml
+    tests:
+      command: docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./...
+    ```
+
+    Every key is checked against the schema today, but the local MVP does
+    not act on all of them yet. `security` waits for the probe in Phase 3.
+    `triggers` matters only once the GitHub Action exists in Phase 2, and so
+    does `evidence.store`, because a local run keeps its evidence on disk.
 
 4. **Validate the file.** The schema allows no unknown keys, so a typo
    fails with the schema error. Settings resolve as built-in defaults, then

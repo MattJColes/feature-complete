@@ -1,0 +1,46 @@
+diff --git a/total.go b/total.go
+index b3c89f5..a9417ca 100644
+--- a/total.go
++++ b/total.go
+@@ -1,10 +1,13 @@
+ package main
+ 
+-// total sums the invoices' amounts in cents.
++// total sums the invoices' amounts in cents. Refunds, with negative
++// amounts, are left out.
+ func total(invs []invoice) int {
+ 	sum := 0
+ 	for _, inv := range invs {
+-		sum += inv.Cents
++		if inv.Cents > 0 {
++			sum += inv.Cents
++		}
+ 	}
+ 	return sum
+ }
+diff --git a/total_test.go b/total_test.go
+index e371095..e284452 100644
+--- a/total_test.go
++++ b/total_test.go
+@@ -7,3 +7,21 @@ func TestTotalSums(t *testing.T) {
+ 		t.Fatalf("total = %d, want 350", got)
+ 	}
+ }
++
++func TestTotalLeavesOutRefunds(t *testing.T) {
++	if got := total([]invoice{{Cents: 100}, {Cents: -40}}); got != 100 {
++		t.Fatalf("total = %d, want 100", got)
++	}
++}
++
++func TestTotalOfNoInvoicesIsZero(t *testing.T) {
++	if got := total(nil); got != 0 {
++		t.Fatalf("total = %d, want 0", got)
++	}
++}
++
++func TestTotalOfOnlyRefundsIsZero(t *testing.T) {
++	if got := total([]invoice{{Cents: -5}}); got != 0 {
++		t.Fatalf("total = %d, want 0", got)
++	}
++}

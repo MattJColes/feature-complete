@@ -55,6 +55,8 @@ type Report struct {
 	Cases  []Case
 	// BuildFailed names the Go packages whose tests did not compile.
 	BuildFailed []string
+	// Raw is the report itself, without the output around it.
+	Raw []byte
 }
 
 // ParseReport reads the test report from a command's output: `go test -json`
@@ -91,6 +93,7 @@ func parseGoJSON(output []byte) Report {
 			continue
 		}
 		r.Format = FormatGoTestJSON
+		r.Raw = append(append(r.Raw, line...), '\n')
 		if ev.Test == "" {
 			if ev.Action == "fail" && ev.FailedBuild != "" {
 				r.BuildFailed = append(r.BuildFailed, ev.Package)
@@ -153,10 +156,11 @@ func parseJUnit(output []byte) Report {
 		return Report{}
 	}
 	var doc junitSuite
-	if xml.NewDecoder(bytes.NewReader(output[start:])).Decode(&doc) != nil {
+	dec := xml.NewDecoder(bytes.NewReader(output[start:]))
+	if dec.Decode(&doc) != nil {
 		return Report{}
 	}
-	r := Report{Format: FormatJUnit}
+	r := Report{Format: FormatJUnit, Raw: output[start : start+int(dec.InputOffset())]}
 	index := map[Case]int{}
 	var walk func(s junitSuite)
 	walk = func(s junitSuite) {

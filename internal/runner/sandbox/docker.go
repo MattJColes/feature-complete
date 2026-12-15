@@ -66,6 +66,9 @@ type Options struct {
 	RequireGVisor bool
 	// Limits bound each container. Zero means DefaultLimits.
 	Limits Limits
+	// BuildOnly stops the boot once the images are built: nothing starts.
+	// The revert check boots its tree this way, since it runs only tests.
+	BuildOnly bool
 	// Log receives each step's output.
 	Log io.Writer
 }
@@ -124,6 +127,10 @@ type Sandbox struct {
 	// its per-run image, once StartBrowser has run.
 	browser      string
 	browserImage string
+	// plan is the manifest's commands; tests runs from it.
+	plan plan
+	// testRuns numbers the test runs, to name their containers.
+	testRuns int
 }
 
 // plan is the manifest's commands, parsed.
@@ -131,6 +138,7 @@ type plan struct {
 	build *Command
 	start Command
 	setup []Command
+	tests *Command
 }
 
 var idPattern = regexp.MustCompile(`^[a-z0-9]{6,32}$`)
@@ -177,7 +185,7 @@ func Boot(ctx context.Context, opts Options) (*Sandbox, error) {
 	if err != nil {
 		return nil, fmt.Errorf("make the sandbox state directory: %w", err)
 	}
-	s := &Sandbox{opts: opts, project: "fc-" + opts.ID, stateDir: stateDir}
+	s := &Sandbox{opts: opts, project: "fc-" + opts.ID, stateDir: stateDir, plan: p}
 	if err := s.boot(ctx, p); err != nil {
 		if cerr := s.Close(context.WithoutCancel(ctx)); cerr != nil {
 			fmt.Fprintf(opts.Log, "fc-sandbox: cleanup after a failed boot: %v\n", cerr)
@@ -229,6 +237,16 @@ func parsePlan(m contract.Manifest) (plan, error) {
 		}
 		p.setup = append(p.setup, c)
 	}
+	if m.Tests != nil {
+		c, err := parse(StepTests, m.Tests.Command)
+		if err != nil {
+			return plan{}, err
+		}
+		if err := same(StepTests, c); err != nil {
+			return plan{}, err
+		}
+		p.tests = &c
+	}
 	return p, nil
 }
 
@@ -257,6 +275,12 @@ func (s *Sandbox) boot(ctx context.Context, p plan) error {
 		if err := s.build(ctx, *p.build); err != nil {
 			return err
 		}
+	}
+	if s.opts.BuildOnly {
+		if err := s.stopBuild(ctx); err != nil {
+			return &BootError{Step: StepBuild, ExitCode: -1, Err: err}
+		}
+		return nil
 	}
 	if err := s.start(ctx, p.start); err != nil {
 		return err

@@ -131,6 +131,10 @@ func TestCheckStepAllowsOnlyItsSubcommands(t *testing.T) {
 		{"setup[3]", "run", true},
 		{"setup[1]", "up", false},
 		{"setup[1]", "build", false},
+		{"tests", "run", true},
+		{"tests", "exec", true},
+		{"tests", "up", false},
+		{"tests", "build", false},
 	}
 	for _, tt := range tests {
 		err := checkStep(tt.step, Command{Sub: tt.sub})

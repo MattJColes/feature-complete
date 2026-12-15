@@ -166,7 +166,7 @@ func checkLocalPath(flag, path string) error {
 }
 
 // checkStep refuses a subcommand in the wrong boot step: app.build builds,
-// app.start starts, and setup runs commands in containers.
+// app.start starts, and setup and tests.command run commands in containers.
 func checkStep(step string, c Command) error {
 	var want []string
 	switch {
@@ -174,7 +174,7 @@ func checkStep(step string, c Command) error {
 		want = []string{"build"}
 	case step == StepStart:
 		want = []string{"up"}
-	case strings.HasPrefix(step, "setup["):
+	case strings.HasPrefix(step, "setup["), step == StepTests:
 		want = []string{"exec", "run"}
 	}
 	if !slices.Contains(want, c.Sub) {

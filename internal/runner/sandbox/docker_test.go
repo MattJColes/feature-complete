@@ -268,6 +268,18 @@ func TestBootRefusesCommandsBeforeTouchingDocker(t *testing.T) {
 	if !errors.As(err, &be) || be.Step != "setup[0]" || !strings.Contains(err.Error(), "same compose files") {
 		t.Fatalf("Boot error %v, want boot_failed at setup[0] for a different compose file", err)
 	}
+
+	m.Setup = nil
+	m.Tests = &contract.TestsConfig{Command: "docker compose -f b.yml run --rm tests go test ./..."}
+	_, err = sandbox.Boot(t.Context(), sandbox.Options{Workspace: t.TempDir(), Manifest: m, ID: "abcdef12", Docker: "/nonexistent/docker"})
+	if !errors.As(err, &be) || be.Step != sandbox.StepTests || !strings.Contains(err.Error(), "same compose files") {
+		t.Fatalf("Boot error %v, want boot_failed at tests for a different compose file", err)
+	}
+	m.Tests.Command = "docker compose -f a.yml up -d tests"
+	_, err = sandbox.Boot(t.Context(), sandbox.Options{Workspace: t.TempDir(), Manifest: m, ID: "abcdef12", Docker: "/nonexistent/docker"})
+	if !errors.As(err, &be) || be.Step != sandbox.StepTests || !errors.Is(err, sandbox.ErrUnsupportedCommand) {
+		t.Fatalf("Boot error %v, want boot_failed at tests for up", err)
+	}
 }
 
 func TestBootValidatesItsOptions(t *testing.T) {
