@@ -1,5 +1,5 @@
 ---
-description: Point feature-complete.coles.codes at the GitHub Pages site, turn on HTTPS, verify the domain, and set up the GoatCounter analytics site.
+description: Point feature-complete.coles.codes at the GitHub Pages site, turn on HTTPS and verify the domain.
 ---
 
 # Set Up the Docs Domain
@@ -64,25 +64,10 @@ With an Actions deploy, the custom domain lives in the repo settings. The
 `docs/CNAME` file is kept as a record of the domain and for a branch deploy,
 but the Actions deploy does not read it.
 
-## 5. Set Up Analytics
-
-The site counts page views with [GoatCounter](https://www.goatcounter.com/),
-which sets no cookies and stores no personal data. The site code is open
-question 9 in [Open questions](../decisions/open-questions.md). The default
-is a separate site, so lgtmaybe's numbers stay apart.
-
-1. Sign in to GoatCounter and add a site with the code `feature-complete`.
-2. Under the site's settings, add `feature-complete.coles.codes` to the allowed domains.
-
-`docs/javascripts/goatcounter.js` already points at
-`https://feature-complete.goatcounter.com/count`. If you choose a shared site
-instead, change the endpoint there and close the open question.
-
 ## Check It Worked
 
 - `https://feature-complete.coles.codes/` loads with a padlock, and `http://` redirects to `https://`.
 - `https://feature-complete.coles.codes/llms.txt` returns the plain-text index.
-- A page view appears in GoatCounter within a few minutes.
 - **Settings**, **Pages** shows the domain as verified, with no DNS warning.
 
 ## If It Goes Wrong

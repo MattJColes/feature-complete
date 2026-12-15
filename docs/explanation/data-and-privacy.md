@@ -143,7 +143,6 @@ chosen provider, with the same redaction.
 
 ## The Docs Site
 
-This documentation site counts page views with GoatCounter. It is cookieless
-and collects no personal data, so there is no consent banner. The counter
-runs only on the docs site. No decision record or spec adds usage telemetry to
-`fc` or `fc-runner`, and the probe tools run with their own telemetry off.
+This documentation site runs no analytics, so there is no consent banner. No
+decision record or spec adds usage telemetry to `fc` or `fc-runner`, and the
+probe tools run with their own telemetry off.

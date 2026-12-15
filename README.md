@@ -8,11 +8,12 @@ holds. It checks that the PR's tests actually cover the change, runs a scoped
 security probe against what changed, and posts a [verdict](docs/reference/glossary.md#verdict) with photos, videos
 and data as proof to GitHub, GitLab or your terminal.
 
-It is the runtime companion to [lgtmaybe](https://github.com/MattJColes/lgtmaybe).
-lgtmaybe reads the diff and tells you whether the code looks right.
+Its sister product is [lgtmaybe](https://lgtmaybe.coles.codes/)
+([repo](https://github.com/MattJColes/lgtmaybe)), and the two complement each
+other. lgtmaybe reads the diff and tells you whether the code looks right.
 feature-complete runs it and shows you whether the feature works.
 
-📖 **Docs:** <https://feature-complete.coles.codes/> (coming soon)
+📖 **Docs:** <https://feature-complete.coles.codes/>
 
 > **Status: specification.** Nothing here runs yet. The design, specs and MVP
 > plan are being written now. See [`plan/`](plan/) for where things stand.

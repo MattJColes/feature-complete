@@ -52,8 +52,8 @@ GitHub, GitLab, Gitea or Azure DevOps, or print in the terminal. It works
 with hosted models, keyless cloud models on Bedrock, Vertex and Azure, or a
 local model through ollama.
 
-feature-complete is the runtime companion to
-[lgtmaybe](https://lgtmaybe.coles.codes/). lgtmaybe reads the diff.
+Its sister product is [lgtmaybe](https://lgtmaybe.coles.codes/), and the two
+complement each other on the same pull request. lgtmaybe reads the diff.
 feature-complete runs it. See
 [Relation to lgtmaybe](explanation/relation-to-lgtmaybe.md).
 
@@ -2633,7 +2633,7 @@ carry a label, touch a listed path, or get a `/fc verify` comment.
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal.** This page is for a team that already uses
-[lgtmaybe](https://github.com/MattJColes/lgtmaybe) for code review. lgtmaybe
+[lgtmaybe](https://lgtmaybe.coles.codes/) for code review. lgtmaybe
 reads the diff; feature-complete runs it. At the end both tools post on the
 same pull requests without touching each other's comments. lgtmaybe's
 runtime findings can also become checks that feature-complete runs.
@@ -3208,25 +3208,10 @@ With an Actions deploy, the custom domain lives in the repo settings. The
 `docs/CNAME` file is kept as a record of the domain and for a branch deploy,
 but the Actions deploy does not read it.
 
-## 5. Set Up Analytics
-
-The site counts page views with [GoatCounter](https://www.goatcounter.com/),
-which sets no cookies and stores no personal data. The site code is open
-question 9 in [Open questions](../decisions/open-questions.md). The default
-is a separate site, so lgtmaybe's numbers stay apart.
-
-1. Sign in to GoatCounter and add a site with the code `feature-complete`.
-2. Under the site's settings, add `feature-complete.coles.codes` to the allowed domains.
-
-`docs/javascripts/goatcounter.js` already points at
-`https://feature-complete.goatcounter.com/count`. If you choose a shared site
-instead, change the endpoint there and close the open question.
-
 ## Check It Worked
 
 - `https://feature-complete.coles.codes/` loads with a padlock, and `http://` redirects to `https://`.
 - `https://feature-complete.coles.codes/llms.txt` returns the plain-text index.
-- A page view appears in GoatCounter within a few minutes.
 - **Settings**, **Pages** shows the domain as verified, with no DNS warning.
 
 ## If It Goes Wrong
@@ -5267,10 +5252,9 @@ chosen provider, with the same redaction.
 
 ## The Docs Site
 
-This documentation site counts page views with GoatCounter. It is cookieless
-and collects no personal data, so there is no consent banner. The counter
-runs only on the docs site. No decision record or spec adds usage telemetry to
-`fc` or `fc-runner`, and the probe tools run with their own telemetry off.
+This documentation site runs no analytics, so there is no consent banner. No
+decision record or spec adds usage telemetry to `fc` or `fc-runner`, and the
+probe tools run with their own telemetry off.
 
 ---
 
@@ -5422,8 +5406,10 @@ judging the change by its spend rather than by its evidence.
     The design is settled in the decision records and the code is being
     built, so this page describes intended behaviour.
 
-[lgtmaybe](https://github.com/MattJColes/lgtmaybe) and feature-complete come
-from the same author and are built to sit on the same pull request.
+[lgtmaybe](https://lgtmaybe.coles.codes/) is feature-complete's sister
+product. They come from the same author and are built to complement each
+other on the same pull request. Its code is at
+[MattJColes/lgtmaybe](https://github.com/MattJColes/lgtmaybe).
 
 **lgtmaybe reads the diff. feature-complete runs it.**
 
@@ -5613,10 +5599,8 @@ the maintainer's call.
    to pair with lgtmaybe. With Go, PyPI and npm names no longer matter; the
    names to check are the GitHub repo, the Homebrew formula, the GHCR image,
    the bot name and the docs subdomain.
-9. **GoatCounter site.** Sharing `colescodes` with lgtmaybe mixes both sites'
-   page paths in one dashboard (both have `/how-to/...`). **Default:** a
-   separate site, `feature-complete.goatcounter.com`, which the maintainer
-   creates. `docs/javascripts/goatcounter.js` points at it.
+9. **GoatCounter site.** Closed, see below. The number stays so links to the
+   questions after it still hold.
 10. **Local browser on macOS and Windows.** Docker Desktop hosts cannot reach a
     container on an `--internal` network. **Default:** on those hosts `fc
     verify` runs `fc-runner` inside the release image, next to the Playwright
@@ -5673,6 +5657,8 @@ the maintainer's call.
 
 ## Closed
 
+- **GoatCounter site (question 9).** None. The maintainer dropped analytics,
+  so the docs site counts nothing.
 - **Verdict by rules, model, or both?** Both, with the rules holding a veto
   that can only move a result away from `verified`
   ([0006](0006-verdict-from-rules-over-evidence.md)).
