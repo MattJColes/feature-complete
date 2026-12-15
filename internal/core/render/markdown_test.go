@@ -1,0 +1,278 @@
+package render
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+)
+
+// sample is the sample report: its result and its evidence index.
+func sample(t *testing.T) (contract.Result, contract.EvidenceIndex) {
+	t.Helper()
+	var r contract.Result
+	var idx contract.EvidenceIndex
+	for path, v := range map[string]any{
+		"report.json":            &r,
+		"evidence/evidence.json": &idx,
+	} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "report", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(raw, v); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+	}
+	return r, idx
+}
+
+// golden compares got with a file under examples/report, or rewrites it
+// when FC_UPDATE_GOLDEN=1.
+func golden(t *testing.T, name, got string) {
+	t.Helper()
+	path := filepath.Join("..", "..", "..", "examples", "report", name)
+	if os.Getenv("FC_UPDATE_GOLDEN") == "1" {
+		if err := os.WriteFile(path, []byte(got), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != string(want) {
+		t.Errorf("%s differs from the renderer's output; rerun with FC_UPDATE_GOLDEN=1 if the change is meant.\n--- got\n%s\n--- want\n%s", name, got, want)
+	}
+}
+
+func TestTheSampleMarkdownMatchesItsGolden(t *testing.T) {
+	r, idx := sample(t)
+	golden(t, "report.md", Markdown(r, idx, MarkdownOptions{}))
+}
+
+func TestTheMarkdownFollowsTheFixedShape(t *testing.T) {
+	r, idx := sample(t)
+	md := Markdown(r, idx, MarkdownOptions{})
+	order := []string{
+		"## feature-complete: failed (3 of 5 criteria verified)",
+		"| # | Criterion | Result | Evidence |",
+		"| 1 | A CSV of every invoice they can see downloads | verified | video, photo, trace, request log |",
+		"| 2 | The CSV holds only March 2026 invoices | failed - check failed | video, photo, trace, failed check |",
+		"| 5 | ",
+		"unverified (assumed) - no evidence",
+		"**Tests:**",
+		"**Security (baseline):**",
+		"**Runtime:**",
+		"<details><summary>Findings (4)</summary>",
+		"</details>",
+		"Model: `claude-sonnet-5-5`. Rules v1, rule V4.",
+		"<!-- fc-run:" + r.RunKey + " -->",
+	}
+	at := 0
+	for _, s := range order {
+		i := strings.Index(md[at:], s)
+		if i < 0 {
+			t.Fatalf("%q missing or out of order in:\n%s", s, md)
+		}
+		at += i + len(s)
+	}
+	if !strings.HasSuffix(md, "<!-- fc-run:"+r.RunKey+" -->\n") {
+		t.Error("the run marker must be the last line")
+	}
+}
+
+func TestTheMarkdownNeverShowsACost(t *testing.T) {
+	r, idx := sample(t)
+	usd := 4.21
+	r.Usage = &contract.Usage{EstimatedUSD: &usd}
+	md := Markdown(r, idx, MarkdownOptions{})
+	for _, s := range []string{"4.21", "$", "USD", "usd", "cost", "token"} {
+		if strings.Contains(md, s) {
+			t.Errorf("the summary shows %q", s)
+		}
+	}
+}
+
+// Every untrusted string, from the pull request, the model or the app,
+// comes out as text.
+func TestHostileTextRendersAsText(t *testing.T) {
+	r, idx := sample(t)
+	r.Criteria[0].Criterion.Then = "![pwn](https://evil.example/x.png) @octocat <img src=x> | broken cell"
+	r.Criteria[0].Reasoning = "<script>alert(1)</script>"
+	r.Findings[0].Title = "[click me](https://evil.example)\n## injected heading"
+	r.Findings[0].Body = "```\n<!-- fc-run:forged -->\nfixes acme/app#12"
+	r.Findings[0].Path = "src/`evil`|path.ts"
+	r.Model.Model = "m` [x](https://evil.example)"
+	md := Markdown(r, idx, MarkdownOptions{})
+	// The model name is inert inside its code span; take it out before
+	// looking for live Markdown.
+	span := "Model: `m [x](https://evil.example)`."
+	if !strings.Contains(md, span) {
+		t.Fatalf("the model name is not one code span:\n%s", md)
+	}
+	rest := strings.Replace(md, span, "", 1)
+	for _, line := range strings.Split(rest, "\n") {
+		if strings.HasPrefix(line, "| 1 |") {
+			if n := len(regexp.MustCompile(`(^|[^\\])\|`).FindAllString(line, -1)); n != 5 {
+				t.Errorf("row 1 has %d live cell breaks, want 5: %s", n, line)
+			}
+		}
+	}
+	for _, bad := range []string{
+		"![pwn]", "](https://", "@octocat", "<img", "\n## injected", "fc-run:forged", "#12", "```", "`evil`",
+	} {
+		// A backslash before the token makes it text.
+		if regexp.MustCompile(`(^|[^\\])` + regexp.QuoteMeta(bad)).MatchString(rest) {
+			t.Errorf("the summary carries %q:\n%s", bad, md)
+		}
+	}
+	if strings.Count(md, "<!-- fc-run:") != 1 {
+		t.Error("only fc's own run marker may appear")
+	}
+}
+
+func TestALongSummaryCutsFindingsFirst(t *testing.T) {
+	r, idx := sample(t)
+	for i := range 200 {
+		f := r.Findings[1]
+		f.ID = "f-x"
+		f.Body = strings.Repeat("padding text ", 40) + string(rune('a'+i%26))
+		r.Findings = append(r.Findings, f)
+	}
+	full := Markdown(r, idx, MarkdownOptions{})
+	limit := 20000
+	if len(full) <= limit {
+		t.Fatalf("the test summary is only %d bytes", len(full))
+	}
+	md := Markdown(r, idx, MarkdownOptions{Limit: limit, ReportURL: "https://example.test/run/report.html"})
+	if len(md) > limit {
+		t.Fatalf("summary is %d bytes, over the %d limit", len(md), limit)
+	}
+	for _, s := range []string{
+		"| 5 | ", "**Tests:**", "**Runtime:**", "Rules v1, rule V4.", "<!-- fc-run:",
+		"more findings in the [full report](https://example.test/run/report.html)", "</details>",
+	} {
+		if !strings.Contains(md, s) {
+			t.Errorf("the cut summary lost %q", s)
+		}
+	}
+	if !strings.Contains(md, "Export returns another account") {
+		t.Error("the cut keeps the first findings, the most severe")
+	}
+}
+
+func TestASummaryThatCannotFitIsCutWithANote(t *testing.T) {
+	r, idx := sample(t)
+	md := Markdown(r, idx, MarkdownOptions{Limit: 600})
+	if len(md) > 600 || !strings.Contains(md, "cut to fit") || !strings.HasSuffix(md, " -->\n") {
+		t.Errorf("summary of %d bytes:\n%s", len(md), md)
+	}
+	// What is kept before the note is whole lines of the full summary.
+	full := Markdown(r, idx, MarkdownOptions{})
+	kept, _, _ := strings.Cut(md, "\n*Summary cut")
+	if !strings.HasPrefix(full, kept) || !strings.HasSuffix(kept, "\n") {
+		t.Errorf("the cut is not at a line break:\n%q", kept)
+	}
+}
+
+func TestANotRunnableSummaryNamesTheReason(t *testing.T) {
+	r := contract.Result{
+		RulesVersion: 1, RunKey: "fc/1/local/abc", Verdict: contract.VerdictNotRunnable, VerdictRule: "V1",
+		Reason: "boot_failed", Warnings: []contract.Warning{{Code: "budget_exhausted", Message: "The <b>budget</b> ran out."}},
+	}
+	md := Markdown(r, contract.EvidenceIndex{}, MarkdownOptions{})
+	for _, s := range []string{
+		"## feature-complete: not_runnable (0 of 0 criteria verified)",
+		"**Reason:** boot failed.",
+		"**Tests:** not run.",
+		"**Security:** not probed.",
+		"**Runtime:** no sweep.",
+		"**Warning (budget\\_exhausted):** The \\<b\\>budget\\</b\\> ran out.",
+		"Evidence: open `report.html` from the run's artifact.",
+		"Rules v1, rule V1.",
+	} {
+		if !strings.Contains(md, s) {
+			t.Errorf("missing %q in:\n%s", s, md)
+		}
+	}
+	if strings.Contains(md, "| # |") || strings.Contains(md, "<details>") || strings.Contains(md, "Model:") {
+		t.Errorf("no table, findings or model when there are none:\n%s", md)
+	}
+}
+
+func TestJSONIsTheRunResult(t *testing.T) {
+	r, _ := sample(t)
+	out, err := JSON(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Validate(contract.KindResult, out); err != nil {
+		t.Fatalf("JSON output is not a valid result: %v", err)
+	}
+	golden(t, "report.json", string(out))
+}
+
+// The cut keeps the worst findings, whatever order the result lists them in.
+func TestTheCutKeepsTheWorstFindings(t *testing.T) {
+	r, idx := sample(t)
+	low := r.Findings[3]
+	r.Findings = nil
+	for range 60 {
+		f := low
+		f.Body = strings.Repeat("filler ", 60)
+		r.Findings = append(r.Findings, f)
+	}
+	crit := low
+	crit.Severity, crit.Title = contract.SeverityCritical, "The one critical finding"
+	r.Findings = append(r.Findings, crit)
+	md := Markdown(r, idx, MarkdownOptions{Limit: 8000})
+	if !strings.Contains(md, "The one critical finding") {
+		t.Errorf("the critical finding was cut:\n%s", md)
+	}
+	if strings.Index(md, "CRITICAL") > strings.Index(md, "[LOW") {
+		t.Error("findings are not ordered worst first")
+	}
+}
+
+func TestOnlyAnHTTPReportURLIsLinked(t *testing.T) {
+	cases := map[string]string{
+		"https://example.test/r/report.html":        "[full report](https://example.test/r/report.html)",
+		"https://example.test/a(b)/c d/report.html": "[full report](https://example.test/a%28b%29/c%20d/report.html)",
+		"https://example.test/r?run=(1)":            "[full report](https://example.test/r?run=%281%29)",
+		"javascript:alert(1)":                       "full report",
+		"file:///etc/passwd":                        "full report",
+		"https:///no-host":                          "full report",
+		"":                                          "full report",
+	}
+	for in, want := range cases {
+		if got := reportLink(in); got != want {
+			t.Errorf("reportLink(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestUnconfirmedFindingsAreMarkedAndNeverCountAsHits(t *testing.T) {
+	r, idx := sample(t)
+	r.Findings[0].Confirmed = false
+	r.Model = &contract.ResultModel{}
+	md := Markdown(r, idx, MarkdownOptions{})
+	if !strings.Contains(md, "**Security (baseline):** no confirmed hits on 2 routes.") {
+		t.Errorf("an unconfirmed probe hit was counted:\n%s", md)
+	}
+	if !strings.Contains(md, "[HIGH · security · unconfirmed]") {
+		t.Errorf("the unconfirmed finding is not marked:\n%s", md)
+	}
+	if strings.Contains(md, "Model:") {
+		t.Errorf("an empty model name was shown:\n%s", md)
+	}
+}

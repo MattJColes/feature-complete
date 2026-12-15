@@ -37,7 +37,11 @@ The summary has a fixed shape, in this order:
 It never shows a cost. It must fit the host's comment limit. When it would
 not, the findings block is cut first and ends with a link to the full report.
 The post job defangs Markdown from the result, so text from the pull request
-or the app cannot inject links, images or mentions.
+or the app cannot inject links, images or mentions. Each string is put on one
+line and its Markdown characters are escaped. Mentions, issue references and
+bare URLs get a zero-width space, so the [forge](glossary.md#forge) does not
+link them. Paths and the model name go in code spans. A hidden marker in the
+text is removed, so it cannot pose as one feature-complete wrote.
 
 Where the [evidence store](glossary.md#evidence-store) allows, the comment
 shows photos and preview loops inline. Every image has alt text that names

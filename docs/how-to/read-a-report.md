@@ -48,16 +48,21 @@ report:
    location and the evidence it cites. Here a `high` security finding and a
    failed criterion both make the run `failed`.
 5. **Read the tests line.** It reports the
-   [test audit](../reference/glossary.md#test-audit). The
-   [revert check](../reference/glossary.md#revert-check) runs each new test
-   without the change. `test_export_headers` passes without it, so it does
-   not test the change.
-6. **Read the security line.** `Security (baseline): 1 high` names the
-   [security probe](../reference/glossary.md#security-probe) level and what
-   it confirmed on the changed routes. TODO(phase-3): describe the line when
+   [test audit](../reference/glossary.md#test-audit). First comes the test
+   command and its counts: `npm test --` passed, 3 passed. Then the
+   [revert check](../reference/glossary.md#revert-check), which runs each
+   new test without the change. Here 2 of 3 new tests fail without it, as
+   they should. `test_export_headers` passes without it, so it does not
+   test the change. Last, the line names any criterion no new test covers.
+6. **Read the security line.** `Security (baseline): 1 high confirmed`
+   names the [security probe](../reference/glossary.md#security-probe) level
+   and counts what it confirmed on the changed routes, by severity. Then it
+   names the worst hit and its route, here `GET /api/invoices/export`. TODO(phase-3): describe the line when
    the probe is off or at `standard`.
 7. **Read the runtime line.** It sums the
-   [baseline sweep](../reference/glossary.md#baseline-sweep). After the
+   [baseline sweep](../reference/glossary.md#baseline-sweep): pages visited,
+   console errors, failed requests, server log errors, accessibility
+   violations and visual changes. After the
    criteria, the runner opens each page the change touches, at each
    viewport, and fetches each touched endpoint. Touched means a GET path the
    diff adds or a criterion's route. Paths with parameters are skipped,

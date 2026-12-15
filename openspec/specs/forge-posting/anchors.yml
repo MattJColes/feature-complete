@@ -8,3 +8,10 @@ forge-posting.gateway:
     kind: type_spec
     has: { field: name, regex: '^Gateway$' }
   files: [internal/host/forge/*.go]
+
+forge-posting.defang:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Prose$' }
+  files: [internal/core/comment/*.go]

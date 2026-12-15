@@ -28,15 +28,21 @@ string from the result. In CI only the post job's render is published.
 ### Requirement: The Markdown summary follows a fixed shape
 
 `report.md` SHALL start with `## feature-complete: <verdict> (<n> of <m>
-criteria verified)`, then a criteria table (number, criterion, result,
-evidence kinds), then one line each for tests, security and runtime, then
-findings in a collapsed block, the model name and rule IDs, and a hidden
-`fc-run` marker. It MUST NOT show a cost. It MUST fit the host's comment
-limit, dropping findings detail first.
+criteria verified)`, then any reason, the criteria table, the tests,
+security and runtime lines, the warnings, the findings in a collapsed block,
+the model and rule IDs, and a hidden `fc-run` marker. It MUST NOT show a
+cost, and MUST fit the host's comment limit by dropping the least severe
+findings first.
+
+<!-- anchor: evidence-delivery.markdown -->
 
 #### Scenario: GitLab's note limit
 - **WHEN** the rendered summary would exceed the host's limit
 - **THEN** the findings block is cut and ends with a link to the full report
+
+#### Scenario: a run that never booted
+- **WHEN** the verdict is `not_runnable` with reason `boot_failed`
+- **THEN** the summary names the reason and has no criteria table or findings block
 
 ### Requirement: Evidence stores are adapters behind one port
 

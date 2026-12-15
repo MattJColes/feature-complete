@@ -233,7 +233,9 @@
         "test_export_headers"
       ]
     },
-    "untested_criteria": ["ac-5"]
+    "untested_criteria": [
+      "ac-5"
+    ]
   },
   "sweep": {
     "pages": 1,
