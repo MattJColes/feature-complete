@@ -136,9 +136,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** the invoices app boots and answers health; from inside the app container a request to `example.com` fails; `docker inspect` shows non-root, `CapDrop: ALL`, read-only root, and the limits; the broken variant ends `boot_failed` naming `setup[1]`.
 - **Docs:** `docs/explanation/security-model.md` (sandbox section), `docs/how-to/harden-runners-for-public-repos.md` (local section).
 
-- [ ] 10.1 Red: boot, egress, inspect and failure tests (skipped without Docker, required in CI)
-- [ ] 10.2 Green
-- [ ] 10.3 Docs
+- [x] 10.1 Red: boot, egress, inspect and failure tests (skipped without Docker, required in CI)
+- [x] 10.2 Green
+- [x] 10.3 Docs
 
 ## 11. Browser, Target Lock and Recording
 

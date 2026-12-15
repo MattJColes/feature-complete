@@ -117,6 +117,14 @@ the maintainer's call.
     `infra/`, `infrastructure/`, `deploy/`, `terraform/`, `cdk/` or `k8s/`.
     A list to tune; the triage model decides what the rules miss, such as a
     stack file outside those folders.
+23. **Can the sandbox reach the host?** On Linux, a container on an
+    `--internal` network reaches the host through the network's gateway
+    address (seen with Docker 29.9.3 in task 10). Setting
+    `com.docker.network.bridge.inhibit_ipv4` closes that, but it also stops
+    the host reaching the containers, which a host-side browser needs.
+    **Default:** leave the gateway open and document it. Run verifications
+    on throwaway CI runners, and bind local services to `127.0.0.1`.
+    Revisit once task 11 settles where the browser runs.
 
 ## Closed
 

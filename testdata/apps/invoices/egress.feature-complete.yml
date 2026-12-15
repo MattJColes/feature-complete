@@ -1,0 +1,9 @@
+# A build that tries to reach a host outside egress.build.
+version: 1
+app:
+  build: docker compose -f compose.egress.yml build
+  start: docker compose -f compose.egress.yml up -d
+  health: http://app:8080/health
+  base_url: http://app:8080
+egress:
+  build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, production.cloudfront.docker.com]

@@ -34,6 +34,8 @@ allowlisting proxy that `fc-runner` starts. The run phase SHALL put the app,
 its services, the browser and the probes on a Docker network created with
 `--internal`, and stop the proxy.
 
+<!-- anchor: sandbox-hardening.egress -->
+
 #### Scenario: the app phones home at runtime
 - **WHEN** the running app requests `https://telemetry.example.com`
 - **THEN** the connection fails and a sweep finding records the failed request
@@ -46,6 +48,8 @@ for scratch paths, and memory, CPU and PID limits (defaults to tune: 4 GB,
 2 CPUs, 512 PIDs). It MUST NOT mount the Docker socket or any host path but
 its own workspace.
 
+<!-- anchor: sandbox-hardening.least-privilege -->
+
 #### Scenario: a fork bomb
 - **WHEN** a test spawns processes without limit
 - **THEN** the PID limit stops it and the test audit records the failure
@@ -55,6 +59,8 @@ its own workspace.
 When `runsc` is installed, `fc-runner` SHALL use it as the container runtime.
 A maintainer opt-in run of a fork pull request MUST use `runsc` or an
 ephemeral VM runner and SHALL end `not_runnable` without one.
+
+<!-- anchor: sandbox-hardening.gvisor -->
 
 #### Scenario: an opted-in fork without gVisor
 - **WHEN** `/fc verify` on a fork dispatches to a runner without `runsc`

@@ -38,11 +38,35 @@ or a fresh VM. You can also check the
    ([ADR 0005](../decisions/0005-sandbox-has-no-secrets-and-closed-egress.md)).
    The limits are defaults to tune: 4 GB, 2 CPUs and 512 PIDs.
 
-3. **Check the hardening locally.** Run a verification on your own machine
-   and inspect the app container while it runs. `docker inspect` should show
-   a non-root user, `CapDrop: ALL`, a read-only root and the limits. A
-   request from inside the app container to an outside host should fail.
-   TODO(task-10): the exact commands and the fields to read.
+3. **Check the hardening locally.** Run a verification on your own machine.
+   While it runs, list the sandbox containers. Their compose project names
+   start with `fc-`:
+
+    ```bash
+    docker ps --filter label=com.docker.compose.project --format '{{.Names}}'
+    ```
+
+    Inspect the app container, putting its name in place of `fc-1a2b3c4d-app-1`:
+
+    ```bash
+    docker inspect --format '{{.Config.User}} {{.HostConfig.CapDrop}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.SecurityOpt}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}}' fc-1a2b3c4d-app-1
+    ```
+
+    With the default limits, it prints a non-root user, `[ALL]`, `true`,
+    `[no-new-privileges:true]`, `4294967296` (4 GB), `2000000000` (2 CPUs)
+    and `512`. Then check the run network has no way out. It is named after
+    the project, with `-run` on the end:
+
+    ```bash
+    docker network inspect --format '{{.Internal}}' fc-1a2b3c4d-run
+    ```
+
+    ```bash
+    docker run --rm --network fc-1a2b3c4d-run busybox wget -T 5 -O /dev/null http://example.com
+    ```
+
+    The first prints `true`. The second fails with `bad address`, because
+    nothing on that network can resolve or reach an outside host.
 
 4. **Install gVisor on the runner.** When `runsc` is installed, `fc-runner`
    uses it as the container runtime. gVisor puts a user-space kernel between

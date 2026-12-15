@@ -79,6 +79,10 @@ jobs:
           # with the comment in .golangci.yml.
           version: v2.16.0
       - name: Test
+        env:
+          # The sandbox tests boot containers. Linux runners have Docker and
+          # must run them; macOS runners have no Docker, so they skip.
+          FC_REQUIRE_DOCKER: ${{ runner.os == 'Linux' && '1' || '' }}
         run: go test -race ./...
 
   # One stable status for branch protection to require. Green only when every

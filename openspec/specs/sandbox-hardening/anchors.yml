@@ -8,3 +8,24 @@ sandbox-hardening.runner-env:
     kind: function_declaration
     has: { field: name, regex: '^Environ$' }
   files: [internal/host/launch/*.go]
+
+sandbox-hardening.egress:
+  language: go
+  rule:
+    kind: type_spec
+    has: { field: name, regex: '^Proxy$' }
+  files: [internal/runner/sandbox/*.go]
+
+sandbox-hardening.least-privilege:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Freeze$' }
+  files: [internal/runner/sandbox/*.go]
+
+sandbox-hardening.gvisor:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^detectRuntime$' }
+  files: [internal/runner/sandbox/*.go]

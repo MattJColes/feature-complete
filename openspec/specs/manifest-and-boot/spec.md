@@ -46,6 +46,14 @@ internal network, then poll `app.health` until it returns 2xx or
 `app.boot_timeout` passes, then run each `setup` command in order. Any step
 that fails SHALL end the run `not_runnable` with reason `boot_failed`, the
 failing step's name, its exit code and the last 200 lines of its output.
+Each command SHALL be a `docker compose` call that `fc-runner` runs without a
+shell, against a hardened copy of the compose model it froze before boot.
+
+<!-- anchor: manifest-and-boot.boot -->
+
+#### Scenario: a shell command
+- **WHEN** `app.start` is `npm start && npm run seed`
+- **THEN** the run ends `not_runnable`, reason `boot_failed`, naming `start`, and nothing runs
 
 #### Scenario: a migration fails
 - **WHEN** the second setup command exits 1
@@ -62,6 +70,8 @@ app container's environment, log in through the UI (`auth.login: ui`) or the
 API (`api`), and keep one browser storage state per role. A password MUST
 NOT be written to any log, event or evidence file, and redaction SHALL treat
 each value as a secret.
+
+<!-- anchor: manifest-and-boot.test-users -->
 
 #### Scenario: a role cannot log in
 - **WHEN** the `admin` login fails at boot
