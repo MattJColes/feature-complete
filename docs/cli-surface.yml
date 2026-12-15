@@ -178,7 +178,7 @@ commands:
     flags: []
 
   - name: fc config set
-    task: 20
+    task: 6
     summary: Set a value in the user config file.
     usage: fc config set <key> <value>
     description: >-
@@ -187,7 +187,7 @@ commands:
     flags: []
 
   - name: fc config get
-    task: 20
+    task: 6
     summary: Print the resolved value of a setting and where it came from.
     usage: fc config get <key>
     description: Shows the layer (default, user file, manifest or flag) that set it.

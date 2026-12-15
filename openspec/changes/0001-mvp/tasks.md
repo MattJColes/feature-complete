@@ -84,9 +84,9 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Acceptance test:** with the fixture, the base copy is used and `config_changed` is true; `useHead` is refused when `CI=true`; a manifest with an unknown key fails with the schema error; `fc config set model.api_key x` exits 3.
 - **Docs:** `docs/how-to/write-a-manifest.md`, `docs/reference/manifest.md` (generator reads the schema; already generated).
 
-- [ ] 6.1 Red: fixture tests
-- [ ] 6.2 Green
-- [ ] 6.3 Docs: manifest how-to steps 1 to 4
+- [x] 6.1 Red: fixture tests
+- [x] 6.2 Green
+- [x] 6.3 Docs: manifest how-to steps 1 to 4
 
 ## 7. Local Forge and the Run Key
 

@@ -156,7 +156,7 @@ The same pipeline as fc verify, exposed as one MCP tool.
 
 ## `fc config set`
 
-Set a value in the user config file. Built in MVP task 20.
+Set a value in the user config file. Built in MVP task 6.
 
 ```text
 fc config set <key> <value>
@@ -166,7 +166,7 @@ Refuses any key that holds an API key or token and exits 3. Secrets come from th
 
 ## `fc config get`
 
-Print the resolved value of a setting and where it came from. Built in MVP task 20.
+Print the resolved value of a setting and where it came from. Built in MVP task 6.
 
 ```text
 fc config get <key>
