@@ -56,11 +56,16 @@ theme:
 extra_css:
   - stylesheets/extra.css
 
-# Cookieless, privacy-first analytics. The config (endpoint and no_onload) must
-# load before GoatCounter's script, which is why goatcounter.js is listed first.
-extra_javascript:
-  - javascripts/goatcounter.js
-  - https://gc.zgo.at/count.js
+# Footer links on every page. lgtmaybe is the sister product: it reads the
+# diff, feature-complete runs it.
+extra:
+  social:
+    - icon: material/text-search
+      link: https://lgtmaybe.coles.codes/
+      name: lgtmaybe, the sister product that reviews the diff
+    - icon: fontawesome/brands/github
+      link: https://github.com/MattJColes/feature-complete
+      name: feature-complete on GitHub
 
 # A link to a heading that a rewrite renamed fails the strict build.
 validation:

@@ -62,10 +62,8 @@ the maintainer's call.
    to pair with lgtmaybe. With Go, PyPI and npm names no longer matter; the
    names to check are the GitHub repo, the Homebrew formula, the GHCR image,
    the bot name and the docs subdomain.
-9. **GoatCounter site.** Sharing `colescodes` with lgtmaybe mixes both sites'
-   page paths in one dashboard (both have `/how-to/...`). **Default:** a
-   separate site, `feature-complete.goatcounter.com`, which the maintainer
-   creates. `docs/javascripts/goatcounter.js` points at it.
+9. **GoatCounter site.** Closed, see below. The number stays so links to the
+   questions after it still hold.
 10. **Local browser on macOS and Windows.** Docker Desktop hosts cannot reach a
     container on an `--internal` network. **Default:** on those hosts `fc
     verify` runs `fc-runner` inside the release image, next to the Playwright
@@ -122,6 +120,8 @@ the maintainer's call.
 
 ## Closed
 
+- **GoatCounter site (question 9).** None. The maintainer dropped analytics,
+  so the docs site counts nothing.
 - **Verdict by rules, model, or both?** Both, with the rules holding a veto
   that can only move a result away from `verified`
   ([0006](0006-verdict-from-rules-over-evidence.md)).

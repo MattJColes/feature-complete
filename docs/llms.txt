@@ -42,7 +42,7 @@
 - [Upload findings as SARIF](https://feature-complete.coles.codes/how-to/upload-findings-as-sarif/): Write feature-complete findings as a SARIF 2.1.0 log and upload them to GitHub code scanning from a job that runs no pull request code.
 - [Releasing](https://feature-complete.coles.codes/how-to/releasing/): Maintainer guide to releasing feature-complete with conventional commits, release-please, GoReleaser, GHCR, the Action tag and Homebrew.
 - [Write the docs](https://feature-complete.coles.codes/how-to/write-docs/): How to write feature-complete's docs so an engineer new to the project can follow them, and the checks that keep them that way.
-- [Set up the docs domain](https://feature-complete.coles.codes/how-to/set-up-the-docs-domain/): Point feature-complete.coles.codes at the GitHub Pages site, turn on HTTPS, verify the domain, and set up the GoatCounter analytics site.
+- [Set up the docs domain](https://feature-complete.coles.codes/how-to/set-up-the-docs-domain/): Point feature-complete.coles.codes at the GitHub Pages site, turn on HTTPS and verify the domain.
 
 ## Reference
 

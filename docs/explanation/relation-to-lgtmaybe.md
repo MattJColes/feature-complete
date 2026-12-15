@@ -8,8 +8,10 @@ description: How feature-complete pairs with lgtmaybe - one reads the diff, the 
     The design is settled in the decision records and the code is being
     built, so this page describes intended behaviour.
 
-[lgtmaybe](https://github.com/MattJColes/lgtmaybe) and feature-complete come
-from the same author and are built to sit on the same pull request.
+[lgtmaybe](https://lgtmaybe.coles.codes/) is feature-complete's sister
+product. They come from the same author and are built to complement each
+other on the same pull request. Its code is at
+[MattJColes/lgtmaybe](https://github.com/MattJColes/lgtmaybe).
 
 **lgtmaybe reads the diff. feature-complete runs it.**
 

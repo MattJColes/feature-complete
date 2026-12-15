@@ -46,8 +46,8 @@ GitHub, GitLab, Gitea or Azure DevOps, or print in the terminal. It works
 with hosted models, keyless cloud models on Bedrock, Vertex and Azure, or a
 local model through ollama.
 
-feature-complete is the runtime companion to
-[lgtmaybe](https://lgtmaybe.coles.codes/). lgtmaybe reads the diff.
+Its sister product is [lgtmaybe](https://lgtmaybe.coles.codes/), and the two
+complement each other on the same pull request. lgtmaybe reads the diff.
 feature-complete runs it. See
 [Relation to lgtmaybe](explanation/relation-to-lgtmaybe.md).
 

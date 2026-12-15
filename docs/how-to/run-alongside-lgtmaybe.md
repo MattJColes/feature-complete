@@ -8,7 +8,7 @@ description: Run feature-complete and lgtmaybe on the same pull requests, keep t
     This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
 
 **Goal.** This page is for a team that already uses
-[lgtmaybe](https://github.com/MattJColes/lgtmaybe) for code review. lgtmaybe
+[lgtmaybe](https://lgtmaybe.coles.codes/) for code review. lgtmaybe
 reads the diff; feature-complete runs it. At the end both tools post on the
 same pull requests without touching each other's comments. lgtmaybe's
 runtime findings can also become checks that feature-complete runs.
