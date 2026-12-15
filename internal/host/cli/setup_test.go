@@ -160,23 +160,41 @@ func TestDoctorPassesOnTheInvoicesApp(t *testing.T) {
 	bin := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-o", filepath.Join(bin, "fc-runner"), "./cmd/fc-runner")
 	build.Dir = repoRoot(t)
+	// The sandbox mounts fc-runner as its helper, which must be static.
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build fc-runner: %v\n%s", err, out)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
+	t.Setenv("FC_REGISTRY_MIRRORS", os.Getenv("FC_TEST_REGISTRY_MIRROR"))
+	t.Setenv("FC_REGISTRY_CA", os.Getenv("FC_TEST_REGISTRY_CA"))
+
 	t.Chdir(filepath.Join(repoRoot(t), "testdata", "apps", "invoices"))
-	code, stdout, stderr := runFC(t, "doctor", "--output", t.TempDir())
+	out := t.TempDir()
+	code, stdout, stderr := runFC(t, "doctor", "--output", out)
 	if code != 0 {
-		t.Fatalf("exit %d\nstdout:\n%s\nstderr: %s", code, stdout, stderr)
+		log, _ := os.ReadFile(filepath.Join(out, "runner.log"))
+		t.Fatalf("exit %d\nstdout:\n%s\nstderr: %s\nrunner.log:\n%s", code, stdout, stderr, log)
 	}
 	for _, want := range []string{
 		"pass  manifest", "pass  fc-runner", "pass  container runtime", "pass  ffmpeg", "pass  browser image",
-		"skip  boot and login", "fc doctor: 5 passed, 0 failed, 1 skipped",
+		"pass  build", "pass  start", "pass  health", "pass  setup[0]", "pass  setup[1]",
+		"pass  login              admin, member logged in", "pass  photo admin", "pass  photo member",
+		"fc doctor: 13 passed, 0 failed, 0 skipped",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("stdout has no %q:\n%s", want, stdout)
 		}
+	}
+	for _, photo := range []string{"admin.png", "member.png"} {
+		raw, err := os.ReadFile(filepath.Join(out, "photos", photo))
+		if err != nil || !bytes.HasPrefix(raw, []byte("\x89PNG")) {
+			t.Errorf("photos/%s is not a PNG: %v", photo, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(out, "run", "head")); !os.IsNotExist(err) {
+		t.Errorf("the head copy is still in the output folder: %v", err)
 	}
 	t.Logf("fc doctor on the invoices app:\n%s", stdout)
 }

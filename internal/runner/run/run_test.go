@@ -407,6 +407,31 @@ func TestStageWarningsReachTheResult(t *testing.T) {
 	}
 }
 
+// TestARunWithNoFeatureMapWarns is the spec's "with no map, the run SHALL
+// carry on and warn feature_map_missing": fc passes no map path when the
+// base branch has none.
+func TestARunWithNoFeatureMapWarns(t *testing.T) {
+	for name, path := range map[string]string{"no map": "", "a map": "feature-map.md"} {
+		t.Run(name, func(t *testing.T) {
+			wd := newWorld(t)
+			wd.req.FeatureMapPath = path
+			res, err := wd.run(&fake{criteria: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "feature_map_missing" })
+			switch {
+			case path == "" && i < 0:
+				t.Errorf("warnings %+v, want feature_map_missing", res.Warnings)
+			case path == "" && !strings.Contains(res.Warnings[i].Message, wd.req.Manifest.FeatureMapPath()):
+				t.Errorf("feature_map_missing %q does not name the map's path", res.Warnings[i].Message)
+			case path != "" && i >= 0:
+				t.Errorf("a run with a map warns %q", res.Warnings[i].Message)
+			}
+		})
+	}
+}
+
 // broken is an event sink that always fails.
 type broken struct{}
 

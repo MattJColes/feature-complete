@@ -37,6 +37,13 @@ runtime's settings and the container runtime socket pass through. Every
 `*_TOKEN` variable, every [forge](glossary.md#forge) variable and every store
 credential is dropped. The request itself never holds a secret.
 
+`fc map init` and `fc doctor` start a tool instead: `fc-runner map init`
+or `fc-runner doctor`, with `--request` last. A tool boots the head app but
+calls no model, so it gets no model credential either. `fc-runner doctor`
+writes `doctor.json`, checked against `doctor-report.schema.json`: one
+check per boot step, login and photo, each `pass`, `fail` or `skip`. It is
+local only and never posted.
+
 Three operator settings also pass through. None of them is a secret.
 
 | Variable | What it sets |

@@ -26,10 +26,12 @@ const (
 	KindFinding       Kind = "finding"
 	// KindManifest is .feature-complete.yml, converted from YAML to JSON.
 	KindManifest Kind = "manifest"
+	// KindDoctorReport is fc-runner doctor's doctor.json.
+	KindDoctorReport Kind = "doctor-report"
 )
 
 func kinds() []Kind {
-	return []Kind{KindRequest, KindEvent, KindResult, KindEvidenceIndex, KindCriterion, KindFinding, KindManifest}
+	return []Kind{KindRequest, KindEvent, KindResult, KindEvidenceIndex, KindCriterion, KindFinding, KindManifest, KindDoctorReport}
 }
 
 // versioned reports whether a kind carries contract_version. The evidence

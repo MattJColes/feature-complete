@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
 )
 
@@ -97,7 +98,7 @@ func TestEverythingPresentPasses(t *testing.T) {
 		t.Errorf("runtime %+v", c)
 	}
 	if c := byName(t, checks, CheckBoot); c.Status != Skip {
-		t.Errorf("boot %+v, want skip until fc verify's wiring lands", c)
+		t.Errorf("boot %+v, want skip with no Boot to run", c)
 	}
 	if got := strings.Join(f.calls, "\n"); !strings.Contains(got, "image inspect --format {{.Id}} "+buildinfo.BrowserImage) {
 		t.Errorf("docker calls:\n%s", got)
@@ -203,5 +204,77 @@ func TestLastLineKeepsDockerErrorsShort(t *testing.T) {
 	}
 	if got := lastLine(nil); got != "" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestTheBootChecksRunWhenEverythingIsReady(t *testing.T) {
+	f := &fakes{}
+	o := f.options(repo(t, validManifest))
+	var got *contract.Manifest
+	o.Boot = func(_ context.Context, m *contract.Manifest) ([]Check, error) {
+		got = m
+		return []Check{
+			{Name: "build", Status: Pass, Detail: m.App.Build},
+			{Name: "health", Status: Fail, Detail: "exit code 7", Fix: "check app.health"},
+		}, nil
+	}
+	checks := Run(t.Context(), o)
+	if got == nil || got.App.BaseURL != "http://app:8080" {
+		t.Fatalf("Boot got manifest %+v", got)
+	}
+	var names []string
+	for _, c := range checks {
+		names = append(names, c.Name)
+	}
+	if want := "manifest fc-runner container runtime ffmpeg browser image build health"; strings.Join(names, " ") != want {
+		t.Errorf("checks %q, want %q", strings.Join(names, " "), want)
+	}
+	if !Failed(checks) {
+		t.Error("a failed boot step does not fail doctor")
+	}
+}
+
+func TestBootWaitsForWhatItNeeds(t *testing.T) {
+	for name, c := range map[string]struct {
+		f        *fakes
+		manifest string
+		needs    string
+	}{
+		"no manifest":      {&fakes{}, "", "a valid manifest"},
+		"no runner":        {&fakes{noRunner: true}, validManifest, "fc-runner"},
+		"Docker down":      {&fakes{docker: map[string]error{"version": errors.New("down")}}, validManifest, "the container runtime"},
+		"no browser image": {&fakes{docker: map[string]error{"image": errors.New("No such image")}}, validManifest, "the browser image"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := c.f.options(repo(t, c.manifest))
+			o.Boot = func(context.Context, *contract.Manifest) ([]Check, error) {
+				t.Error("Boot ran without what it needs")
+				return nil, nil
+			}
+			boot := byName(t, Run(t.Context(), o), CheckBoot)
+			if boot.Status != Skip || !strings.Contains(boot.Detail, c.needs) {
+				t.Errorf("boot %+v, want skip naming %q", boot, c.needs)
+			}
+		})
+	}
+}
+
+func TestABootThatCannotRunFails(t *testing.T) {
+	o := (&fakes{}).options(repo(t, validManifest))
+	o.Boot = func(context.Context, *contract.Manifest) ([]Check, error) {
+		return nil, errors.New("fc-runner doctor failed (exit status 3): disk full")
+	}
+	c := byName(t, Run(t.Context(), o), CheckBoot)
+	if c.Status != Fail || !strings.Contains(c.Detail, "disk full") || !strings.Contains(c.Fix, "runner.log") {
+		t.Errorf("boot %+v", c)
+	}
+}
+
+func TestPrintKeepsTheAppsTextOnOneLine(t *testing.T) {
+	var b bytes.Buffer
+	Print(&b, []Check{{Name: "health", Status: Fail, Detail: "bad\n\x1b[2Jpass  forged\u202e", Fix: "fix\rit"}})
+	if strings.ContainsAny(b.String(), "\x1b\r\u202e") || strings.Count(b.String(), "\n") != 3 ||
+		!strings.Contains(b.String(), "bad [2J") || !strings.Contains(b.String(), "fix it") {
+		t.Errorf("printed %q", b.String())
 	}
 }

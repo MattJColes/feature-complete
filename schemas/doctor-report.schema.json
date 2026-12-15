@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://feature-complete.coles.codes/schemas/v1/doctor-report.schema.json",
+  "title": "Doctor report",
+  "description": "What `fc-runner doctor` found when it booted the app for `fc doctor`: one check per boot step, then login and one photo per role. fc reads it from the output folder and prints it. It is local only and never posted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "checks", "photos"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "status", "detail"],
+        "properties": {
+          "name": {"description": "The step, such as build, health, setup[1], login or photo admin.", "type": "string", "minLength": 1, "maxLength": 64},
+          "status": {"enum": ["pass", "fail", "skip"]},
+          "detail": {"description": "What happened, cut to 300 characters. Untrusted: it may quote the app's output.", "type": "string", "maxLength": 300},
+          "fix": {"description": "What to do about a failed check.", "type": "string", "maxLength": 300}
+        }
+      }
+    },
+    "photos": {
+      "description": "Photo files, as paths relative to the output folder.",
+      "type": "array",
+      "items": {"type": "string", "pattern": "^photos/[A-Za-z0-9_.-]+\\.png$"}
+    }
+  }
+}

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
@@ -59,6 +60,10 @@ type Options struct {
 	LookPath func(string) (string, error)
 	// Docker runs the docker CLI and returns its combined output.
 	Docker func(ctx context.Context, args ...string) ([]byte, error)
+	// Boot boots the app in the sandbox through fc-runner and returns a
+	// check per boot step, login and photo. It runs only once the manifest,
+	// fc-runner, the runtime and the browser image pass. Nil skips it.
+	Boot func(ctx context.Context, m *contract.Manifest) ([]Check, error)
 }
 
 func (o Options) withDefaults() Options {
@@ -87,26 +92,50 @@ func docker(ctx context.Context, args ...string) ([]byte, error) {
 }
 
 // Run runs every check in order. It reads the manifest and asks Docker
-// about itself; it runs nothing from the repo.
+// about itself, then boots the app in the sandbox through Boot. Nothing
+// from the repo runs outside the sandbox.
 func Run(ctx context.Context, o Options) []Check {
 	o = o.withDefaults()
 	m, manifest := checkManifest(o.Dir)
-	checks := []Check{manifest, checkRunner(o)}
+	runner := checkRunner(o)
+	checks := []Check{manifest, runner}
 	runtime := checkRuntime(ctx, o)
-	checks = append(checks, runtime, checkFFmpeg(o), checkBrowserImage(ctx, o, runtime.Status == Pass))
-	// TODO(task-20): boot the app through fc-runner, check app.health,
-	// run setup, log in as each role and take one photo per role into
-	// --output, reusing fc verify's request and launch wiring.
-	checks = append(checks, Check{
-		Name: CheckBoot, Status: Skip,
-		Detail: "not checked yet: fc doctor does not boot the app or log in. Run fc verify to see the boot.",
-	})
+	image := checkBrowserImage(ctx, o, runtime.Status == Pass)
+	checks = append(checks, runtime, checkFFmpeg(o), image)
+	checks = append(checks, boot(ctx, o, m, map[string]bool{
+		"a valid manifest":      m != nil,
+		"fc-runner":             runner.Status == Pass,
+		"the container runtime": runtime.Status == Pass,
+		"the browser image":     image.Status == Pass,
+	})...)
 	if m != nil && m.Evidence != nil && m.Evidence.Store != nil {
 		// TODO(phase-2): check the store's lifecycle rule once stores exist.
 		checks = append(checks, Check{
 			Name: CheckEvidenceStore, Status: Skip,
 			Detail: fmt.Sprintf("%s is configured; its lifecycle rule is not checked yet", m.Evidence.Store.Kind),
 		})
+	}
+	return checks
+}
+
+// boot runs o.Boot once everything it needs passed, in the order needs
+// lists them, or skips it naming what is missing.
+func boot(ctx context.Context, o Options, m *contract.Manifest, needs map[string]bool) []Check {
+	if o.Boot == nil {
+		return []Check{{Name: CheckBoot, Status: Skip, Detail: "not checked"}}
+	}
+	var missing []string
+	for _, what := range []string{"a valid manifest", "fc-runner", "the container runtime", "the browser image"} {
+		if !needs[what] {
+			missing = append(missing, what)
+		}
+	}
+	if len(missing) > 0 {
+		return []Check{{Name: CheckBoot, Status: Skip, Detail: "needs " + strings.Join(missing, ", ")}}
+	}
+	checks, err := o.Boot(ctx, m)
+	if err != nil {
+		return []Check{{Name: CheckBoot, Status: Fail, Detail: err.Error(), Fix: "read runner.log in the output folder"}}
 	}
 	return checks
 }
@@ -201,12 +230,27 @@ func Print(w io.Writer, checks []Check) {
 	counts := map[Status]int{}
 	for _, c := range checks {
 		counts[c.Status]++
-		fmt.Fprintf(w, "%-4s  %-17s  %s\n", c.Status, c.Name, c.Detail)
+		fmt.Fprintf(w, "%-4s  %-17s  %s\n", c.Status, plain(c.Name), plain(c.Detail))
 		if c.Status == Fail && c.Fix != "" {
-			fmt.Fprintf(w, "      fix: %s\n", c.Fix)
+			fmt.Fprintf(w, "      fix: %s\n", plain(c.Fix))
 		}
 	}
 	fmt.Fprintf(w, "fc doctor: %d passed, %d failed, %d skipped\n", counts[Pass], counts[Fail], counts[Skip])
+}
+
+// plain keeps text that may quote the app on one line: control and bidi
+// characters are dropped and line breaks become spaces, so it can neither
+// move the cursor nor forge a line of doctor's own output.
+func plain(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\r' || r == '\t':
+			return ' '
+		case unicode.IsControl(r), unicode.Is(unicode.Bidi_Control, r):
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // lastLine is the last non-empty line of a command's output, cut to 200

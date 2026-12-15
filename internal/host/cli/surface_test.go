@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/spf13/pflag"
@@ -55,16 +56,18 @@ func TestBuiltCommandsMatchTheDocumentedSurface(t *testing.T) {
 	if got, want := flags(root.PersistentFlags()), names(doc.GlobalFlags); !slices.Equal(got, want) {
 		t.Errorf("global flags %v, the reference documents %v", got, want)
 	}
+	built := 0
 	for _, c := range doc.Commands {
-		if c.Name != "fc verify" {
-			continue
+		cmd, _, err := root.Find(strings.Fields(strings.TrimPrefix(c.Name, "fc ")))
+		if err != nil || cmd.CommandPath() != c.Name {
+			continue // not built yet
 		}
-		cmd, _, err := root.Find([]string{"verify"})
-		if err != nil {
-			t.Fatal(err)
-		}
+		built++
 		if got, want := flags(cmd.LocalFlags()), names(c.Flags); !slices.Equal(got, want) {
-			t.Errorf("fc verify flags %v, the reference documents %v", got, want)
+			t.Errorf("%s flags %v, the reference documents %v", c.Name, got, want)
 		}
+	}
+	if built < 5 {
+		t.Errorf("checked %d built commands, want at least verify, init, doctor and map init and lint", built)
 	}
 }

@@ -1,6 +1,8 @@
 // Command fakerunner stands in for fc-runner in launch tests. It reads the
 // file "mode" next to the request and behaves as told. It writes the
 // environment it was given to env.json, so a test can see what fc passed.
+// Any command but run is a tool: it also writes its arguments to
+// args.json, prints "tool ok", and fails when the mode is "crash".
 package main
 
 import (
@@ -13,6 +15,10 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 2 && os.Args[1] != "run" {
+		tool(os.Args[1:])
+		return
+	}
 	if len(os.Args) != 4 || os.Args[1] != "run" || os.Args[2] != "--request" {
 		fmt.Fprintf(os.Stderr, "usage: fakerunner run --request <path>, got %q\n", os.Args[1:])
 		os.Exit(64)
@@ -119,4 +125,25 @@ func must(err error) {
 		fmt.Fprintln(os.Stderr, "fakerunner:", err)
 		os.Exit(70)
 	}
+}
+
+// tool stands in for a tool command such as map init: args end with
+// --request <path>.
+func tool(args []string) {
+	if len(args) < 2 || args[len(args)-2] != "--request" {
+		fmt.Fprintf(os.Stderr, "usage: fakerunner <tool> ... --request <path>, got %q\n", args)
+		os.Exit(64)
+	}
+	dir := filepath.Dir(args[len(args)-1])
+	env, _ := json.Marshal(os.Environ())
+	must(os.WriteFile(filepath.Join(dir, "env.json"), env, 0o600))
+	raw, _ := json.Marshal(args)
+	must(os.WriteFile(filepath.Join(dir, "args.json"), raw, 0o600))
+	mode, err := os.ReadFile(filepath.Join(dir, "mode"))
+	must(err)
+	if strings.TrimSpace(string(mode)) == "crash" {
+		fmt.Fprintln(os.Stderr, "fc-runner: live: sandbox unavailable: no Docker")
+		os.Exit(3)
+	}
+	fmt.Println("tool ok")
 }

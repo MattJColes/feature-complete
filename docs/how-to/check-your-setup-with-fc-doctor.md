@@ -9,10 +9,10 @@ description: Run fc doctor to prove your manifest boots the app and logs in as e
 
 **Goal.** This page is for anyone setting up feature-complete on a repo or a
 machine. `fc doctor` checks the repo's manifest and the tools a run needs,
-but verifies nothing. At the end every check passes, so a real run fails
-only because of the change under test, not the setup. It runs nothing from
-the repo. TODO(task-20): it also boots the app in the
-[sandbox](../reference/glossary.md#sandbox) and logs in as each test user.
+then boots the app in the [sandbox](../reference/glossary.md#sandbox) and
+logs in as each test user. It verifies nothing. At the end every check
+passes, so a real run fails only because of the change under test, not the
+setup. Nothing from the repo runs outside the sandbox.
 
 ## Before You Start
 
@@ -29,8 +29,10 @@ the repo. TODO(task-20): it also boots the app in the
     fc doctor
     ```
 
-    The output also goes to `doctor.log` in `.fc/doctor/`, or in the folder
-    you pass with `--output`.
+    It boots the repo as it is on disk, so uncommitted edits to the manifest
+    or the compose file count. The output also goes to `doctor.log` in
+    `.fc/doctor/`, or in the folder you pass with `--output`. The same
+    folder holds `runner.log`, the full boot log, and the photos.
 
 2. **Read the checks in order.** Each check prints `pass`, `fail` or
    `skip`. A failed check prints a fix under it. A passing run looks like
@@ -39,11 +41,18 @@ the repo. TODO(task-20): it also boots the app in the
     ```text
     pass  manifest           .feature-complete.yml is valid
     pass  fc-runner          /usr/local/bin/fc-runner
-    pass  container runtime  Docker 27.3.1
+    pass  container runtime  Docker 29.9.3
     pass  ffmpeg             /usr/bin/ffmpeg
     pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05...
-    skip  boot and login     not checked yet: fc doctor does not boot the app or log in. Run fc verify to see the boot.
-    fc doctor: 5 passed, 0 failed, 1 skipped
+    pass  build              docker compose -f compose.fc.yml build
+    pass  start              docker compose -f compose.fc.yml up -d app
+    pass  health             http://app:8080/health answered
+    pass  setup[0]           docker compose -f compose.fc.yml exec -T app /invoices migrate
+    pass  setup[1]           docker compose -f compose.fc.yml exec -T app /invoices seed
+    pass  login              admin, member logged in
+    pass  photo admin        http://app:8080/ answered 200, photos/admin.png
+    pass  photo member       http://app:8080/ answered 200, photos/member.png
+    fc doctor: 13 passed, 0 failed, 0 skipped
     ```
 
     The checks are:
@@ -57,9 +66,17 @@ the repo. TODO(task-20): it also boots the app in the
     - the [evidence store](../reference/glossary.md#evidence-store), when
       one is configured. TODO(phase-2): check its lifecycle rule.
 
-    TODO(task-20): `app.build`, `app.start`, `app.health` and each `setup`
-    command pass, in that order. Then each role in `auth.users` logs in, and
-    one photo of `app.base_url` is taken per role.
+    Then the boot, in the sandbox, as a run boots:
+
+    - `app.build`, `app.start`, `app.health` and each `setup` command pass,
+      in that order;
+    - each role in `auth.users` logs in;
+    - one photo of `app.base_url` is taken per role, or one logged out when
+      there are no test users.
+
+    The boot waits for the manifest, `fc-runner`, the container runtime
+    and the browser image. While one of them fails, it is skipped and says
+    what it needs.
 
 3. **Fix a container runtime failure.** If the Docker socket is unreachable,
    the check fails with the fix "start Docker" and the command exits 2:
@@ -68,6 +85,7 @@ the repo. TODO(task-20): it also boots the app in the
     fail  container runtime  Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?
           fix: start Docker
     skip  browser image      needs the container runtime
+    skip  boot and login     needs the container runtime, the browser image
     fc doctor: 3 passed, 1 failed, 2 skipped
     ```
 
@@ -76,17 +94,30 @@ the repo. TODO(task-20): it also boots the app in the
     `docker pull` command to run. A missing manifest gives "run fc init".
 
 4. **Fix a boot failure.** The output names the failing step, such as
-   `setup[1]`, its exit code and the last 200 lines of its output. A build
-   that tries to reach a host not in `egress.build` is refused, and the
-   refused host is named. Add the host, or stub the call inside the sandbox.
-   TODO(task-20): a worked example of a refused host.
+   `setup[1]`, with its exit code and the last line of its output. The
+   steps before it passed and the steps after it are skipped.
+   `runner.log` in the output folder holds the whole output. A build that
+   tries to reach a host not in `egress.build` is refused, and the fix
+   names the refused host. Here the test app's Dockerfile fetches
+   `http://example.com/`:
+
+    ```text
+    fail  build              exit code 1: failed to solve: process "/bin/sh -c wget -T 5 -O /dev/null http://example.com/" did not complete successfully: exit code: 1
+          fix: the build reached example.com, which egress.build does not allow: add it there, or stub the call inside the sandbox
+    skip  start              not reached
+    skip  health             not reached
+    skip  login              not reached
+    ```
+
+    Add the host to `egress.build`, or stub the call inside the sandbox.
 
 5. **Fix a login failure.** The output names the role that could not log in.
    It never prints the password. Check that `password_env` names a variable
    set inside the app container, and that `setup` seeds that user.
 
-6. **Look at the photos.** Open the photo for each role in the output folder.
-   Each should show the app's start page as that user sees it.
+6. **Look at the photos.** Open the photo for each role in `photos/` in the
+   output folder, such as `photos/admin.png`. Each should show the app's
+   start page as that user sees it.
 
 7. **Run it again after setup changes.** Run it whenever you change the
    manifest, the compose file or the seed scripts. You do not need it in
@@ -96,8 +127,8 @@ the repo. TODO(task-20): it also boots the app in the
 ## Check It Worked
 
 - No check prints `fail`, and `fc doctor` exits 0. The last line reads
-  `fc doctor: 5 passed, 0 failed, 1 skipped`.
-- TODO(task-20): the output folder holds one photo per role.
+  `0 failed`.
+- The output folder's `photos/` holds one photo per role.
 
 ## Related
 
