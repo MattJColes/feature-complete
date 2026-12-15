@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -32,8 +33,22 @@ const launchOptions = `{"channel":"chromium","headless":true}`
 // InstallDriver makes sure playwright-go's driver (Node and the Playwright
 // package) is on disk and returns its directory. Browsers are not
 // installed: they live in the server container. PLAYWRIGHT_DRIVER_PATH
-// overrides the directory, for offline machines.
-func InstallDriver(log io.Writer) (string, error) {
+// overrides the directory, for offline machines. Processes that install at
+// once take turns, so none runs a driver another is still unpacking.
+func InstallDriver(log io.Writer) (dir string, err error) {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("install the Playwright driver: %w", err)
+	}
+	unlock, err := lockFile(filepath.Join(cache, "feature-complete", "playwright-driver.lock"))
+	if err != nil {
+		return "", fmt.Errorf("install the Playwright driver: %w", err)
+	}
+	defer func() {
+		if uerr := unlock(); uerr != nil && err == nil {
+			err = fmt.Errorf("install the Playwright driver: %w", uerr)
+		}
+	}()
 	opts := runOptions("", log)
 	if err := playwright.Install(opts); err != nil {
 		return "", fmt.Errorf("install the Playwright driver: %w", err)
