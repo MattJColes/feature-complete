@@ -315,7 +315,7 @@ with evidence work before anything is posted anywhere; posting is Phase 2.
 - **Spec:** distribution, "GoReleaser builds both binaries for every platform", "The image carries everything a run needs"
 - **Inputs:** tasks 1 to 23.
 - **Outputs:** `.goreleaser.yaml`, the `Dockerfile` with the pinned Playwright driver, its Node and ffmpeg (Chromium 1248 runs from the pinned browser image and axe is embedded in `fc-runner`); `release.yml` called by release-please; Homebrew cask generation.
-- **Acceptance test:** `goreleaser release --snapshot --clean` builds every target in CI; the image runs `fc doctor` against the invoices app with networking limited to the sandbox and makes no request to npm or nodejs.org.
+- **Acceptance test:** `goreleaser release --snapshot --clean` builds every target in CI; the image runs `fc doctor --no-boot` against the invoices app with networking limited to the sandbox and makes no request to npm or nodejs.org. Doctor skips the boot in the image because booting from it needs `fc-runner` on the run network (open question 10, phase 2); `TestDoctorPassesOnTheInvoicesApp` proves the boot from the host.
 - **Docs:** `docs/how-to/install-the-cli.md`, `docs/how-to/releasing.md`.
 
 - [ ] 24.1 Red: snapshot build and offline image test

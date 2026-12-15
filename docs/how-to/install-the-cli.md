@@ -60,18 +60,20 @@ channel ships both, and `fc verify` needs both.
     ```
 
     The image runs `fc`. It runs as a non-root user, so give it the
-    Docker socket's group. To check a repo's setup from the image, mount
-    the socket and the repo:
+    Docker socket's group. To check the image's tools against a repo,
+    mount the socket and the repo and pass `--no-boot`:
 
     ```bash
     docker run --rm \
       -v /var/run/docker.sock:/var/run/docker.sock \
       --group-add "$(stat -c %g /var/run/docker.sock)" \
       -v "$PWD:/repo:ro" \
-      ghcr.io/mattjcoles/feature-complete:1 doctor --output /tmp/doctor
+      ghcr.io/mattjcoles/feature-complete:1 doctor --no-boot --output /tmp/doctor
     ```
 
-    `fc verify` does not run from the image yet. The runner inside the
+    `--no-boot` skips booting the app, so the last line reads `5 passed,
+    0 failed, 1 skipped`. Booting from the image, and `fc verify`, do not
+    work yet. The runner inside the
     container would have to join the
     [sandbox](../reference/glossary.md#sandbox)'s run network to reach the
     app, and that arrives with the composite GitHub Action in phase 2.
@@ -81,7 +83,8 @@ channel ships both, and `fc verify` needs both.
    to run `fc-runner` inside the release image, next to the Playwright
    server container ([open question 10](../decisions/open-questions.md)).
    That is not built yet. Today `fc verify` needs Linux, where `fc-runner`
-   runs on the host. `fc doctor` works from the image on any host (step 4).
+   runs on the host. `fc doctor --no-boot` works from the image on any host
+   (step 4).
 
 6. **Build from source.** Clone the repo and build both commands with Go
    1.26 or later. CI runs the same command on Linux and macOS, and there is

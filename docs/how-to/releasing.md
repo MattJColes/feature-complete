@@ -77,10 +77,14 @@ lgtmaybe's, with GoReleaser in place of PyPI
    pull request runs the image smoke test, `tests/image_docker_test.go`, in
    the `go` job:
     - It builds the image for linux/amd64 from the repo's `Dockerfile`.
-    - It runs `fc doctor` on the invoices test app inside the image, on an
-      internal network whose only other member is a proxy that refuses and
-      logs every request.
+    - It runs `fc doctor --no-boot` on the invoices test app inside the
+      image, on an internal network whose only other member is a proxy that
+      refuses and logs every request.
     - It passes when doctor passes and the proxy saw nothing.
+    - The boot is skipped because `fc-runner` in the image cannot reach the
+      sandbox's run network yet
+      ([open question 10](../decisions/open-questions.md)). The host test
+      `TestDoctorPassesOnTheInvoicesApp` boots the same app.
     - As a control, it runs a runner with its driver missing and checks the
       proxy logged the download it tried from npm.
 

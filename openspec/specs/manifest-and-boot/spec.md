@@ -96,10 +96,16 @@ overwrite an existing manifest without `--force`.
 health check, log in as every role and take one photo per role of
 `app.base_url`, then stop. It SHALL also check the container runtime,
 ffmpeg, the browser image, and the evidence store's lifecycle rule when one
-is configured. Each check SHALL print pass or fail with a fix.
+is configured. Each check SHALL print pass or fail with a fix. With
+`--no-boot` it SHALL run only the checks that need no boot, report the boot
+as skipped, and exit 0 when every check it ran passed.
 
 <!-- anchor: manifest-and-boot.doctor -->
 
 #### Scenario: Docker is not running
 - **WHEN** `fc doctor` runs and the Docker socket is unreachable
 - **THEN** the container runtime check fails with the fix "start Docker" and the command exits 2
+
+#### Scenario: checking the tools without a boot
+- **WHEN** `fc doctor --no-boot` runs where every tool check passes
+- **THEN** it prints the boot as skipped for `--no-boot`, starts no fc-runner, and exits 0

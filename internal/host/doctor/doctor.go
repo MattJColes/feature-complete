@@ -64,6 +64,9 @@ type Options struct {
 	// check per boot step, login and photo. It runs only once the manifest,
 	// fc-runner, the runtime and the browser image pass. Nil skips it.
 	Boot func(ctx context.Context, m *contract.Manifest) ([]Check, error)
+	// SkipBoot, when set, skips the boot with this as the reason, and Boot
+	// is never called.
+	SkipBoot string
 }
 
 func (o Options) withDefaults() Options {
@@ -121,6 +124,9 @@ func Run(ctx context.Context, o Options) []Check {
 // boot runs o.Boot once everything it needs passed, in the order needs
 // lists them, or skips it naming what is missing.
 func boot(ctx context.Context, o Options, m *contract.Manifest, needs map[string]bool) []Check {
+	if o.SkipBoot != "" {
+		return []Check{{Name: CheckBoot, Status: Skip, Detail: o.SkipBoot}}
+	}
 	if o.Boot == nil {
 		return []Check{{Name: CheckBoot, Status: Skip, Detail: "not checked"}}
 	}

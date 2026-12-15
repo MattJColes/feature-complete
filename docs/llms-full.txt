@@ -386,18 +386,20 @@ channel ships both, and `fc verify` needs both.
     ```
 
     The image runs `fc`. It runs as a non-root user, so give it the
-    Docker socket's group. To check a repo's setup from the image, mount
-    the socket and the repo:
+    Docker socket's group. To check the image's tools against a repo,
+    mount the socket and the repo and pass `--no-boot`:
 
     ```bash
     docker run --rm \
       -v /var/run/docker.sock:/var/run/docker.sock \
       --group-add "$(stat -c %g /var/run/docker.sock)" \
       -v "$PWD:/repo:ro" \
-      ghcr.io/mattjcoles/feature-complete:1 doctor --output /tmp/doctor
+      ghcr.io/mattjcoles/feature-complete:1 doctor --no-boot --output /tmp/doctor
     ```
 
-    `fc verify` does not run from the image yet. The runner inside the
+    `--no-boot` skips booting the app, so the last line reads `5 passed,
+    0 failed, 1 skipped`. Booting from the image, and `fc verify`, do not
+    work yet. The runner inside the
     container would have to join the
     [sandbox](../reference/glossary.md#sandbox)'s run network to reach the
     app, and that arrives with the composite GitHub Action in phase 2.
@@ -407,7 +409,8 @@ channel ships both, and `fc verify` needs both.
    to run `fc-runner` inside the release image, next to the Playwright
    server container ([open question 10](../decisions/open-questions.md)).
    That is not built yet. Today `fc verify` needs Linux, where `fc-runner`
-   runs on the host. `fc doctor` works from the image on any host (step 4).
+   runs on the host. `fc doctor --no-boot` works from the image on any host
+   (step 4).
 
 6. **Build from source.** Clone the repo and build both commands with Go
    1.26 or later. CI runs the same command on Linux and macOS, and there is
@@ -957,6 +960,23 @@ setup. Nothing from the repo runs outside the sandbox.
    manifest, the compose file or the seed scripts. You do not need it in
    CI. A run there that cannot boot ends `not_runnable` and names the
    failing step, which tells you the same thing.
+
+8. **Check only the tools with `--no-boot`.** Where the app cannot boot,
+   `fc doctor --no-boot` runs the manifest, `fc-runner`, runtime, ffmpeg
+   and browser image checks and skips the rest. It does not start
+   `fc-runner` and does not need a git repo. It exits 0 when every check
+   it ran passed:
+
+    ```text
+    pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05...
+    skip  boot and login     --no-boot
+    fc doctor: 5 passed, 0 failed, 1 skipped
+    ```
+
+    The release image is one such place. Its `fc-runner` would have to join
+    the sandbox's run network to reach the app, and that is not built yet
+    ([open question 10](../decisions/open-questions.md)). Run the full
+    `fc doctor` on the host to prove the boot.
 
 ## Check It Worked
 
@@ -3535,10 +3555,14 @@ lgtmaybe's, with GoReleaser in place of PyPI
    pull request runs the image smoke test, `tests/image_docker_test.go`, in
    the `go` job:
     - It builds the image for linux/amd64 from the repo's `Dockerfile`.
-    - It runs `fc doctor` on the invoices test app inside the image, on an
-      internal network whose only other member is a proxy that refuses and
-      logs every request.
+    - It runs `fc doctor --no-boot` on the invoices test app inside the
+      image, on an internal network whose only other member is a proxy that
+      refuses and logs every request.
     - It passes when doctor passes and the proxy saw nothing.
+    - The boot is skipped because `fc-runner` in the image cannot reach the
+      sandbox's run network yet
+      ([open question 10](../decisions/open-questions.md)). The host test
+      `TestDoctorPassesOnTheInvoicesApp` boots the same app.
     - As a control, it runs a runner with its driver missing and checks the
       proxy logged the download it tried from npm.
 
@@ -4024,10 +4048,11 @@ Check this repo and machine are ready to verify a change.
 fc doctor [flags]
 ```
 
-Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass or fail for each with a fix, and exits 2 when a check fails. Nothing from the repo runs outside the sandbox.
+Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass or fail for each with a fix, and exits 2 when a check fails. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, for a machine or image that cannot boot the app, such as the release image (it needs no git repo).
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
+| `--no-boot` | bool | `false` | Check the tools only; skip booting the app, logging in and the photos. |
 | `--output` | string | `.fc/doctor` | Folder for doctor.log, runner.log and the photos. |
 
 ## `fc init`
@@ -6612,7 +6637,9 @@ the maintainer's call.
     container on an `--internal` network. **Default:** on those hosts `fc
     verify` runs `fc-runner` inside the release image, next to the Playwright
     server container. On Linux it may run on the host
-    ([0012](0012-browser-automation.md)).
+    ([0012](0012-browser-automation.md)). `fc doctor`'s boot from the
+    release image depends on this too, so until it is built the image runs
+    `fc doctor --no-boot`.
 11. **Playwright version lag.** playwright-go v0.6401.0 pins driver 1.64.1;
     Playwright's latest is 1.66.0. **Default:** follow playwright-go; do not
     patch the driver version.

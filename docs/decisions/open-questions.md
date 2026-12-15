@@ -68,7 +68,9 @@ the maintainer's call.
     container on an `--internal` network. **Default:** on those hosts `fc
     verify` runs `fc-runner` inside the release image, next to the Playwright
     server container. On Linux it may run on the host
-    ([0012](0012-browser-automation.md)).
+    ([0012](0012-browser-automation.md)). `fc doctor`'s boot from the
+    release image depends on this too, so until it is built the image runs
+    `fc doctor --no-boot`.
 11. **Playwright version lag.** playwright-go v0.6401.0 pins driver 1.64.1;
     Playwright's latest is 1.66.0. **Default:** follow playwright-go; do not
     patch the driver version.

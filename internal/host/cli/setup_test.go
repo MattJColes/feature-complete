@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -139,9 +140,11 @@ func TestDoctorWithoutDockerSaysStartDocker(t *testing.T) {
 	}
 }
 
-// TestDoctorPassesOnTheInvoicesApp runs every check on a machine that has
-// Docker, ffmpeg, the browser image and fc-runner.
-func TestDoctorPassesOnTheInvoicesApp(t *testing.T) {
+// readyMachine makes this machine ready for every doctor check: Docker,
+// ffmpeg, the browser image and a static fc-runner on PATH. It fails or
+// skips the test, by FC_REQUIRE_DOCKER and FC_REQUIRE_FFMPEG, when it cannot.
+func readyMachine(t *testing.T) {
+	t.Helper()
 	requireTool(t, "docker", "FC_REQUIRE_DOCKER")
 	requireTool(t, "ffmpeg", "FC_REQUIRE_FFMPEG")
 	if err := exec.CommandContext(t.Context(), "docker", "version").Run(); err != nil {
@@ -169,7 +172,12 @@ func TestDoctorPassesOnTheInvoicesApp(t *testing.T) {
 
 	t.Setenv("FC_REGISTRY_MIRRORS", os.Getenv("FC_TEST_REGISTRY_MIRROR"))
 	t.Setenv("FC_REGISTRY_CA", os.Getenv("FC_TEST_REGISTRY_CA"))
+}
 
+// TestDoctorPassesOnTheInvoicesApp runs every check on a machine that has
+// Docker, ffmpeg, the browser image and fc-runner.
+func TestDoctorPassesOnTheInvoicesApp(t *testing.T) {
+	readyMachine(t)
 	t.Chdir(filepath.Join(repoRoot(t), "testdata", "apps", "invoices"))
 	out := t.TempDir()
 	code, stdout, stderr := runFC(t, "doctor", "--output", out)
@@ -197,4 +205,51 @@ func TestDoctorPassesOnTheInvoicesApp(t *testing.T) {
 		t.Errorf("the head copy is still in the output folder: %v", err)
 	}
 	t.Logf("fc doctor on the invoices app:\n%s", stdout)
+}
+
+// noBootLine is how fc doctor --no-boot reports the boot it skipped.
+var noBootLine = regexp.MustCompile(`(?m)^skip  boot and login +--no-boot$`)
+
+// TestDoctorNoBootChecksTheToolsWithoutARepo is fc doctor --no-boot on a
+// ready machine, in a folder that is not a git repo: the tool checks pass,
+// the boot is skipped and named, nothing is booted and fc exits 0.
+func TestDoctorNoBootChecksTheToolsWithoutARepo(t *testing.T) {
+	readyMachine(t)
+	t.Chdir(copyDir(t, filepath.Join(repoRoot(t), "testdata", "apps", "invoices")))
+	out := t.TempDir()
+	code, stdout, stderr := runFC(t, "doctor", "--no-boot", "--output", out)
+	if code != 0 {
+		t.Fatalf("exit %d, want 0\nstdout:\n%s\nstderr: %s", code, stdout, stderr)
+	}
+	for _, want := range []string{
+		"pass  manifest", "pass  fc-runner", "pass  container runtime", "pass  ffmpeg", "pass  browser image",
+		"fc doctor: 5 passed, 0 failed, 1 skipped",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout has no %q:\n%s", want, stdout)
+		}
+	}
+	if !noBootLine.MatchString(stdout) {
+		t.Errorf("stdout does not skip the boot for --no-boot:\n%s", stdout)
+	}
+	for _, f := range []string{"run", "runner.log"} {
+		if _, err := os.Stat(filepath.Join(out, f)); !os.IsNotExist(err) {
+			t.Errorf("--no-boot started fc-runner: %s is in the output folder (%v)", f, err)
+		}
+	}
+}
+
+// TestDoctorNoBootStillFailsAFailedCheck: skipping the boot does not hide a
+// tool check that failed.
+func TestDoctorNoBootStillFailsAFailedCheck(t *testing.T) {
+	t.Setenv("DOCKER_HOST", "unix://"+filepath.Join(t.TempDir(), "no-docker.sock"))
+	t.Setenv("DOCKER_CONTEXT", "")
+	t.Chdir(copyDir(t, filepath.Join(repoRoot(t), "testdata", "apps", "invoices")))
+	code, stdout, stderr := runFC(t, "doctor", "--no-boot", "--output", t.TempDir())
+	if code != 2 {
+		t.Fatalf("exit %d, want 2\nstdout:\n%s\nstderr: %s", code, stdout, stderr)
+	}
+	if !strings.Contains(stdout, "fail  container runtime") || !noBootLine.MatchString(stdout) {
+		t.Errorf("stdout:\n%s", stdout)
+	}
 }

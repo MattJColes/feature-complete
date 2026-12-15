@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -24,11 +25,16 @@ const dockerSocket = "/var/run/docker.sock"
 
 // TestTheImageRunsFcDoctorWithoutDownloading is task 24's acceptance test.
 // It builds the release image from the repo's Dockerfile, as GoReleaser
-// does for one platform, then runs fc doctor on the invoices app inside it,
-// on an internal network whose only other member is a refusing proxy. Every
-// HTTP and HTTPS request goes to that proxy, which logs it. The test passes
-// when doctor passes and the proxy saw nothing, and it shows the proxy
-// would have seen a download by starting a runner whose driver is missing.
+// does for one platform, then runs fc doctor --no-boot on the invoices app
+// inside it, on an internal network whose only other member is a refusing
+// proxy. Every HTTP and HTTPS request goes to that proxy, which logs it. The
+// test passes when doctor passes and the proxy saw nothing, and it shows the
+// proxy would have seen a download by starting a runner whose driver is
+// missing.
+//
+// Doctor skips the boot because booting from the image needs fc-runner on
+// the run network, which only the host can reach today (open question 10).
+// TestDoctorPassesOnTheInvoicesApp boots the same app from the host.
 func TestTheImageRunsFcDoctorWithoutDownloading(t *testing.T) {
 	requireDocker(t)
 	ctx := t.Context()
@@ -53,17 +59,20 @@ func TestTheImageRunsFcDoctorWithoutDownloading(t *testing.T) {
 
 	invoices := filepath.Join(repoRootDir(t), "testdata", "apps", "invoices")
 	out, err := run("-v", dockerSocket+":"+dockerSocket, "--group-add", socketGroup(t),
-		"-v", invoices+":/repo:ro", image, "doctor", "--output", "/tmp/doctor")
+		"-v", invoices+":/repo:ro", image, "doctor", "--no-boot", "--output", "/tmp/doctor")
 	if err != nil {
 		t.Fatalf("fc doctor in the image: %v\n%s", err, out)
 	}
 	for _, want := range []string{
 		"pass  manifest", "pass  fc-runner", "pass  container runtime", "pass  ffmpeg", "pass  browser image",
-		"fc doctor: 5 passed, 0 failed",
+		"fc doctor: 5 passed, 0 failed, 1 skipped",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("fc doctor has no %q:\n%s", want, out)
 		}
+	}
+	if !regexp.MustCompile(`(?m)^skip  boot and login +--no-boot$`).MatchString(out) {
+		t.Errorf("fc doctor did not skip the boot for --no-boot:\n%s", out)
 	}
 	t.Logf("fc doctor in the image:\n%s", out)
 
