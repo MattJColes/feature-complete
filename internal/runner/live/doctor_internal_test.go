@@ -192,6 +192,10 @@ func TestPhotoNamesAreSafeFileNames(t *testing.T) {
 	}
 }
 
+// TestTheRegistryMirrorIsNotTheAppsHost checks doctor's fix line leaves
+// fc's own mirror out. The build proxy lets the mirror's host through, so
+// it is refused only on another port or at an address that is not public:
+// egress.build cannot fix either.
 func TestTheRegistryMirrorIsNotTheAppsHost(t *testing.T) {
 	for _, c := range []struct {
 		mirrors []string
@@ -200,10 +204,17 @@ func TestTheRegistryMirrorIsNotTheAppsHost(t *testing.T) {
 		{nil, "mirror.gcr.io example.com"},
 		{[]string{"mirror.gcr.io"}, "example.com"},
 		{[]string{"https://mirror.gcr.io:443"}, "example.com"},
+		{[]string{"Mirror.GCR.io."}, "example.com"},
 		{[]string{"other.mirror"}, "mirror.gcr.io example.com"},
 	} {
 		if got := strings.Join(appHosts([]string{"mirror.gcr.io", "example.com"}, c.mirrors), " "); got != c.want {
 			t.Errorf("mirrors %v: hosts %q, want %q", c.mirrors, got, c.want)
 		}
+	}
+	// A mirror on its own port: the proxy refuses the port, and the host
+	// it logs is still the mirror's.
+	line := "fc-proxy: refused CONNECT mirror.local:5000: refused: port 5000 is not allowed"
+	if got := appHosts([]string{refusedHost(line)}, []string{"mirror.local:5000"}); len(got) != 0 {
+		t.Errorf("the mirror on port 5000 reached the fix line as %v", got)
 	}
 }

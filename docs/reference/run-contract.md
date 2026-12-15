@@ -48,7 +48,7 @@ Three operator settings also pass through. None of them is a secret.
 
 | Variable | What it sets |
 |---|---|
-| `FC_REGISTRY_MIRRORS` | Comma-separated registry mirrors for the sandbox's image pulls |
+| `FC_REGISTRY_MIRRORS` | Comma-separated registry mirrors for the sandbox's image pulls. The build proxy lets their hosts through on top of `egress.build` |
 | `FC_REGISTRY_CA` | A CA bundle the sandbox's builds trust, for a proxy or a private mirror |
 | `FC_REQUIRE_GVISOR` | `1` to refuse to run without gVisor |
 

@@ -118,11 +118,10 @@ func Options(t *testing.T, manifest string, log *LockedBuffer) sandbox.Options {
 		Helper:    HelperBinary(t),
 		Log:       log,
 	}
-	// The mirror must also be in egress.build, since pulls go through the
-	// build proxy.
+	// The mirror stays out of egress.build, as it is in a real run: the
+	// build proxy adds it by itself.
 	if mirror := os.Getenv("FC_TEST_REGISTRY_MIRROR"); mirror != "" {
 		opts.RegistryMirrors = []string{mirror}
-		opts.Manifest.Egress.Build = append(opts.Manifest.Egress.Build, mirror)
 	}
 	opts.RegistryCA = os.Getenv("FC_TEST_REGISTRY_CA")
 	return opts
