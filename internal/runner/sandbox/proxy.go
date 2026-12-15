@@ -24,7 +24,8 @@ const ProxyPort = 3128
 // unicast (loopback, private, link-local, cloud metadata and the like) is
 // refused even when its name is listed.
 type Proxy struct {
-	// Allow is the manifest's egress.build: exact host names.
+	// Allow is the exact host names: the manifest's egress.build and the
+	// hosts of fc-runner's own registry mirrors.
 	Allow []string
 	// Ports are the destination ports allowed. Empty means 80 and 443.
 	Ports []int

@@ -106,7 +106,10 @@ is on an internal network whose only other member is the build proxy. The
 proxy allows the hosts in `egress.build` and nothing else. It also refuses a
 listed name that resolves to a private, loopback or link-local address, such
 as a cloud metadata service. Base image pulls go through the same proxy, so
-the registry hosts must be listed too. A direct connection from a `RUN` step
+the registry hosts must be listed too. The one addition is a registry mirror
+the operator set in `FC_REGISTRY_MIRRORS`: the proxy lets that host through
+for pulls. Only `fc`'s own environment sets it, so neither the manifest nor
+the pull request can add a host this way. A direct connection from a `RUN` step
 has no route out, and a proxied one to an unlisted host gets `403`. The
 proxy's refusals go into the boot log, so an author can see what to list.
 

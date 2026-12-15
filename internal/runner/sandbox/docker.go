@@ -60,8 +60,8 @@ type Options struct {
 	Environ []string
 	// BuildKitImage is the builder image. Empty means DefaultBuildKitImage.
 	BuildKitImage string
-	// RegistryMirrors are tried before Docker Hub when the build pulls. Each
-	// must also be in egress.build.
+	// RegistryMirrors are tried before Docker Hub when the build pulls. The
+	// build proxy lets each mirror's host through on top of egress.build.
 	RegistryMirrors []string
 	// RegistryCA is a PEM file the builder trusts for Docker Hub and the
 	// mirrors, for networks that re-sign TLS. Empty trusts the system roots.
@@ -426,11 +426,11 @@ func (s *Sandbox) build(ctx context.Context, c Command) error {
 	args = append(args, "--network", egressNet)
 	args = append(args, helperArgs(s.runtime)...)
 	args = append(args, s.helper, "sandbox-proxy")
-	var allow []string
+	var egress []string
 	if s.opts.Manifest.Egress != nil {
-		allow = s.opts.Manifest.Egress.Build
+		egress = s.opts.Manifest.Egress.Build
 	}
-	for _, h := range allow {
+	for _, h := range buildAllowlist(egress, s.opts.RegistryMirrors) {
 		args = append(args, "--allow", h)
 	}
 	if _, err := s.docker.output(ctx, args...); err != nil {
@@ -480,6 +480,35 @@ func (s *Sandbox) build(ctx context.Context, c Command) error {
 		fmt.Fprintf(s.opts.Log, "fc-sandbox: read the build proxy's log: %v\n", err)
 	}
 	return buildErr
+}
+
+// buildAllowlist is the hosts the build proxy lets through: the manifest's
+// egress.build, then the host of each registry mirror not already listed.
+// The mirrors are fc-runner's own setting (FC_REGISTRY_MIRRORS, which fc
+// passes on), so neither the manifest nor the pull request can add one.
+func buildAllowlist(egress, mirrors []string) []string {
+	allow := slices.Clone(egress)
+	for _, m := range mirrors {
+		if h := MirrorHost(m); h != "" && !slices.Contains(allow, h) {
+			allow = append(allow, h)
+		}
+	}
+	return allow
+}
+
+// MirrorHost is a registry mirror's host name as the build proxy matches
+// it: lower case, with no scheme, port, path or trailing dot. A mirror may
+// be written mirror.gcr.io, mirror.gcr.io:443 or https://mirror.gcr.io. It
+// is "" when the setting names no host.
+func MirrorHost(mirror string) string {
+	if !strings.Contains(mirror, "://") {
+		mirror = "//" + mirror
+	}
+	u, err := url.Parse(mirror)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 }
 
 // builderConfig is buildkitd.toml for registry mirrors and an extra CA, or

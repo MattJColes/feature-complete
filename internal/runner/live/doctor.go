@@ -315,14 +315,17 @@ func (r *refusals) hosts() []string {
 	return slices.Clone(r.seen)
 }
 
-// appHosts drops the registry mirrors from the refused hosts: they are
-// fc-runner's own setting, which the build falls back from, not a host
-// the app's build asked for.
+// appHosts drops the registry mirrors from the refused hosts. The build
+// proxy lets each mirror's host through, so it refuses one only on a port
+// other than 80 or 443 or at an address that is not public. Listing the
+// mirror in egress.build would not fix either, and the mirror is
+// fc-runner's own setting, which the build falls back from, not a host the
+// app's build asked for.
 func appHosts(refused, mirrors []string) []string {
 	var out []string
 	for _, h := range refused {
 		mirror := slices.ContainsFunc(mirrors, func(m string) bool {
-			return h == m || refusedHost("fc-proxy: refused GET "+m+":") == h
+			return sandbox.MirrorHost(m) == sandbox.MirrorHost(h)
 		})
 		if !mirror {
 			out = append(out, h)

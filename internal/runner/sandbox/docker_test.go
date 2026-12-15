@@ -42,6 +42,24 @@ func TestBootInvoicesHardenedAndClosed(t *testing.T) {
 		}
 	})
 
+	t.Run("the build reached fc's own registry mirror", func(t *testing.T) {
+		// sandboxtest sets the mirror without listing it in egress.build,
+		// as fc does: the proxy must let it through by itself.
+		if len(opts.RegistryMirrors) == 0 {
+			t.Skip("no FC_TEST_REGISTRY_MIRROR")
+		}
+		for _, m := range opts.RegistryMirrors {
+			if slices.Contains(opts.Manifest.Egress.Build, sandbox.MirrorHost(m)) {
+				t.Errorf("the manifest lists the mirror %s, so this proves nothing", m)
+			}
+			for line := range strings.Lines(log.String()) {
+				if strings.Contains(line, "fc-proxy: refused") && strings.Contains(line, sandbox.MirrorHost(m)) {
+					t.Errorf("the build proxy refused the mirror: %s", line)
+				}
+			}
+		}
+	})
+
 	t.Run("the app's log is read from a time on", func(t *testing.T) {
 		logs, err := sb.Logs(t.Context(), time.Now().Add(-time.Hour))
 		if err != nil {
