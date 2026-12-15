@@ -5,9 +5,9 @@ name: release-please
 # and the GitHub release. Only feat, fix and perf commits (or a breaking change)
 # open one, so docs, spec and chore commits never cut a release.
 #
-# MVP task 24 adds the publish job here: GoReleaser builds fc and fc-runner
-# for Linux, macOS and Windows, attests the checksums and pushes the runner images. Until then
-# a release is a tag and notes only.
+# When a release is created, the release job calls release.yml: GoReleaser
+# builds fc and fc-runner for Linux, macOS and Windows, uploads them, pushes
+# the image to GHCR and attests both.
 on:
   push:
     branches: [main]
@@ -28,3 +28,16 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  release:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    # A called workflow gets no more than its caller grants.
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}

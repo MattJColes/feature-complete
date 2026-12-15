@@ -330,9 +330,6 @@ and run it again.
 
 # Install the CLI
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
-
 **Goal.** This page is for a developer who wants to run feature-complete on
 their own machine. At the end you have `fc` and `fc-runner` on your `PATH`,
 at the same version, and you know where the browser and ffmpeg come from.
@@ -354,40 +351,63 @@ channel ships both, and `fc verify` needs both.
    the container image `ghcr.io/mattjcoles/feature-complete`, or from source.
    Pick the image if you use macOS or Windows (step 5).
 
-2. **Homebrew.** The formula lives in the `MattJColes/homebrew-tap` tap and
-   installs both binaries. TODO(task-24): the formula name and the exact
-   `brew install` command.
+2. **Homebrew.** Each release generates a Homebrew cask named
+   `feature-complete` that installs both binaries. The
+   release keeps it as the `homebrew-cask` artifact of its workflow run.
+   Publishing it to the `MattJColes/homebrew-tap` tap is not automated yet,
+   so until it is, install from a release archive.
 
 3. **Release archive.** Download the archive for your platform from the
    [GitHub releases page](https://github.com/MattJColes/feature-complete/releases).
-   Each archive has a SHA-256 checksum and a build provenance attestation.
-   Check the attestation before you unpack it:
+   Archives are named `feature-complete_<version>_<os>_<arch>`, where
+   `<os>` is `linux`, `darwin` or `windows` and `<arch>` is `amd64` or
+   `arm64`. They are `.tar.gz` files, except on Windows, which gets a
+   `.zip`. Each holds `fc`, `fc-runner`, the licence and the README.
+   `checksums.txt` lists the SHA-256 of every archive, and one build
+   provenance attestation covers them all. Check both before you unpack:
 
     ```bash
+    sha256sum --ignore-missing -c checksums.txt
     gh attestation verify <archive> --repo MattJColes/feature-complete
     ```
 
     Put `fc` and `fc-runner` in the same folder on your `PATH`.
-    TODO(task-24): the archive names and the checksum file name.
 
-4. **Container image.** The image holds both binaries, ffmpeg, the pinned
-   Playwright driver and Node, and axe-core. It is tagged `X.Y.Z`, `X` and
-   `latest`. The browser itself runs from a separate Playwright server image
-   pinned by digest.
+4. **Container image.** The image holds both binaries, ffmpeg, git, the
+   docker CLI with its compose and buildx plugins, and playwright-go's
+   driver: Playwright 1.64.1 and Node 24.21.0. axe-core is built into
+   `fc-runner`. The browser itself, Chromium 1248, runs from a separate
+   Playwright server image pinned by digest. The image is tagged `X.Y.Z`,
+   `X` and `latest`, for linux/amd64 and linux/arm64. Nothing in it is
+   downloaded at run time: `PLAYWRIGHT_DRIVER_PATH` points at the driver.
 
     ```bash
     docker pull ghcr.io/mattjcoles/feature-complete:1
     ```
 
-    TODO(task-24): how to run `fc verify` from the image against a local
-    repo, with the mounts it needs.
+    The image runs `fc`. It runs as a non-root user, so give it the
+    Docker socket's group. To check a repo's setup from the image, mount
+    the socket and the repo:
+
+    ```bash
+    docker run --rm \
+      -v /var/run/docker.sock:/var/run/docker.sock \
+      --group-add "$(stat -c %g /var/run/docker.sock)" \
+      -v "$PWD:/repo:ro" \
+      ghcr.io/mattjcoles/feature-complete:1 doctor --output /tmp/doctor
+    ```
+
+    `fc verify` does not run from the image yet. The runner inside the
+    container would have to join the
+    [sandbox](../reference/glossary.md#sandbox)'s run network to reach the
+    app, and that arrives with the composite GitHub Action in phase 2.
 
 5. **macOS and Windows.** Docker Desktop cannot reach a container on an
-   internal network from the host. So on those hosts `fc verify` runs
-   `fc-runner` inside the release image, next to the Playwright server
-   container ([open question 10](../decisions/open-questions.md)). On
-   Linux, `fc-runner` may run on the host. TODO(task-24): how `fc` finds the
-   image and which tag it uses.
+   internal network from the host. So on those hosts `fc verify` is meant
+   to run `fc-runner` inside the release image, next to the Playwright
+   server container ([open question 10](../decisions/open-questions.md)).
+   That is not built yet. Today `fc verify` needs Linux, where `fc-runner`
+   runs on the host. `fc doctor` works from the image on any host (step 4).
 
 6. **Build from source.** Clone the repo and build both commands with Go
    1.26 or later. CI runs the same command on Linux and macOS, and there is
@@ -405,10 +425,14 @@ channel ships both, and `fc verify` needs both.
     other build prints a pseudo version such as
     `0.0.0-20261214234107-66d4ca4eea85+dirty`.
 
-    A source build outside the image also needs ffmpeg on your `PATH`. playwright-go
-    downloads its driver, Node and Chromium on first run
-    ([ADR 0012](../decisions/0012-browser-automation.md)). An offline machine
-    sets `PLAYWRIGHT_DRIVER_PATH` and `PLAYWRIGHT_NODEJS_PATH` instead.
+    A source build outside the image also needs ffmpeg on your `PATH`.
+    playwright-go downloads its driver and Node from npm and nodejs.org on
+    first run ([ADR 0012](../decisions/0012-browser-automation.md)). An
+    offline machine sets `PLAYWRIGHT_DRIVER_PATH`, and optionally
+    `PLAYWRIGHT_NODEJS_PATH`, to a driver it already has. `fc` passes both
+    to `fc-runner`. `fc-runner driver` prints the driver's folder, and
+    downloads the driver first if it is missing, so offline it fails on a
+    missing driver instead of starting a run that cannot open a browser.
 
 7. **Check the versions.** Both binaries print their version and the run
    contract version:
@@ -423,7 +447,7 @@ channel ships both, and `fc verify` needs both.
 
     ```text
     fc 1.4.2
-    contract 1.1
+    contract 1.2
     ```
 
 ## Check It Worked
@@ -3438,22 +3462,20 @@ port of lgtmaybe's.
 
 # Releasing
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
-
 **Goal.** This page is for a maintainer cutting a release. At the end a new
 `vX.Y.Z` is tagged. Both binaries are on GitHub Releases with checksums and
-attestations, the image is on GHCR, the Action's major tag points at the
-release, and the Homebrew formula is updated. The pipeline is copied from
+attestations, the image is on GHCR with its own attestation, and the
+Homebrew cask is generated. The pipeline is copied from
 lgtmaybe's, with GoReleaser in place of PyPI
 ([ADR 0010](../decisions/0010-go-for-both-binaries.md)).
 
 ## Before You Start
 
-- Write access to the repo and to `MattJColes/homebrew-tap`.
+- Write access to the repo.
 - Merged changes on `main` with conventional commit messages.
-- TODO(task-24): any secret or token the Homebrew job needs, and where it
-  is stored.
+- No secret to set up. The release uses only the job's own
+  `GITHUB_TOKEN`, which can upload to the release and push to GHCR. Nothing
+  pushes to the Homebrew tap yet, so it needs no token.
 
 ## Steps
 
@@ -3468,24 +3490,38 @@ lgtmaybe's, with GoReleaser in place of PyPI
    pull request open from the commits on `main`. It bumps the version and
    updates `CHANGELOG.md`. Check the changelog reads well.
 
-3. **Try the build first.** GoReleaser can build every target without
-   publishing:
+3. **Try the build first.** The GoReleaser config is `.goreleaser.yaml`.
+   GoReleaser can build every target without publishing. Use v2.20.6, the
+   version the workflows pin:
 
     ```bash
-    goreleaser release --snapshot --clean
+    goreleaser check
+    goreleaser release --snapshot --clean --skip=docker
     ```
 
-    CI runs the same snapshot build. TODO(task-24): where the config lives
-    and what the snapshot leaves in `dist/`.
+    The snapshot leaves in `dist/` a folder per binary and target, the six
+    archives, `checksums.txt` and `homebrew/Casks/feature-complete.rb`. CI's
+    `release-snapshot` job runs the same two commands on every pull request
+    and checks all twelve binaries were built. `--skip=docker` leaves out
+    the image, because its arm64 half needs QEMU; CI builds and runs the
+    image in a separate test (step 6).
 
 4. **Merge the release pull request.** That is the release.
-   `release-please.yml` tags `vX.Y.Z` and creates the GitHub release. Today
-   a release is a tag and notes only. TODO(task-24): the publish jobs that
-   run in the same workflow, through `release.yml`.
+   `release-please.yml` tags `vX.Y.Z` and creates the GitHub release. Its
+   `release` job then calls `release.yml` with the tag, which:
+    - runs `goreleaser release --clean`, which uploads the archives and
+      `checksums.txt` to the release and pushes the image;
+    - attests `checksums.txt`, which covers every archive, and the image by
+      its digest;
+    - keeps the generated Homebrew cask as the `homebrew-cask` artifact.
+
+    If the publish fails, fix it on `main`, then run `release.yml` by hand
+    from the Actions tab with the same tag. GoReleaser keeps the existing
+    release and its notes.
 
 5. **Check the binaries.** GoReleaser builds `fc` and `fc-runner` for Linux,
-   macOS and Windows on amd64 and arm64, with `CGO_ENABLED=0`. Each archive
-   has a SHA-256 checksum and a build provenance attestation:
+   macOS and Windows on amd64 and arm64, with `CGO_ENABLED=0` and the
+   version linked in. Check an archive against its attestation:
 
     ```bash
     gh attestation verify <archive> --repo MattJColes/feature-complete
@@ -3493,19 +3529,35 @@ lgtmaybe's, with GoReleaser in place of PyPI
 
 6. **Check the image.** `ghcr.io/mattjcoles/feature-complete` is built for
    linux/amd64 and linux/arm64 and tagged `X.Y.Z`, `X` and `latest`. It
-   carries both binaries, ffmpeg, the pinned Playwright driver and Node,
-   Chromium 1248 and axe-core. A run with it downloads nothing from npm or
-   nodejs.org. TODO(task-24): the image smoke test and how to read its
-   result.
+   carries both binaries, ffmpeg, git, the docker CLI and the pinned
+   Playwright driver and Node. axe-core is built into `fc-runner`, and
+   Chromium 1248 runs from the Playwright server image, not this one. Every
+   pull request runs the image smoke test, `tests/image_docker_test.go`, in
+   the `go` job:
+    - It builds the image for linux/amd64 from the repo's `Dockerfile`.
+    - It runs `fc doctor` on the invoices test app inside the image, on an
+      internal network whose only other member is a proxy that refuses and
+      logs every request.
+    - It passes when doctor passes and the proxy saw nothing.
+    - As a control, it runs a runner with its driver missing and checks the
+      proxy logged the download it tried from npm.
 
-7. **Check the Action tag.** The composite Action's major tag moves to the
-   new release. After v1.4.0, `MattJColes/feature-complete@v1` points at it.
-   TODO(task-24): which workflow moves the tag.
+    A failure reading "the image asked the network for something" prints
+    the proxy's log, which names the host the image tried to reach.
 
-8. **Check Homebrew.** `homebrew.yml` builds the formula from the release
-   archives and installs it as a gate. If `brew install` fails, the tap is
-   not updated and the workflow fails. TODO(task-24): how to re-run it by
-   hand after a fix.
+7. **The Action tag.** The composite Action is not built yet, so no tag
+   moves. It arrives in phase 2, with a workflow that moves `v1` to each
+   release.
+
+8. **Publish the Homebrew cask by hand.** Publishing to the tap, with an
+   install gate, is not automated yet. To publish a release's cask, download
+   the `homebrew-cask` artifact from its `release` run, commit it to
+   `Casks/feature-complete.rb` in `MattJColes/homebrew-tap`, and check it
+   installs:
+
+    ```bash
+    brew install --cask MattJColes/tap/feature-complete
+    ```
 
 ## Check It Worked
 
@@ -3514,7 +3566,7 @@ lgtmaybe's, with GoReleaser in place of PyPI
 - `gh attestation verify` passes on a downloaded archive.
 - `docker pull ghcr.io/mattjcoles/feature-complete:X.Y.Z` works.
 - `fc version` from each channel prints the new version.
-- TODO(phase-3): how the GitLab CI template is published for each release.
+- The GitLab CI template is not published yet. It arrives in phase 3.
 
 ## Related
 

@@ -4,7 +4,7 @@
 
 How feature-complete is built, versioned and shipped: GoReleaser binaries, a
 container image with the browser and tools, a composite GitHub Action, a
-GitLab CI template and a Homebrew formula, versioned by release-please from
+GitLab CI template and a Homebrew cask, versioned by release-please from
 conventional commits, as lgtmaybe is. Decision: ADR 0010.
 
 ## Requirements
@@ -56,10 +56,11 @@ post jobs. Both SHALL call `fc` and add no logic of their own.
 
 ### Requirement: Homebrew installs both binaries
 
-`homebrew.yml` SHALL update the formula in `MattJColes/homebrew-tap` from the
-release archives, and install it as a gate before committing, as lgtmaybe's
-does.
+`homebrew.yml` SHALL update the cask in `MattJColes/homebrew-tap` with the
+one GoReleaser generates from the release archives, and install it as a gate
+before committing, as lgtmaybe's does. GoReleaser generates a cask, not a
+formula, because it has deprecated formulas for prebuilt binaries.
 
-#### Scenario: a broken formula
-- **WHEN** the generated formula fails `brew install`
+#### Scenario: a broken cask
+- **WHEN** the generated cask fails `brew install --cask`
 - **THEN** the tap is not updated and the workflow fails

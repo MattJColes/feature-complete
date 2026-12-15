@@ -37,3 +37,26 @@ func TestVersionIsNeverEmpty(t *testing.T) {
 		t.Fatal("Version() returned an empty string")
 	}
 }
+
+func TestTheLinkerVersionWins(t *testing.T) {
+	tag := &debug.BuildInfo{Main: debug.Module{Version: "v1.4.2"}}
+	cases := []struct {
+		name, linked string
+		info         *debug.BuildInfo
+		ok           bool
+		want         string
+	}{
+		{"a release build", "1.5.0", tag, true, "1.5.0"},
+		{"a release build with a v", "v1.5.0", tag, true, "1.5.0"},
+		{"a snapshot build", "1.5.0-SNAPSHOT-abc1234", nil, false, "1.5.0-SNAPSHOT-abc1234"},
+		{"no linker version", "", tag, true, "1.4.2"},
+		{"nothing at all", "", nil, false, "dev"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := resolve(c.linked, c.info, c.ok); got != c.want {
+				t.Errorf("resolve(%q) = %q, want %q", c.linked, got, c.want)
+			}
+		})
+	}
+}
