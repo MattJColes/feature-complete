@@ -16,6 +16,8 @@ in every CI entrypoint, and SHALL set `config_changed` with a warning when
 the pull request changes it. `--use-head-manifest` MUST be refused in CI and
 allowed only for a local run.
 
+<!-- anchor: manifest-and-boot.base-branch -->
+
 #### Scenario: a pull request edits the manifest
 - **WHEN** a pull request changes `app.start`
 - **THEN** the run boots with the base branch's `app.start` and the report warns `config_changed`
@@ -30,6 +32,8 @@ A run with no manifest on the base branch SHALL end `not_runnable` with
 reason `no_manifest` and a suggested manifest from `fc init` detection. A
 manifest that fails the schema SHALL end `not_runnable` with reason
 `manifest_invalid` and each schema error.
+
+<!-- anchor: manifest-and-boot.not-runnable -->
 
 #### Scenario: first use
 - **WHEN** a repo with a `compose.yml` and no manifest is verified

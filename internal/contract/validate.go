@@ -2,11 +2,13 @@ package contract
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 
 	"github.com/MattJColes/feature-complete/schemas"
 )
@@ -22,10 +24,12 @@ const (
 	KindEvidenceIndex Kind = "evidence"
 	KindCriterion     Kind = "criterion"
 	KindFinding       Kind = "finding"
+	// KindManifest is .feature-complete.yml, converted from YAML to JSON.
+	KindManifest Kind = "manifest"
 )
 
 func kinds() []Kind {
-	return []Kind{KindRequest, KindEvent, KindResult, KindEvidenceIndex, KindCriterion, KindFinding}
+	return []Kind{KindRequest, KindEvent, KindResult, KindEvidenceIndex, KindCriterion, KindFinding, KindManifest}
 }
 
 // versioned reports whether a kind carries contract_version. The evidence
@@ -162,4 +166,42 @@ type embeddedOnly struct{}
 
 func (embeddedOnly) Load(url string) (any, error) {
 	return nil, fmt.Errorf("schema %s is not embedded; refusing to fetch it", strings.TrimSpace(url))
+}
+
+// Problems lists each schema violation in err as "at <location>: <message>",
+// or err's message when it is not a schema violation.
+func Problems(err error) []string {
+	var verr *jsonschema.ValidationError
+	if !errors.As(err, &verr) {
+		return []string{err.Error()}
+	}
+	var out []string
+	var walk func(u jsonschema.OutputUnit)
+	walk = func(u jsonschema.OutputUnit) {
+		if u.Error != nil && len(u.Errors) == 0 && !generic(u.Error.Kind) {
+			at := u.InstanceLocation
+			if at == "" {
+				at = "/"
+			}
+			out = append(out, fmt.Sprintf("at %s: %s", at, u.Error.String()))
+		}
+		for _, c := range u.Errors {
+			walk(c)
+		}
+	}
+	walk(*verr.BasicOutput())
+	if len(out) == 0 {
+		out = []string{verr.Error()}
+	}
+	return out
+}
+
+// generic reports an error kind that only says a group or reference failed.
+// Its children carry the useful messages, so Problems leaves it out.
+func generic(k jsonschema.ErrorKind) bool {
+	switch k.(type) {
+	case *kind.Group, *kind.Reference:
+		return true
+	}
+	return false
 }

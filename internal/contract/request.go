@@ -1,9 +1,6 @@
 package contract
 
-import (
-	"encoding/json"
-	"time"
-)
+import "time"
 
 // Request is run-request.json, written by fc and read by fc-runner
 // (schemas/run-request.schema.json). It never holds a forge token or store
@@ -20,9 +17,9 @@ type Request struct {
 	Head      Revision  `json:"head"`
 	Change    Change    `json:"change"`
 	Workspace Workspace `json:"workspace"`
-	// Manifest is the effective manifest, kept as raw JSON until the
-	// manifest loader (MVP task 6) types it. The schema still checks it.
-	Manifest json.RawMessage `json:"manifest"`
+	// Manifest is the manifest from the base branch, or from the head for a
+	// local run with --use-head-manifest.
+	Manifest Manifest `json:"manifest"`
 	// ManifestSource is base in CI, and head only with --use-head-manifest.
 	ManifestSource string         `json:"manifest_source"`
 	ConfigChanged  *bool          `json:"config_changed,omitempty"`

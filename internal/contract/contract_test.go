@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -344,5 +345,33 @@ func TestCheckVersion(t *testing.T) {
 				t.Errorf("CheckVersion(%q) = %v, want *VersionError %v", c.version, err, c.wantMajor)
 			}
 		})
+	}
+}
+
+func TestProblemsNameEachLeafAndSkipGenericLines(t *testing.T) {
+	v := newValidator(t)
+	raw := []byte(`{"version":1,"app":{"start":"up","helth":"http://app/","base_url":"http://app"},"budget":{"max_minutes":"lots"}}`)
+	err := v.Validate(KindManifest, raw)
+	if err == nil {
+		t.Fatal("accepted an invalid manifest")
+	}
+	got := Problems(err)
+	want := []string{
+		"at /app: missing property 'health'",
+		"at /app: additional properties 'helth' not allowed",
+		"at /budget/max_minutes: got string, want integer",
+	}
+	for _, w := range want {
+		if !slices.Contains(got, w) {
+			t.Errorf("problems %q lack %q", got, w)
+		}
+	}
+	for _, p := range got {
+		if strings.HasSuffix(p, ": validation failed") {
+			t.Errorf("generic line %q", p)
+		}
+	}
+	if got := Problems(errors.New("boom")); !slices.Equal(got, []string{"boom"}) {
+		t.Errorf("plain error gave %q", got)
 	}
 }

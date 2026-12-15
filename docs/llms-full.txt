@@ -389,8 +389,12 @@ this page walks through them in the order you need them.
    `egress.build`. `app.start` runs on the [sandbox](../reference/glossary.md#sandbox)'s
    internal network. `app.health` is polled until it answers 2xx or
    `app.boot_timeout` passes. `app.base_url` is the only origin the browser
-   and HTTP tools may reach. TODO(task-6): how a build that downloads at
-   start-up fails, and what the error names.
+   and HTTP tools may reach. Download everything in `app.build`. A step
+   that fetches from the internet at start-up or in `setup` fails, because
+   the run phase has no route out. The run then ends
+   `not_runnable` ([verdict](../reference/glossary.md#verdict)) with reason
+   `boot_failed`, naming the step (such as `app.start`) and its
+   [redacted](../reference/glossary.md#redaction) output.
 
     ```yaml
     version: 1
@@ -408,7 +412,10 @@ this page walks through them in the order you need them.
    such as migrations and seeding. Each `auth.users` entry is one role. Its
    `password_env` names a variable inside the app container that holds a
    fake password. The value never sits in the manifest or on the host.
-   TODO(task-6): how a failed setup command is reported.
+   A setup command that exits non-zero ends the run `not_runnable` with
+   reason `boot_failed`. The reason names the command by its place in the
+   list, such as `setup[1]` for the second one, and shows its redacted
+   output.
 
     ```yaml
     setup:
@@ -430,14 +437,41 @@ this page walks through them in the order you need them.
    [revert check](../reference/glossary.md#revert-check) on or off.
    `security.level` sets the [security probe](../reference/glossary.md#security-probe).
    `model` picks the provider and model; credentials never go here.
-   `budget`, `triggers` and `gate` have defaults to tune. TODO(task-6): note
-   which of these keys the MVP reads.
+   `budget`, `triggers` and `gate` have defaults to tune. Every key is
+   checked against the schema today, but the local MVP does not act on all
+   of them yet. `security` waits for the probe in Phase 3. `triggers`
+   matters only once the GitHub Action exists in Phase 2, and so does
+   `evidence.store`, because a local run keeps its evidence on disk.
 
 4. **Validate the file.** The schema allows no unknown keys, so a typo
    fails with the schema error. Settings resolve as built-in defaults, then
    your user file, then the manifest, then flags. `fc config get <key>`
-   prints a value and the layer that set it. TODO(task-6): the command that
-   validates a manifest on its own, and a sample schema error.
+   prints a value and the layer that set it. Run it from the repo root and
+   it also checks `.feature-complete.yml`, so it doubles as the way to
+   validate a manifest on its own:
+
+    ```bash
+    fc config get app.boot_timeout
+    ```
+
+    ```text
+    180s	(manifest)
+    ```
+
+    An invalid manifest exits 3 and lists every problem with its place in
+    the file. Here `health` is misspelt and `max_minutes` is a word, so
+    `fc config get` prints:
+
+    ```text
+    fc: .feature-complete.yml is invalid:
+      at /app: missing property 'health'
+      at /app: additional properties 'helth' not allowed
+      at /budget/max_minutes: got string, want integer
+    ```
+
+    The same problems end a run `not_runnable` with reason
+    `manifest_invalid`. Secrets never go in config: `fc config set
+    model.api_key ...` refuses the key and exits 3.
 
 5. **Or let fc init draft it.** `fc init` reads your compose files,
    Dockerfile, package manifests and CI config. It writes a draft with
@@ -455,10 +489,13 @@ this page walks through them in the order you need them.
    ([ADR 0004](../decisions/0004-manifest-and-feature-map-from-base.md)).
    A pull request that edits it runs with the base copy and gets a
    `config_changed` warning. So the pull request that adds the first
-   manifest cannot verify itself. Locally, ADR 0004 plans
-   `fc verify --use-head-manifest` to test an edit before you push; CI
-   refuses that flag. TODO(task-6): add the flag to the CLI reference and
-   show its use.
+   manifest cannot verify itself; it ends `not_runnable` with reason
+   `no_manifest`. To test an edit locally before you push, read the head
+   copy instead. When `CI` is set, `fc` refuses the flag and exits 3.
+
+    ```bash
+    fc verify --use-head-manifest
+    ```
 
 ## Check It Worked
 
@@ -3552,7 +3589,7 @@ The same pipeline as fc verify, exposed as one MCP tool.
 
 ## `fc config set`
 
-Set a value in the user config file. Built in MVP task 20.
+Set a value in the user config file. Built in MVP task 6.
 
 ```text
 fc config set <key> <value>
@@ -3562,7 +3599,7 @@ Refuses any key that holds an API key or token and exits 3. Secrets come from th
 
 ## `fc config get`
 
-Print the resolved value of a setting and where it came from. Built in MVP task 20.
+Print the resolved value of a setting and where it came from. Built in MVP task 6.
 
 ```text
 fc config get <key>

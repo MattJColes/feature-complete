@@ -1,0 +1,17 @@
+# ast-grep rules binding each anchored requirement in spec.md to its code.
+# Each rule must match exactly one place (tests/specs/test_anchors.py).
+# A requirement gets an anchor when the task that builds it lands.
+
+manifest-and-boot.base-branch:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^LoadManifest$' }
+  files: [internal/host/config/*.go]
+
+manifest-and-boot.not-runnable:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^RunReason$' }
+  files: [internal/host/config/*.go]

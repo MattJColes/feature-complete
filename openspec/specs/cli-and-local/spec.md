@@ -83,6 +83,8 @@ Cobra tree exists.
 (`~/.config/feature-complete/config.yml`), then the manifest, then flags, the
 later winning. `fc config set` MUST refuse to store any API key or token.
 
+<!-- anchor: cli-and-local.config-layers -->
+
 #### Scenario: a key passed to config
 - **WHEN** a developer runs `fc config set model.api_key sk-...`
 - **THEN** the command exits 3 and the file is unchanged
