@@ -1440,6 +1440,15 @@ fcx config set model.provider anthropic
 fcx config set model.model claude-sonnet-5-5
 ```
 
+`fcx config set` checks each value against the manifest schema before it
+writes it. A value the schema does not allow exits 3, and stderr lists the
+values it allows:
+
+```console
+$ fcx config set model.provider nope
+fcx: invalid value for model.provider: at /model/provider: value must be one of 'anthropic', 'openai', 'openrouter', 'zai', 'bedrock', 'vertex', 'azure', 'ollama', 'openai-compatible'
+```
+
 Settings resolve in this order, the later winning: defaults, your user config
 file, the manifest, then flags such as `--model`. `fcx config get` shows the
 value in use and where it came from:
@@ -3984,7 +3993,7 @@ Set a value in the user config file.
 fcx config set <key> <value>
 ```
 
-Set a value in the user config file. Refuses any key that holds an API key or token, and exits 3. Secrets come from the environment or the credential chain only.
+Set a value in the user config file. Refuses any key that holds an API key or token, and exits 3. Secrets come from the environment or the credential chain only. Also exits 3 for a setting the manifest does not have, or a value its schema does not allow, and names the values it allows.
 
 ## `fcx criteria`
 
@@ -4433,7 +4442,10 @@ stops without writing a result, unless you stopped it. It writes a
 
 `fcx config set` exits 3 when you give it a key that holds an API key or
 token. Keys come from the environment or your cloud sign-in, never the
-config file.
+config file. It also exits 3, and leaves the file as it was, for a setting
+the [manifest](glossary.md#manifest) does not have, or for a value its
+schema does not allow. For a setting with a fixed list of values, such as
+`model.provider`, stderr lists the values it allows.
 
 ---
 

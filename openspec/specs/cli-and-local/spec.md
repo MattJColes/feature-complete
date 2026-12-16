@@ -108,10 +108,15 @@ the Cobra tree, plus `docs/cli-planned.yml`.
 
 `fcx` SHALL resolve settings from built-in defaults, then the user file
 (`~/.config/feature-complete/config.yml`), then the manifest, then flags, the
-later winning. `fcx config set` MUST refuse to store any API key or token.
+later winning. `fcx config set` MUST refuse to store any API key or token,
+and any value the manifest schema does not allow.
 
 <!-- anchor: cli-and-local.config-layers -->
 
 #### Scenario: a key passed to config
 - **WHEN** a developer runs `fcx config set model.api_key sk-...`
 - **THEN** the command exits 3 and the file is unchanged
+
+#### Scenario: a value the schema does not allow
+- **WHEN** a developer runs `fcx config set model.provider nope`
+- **THEN** the command exits 3, names the providers the schema allows, and the file is unchanged

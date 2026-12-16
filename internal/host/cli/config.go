@@ -35,7 +35,9 @@ func newConfigCmd(configPath *string) *cobra.Command {
 		Use:   "set <key> <value>",
 		Short: "Set a value in the user config file",
 		Long: "Set a value in the user config file. Refuses any key that holds an API key or " +
-			"token, and exits 3. Secrets come from the environment or the credential chain only.",
+			"token, and exits 3. Secrets come from the environment or the credential chain only. " +
+			"Also exits 3 for a setting the manifest does not have, or a value its schema does " +
+			"not allow, and names the values it allows.",
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return config.Set(cmd.Context(), *configPath, args[0], args[1])

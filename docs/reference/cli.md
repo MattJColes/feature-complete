@@ -40,7 +40,7 @@ Set a value in the user config file.
 fcx config set <key> <value>
 ```
 
-Set a value in the user config file. Refuses any key that holds an API key or token, and exits 3. Secrets come from the environment or the credential chain only.
+Set a value in the user config file. Refuses any key that holds an API key or token, and exits 3. Secrets come from the environment or the credential chain only. Also exits 3 for a setting the manifest does not have, or a value its schema does not allow, and names the values it allows.
 
 ## `fcx criteria`
 

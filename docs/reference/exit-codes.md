@@ -87,4 +87,7 @@ stops without writing a result, unless you stopped it. It writes a
 
 `fcx config set` exits 3 when you give it a key that holds an API key or
 token. Keys come from the environment or your cloud sign-in, never the
-config file.
+config file. It also exits 3, and leaves the file as it was, for a setting
+the [manifest](glossary.md#manifest) does not have, or for a value its
+schema does not allow. For a setting with a fixed list of values, such as
+`model.provider`, stderr lists the values it allows.

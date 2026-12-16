@@ -255,7 +255,7 @@ func writeFile(path string, data []byte) error {
 func checkValue(key string, v any) error {
 	doc := map[string]any{
 		"version": 1,
-		"app":     map[string]any{"start": "x", "health": "http://app/h", "base_url": "http://app"},
+		"app":     map[string]any{"start": "docker compose up", "health": "http://app/h", "base_url": "http://app"},
 	}
 	setPath(doc, strings.Split(key, "."), v)
 	raw, err := json.Marshal(doc)
@@ -273,7 +273,9 @@ func checkValue(key string, v any) error {
 	at := "/" + strings.ReplaceAll(key, ".", "/")
 	var mine []string
 	for _, p := range contract.Problems(err) {
-		if strings.HasPrefix(p, "at "+at+":") || strings.HasPrefix(p, "at "+at+"/") {
+		// A problem with no location cannot be blamed on another key, so it
+		// refuses the value rather than letting it through.
+		if strings.HasPrefix(p, "at "+at+":") || strings.HasPrefix(p, "at "+at+"/") || !strings.HasPrefix(p, "at /") {
 			mine = append(mine, p)
 		}
 	}

@@ -171,7 +171,9 @@ func (embeddedOnly) Load(url string) (any, error) {
 }
 
 // Problems lists each schema violation in err as "at <location>: <message>",
-// or err's message when it is not a schema violation.
+// or err's message when it is not a schema violation. It walks the detailed
+// output, not the basic one: the basic output gives a violation found
+// through a $ref the reference's generic kind, which hides its message.
 func Problems(err error) []string {
 	var verr *jsonschema.ValidationError
 	if !errors.As(err, &verr) {
@@ -191,7 +193,7 @@ func Problems(err error) []string {
 			walk(c)
 		}
 	}
-	walk(*verr.BasicOutput())
+	walk(*verr.DetailedOutput())
 	if len(out) == 0 {
 		out = []string{verr.Error()}
 	}
