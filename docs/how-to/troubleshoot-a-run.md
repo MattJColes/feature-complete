@@ -258,6 +258,30 @@ To get videos back, install ffmpeg with your package manager, such as
 `brew install ffmpeg` or `sudo apt-get install ffmpeg`, and run again.
 `fcx doctor` reports ffmpeg as failed while it is missing.
 
+## Evidence Was Left Out
+
+The run prints a `warning evidence_dropped` or `warning redaction_failed`
+line, and the result carries the same warning. Neither one changes the
+[verdict](../reference/glossary.md#verdict) by itself, but the file it names
+counts for nothing. A criterion that needed it can end `unverified`, and a
+finding that cited it is unconfirmed.
+
+**`evidence_dropped`** names each file that was over its
+[size cap](../reference/report-format.md#size-caps), with its size and the
+cap. The run carried on without it. Common causes:
+
+- A test suite that prints a lot, such as verbose logging in every test.
+  Quieten the tests command in your manifest, or have it write a JUnit or
+  `go test -json` report, which is kept on its own.
+- A shell command that prints a whole table or file. Narrow what the
+  command prints.
+- A long ui attempt whose video or trace is over 50 MB. Split the
+  criterion into smaller ones.
+
+**`redaction_failed`** names each item that could not be scanned for
+secrets, such as a log that is not UTF-8 text. Its file was removed so a
+secret cannot leak. Make the command print UTF-8 text, then run again.
+
 ## The Browser Does Not Start
 
 The run ends `sandbox_unavailable`, and the `boot failed` progress line

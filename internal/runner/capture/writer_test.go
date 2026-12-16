@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -695,5 +696,71 @@ func TestADropNamesWhatWasLeftOut(t *testing.T) {
 	}
 	if got := w.Index().Dropped; len(got) != 1 || got[0] != want {
 		t.Errorf("index dropped %+v", got)
+	}
+}
+
+// A drop is journaled when it happens, so a resumed run still lists it,
+// once, even when the step that dropped it runs again.
+func TestDropsSurviveAResume(t *testing.T) {
+	caps := DefaultCaps()
+	caps.Log = 10
+	w, dir := newTestWriter(t, caps)
+	big := []byte(strings.Repeat("x", 20))
+	if _, err := w.Write(t.Context(), "test_audit/suite.log", big, logMeta()); !errors.Is(err, ErrDropped) {
+		t.Fatalf("err = %v, want ErrDropped", err)
+	}
+
+	// The process dies here, before the step that dropped it is recorded.
+	r, err := NewWriter(dir, testRunKey, nil, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	want := []contract.DroppedEvidence{{Path: "test_audit/suite.log", Size: 20, Cap: 10}}
+	if got := r.Index().Dropped; !slices.Equal(got, want) {
+		t.Fatalf("resumed dropped = %+v, want %+v", got, want)
+	}
+	if _, err := r.Write(t.Context(), "test_audit/suite.log", big, logMeta()); !errors.Is(err, ErrDropped) {
+		t.Fatalf("err = %v, want ErrDropped", err)
+	}
+	if got := r.Index().Dropped; !slices.Equal(got, want) {
+		t.Errorf("a drop the rerun repeats is listed twice: %+v", got)
+	}
+	if removed, _ := r.RemoveUnindexed(); len(removed) != 0 {
+		t.Errorf("the journal is not unindexed evidence: removed %v", removed)
+	}
+}
+
+// A file the rerun keeps at a path the dead process dropped is no longer
+// listed as dropped.
+func TestAKeptFileIsNotAlsoDropped(t *testing.T) {
+	caps := DefaultCaps()
+	caps.Log = 10
+	w, dir := newTestWriter(t, caps)
+	if _, err := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte(strings.Repeat("x", 20)), logMeta()); !errors.Is(err, ErrDropped) {
+		t.Fatalf("err = %v, want ErrDropped", err)
+	}
+	r, err := NewWriter(dir, testRunKey, nil, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	item, err := r.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte("short"), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Commit([]contract.EvidenceItem{item}); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Index().Dropped; len(got) != 0 {
+		t.Errorf("dropped = %+v, want none", got)
+	}
+	again, err := NewWriter(dir, testRunKey, nil, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = again.Close() })
+	if got := again.Index(); len(got.Dropped) != 0 || len(got.Items) != 1 {
+		t.Errorf("resumed index = %+v, want the kept item only", got)
 	}
 }

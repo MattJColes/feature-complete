@@ -57,6 +57,9 @@ type fake struct {
 	blockTests string
 
 	limits []budget.Limit
+	// badEvidence makes the sweep and each attempt write a log over the
+	// world's 64-byte log cap, and the test audit one that is not UTF-8.
+	badEvidence bool
 
 	mu       sync.Mutex
 	booted   bool
@@ -108,6 +111,9 @@ func (f *fake) Sweep(ctx context.Context, criteria []contract.Criterion) (run.Sw
 		it := f.stageEvidence(ctx, "sweep/invoices/axe.json", contract.StageSweep, `{"violations": 1}`)
 		finding.EvidenceIDs = []string{it.ID}
 	}
+	if f.badEvidence {
+		f.overCap(ctx, "sweep/invoices/server.log", contract.StageSweep, "")
+	}
 	return run.SweepOutcome{
 		Usage:    runtime.Usage{InputTokens: 500, CostUSD: 0.01, ModelCalls: 1},
 		Sweep:    &contract.Sweep{Pages: &pages},
@@ -126,6 +132,18 @@ func (f *fake) stageEvidence(ctx context.Context, rel string, stage contract.Sta
 		f.t.Fatal(err)
 	}
 	return it
+}
+
+// overCap writes a log over the world's 64-byte log cap, which is dropped.
+func (f *fake) overCap(ctx context.Context, rel string, stage contract.Stage, criterion string) {
+	f.t.Helper()
+	_, err := f.w.Write(ctx, rel, bytes.Repeat([]byte("x"), 100), capture.Meta{
+		Kind: contract.EvidenceLog, MediaType: "text/plain", Stage: stage, Source: capture.SourceTool,
+		Tool: string(stage), Alt: rel, CriterionID: criterion, Attempt: min(len(criterion), 1),
+	})
+	if !errors.Is(err, capture.ErrDropped) {
+		f.t.Fatalf("%s: %v, want it dropped", rel, err)
+	}
 }
 
 func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string,
@@ -165,6 +183,9 @@ func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Crite
 	if err := f.w.Commit([]contract.EvidenceItem{it}); err != nil {
 		return agent.AttemptResult{}, err
 	}
+	if f.badEvidence {
+		f.overCap(ctx, fmt.Sprintf("exercise/%s/attempt-%d/shell.txt", c.ID, attempt), contract.StageExercise, c.ID)
+	}
 	if c.ID == f.budgetStops {
 		stop := "the run reached its estimated model spend limit of $1.00 (budget.max_usd)"
 		return agent.AttemptResult{Attempt: attempt, Outcome: &agent.Outcome{
@@ -195,6 +216,9 @@ func (f *fake) Tests(ctx context.Context, criteria []contract.Criterion) (testau
 	passed := 3
 	out := testaudit.Result{Tests: contract.Tests{Command: "go test ./...", Outcome: "passed", Passed: &passed},
 		Spend: runtime.Usage{InputTokens: 300, CostUSD: 0.02, ModelCalls: 1}}
+	if f.badEvidence {
+		f.stageEvidence(ctx, "test_audit/suite.log", contract.StageTestAudit, "\xff\xfe not UTF-8")
+	}
 	if f.sweepEvidence {
 		it := f.stageEvidence(ctx, "test_audit/suite.log", contract.StageTestAudit, `{"ok": true}`)
 		out.Findings = []contract.Finding{{ID: "f-1", Severity: contract.SeverityLow, Title: "A weak test", Body: "b",
@@ -1007,4 +1031,57 @@ func TestSweepAndTestAuditEvidenceSurvivesAResume(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A file left out for size and an item whose redaction failed are each
+// raised as a warning event when the stage that wrote them ends, and named
+// in the result's warnings.
+func TestEvidenceWarningsAreRaisedAsTheyHappen(t *testing.T) {
+	wd := newWorld(t)
+	caps := capture.DefaultCaps()
+	caps.Log = 64
+	w, err := capture.NewWriter(filepath.Join(wd.req.Workspace.Dir, "evidence"), wd.req.RunKey, nil, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	wd.w = w
+	res, err := wd.run(&fake{criteria: 1, badEvidence: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range wd.eventList() {
+		switch d := e.Data.(type) {
+		case *contract.StageFinished:
+			got = append(got, "finished "+string(d.Stage))
+		case *contract.WarningRaised:
+			if d.Code == "evidence_dropped" || d.Code == "redaction_failed" {
+				got = append(got, d.Code+": "+d.Message)
+			}
+		}
+	}
+	want := []string{
+		"finished intent", "finished boot",
+		"evidence_dropped: sweep/invoices/server.log (100 bytes, over its cap of 64 bytes) was left out of the evidence, so it counts for nothing.",
+		"finished sweep",
+		"evidence_dropped: exercise/ac-1/attempt-1/shell.txt (100 bytes, over its cap of 64 bytes) was left out of the evidence, so it counts for nothing.",
+		"finished exercise",
+		"redaction_failed: Redaction failed for ev-0002 (test_audit/suite.log), so its file was removed and it counts for nothing.",
+		"finished test_audit", "finished verdict",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("events:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	codes := map[string]string{}
+	for _, w := range res.Warnings {
+		codes[w.Code] = w.Message
+	}
+	if m := codes["evidence_dropped"]; !strings.Contains(m, "sweep/invoices/server.log") || !strings.Contains(m, "exercise/ac-1/attempt-1/shell.txt") {
+		t.Errorf("evidence_dropped = %q, want each dropped file named", m)
+	}
+	if m := codes["redaction_failed"]; !strings.Contains(m, "test_audit/suite.log") {
+		t.Errorf("redaction_failed = %q", m)
+	}
+	wd.written()
 }

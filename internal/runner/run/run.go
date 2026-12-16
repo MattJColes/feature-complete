@@ -118,6 +118,9 @@ type Runner struct {
 	// the workflows wait for it.
 	ready     chan struct{}
 	readyOnce sync.Once
+	// announced holds the drops and failed redactions a warning event has
+	// already named.
+	announced map[string]bool
 }
 
 // New returns a runner for d.
@@ -131,7 +134,7 @@ func New(d Deps) *Runner {
 	if d.Log == nil {
 		d.Log = io.Discard
 	}
-	return &Runner{d: d, ready: make(chan struct{})}
+	return &Runner{d: d, ready: make(chan struct{}), announced: map[string]bool{}}
 }
 
 // Workflows are the run and attempt bodies the runtime must be built with.
@@ -331,6 +334,9 @@ func (r *Runner) sweepStage(ctx context.Context, s *state, session Session) erro
 	s.in.Sweep = out.Sweep
 	s.in.Findings = append(s.in.Findings, out.Findings...)
 	s.in.Warnings = append(s.in.Warnings, out.Warnings...)
+	if err := r.announceEvidence(ctx); err != nil {
+		return err
+	}
 	return r.finishStage(ctx, contract.StageSweep, t0, "ok", "")
 }
 
@@ -360,6 +366,9 @@ func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, s
 			return r.failStage(ctx, contract.StageExercise, t0, err)
 		}
 		cr.Attempt = run
+		if err := r.announceEvidence(ctx); err != nil {
+			return err
+		}
 		if why != "" {
 			stopped = why
 			break
@@ -518,7 +527,43 @@ func (r *Runner) testStage(ctx context.Context, s *state, session Session) error
 	}
 	s.in.Tests = &out.Tests
 	s.in.Findings = append(s.in.Findings, out.Findings...)
+	if err := r.announceEvidence(ctx); err != nil {
+		return err
+	}
 	return r.finishStage(ctx, contract.StageTestAudit, t0, "ok", "")
+}
+
+// announceEvidence raises a warning event for each file left out for size
+// and each item whose redaction failed that no event has named yet, so fcx
+// hears of them as the stage that wrote them ends. The result's warnings
+// name them all again.
+func (r *Runner) announceEvidence(ctx context.Context) error {
+	idx := r.d.Evidence.Index()
+	var warnings []contract.Warning
+	r.mu.Lock()
+	for _, d := range idx.Dropped {
+		if key := "dropped " + d.Path; !r.announced[key] {
+			r.announced[key] = true
+			if w, ok := verdict.DroppedWarning([]contract.DroppedEvidence{d}); ok {
+				warnings = append(warnings, w)
+			}
+		}
+	}
+	for _, it := range idx.Items {
+		if key := "redaction " + it.ID; it.Redaction == contract.RedactionFailed && !r.announced[key] {
+			r.announced[key] = true
+			if w, ok := verdict.RedactionWarning([]contract.EvidenceItem{it}); ok {
+				warnings = append(warnings, w)
+			}
+		}
+	}
+	r.mu.Unlock()
+	for _, w := range warnings {
+		if err := r.emit(ctx, &contract.WarningRaised{Code: w.Code, Message: w.Message}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // itemsSince is the evidence indexed after the first before items. The

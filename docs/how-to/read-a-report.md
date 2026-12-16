@@ -189,6 +189,8 @@ The examples on this page come from a sample run with made-up data.
     | `criterion_dropped` | A criterion was on a surface your manifest turns off, so it was dropped |
     | `infra_not_verified` | The listed infrastructure files got no criteria, because the sandbox cannot deploy them |
     | `interrupted_tool` | A crash cut off a tool call that is not safe to repeat, so it was not run again |
+    | `evidence_dropped` | The files it names were over their size cap, so they were left out. See [Evidence was left out](troubleshoot-a-run.md#evidence-was-left-out) |
+    | `redaction_failed` | The items it names could not be scanned for secrets, so their files were removed. See [Evidence was left out](troubleshoot-a-run.md#evidence-was-left-out) |
 
 10. **Read the last lines.** The terminal ends with the model, the rule
     that set the verdict and the exit code:

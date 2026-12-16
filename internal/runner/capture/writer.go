@@ -316,12 +316,23 @@ func (w *Writer) create(rel string, r io.Reader) error {
 }
 
 // drop lists a file that was never kept because it was over cap, and
-// returns the error that says so.
-func (w *Writer) drop(rel string, size, limit int64) *DropError {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+// returns the *DropError that says so. The drop is journaled at once: it
+// leaves no file behind, so a resumed run keeps it whether or not the step
+// that dropped it was recorded. A path already listed is listed once. An
+// error that is not a *DropError means the journal could not be written.
+func (w *Writer) drop(rel string, size, limit int64) error {
 	d := contract.DroppedEvidence{Path: rel, Size: size, Cap: limit}
-	w.dropped = append(w.dropped, d)
+	w.mu.Lock()
+	listed := slices.ContainsFunc(w.dropped, func(x contract.DroppedEvidence) bool { return x.Path == rel })
+	if !listed {
+		w.dropped = append(w.dropped, d)
+	}
+	w.mu.Unlock()
+	if !listed {
+		if err := w.journalDrop(d); err != nil {
+			return err
+		}
+	}
 	return &DropError{Dropped: d}
 }
 
@@ -426,25 +437,22 @@ func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contrac
 		return contract.EvidenceItem{}, fmt.Errorf("hash evidence %s: %w", rel, err)
 	}
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	limit := w.caps.of(meta.Kind)
 	switch {
 	case size > limit:
 	case w.total+size > w.caps.Bundle:
 		limit = w.caps.Bundle
 	default:
-		limit = 0
+		w.total += size
+		item := w.appendItem(rel, meta, state, hex.EncodeToString(h.Sum(nil)), size)
+		w.mu.Unlock()
+		return item, nil
 	}
-	if limit > 0 {
-		if err := w.root.Remove(rel); err != nil {
-			return contract.EvidenceItem{}, fmt.Errorf("drop evidence %s: %w", rel, err)
-		}
-		d := contract.DroppedEvidence{Path: rel, Size: size, Cap: limit}
-		w.dropped = append(w.dropped, d)
-		return contract.EvidenceItem{}, &DropError{Dropped: d}
+	w.mu.Unlock()
+	if err := w.root.Remove(rel); err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("drop evidence %s: %w", rel, err)
 	}
-	w.total += size
-	return w.appendItem(rel, meta, state, hex.EncodeToString(h.Sum(nil)), size), nil
+	return contract.EvidenceItem{}, w.drop(rel, size, limit)
 }
 
 // indexFailed indexes data whose redaction failed. It may still hold a
@@ -500,7 +508,14 @@ func (w *Writer) appendItem(rel string, meta Meta, state contract.Redaction, sum
 	}
 	w.next++
 	w.items = append(w.items, item)
+	w.unlistDrop(rel)
 	return item
+}
+
+// unlistDrop forgets a drop at rel once an item there is kept, as when a
+// rerun keeps a file the dead process dropped. The caller holds mu.
+func (w *Writer) unlistDrop(rel string) {
+	w.dropped = slices.DeleteFunc(w.dropped, func(d contract.DroppedEvidence) bool { return d.Path == rel })
 }
 
 // Index returns a copy of the index so far.

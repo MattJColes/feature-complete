@@ -632,3 +632,42 @@ func TestReasoningIsRedactedWithTheRunsKnownSecrets(t *testing.T) {
 		t.Errorf("reasoning %q", got)
 	}
 }
+
+// Each file left out for size is named in one evidence_dropped warning.
+func TestDroppedEvidenceIsWarned(t *testing.T) {
+	r := newRun(t)
+	start := time.Now().UTC()
+	c := criterion(1, contract.SurfaceAPI)
+	r.exchange(c, 1, 200)
+	for name, tc := range map[string]struct {
+		dropped []contract.DroppedEvidence
+		want    string
+	}{
+		"one": {
+			[]contract.DroppedEvidence{{Path: "test_audit/suite.log", Size: 6 << 20, Cap: 5 << 20}},
+			"test_audit/suite.log (6 MB, over its cap of 5 MB) was left out of the evidence, so it counts for nothing.",
+		},
+		"several": {
+			[]contract.DroppedEvidence{
+				{Path: "ac-1/a1/t01-c1-shell.txt", Size: 5<<20 + 1<<19, Cap: 5 << 20},
+				{Path: "ac-1/a1/video.mp4", Size: 60 << 20, Cap: 50 << 20},
+				{Path: "sweep/root/console.txt", Size: 1200, Cap: 1000},
+			},
+			"ac-1/a1/t01-c1-shell.txt (5.5 MB, over its cap of 5 MB), ac-1/a1/video.mp4 (60 MB, over its cap of 50 MB) and " +
+				"sweep/root/console.txt (1200 bytes, over its cap of 1000 bytes) were left out of the evidence, so they count for nothing.",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := r.input(attempted(c, start, contract.StatusVerified))
+			in.Index.Dropped = tc.dropped
+			res := decide(t, in)
+			want := []contract.Warning{{Code: "evidence_dropped", Message: tc.want}}
+			if !slices.Equal(res.Warnings, want) {
+				t.Errorf("warnings %+v, want %+v", res.Warnings, want)
+			}
+		})
+	}
+	if res := decide(t, r.input(attempted(c, start, contract.StatusVerified))); len(res.Warnings) != 0 {
+		t.Errorf("nothing dropped, warnings %+v", res.Warnings)
+	}
+}

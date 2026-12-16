@@ -53,7 +53,9 @@ func AddRecording(ctx context.Context, w *Writer, ff FFmpeg, webm, dir string, m
 	p, err := ff.Preview(ctx, webm, filepath.Join(tmp, "preview"), w.caps.Preview)
 	if tooLarge := (*PreviewTooLargeError)(nil); errors.As(err, &tooLarge) {
 		// A dropped preview is listed, and the video stands without it.
-		_ = w.drop(path.Join(dir, "preview.webp"), tooLarge.Size, tooLarge.Cap)
+		if err := w.drop(path.Join(dir, "preview.webp"), tooLarge.Size, tooLarge.Cap); !errors.Is(err, ErrDropped) {
+			return Recording{Video: video}, err
+		}
 		return Recording{Video: video}, nil
 	}
 	if err != nil {

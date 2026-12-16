@@ -2196,6 +2196,8 @@ The examples on this page come from a sample run with made-up data.
     | `criterion_dropped` | A criterion was on a surface your manifest turns off, so it was dropped |
     | `infra_not_verified` | The listed infrastructure files got no criteria, because the sandbox cannot deploy them |
     | `interrupted_tool` | A crash cut off a tool call that is not safe to repeat, so it was not run again |
+    | `evidence_dropped` | The files it names were over their size cap, so they were left out. See [Evidence was left out](troubleshoot-a-run.md#evidence-was-left-out) |
+    | `redaction_failed` | The items it names could not be scanned for secrets, so their files were removed. See [Evidence was left out](troubleshoot-a-run.md#evidence-was-left-out) |
 
 10. **Read the last lines.** The terminal ends with the model, the rule
     that set the verdict and the exit code:
@@ -2878,6 +2880,30 @@ evidence for a `ui` criterion. See [Verdict rules](../reference/verdict-rules.md
 To get videos back, install ffmpeg with your package manager, such as
 `brew install ffmpeg` or `sudo apt-get install ffmpeg`, and run again.
 `fcx doctor` reports ffmpeg as failed while it is missing.
+
+## Evidence Was Left Out
+
+The run prints a `warning evidence_dropped` or `warning redaction_failed`
+line, and the result carries the same warning. Neither one changes the
+[verdict](../reference/glossary.md#verdict) by itself, but the file it names
+counts for nothing. A criterion that needed it can end `unverified`, and a
+finding that cited it is unconfirmed.
+
+**`evidence_dropped`** names each file that was over its
+[size cap](../reference/report-format.md#size-caps), with its size and the
+cap. The run carried on without it. Common causes:
+
+- A test suite that prints a lot, such as verbose logging in every test.
+  Quieten the tests command in your manifest, or have it write a JUnit or
+  `go test -json` report, which is kept on its own.
+- A shell command that prints a whole table or file. Narrow what the
+  command prints.
+- A long ui attempt whose video or trace is over 50 MB. Split the
+  criterion into smaller ones.
+
+**`redaction_failed`** names each item that could not be scanned for
+secrets, such as a log that is not UTF-8 text. Its file was removed so a
+secret cannot leak. Make the command print UTF-8 text, then run again.
 
 ## The Browser Does Not Start
 
@@ -4789,6 +4815,12 @@ not do, or did differently.
 | `budget_exhausted` | The run hit its time, spend or turn budget and started no more work. The message names the criteria it skipped | See [Set a budget](../how-to/set-a-budget.md) |
 | `evidence_dropped` | ffmpeg is not installed, so the named criteria's `ui` attempts have no MP4 video or preview. Their photos, trace and HAR still count | Install ffmpeg and run again. See [Troubleshoot a run](../how-to/troubleshoot-a-run.md#videos-are-not-recorded) |
 | `interrupted_tool` | A crash cut off a tool call that is not [replay-safe](glossary.md#replay-safe), so it was not repeated | Rerun to check the criterion again |
+| `evidence_dropped` | One or more files were over their [size cap](#size-caps), so they were left out. The message names each file, its size and the cap it broke | See [Evidence was left out](../how-to/troubleshoot-a-run.md#evidence-was-left-out) |
+| `redaction_failed` | An item could not be scanned for secrets, so its file was removed and it counts for nothing. The message names each item | See [Evidence was left out](../how-to/troubleshoot-a-run.md#evidence-was-left-out) |
+
+`fc-runner` also sends `evidence_dropped` and `redaction_failed` as
+progress events, one per file, as the stage that wrote it ends. So
+`fcx verify` prints them while the run goes on.
 
 ## Size Caps
 
@@ -4809,7 +4841,7 @@ tune, not measured limits.
 `fc-runner` checks each file as it records it. A file over its cap, or one
 that would take the run past 500 MB, is not kept. It is listed under
 `dropped` in the [evidence index](evidence-index.md), with its size and the
-cap it broke. A preview is tried as a GIF first, then as a WebP. If both are
+cap it broke, and the result warns `evidence_dropped`. A preview is tried as a GIF first, then as a WebP. If both are
 over 5 MB, the preview is dropped and the video stays. A run never fails
 because of a cap, and the [verdict rules](verdict-rules.md) work from what
 is left.
@@ -4951,7 +4983,9 @@ is the hash of the file you have. Every write stays inside `evidence/`, so a
 link planted in the folder cannot lead a write out of it.
 
 A file over its [size cap](report-format.md#size-caps) is not kept. It is
-listed under `dropped` instead, and the run carries on. A file in `evidence/`
+listed under `dropped` instead, the result warns `evidence_dropped`, and the
+run carries on. A drop is recorded the moment it happens, so a run that
+resumes after a crash still lists it. A file in `evidence/`
 that the index does not list, such as part of a video from an interrupted
 attempt, counts for nothing. `fc-runner` removes it before it writes the
 index, so it never ships.

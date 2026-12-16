@@ -250,6 +250,12 @@ not do, or did differently.
 | `budget_exhausted` | The run hit its time, spend or turn budget and started no more work. The message names the criteria it skipped | See [Set a budget](../how-to/set-a-budget.md) |
 | `evidence_dropped` | ffmpeg is not installed, so the named criteria's `ui` attempts have no MP4 video or preview. Their photos, trace and HAR still count | Install ffmpeg and run again. See [Troubleshoot a run](../how-to/troubleshoot-a-run.md#videos-are-not-recorded) |
 | `interrupted_tool` | A crash cut off a tool call that is not [replay-safe](glossary.md#replay-safe), so it was not repeated | Rerun to check the criterion again |
+| `evidence_dropped` | One or more files were over their [size cap](#size-caps), so they were left out. The message names each file, its size and the cap it broke | See [Evidence was left out](../how-to/troubleshoot-a-run.md#evidence-was-left-out) |
+| `redaction_failed` | An item could not be scanned for secrets, so its file was removed and it counts for nothing. The message names each item | See [Evidence was left out](../how-to/troubleshoot-a-run.md#evidence-was-left-out) |
+
+`fc-runner` also sends `evidence_dropped` and `redaction_failed` as
+progress events, one per file, as the stage that wrote it ends. So
+`fcx verify` prints them while the run goes on.
 
 ## Size Caps
 
@@ -270,7 +276,7 @@ tune, not measured limits.
 `fc-runner` checks each file as it records it. A file over its cap, or one
 that would take the run past 500 MB, is not kept. It is listed under
 `dropped` in the [evidence index](evidence-index.md), with its size and the
-cap it broke. A preview is tried as a GIF first, then as a WebP. If both are
+cap it broke, and the result warns `evidence_dropped`. A preview is tried as a GIF first, then as a WebP. If both are
 over 5 MB, the preview is dropped and the video stays. A run never fails
 because of a cap, and the [verdict rules](verdict-rules.md) work from what
 is left.

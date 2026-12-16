@@ -125,7 +125,9 @@ is the hash of the file you have. Every write stays inside `evidence/`, so a
 link planted in the folder cannot lead a write out of it.
 
 A file over its [size cap](report-format.md#size-caps) is not kept. It is
-listed under `dropped` instead, and the run carries on. A file in `evidence/`
+listed under `dropped` instead, the result warns `evidence_dropped`, and the
+run carries on. A drop is recorded the moment it happens, so a run that
+resumes after a crash still lists it. A file in `evidence/`
 that the index does not list, such as part of a video from an interrupted
 attempt, counts for nothing. `fc-runner` removes it before it writes the
 index, so it never ships.

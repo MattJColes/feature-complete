@@ -19,11 +19,17 @@ import (
 )
 
 // JournalFile lists, one JSON line each, the items a finished step
-// recorded. A resumed writer starts from it, so evidence from steps that
-// will not run again, such as a stale attempt's, stays in the index. An item
-// written but never committed is gone on resume, and RemoveUnindexed removes
-// its file. WriteIndex removes the journal: it never ships.
+// recorded and every drop, as {"dropped": {...}}. A resumed writer starts
+// from it, so evidence from steps that will not run again, such as a stale
+// attempt's, stays in the index. An item written but never committed is gone
+// on resume, and RemoveUnindexed removes its file. WriteIndex removes the
+// journal: it never ships.
 const JournalFile = ".journal.jsonl"
+
+// dropLine is a journal line that lists a drop.
+type dropLine struct {
+	Dropped *contract.DroppedEvidence `json:"dropped"`
+}
 
 // load reads the journal a dead process left, checking each file against
 // its recorded hash.
@@ -39,6 +45,16 @@ func (w *Writer) load() error {
 	s.Buffer(make([]byte, 0, 64<<10), 1<<20)
 	for s.Scan() {
 		if len(bytes.TrimSpace(s.Bytes())) == 0 {
+			continue
+		}
+		var drop dropLine
+		if err := json.Unmarshal(s.Bytes(), &drop); err != nil {
+			return fmt.Errorf("read the evidence journal: %w", err)
+		}
+		if d := drop.Dropped; d != nil {
+			if !slices.ContainsFunc(w.dropped, func(x contract.DroppedEvidence) bool { return x.Path == d.Path }) {
+				w.dropped = append(w.dropped, *d)
+			}
 			continue
 		}
 		var item contract.EvidenceItem
@@ -128,6 +144,7 @@ func (w *Writer) adoptChecked(item contract.EvidenceItem, n int, size int64) err
 	w.items = append(w.items, item)
 	w.total += size
 	w.next = max(w.next, n+1)
+	w.unlistDrop(item.Path)
 	return nil
 }
 
@@ -138,9 +155,32 @@ func (w *Writer) journal(item contract.EvidenceItem) error {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if err := w.appendJournal(line); err != nil {
+		return fmt.Errorf("commit %s: %w", item.ID, err)
+	}
+	w.journaled[item.ID] = true
+	return nil
+}
+
+func (w *Writer) journalDrop(d contract.DroppedEvidence) error {
+	line, err := json.Marshal(dropLine{Dropped: &d})
+	if err != nil {
+		return fmt.Errorf("journal the drop of %s: %w", d.Path, err)
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if err := w.appendJournal(line); err != nil {
+		return fmt.Errorf("journal the drop of %s: %w", d.Path, err)
+	}
+	return nil
+}
+
+// appendJournal appends one line to the journal and syncs it. The caller
+// holds mu.
+func (w *Writer) appendJournal(line []byte) error {
 	f, err := w.root.OpenFile(JournalFile, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return fmt.Errorf("commit %s: %w", item.ID, err)
+		return err //nolint:wrapcheck // the caller names what it journals
 	}
 	_, err = f.Write(append(line, '\n'))
 	if err == nil {
@@ -149,11 +189,7 @@ func (w *Writer) journal(item contract.EvidenceItem) error {
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
-	if err != nil {
-		return fmt.Errorf("commit %s: %w", item.ID, err)
-	}
-	w.journaled[item.ID] = true
-	return nil
+	return err //nolint:wrapcheck // the caller names what it journals
 }
 
 func idNumber(id string) (int, error) {
