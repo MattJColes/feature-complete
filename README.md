@@ -15,9 +15,11 @@ feature-complete runs it and shows you whether the feature works.
 
 📖 **Docs:** <https://feature-complete.coles.codes/>
 
-> **Status: early.** There is no packaged release yet. Build `fcx` from source
-> and run it on your own machine against a branch in a git repository:
+> **Status: before 1.0.** Download `fcx` from a
+> [release](https://github.com/MattJColes/feature-complete/releases) and run it
+> on your own machine against a branch in a git repository:
 > [Install fcx](https://feature-complete.coles.codes/how-to/install-the-cli/).
+> The GitHub Action and posting to pull requests come next.
 
 ## Why
 

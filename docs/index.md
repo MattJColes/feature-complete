@@ -6,9 +6,10 @@ description: feature-complete checks that a change works by running it. It turns
   <img src="assets/readme-header.png" alt="feature-complete. Proves a pull request works by running it." width="100%">
 </h1>
 
-!!! note "Early days"
-    There is no packaged release yet. You build `fcx` from source and run it
-    on your own machine, against a branch in a git repository.
+!!! note "Before 1.0"
+    `fcx` runs on your own machine today, against a branch in a git
+    repository. Running in CI and posting results to a pull request come
+    next. Until 1.0, a minor release may change commands and the manifest.
     [Install fcx](how-to/install-the-cli.md) to get started.
 
 feature-complete checks that a change does what it says, by running it.
@@ -64,7 +65,7 @@ the diff. feature-complete runs it. See
 ## What You Need
 
 - Linux with Docker. On macOS you can build `fcx` and run `fcx doctor --no-boot`, but a run needs Linux. See [Install fcx](how-to/install-the-cli.md).
-- Go 1.26 or later and git, to build `fcx` from source.
+- git, and `fcx` from a [release](how-to/install-the-cli.md). Go 1.26 or later only if you build from source.
 - An app that starts with `docker compose`. See [What it works with](explanation/what-it-works-with.md).
 - A key for a model provider, or a local model. See [Choose a model](how-to/choose-a-model.md).
 

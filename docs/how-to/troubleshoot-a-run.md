@@ -104,7 +104,9 @@ fcx: the change cannot run (sandbox_unavailable), so it has no criteria: fc-runn
 ```
 
 fcx looks for `fc-runner` in the folder `fcx` is in, then on your `PATH`.
-Build it next to `fcx`, from a checkout of feature-complete:
+Both come in the same release archive, so install them together, as in
+[Install the CLI](install-the-cli.md). If you built `fcx` from source, build
+`fc-runner` next to it from the same checkout:
 
 ```bash
 CGO_ENABLED=0 go build -o "$(dirname "$(command -v fcx)")/fc-runner" ./cmd/fc-runner
