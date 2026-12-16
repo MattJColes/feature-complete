@@ -1,0 +1,7 @@
+# The shop app's tests, for the test audit. They are node:test files that
+# test the app's own modules, so they need node and the source, no packages.
+FROM node:24.24.0-alpine3.25
+WORKDIR /app
+ENV NODE_ENV=test HOME=/tmp
+COPY . .
+USER node

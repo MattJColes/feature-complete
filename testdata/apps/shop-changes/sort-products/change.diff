@@ -1,0 +1,197 @@
+diff --git a/app/api/products/route.ts b/app/api/products/route.ts
+index c751e8e..eaad6f0 100644
+--- a/app/api/products/route.ts
++++ b/app/api/products/route.ts
+@@ -1,11 +1,17 @@
+-import { NextResponse } from "next/server";
++import { NextResponse, type NextRequest } from "next/server";
++import { parseSort, sortProducts } from "@/lib/sort.ts";
+ import { listProducts } from "@/lib/store.ts";
+ 
+ export const dynamic = "force-dynamic";
+ 
+-// GET /api/products lists the catalogue.
+-export async function GET() {
+-  const products = await listProducts();
++// GET /api/products lists the catalogue. ?sort=price_asc, price_desc or
++// name orders it; any other value answers 400.
++export async function GET(req: NextRequest) {
++  const parsed = parseSort(req.nextUrl.searchParams.get("sort"));
++  if ("error" in parsed) {
++    return NextResponse.json({ error: parsed.error }, { status: 400 });
++  }
++  const products = sortProducts(await listProducts(), parsed.sort);
+   return NextResponse.json({
+     products: products.map((p) => ({
+       id: p.id,
+diff --git a/app/globals.css b/app/globals.css
+index 3d3afd8..0834faa 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -18,3 +18,4 @@ button.secondary { background: #6c757d; }
+ .price { font-weight: 600; }
+ .error { color: #b00020; }
+ .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
++form.sort { margin-bottom: 0.5rem; }
+diff --git a/app/page.tsx b/app/page.tsx
+index b9f350b..0167291 100644
+--- a/app/page.tsx
++++ b/app/page.tsx
+@@ -1,13 +1,22 @@
+ import { formatCents } from "@/lib/money.ts";
++import { parseSort, sortProducts } from "@/lib/sort.ts";
+ import { listProducts } from "@/lib/store.ts";
++import { SortSelect } from "./sort-select.tsx";
+ 
+ export const dynamic = "force-dynamic";
+ 
+-export default async function ProductsPage() {
+-  const products = await listProducts();
++type Props = { searchParams: Promise<{ sort?: string | string[] }> };
++
++export default async function ProductsPage({ searchParams }: Props) {
++  const { sort: raw } = await searchParams;
++  // An unknown ?sort= on the page shows the catalogue's own order.
++  const parsed = parseSort(typeof raw === "string" ? raw : null);
++  const sort = "sort" in parsed ? parsed.sort : null;
++  const products = sortProducts(await listProducts(), sort);
+   return (
+     <>
+       <h1>Products</h1>
++      <SortSelect key={sort ?? ""} value={sort} />
+       <ul className="products">
+         {products.map((p) => (
+           <li key={p.id}>
+diff --git a/app/sort-select.tsx b/app/sort-select.tsx
+new file mode 100644
+index 0000000..02a488c
+--- /dev/null
++++ b/app/sort-select.tsx
+@@ -0,0 +1,23 @@
++"use client";
++
++import type { ChangeEvent } from "react";
++import type { Sort } from "@/lib/sort.ts";
++
++// SortSelect is the product list's "Sort by" dropdown. Choosing an order
++// submits its form, which reloads the list with ?sort= set.
++export function SortSelect({ value }: { value: Sort | null }) {
++  const submit = (e: ChangeEvent<HTMLSelectElement>) => e.currentTarget.form?.requestSubmit();
++  return (
++    <form method="get" action="/" className="inline sort">
++      <label>
++        Sort by{" "}
++        <select name="sort" defaultValue={value ?? ""} onChange={submit}>
++          <option value="">Featured</option>
++          <option value="price_asc">Price: low to high</option>
++          <option value="price_desc">Price: high to low</option>
++          <option value="name">Name</option>
++        </select>
++      </label>
++    </form>
++  );
++}
+diff --git a/lib/sort.test.ts b/lib/sort.test.ts
+new file mode 100644
+index 0000000..c870521
+--- /dev/null
++++ b/lib/sort.test.ts
+@@ -0,0 +1,55 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { parseSort, sortProducts } from "./sort.ts";
++
++const products = [
++  { id: 1, name: "Canvas Tote Bag", priceCents: 1800 },
++  { id: 2, name: "Ceramic Mug", priceCents: 1250 },
++  { id: 3, name: "Linen Apron", priceCents: 3400 },
++  { id: 4, name: "Bamboo Cutting Board", priceCents: 2600 },
++  { id: 5, name: "Beeswax Wraps", priceCents: 950 },
++];
++
++const ids = (list: { id: number }[]) => list.map((p) => p.id);
++
++test("parseSort accepts price_asc, price_desc and name", () => {
++  assert.deepEqual(parseSort("price_asc"), { sort: "price_asc" });
++  assert.deepEqual(parseSort("price_desc"), { sort: "price_desc" });
++  assert.deepEqual(parseSort("name"), { sort: "name" });
++});
++
++test("parseSort keeps the catalogue order when sort is missing or empty", () => {
++  assert.deepEqual(parseSort(null), { sort: null });
++  assert.deepEqual(parseSort(undefined), { sort: null });
++  assert.deepEqual(parseSort(""), { sort: null });
++});
++
++test("parseSort refuses any other value", () => {
++  for (const raw of ["cheapest", "PRICE_ASC", "price", " name"]) {
++    const got = parseSort(raw);
++    assert.ok("error" in got, raw);
++    assert.match(got.error, /price_asc, price_desc, name/);
++  }
++});
++
++test("sortProducts sorts by price, low to high", () => {
++  assert.deepEqual(ids(sortProducts(products, "price_asc")), [5, 2, 1, 4, 3]);
++});
++
++test("sortProducts sorts by price, high to low", () => {
++  assert.deepEqual(ids(sortProducts(products, "price_desc")), [3, 4, 1, 2, 5]);
++});
++
++test("sortProducts sorts by name", () => {
++  assert.deepEqual(ids(sortProducts(products, "name")), [4, 5, 1, 2, 3]);
++});
++
++test("sortProducts breaks a price tie by name and leaves its input alone", () => {
++  const tied = [
++    { id: 1, name: "Mug B", priceCents: 1000 },
++    { id: 2, name: "Mug A", priceCents: 1000 },
++  ];
++  assert.deepEqual(ids(sortProducts(tied, "price_asc")), [2, 1]);
++  assert.deepEqual(ids(tied), [1, 2]);
++  assert.deepEqual(ids(sortProducts(products, null)), [1, 2, 3, 4, 5]);
++});
+diff --git a/lib/sort.ts b/lib/sort.ts
+new file mode 100644
+index 0000000..75466a1
+--- /dev/null
++++ b/lib/sort.ts
+@@ -0,0 +1,37 @@
++// The orders the product list can be sorted in, as ?sort= names them.
++export const SORTS = ["price_asc", "price_desc", "name"] as const;
++
++export type Sort = (typeof SORTS)[number];
++
++type Sortable = { name: string; priceCents: number };
++
++// parseSort reads ?sort=. A missing or empty value keeps the catalogue's
++// own order, which is null; any value not in SORTS is an error.
++export function parseSort(raw: string | null | undefined): { sort: Sort | null } | { error: string } {
++  if (raw === null || raw === undefined || raw === "") {
++    return { sort: null };
++  }
++  const known = SORTS.find((s) => s === raw);
++  if (known === undefined) {
++    return { error: `sort must be one of ${SORTS.join(", ")}` };
++  }
++  return { sort: known };
++}
++
++const byName = (a: Sortable, b: Sortable) => a.name.localeCompare(b.name, "en");
++
++// sortProducts returns the products in the given order, leaving the list it
++// was given alone. Equal prices fall back to the name.
++export function sortProducts<T extends Sortable>(products: T[], sort: Sort | null): T[] {
++  const out = [...products];
++  switch (sort) {
++    case "price_asc":
++      return out.sort((a, b) => a.priceCents - b.priceCents || byName(a, b));
++    case "price_desc":
++      return out.sort((a, b) => b.priceCents - a.priceCents || byName(a, b));
++    case "name":
++      return out.sort(byName);
++    case null:
++      return out;
++  }
++}

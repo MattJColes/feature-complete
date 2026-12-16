@@ -1,0 +1,303 @@
+diff --git a/app/api/cart/discount/route.ts b/app/api/cart/discount/route.ts
+new file mode 100644
+index 0000000..828f2d2
+--- /dev/null
++++ b/app/api/cart/discount/route.ts
+@@ -0,0 +1,28 @@
++import { NextResponse, type NextRequest } from "next/server";
++import { isDiscountCode } from "@/lib/discount.ts";
++import { cartFor, cartJSON, fail, readInput, seeOther, setCartCookie } from "@/lib/http.ts";
++import { getCart, setDiscountCode } from "@/lib/store.ts";
++
++export const dynamic = "force-dynamic";
++
++// POST /api/cart/discount puts a discount code on a cart and answers with
++// the cart. An empty code takes the discount off; an unknown one is
++// refused. The body names the cart with cart_id; without one it is the
++// browser's cart.
++export async function POST(req: NextRequest) {
++  const { form, fields } = await readInput(req);
++  if (fields === null) {
++    return fail(400, "the body must be a JSON object", form);
++  }
++  const code = typeof fields.code === "string" ? fields.code.trim() : "";
++  if (code !== "" && !isDiscountCode(code)) {
++    return form ? seeOther("/cart?code=invalid") : fail(400, `${code} is not a discount code`, form);
++  }
++  const id = await cartFor(req, fields);
++  if (id === null) {
++    return fail(404, "no such cart", form);
++  }
++  await setDiscountCode(id, code === "" ? null : code);
++  const res = form ? seeOther("/cart") : NextResponse.json(cartJSON(await getCart(id)));
++  return setCartCookie(res, id);
++}
+diff --git a/app/cart/page.tsx b/app/cart/page.tsx
+index dffdac5..7e8e31c 100644
+--- a/app/cart/page.tsx
++++ b/app/cart/page.tsx
+@@ -2,13 +2,17 @@ import type { Metadata } from "next";
+ import { lineTotal, MAX_QUANTITY } from "@/lib/cart.ts";
+ import { currentCart } from "@/lib/current.ts";
+ import { formatCents } from "@/lib/money.ts";
++import { CartTotals } from "./totals.tsx";
+ 
+ export const dynamic = "force-dynamic";
+ 
+ export const metadata: Metadata = { title: "Cart" };
+ 
+-export default async function CartPage() {
++type Props = { searchParams: Promise<{ code?: string }> };
++
++export default async function CartPage({ searchParams }: Props) {
+   const cart = await currentCart();
++  const { code } = await searchParams;
+   if (cart.lines.length === 0) {
+     return (
+       <>
+@@ -70,9 +74,18 @@ export default async function CartPage() {
+           ))}
+         </tbody>
+       </table>
+-      <p className="total">
+-        Total: <strong id="cart-total">{formatCents(cart.totalCents)}</strong>
+-      </p>
++      <form method="post" action="/api/cart/discount" className="inline">
++        <label>
++          Discount code <input name="code" defaultValue={cart.discountCode ?? ""} autoComplete="off" />
++        </label>
++        <button type="submit" className="secondary">Apply</button>
++      </form>
++      {code === "invalid" && (
++        <p className="error" role="alert">
++          That discount code is not valid.
++        </p>
++      )}
++      <CartTotals cart={cart} label="Total" />
+       <p>
+         <a href="/checkout">Go to checkout</a>
+       </p>
+diff --git a/app/cart/totals.tsx b/app/cart/totals.tsx
+new file mode 100644
+index 0000000..ce81e54
+--- /dev/null
++++ b/app/cart/totals.tsx
+@@ -0,0 +1,22 @@
++import { formatCents } from "@/lib/money.ts";
++import type { Cart } from "@/lib/store.ts";
++
++// CartTotals shows the subtotal, the discount and what is left to pay.
++export function CartTotals({ cart, label }: { cart: Cart; label: string }) {
++  return (
++    <dl className="totals">
++      <dt>Subtotal</dt>
++      <dd id="subtotal">{formatCents(cart.subtotalCents)}</dd>
++      {cart.discountCode !== null && (
++        <>
++          <dt>Discount ({cart.discountCode})</dt>
++          <dd id="discount">-{formatCents(cart.discountCents)}</dd>
++        </>
++      )}
++      <dt className="total">{label}</dt>
++      <dd className="total">
++        <strong id="total">{formatCents(cart.totalCents)}</strong>
++      </dd>
++    </dl>
++  );
++}
+diff --git a/app/checkout/page.tsx b/app/checkout/page.tsx
+index 7703f7d..95d97c8 100644
+--- a/app/checkout/page.tsx
++++ b/app/checkout/page.tsx
+@@ -2,6 +2,7 @@ import type { Metadata } from "next";
+ import { lineTotal } from "@/lib/cart.ts";
+ import { currentCart } from "@/lib/current.ts";
+ import { formatCents } from "@/lib/money.ts";
++import { CartTotals } from "../cart/totals.tsx";
+ 
+ export const dynamic = "force-dynamic";
+ 
+@@ -41,9 +42,7 @@ export default async function CheckoutPage() {
+           ))}
+         </tbody>
+       </table>
+-      <p className="total">
+-        Order total: <strong id="order-total">{formatCents(cart.totalCents)}</strong>
+-      </p>
++      <CartTotals cart={cart} label="Order total" />
+       <form method="post" action="/api/checkout">
+         <button type="submit">Place order</button>
+       </form>
+diff --git a/app/globals.css b/app/globals.css
+index 3d3afd8..b83d58f 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -18,3 +18,5 @@ button.secondary { background: #6c757d; }
+ .price { font-weight: 600; }
+ .error { color: #b00020; }
+ .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
++dl.totals { display: grid; grid-template-columns: max-content max-content; gap: 0.25rem 1.5rem; }
++dl.totals dd { margin: 0; text-align: right; }
+diff --git a/db/seed.mjs b/db/seed.mjs
+index 9769c3c..a316b06 100644
+--- a/db/seed.mjs
++++ b/db/seed.mjs
+@@ -12,8 +12,9 @@ CREATE TABLE products (
+   price_cents integer NOT NULL CHECK (price_cents > 0)
+ );
+ CREATE TABLE carts (
+-  id         uuid PRIMARY KEY,
+-  created_at timestamptz NOT NULL DEFAULT now()
++  id            uuid PRIMARY KEY,
++  discount_code text,
++  created_at    timestamptz NOT NULL DEFAULT now()
+ );
+ CREATE TABLE cart_items (
+   cart_id    uuid NOT NULL REFERENCES carts (id) ON DELETE CASCADE,
+diff --git a/lib/discount.test.ts b/lib/discount.test.ts
+new file mode 100644
+index 0000000..8743082
+--- /dev/null
++++ b/lib/discount.test.ts
+@@ -0,0 +1,35 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { cartTotal, type CartLine } from "./cart.ts";
++import { cartTotals, discountCents, isDiscountCode, normaliseCode } from "./discount.ts";
++
++const lines: CartLine[] = [
++  { productId: 1, name: "Canvas Tote Bag", unitPriceCents: 1800, quantity: 2 },
++  { productId: 2, name: "Ceramic Mug", unitPriceCents: 1250, quantity: 1 },
++];
++
++test("SAVE10 is a discount code in any case", () => {
++  assert.equal(isDiscountCode("SAVE10"), true);
++  assert.equal(isDiscountCode(" save10 "), true);
++  assert.equal(normaliseCode(" save10 "), "SAVE10");
++  assert.equal(isDiscountCode("SAVE11"), false);
++  assert.equal(isDiscountCode(""), false);
++});
++
++test("SAVE10 takes 10% off the cart total", () => {
++  assert.deepEqual(cartTotals(cartTotal(lines), "SAVE10"), {
++    subtotalCents: 4850,
++    discountCents: 485,
++    totalCents: 4365,
++  });
++});
++
++test("the discount is rounded to the cent", () => {
++  assert.equal(discountCents(955, "SAVE10"), 96);
++  assert.equal(discountCents(954, "SAVE10"), 95);
++});
++
++test("a cart with no code or an unknown code pays the full total", () => {
++  assert.deepEqual(cartTotals(4850, null), { subtotalCents: 4850, discountCents: 0, totalCents: 4850 });
++  assert.deepEqual(cartTotals(4850, "FREE"), { subtotalCents: 4850, discountCents: 0, totalCents: 4850 });
++});
+diff --git a/lib/discount.ts b/lib/discount.ts
+new file mode 100644
+index 0000000..67a896e
+--- /dev/null
++++ b/lib/discount.ts
+@@ -0,0 +1,37 @@
++// Discount codes and what they take off a cart. Codes are matched without
++// regard to case or surrounding spaces.
++
++// The percentage each code takes off the order total.
++const percentOff: Record<string, number> = {
++  SAVE10: 10,
++};
++
++// normaliseCode is the code as stored: trimmed and upper case.
++export function normaliseCode(raw: string): string {
++  return raw.trim().toUpperCase();
++}
++
++export function isDiscountCode(code: string): boolean {
++  return Object.hasOwn(percentOff, normaliseCode(code));
++}
++
++// discountCents is what the code takes off a total, rounded to the cent.
++export function discountCents(totalCents: number, code: string | null): number {
++  if (code === null || !isDiscountCode(code)) {
++    return 0;
++  }
++  return Math.round((totalCents * percentOff[normaliseCode(code)]) / 100);
++}
++
++export type CartTotals = {
++  subtotalCents: number;
++  discountCents: number;
++  totalCents: number;
++};
++
++// cartTotals is what the cart page and the checkout page show: the cart's
++// subtotal, the code's discount and the total to pay.
++export function cartTotals(subtotalCents: number, code: string | null): CartTotals {
++  const discount = discountCents(subtotalCents, code);
++  return { subtotalCents, discountCents: discount, totalCents: subtotalCents - discount };
++}
+diff --git a/lib/http.ts b/lib/http.ts
+index 0a853c8..bf7c7b3 100644
+--- a/lib/http.ts
++++ b/lib/http.ts
+@@ -74,6 +74,9 @@ export function cartJSON(cart: Cart) {
+       line_total_cents: lineTotal(l),
+     })),
+     item_count: cart.itemCount,
++    subtotal_cents: cart.subtotalCents,
++    discount_code: cart.discountCode,
++    discount_cents: cart.discountCents,
+     total_cents: cart.totalCents,
+   };
+ }
+diff --git a/lib/store.ts b/lib/store.ts
+index 8169786..7e15c7d 100644
+--- a/lib/store.ts
++++ b/lib/store.ts
+@@ -1,6 +1,7 @@
+ import { randomUUID } from "node:crypto";
+ import { db } from "./db.ts";
+ import { cartTotal, itemCount, nextQuantity, type CartAction, type CartLine } from "./cart.ts";
++import { cartTotals, normaliseCode } from "./discount.ts";
+ 
+ export type Product = {
+   id: number;
+@@ -13,6 +14,10 @@ export type Cart = {
+   id: string | null;
+   lines: CartLine[];
+   itemCount: number;
++  subtotalCents: number;
++  discountCode: string | null;
++  discountCents: number;
++  // totalCents is what the cart costs after its discount.
+   totalCents: number;
+ };
+ 
+@@ -66,8 +71,10 @@ type LineRow = { product_id: number; name: string; price_cents: number; quantity
+ 
+ export async function getCart(id: string | null): Promise<Cart> {
+   if (id === null) {
+-    return { id: null, lines: [], itemCount: 0, totalCents: 0 };
++    return { id: null, lines: [], itemCount: 0, subtotalCents: 0, discountCode: null, discountCents: 0, totalCents: 0 };
+   }
++  const found = await db().query<{ discount_code: string | null }>("SELECT discount_code FROM carts WHERE id = $1", [id]);
++  const discountCode = found.rows[0]?.discount_code ?? null;
+   const { rows } = await db().query<LineRow>(
+     `SELECT p.id AS product_id, p.name, p.price_cents, ci.quantity
+        FROM cart_items ci JOIN products p ON p.id = ci.product_id
+@@ -81,7 +88,12 @@ export async function getCart(id: string | null): Promise<Cart> {
+     unitPriceCents: r.price_cents,
+     quantity: r.quantity,
+   }));
+-  return { id, lines, itemCount: itemCount(lines), totalCents: cartTotal(lines) };
++  return { id, lines, itemCount: itemCount(lines), discountCode, ...cartTotals(cartTotal(lines), discountCode) };
++}
++
++// setDiscountCode puts a code on the cart, or takes it off with null.
++export async function setDiscountCode(id: string, code: string | null): Promise<void> {
++  await db().query("UPDATE carts SET discount_code = $2 WHERE id = $1", [id, code === null ? null : normaliseCode(code)]);
+ }
+ 
+ export async function changeCart(id: string, action: CartAction): Promise<void> {
