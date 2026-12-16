@@ -202,7 +202,8 @@ The examples on this page come from a sample run with made-up data.
 11. **Check the evidence was not changed.** The Evidence Index at the
     bottom of `report.html` lists every file with its kind, size, SHA-256
     and [redaction](../reference/glossary.md#redaction) status. Hover the
-    short hash to see the full one. Then hash the file and compare:
+    short hash to see the full one. An item marked `failed` has no link:
+    its file was removed. For the rest, hash the file and compare:
 
     ```bash
     sha256sum .fc/runs/<run id>/evidence/ac-2/a1/final-photo.png

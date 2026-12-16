@@ -111,7 +111,8 @@ The page has these parts, in order:
 7. The [evidence index](evidence-index.md): every file with its kind, stage,
    criterion, size, the start of its SHA-256 and its
    [redaction](glossary.md#redaction) status. Hover over the short hash to
-   see the full one. Files left out for size are listed below the table.
+   see the full one. An item whose redaction failed has no link, as its
+   file was removed. Files left out for size are listed below the table.
 8. A footer with the [run key](glossary.md#run-key) and the start and finish
    times.
 
