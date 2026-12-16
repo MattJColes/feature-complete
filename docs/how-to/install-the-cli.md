@@ -1,96 +1,34 @@
 ---
-description: Install the fcx and fc-runner binaries from a release, Homebrew, the container image or source, and check that their versions match.
+description: Build fcx and fc-runner from source, put them on your PATH, and check them with fcx version and fcx doctor.
 ---
 
 # Install the CLI
 
-**Goal.** This page is for a developer who wants to run feature-complete on
-their own machine. At the end you have `fcx` and `fc-runner` on your `PATH`,
-at the same version, and you know where the browser and ffmpeg come from.
-`fcx` is the host side and `fc-runner` is the sandbox side
-([ADR 0001](../decisions/0001-split-along-the-trust-boundary.md)). Every
-channel ships both, and `fcx verify` needs both. The name is `fcx`, not
-`fc`, because bash and zsh have an `fc` builtin that runs before anything on
-your `PATH`.
+**Goal.** At the end you have `fcx` and `fc-runner` on your `PATH`, built
+from the same commit, and `fcx doctor` passes its tool checks. There is no
+release yet, so you build both from source.
+
+You use `fcx` for every command. It starts `fc-runner`, which boots your app
+in the [sandbox](../reference/glossary.md#sandbox) and drives it. `fcx
+verify` needs both. The name is `fcx`, not `fc`, because bash and zsh have
+an `fc` builtin that runs before anything on your `PATH`.
 
 ## Before You Start
 
-- Linux, macOS or Windows, on amd64 or arm64.
-- Docker, or another runtime that runs Linux containers. The
-  [sandbox](../reference/glossary.md#sandbox) always runs in containers.
-- To build from source: Go 1.26 or later, which DBOS Transact Go needs.
+- **Linux** to verify a change. `fc-runner` reaches the app's containers by
+  their addresses on a Docker network, and Docker Desktop on macOS does not
+  route to them. On macOS you can still build both binaries and run `fcx
+  init`, `fcx map lint`, `fcx criteria` and `fcx doctor --no-boot`.
+- **Docker**, running, with the `compose` and `buildx` plugins. The app
+  always runs in Linux containers, never on your machine.
+- **git**. `fcx` reads your change from a local repository.
+- **Go 1.26 or later.**
+- **ffmpeg** on your `PATH`. It turns browser recordings into the videos in
+  a report.
 
 ## Steps
 
-1. **Pick a channel.** Releases are built by GoReleaser with
-   `CGO_ENABLED=0`. You can install from GitHub Releases, from Homebrew, from
-   the container image `ghcr.io/mattjcoles/feature-complete`, or from source.
-   Pick the image if you use macOS or Windows (step 5).
-
-2. **Homebrew.** Each release generates a Homebrew cask named
-   `feature-complete` that installs both binaries. The
-   release keeps it as the `homebrew-cask` artifact of its workflow run.
-   Publishing it to the `MattJColes/homebrew-tap` tap is not automated yet,
-   so until it is, install from a release archive.
-
-3. **Release archive.** Download the archive for your platform from the
-   [GitHub releases page](https://github.com/MattJColes/feature-complete/releases).
-   Archives are named `feature-complete_<version>_<os>_<arch>`, where
-   `<os>` is `linux`, `darwin` or `windows` and `<arch>` is `amd64` or
-   `arm64`. They are `.tar.gz` files, except on Windows, which gets a
-   `.zip`. Each holds `fcx`, `fc-runner`, the licence and the README.
-   `checksums.txt` lists the SHA-256 of every archive, and one build
-   provenance attestation covers them all. Check both before you unpack:
-
-    ```bash
-    sha256sum --ignore-missing -c checksums.txt
-    gh attestation verify <archive> --repo MattJColes/feature-complete
-    ```
-
-    Put `fcx` and `fc-runner` in the same folder on your `PATH`.
-
-4. **Container image.** The image holds both binaries, ffmpeg, git, the
-   docker CLI with its compose and buildx plugins, and playwright-go's
-   driver: Playwright 1.64.1 and Node 24.21.0. axe-core is built into
-   `fc-runner`. The browser itself, Chromium 1248, runs from a separate
-   Playwright server image pinned by digest. The image is tagged `X.Y.Z`,
-   `X` and `latest`, for linux/amd64 and linux/arm64. Nothing in it is
-   downloaded at run time: `PLAYWRIGHT_DRIVER_PATH` points at the driver.
-
-    ```bash
-    docker pull ghcr.io/mattjcoles/feature-complete:1
-    ```
-
-    The image runs `fcx`. It runs as a non-root user, so give it the
-    Docker socket's group. To check the image's tools against a repo,
-    mount the socket and the repo and pass `--no-boot`:
-
-    ```bash
-    docker run --rm \
-      -v /var/run/docker.sock:/var/run/docker.sock \
-      --group-add "$(stat -c %g /var/run/docker.sock)" \
-      -v "$PWD:/repo:ro" \
-      ghcr.io/mattjcoles/feature-complete:1 doctor --no-boot --output /tmp/doctor
-    ```
-
-    `--no-boot` skips booting the app, so the last line reads `5 passed,
-    0 failed, 1 skipped`. Booting from the image, and `fcx verify`, do not
-    work yet. The runner inside the
-    container would have to join the
-    [sandbox](../reference/glossary.md#sandbox)'s run network to reach the
-    app, and that arrives with the composite GitHub Action in phase 2.
-
-5. **macOS and Windows.** Docker Desktop cannot reach a container on an
-   internal network from the host. So on those hosts `fcx verify` is meant
-   to run `fc-runner` inside the release image, next to the Playwright
-   server container ([open question 10](../decisions/open-questions.md)).
-   That is not built yet. Today `fcx verify` needs Linux, where `fc-runner`
-   runs on the host. `fcx doctor --no-boot` works from the image on any host
-   (step 4).
-
-6. **Build from source.** Clone the repo and build both commands with Go
-   1.26 or later. CI runs the same command on Linux and macOS, and there is
-   no make target:
+1. **Clone and build.** Build both binaries with `CGO_ENABLED=0`:
 
     ```bash
     git clone https://github.com/MattJColes/feature-complete.git
@@ -98,50 +36,105 @@ your `PATH`.
     CGO_ENABLED=0 go build -o bin/ ./cmd/fcx ./cmd/fc-runner
     ```
 
-    `go.mod` has a `toolchain` line, so the `go` command fetches that
-    toolchain itself unless you set `GOTOOLCHAIN=local`. The binaries land in `bin/`. Go stamps the
-    version from git: a build at a release tag prints that release, and any
-    other build prints a pseudo version such as
-    `0.0.0-20261214234107-66d4ca4eea85+dirty`.
+    `CGO_ENABLED=0` matters for `fc-runner`. It copies itself into helper
+    containers in the sandbox, so it must be a static binary. A dynamically
+    linked one fails every boot with `the helper binary is dynamically
+    linked; build fc-runner with CGO_ENABLED=0`.
 
-    A source build outside the image also needs ffmpeg on your `PATH`.
-    playwright-go downloads its driver and Node from npm and nodejs.org on
-    first run ([ADR 0012](../decisions/0012-browser-automation.md)). An
-    offline machine sets `PLAYWRIGHT_DRIVER_PATH`, and optionally
-    `PLAYWRIGHT_NODEJS_PATH`, to a driver it already has. `fcx` passes both
-    to `fc-runner`. `fc-runner driver` prints the driver's folder, and
-    downloads the driver first if it is missing, so offline it fails on a
-    missing driver instead of starting a run that cannot open a browser.
+    `go.mod` names a Go toolchain, and the `go` command downloads it if
+    yours is older. Set `GOTOOLCHAIN=local` to stop that.
 
-7. **Check the versions.** Both binaries print their version and the run
-   contract version:
+2. **Put both on your PATH, side by side.** `fcx` looks for `fc-runner` in
+   its own folder first, then on `PATH`. Keeping them together means `fcx`
+   never starts a runner from a different build.
+
+    ```bash
+    install -m 0755 bin/fcx bin/fc-runner ~/.local/bin/
+    ```
+
+    Use any folder on your `PATH`, such as `/usr/local/bin` with `sudo`.
+
+3. **Check the versions.** Each binary prints its version, then the version
+   of the contract the two use to talk to each other:
 
     ```bash
     fcx version
     fc-runner version
     ```
 
-    Each prints two lines, the binary's version and then the contract
-    version:
+    A build from source prints a pseudo version made from the commit:
 
     ```text
-    fcx 1.4.2
-    contract 1.2
+    fcx 0.0.0-20261216002301-59283d7896e4
+    contract 2.0
     ```
+
+    `+dirty` on the end means the clone had uncommitted edits when you built
+    it.
+
+4. **Pull the browser image.** `fc-runner` drives a browser that runs in a
+   Playwright server container. It does not pull the image for you:
+
+    ```bash
+    docker pull mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+    ```
+
+    The image is pinned by digest in the source, so a newer build may pin a
+    different one. `fcx doctor` prints the exact `docker pull` command for
+    your build if the image is missing.
+
+5. **Run the tool checks.** From any folder, run:
+
+    ```bash
+    fcx doctor --no-boot
+    ```
+
+    It checks the [manifest](../reference/glossary.md#manifest), `fc-runner`,
+    Docker, ffmpeg and the browser image. Outside a repository with a
+    manifest, the first check fails with `fix: run fcx init to draft one`.
+    That is expected here. Every other line should read `pass`:
+
+    ```text
+    fail  manifest           no .feature-complete.yml here
+          fix: run fcx init to draft one
+    pass  fc-runner          /home/you/.local/bin/fc-runner
+    pass  container runtime  Docker 29.9.3
+    pass  ffmpeg             /usr/bin/ffmpeg
+    pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+    skip  boot and login     --no-boot
+    fcx doctor: 4 passed, 1 failed, 1 skipped
+    fcx: doctor: 1 check failed
+    ```
+
+    Once your repository has a manifest, run `fcx doctor` there without
+    `--no-boot`. It also boots your app. See
+    [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
+
+## The Browser Driver
+
+`fc-runner` also needs Playwright's driver, a copy of Node and the
+Playwright package. It downloads them on its first run into your user cache
+folder, such as `~/.cache/ms-playwright-go/1.64.1`. To download them ahead
+of time, run `fc-runner driver`. It prints where the driver is:
+
+```text
+playwright driver: /home/you/.cache/ms-playwright-go/1.64.1
+```
+
+On a machine with no internet access, copy a driver folder over and set
+`PLAYWRIGHT_DRIVER_PATH` to it. `fcx` passes that variable, and
+`PLAYWRIGHT_NODEJS_PATH`, through to `fc-runner`.
 
 ## Check It Worked
 
-- `fcx version` and `fc-runner version` print the same release.
-- Both print the same major
-  [contract version](../reference/glossary.md#contract-version). `fcx`
-  refuses a result from a different major.
-- `fcx doctor`, run in a repo with a manifest, passes its container runtime
-  and ffmpeg checks. See
-  [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
+- `fcx version` and `fc-runner version` print the same version and the same
+  contract version.
+- `fcx doctor --no-boot` passes the `fc-runner`, `container runtime`,
+  `ffmpeg` and `browser image` checks.
 
 ## Related
 
 - [Verify your first change](../tutorial/verify-your-first-change.md)
+- [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)
+- [Connect a model](connect-a-model.md)
 - [CLI reference](../reference/cli.md)
-- [Releasing](releasing.md)
-- [ADR 0010: Go for both binaries](../decisions/0010-go-for-both-binaries.md)
