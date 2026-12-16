@@ -20,7 +20,14 @@ func listing(project string, created time.Time, maxAge time.Duration, dockerCrea
 	if !dockerCreated.IsZero() {
 		d = dockerCreated.UTC().Format("2006-01-02 15:04:05.999999999 -0700 MST")
 	}
-	return strings.Join([]string{project, c, m, d}, "|")
+	return strings.Join([]string{project, c, m, d, ""}, "|")
+}
+
+// ownedListing is a listing line for a resource whose labels name the
+// process that made it.
+func ownedListing(project string, created time.Time, maxAge time.Duration, owner string) string {
+	l := listing(project, created, maxAge, created)
+	return strings.TrimSuffix(l, "|") + "|" + owner
 }
 
 func reaper(t *testing.T, d *dockerCLI, log *bytes.Buffer) *Sandbox {
@@ -100,6 +107,54 @@ func TestReapRemovesOnlyOldProjects(t *testing.T) {
 		if !strings.Contains(log.String(), "removed orphaned sandbox "+p) {
 			t.Errorf("the log does not name %s:\n%s", p, log.String())
 		}
+	}
+}
+
+// TestReapRemovesProjectsWhoseRunDied checks a project whose process has
+// exited is removed at once, long before its max age, while a project
+// whose owner still runs, or whose owner the reaper cannot check, waits for
+// its age.
+func TestReapRemovesProjectsWhoseRunDied(t *testing.T) {
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	made := now.Add(-5 * time.Minute)
+	nets := strings.Join([]string{
+		ownedListing("fc-dead111", made, time.Hour, "dead"),
+		ownedListing("fc-live222", made, time.Hour, "alive"),
+		ownedListing("fc-elsewhere3", made, time.Hour, "unknown"),
+		ownedListing("fc-split444", made, time.Hour, "dead"),
+		listing("fc-unowned5", made, time.Hour, made),
+		ownedListing("fc-halfowned6", made, time.Hour, "dead"),
+	}, "\n") + "\n"
+	// fc-split444's container was made by a process that still runs, and
+	// fc-halfowned6's by one that wrote no owner: neither can be judged dead.
+	ctrs := ownedListing("fc-split444", made, time.Hour, "alive") + "\n" +
+		listing("fc-halfowned6", made, time.Hour, made) + "\n" +
+		ownedListing("fc-dead111", made, time.Hour, "dead") + "\n"
+	f, d := newFakeDocker(t,
+		rule{pattern: "network ls --filter label=dev.feature-complete.sandbox --format*", output: nets},
+		rule{pattern: "ps -a --filter label=dev.feature-complete.sandbox --format*", output: ctrs},
+		rule{pattern: "ps -aq --filter label=dev.feature-complete.sandbox=fc-dead111", output: "c1\n"},
+		rule{pattern: "network ls -q --filter label=dev.feature-complete.sandbox=fc-dead111", output: "n1\n"},
+	)
+	var log bytes.Buffer
+	r := reaper(t, d, &log)
+	r.gone = func(owner string) bool { return owner == "dead" }
+	r.reapOrphans(t.Context(), now)
+	calls := f.calls()
+	for _, want := range []string{"rm -f -v c1", "network rm n1"} {
+		if !containsCall(calls, want) {
+			t.Errorf("the reaper never ran %q; calls:\n%s", want, strings.Join(calls, "\n"))
+		}
+	}
+	for _, keep := range []string{"fc-live222", "fc-elsewhere3", "fc-split444", "fc-unowned5", "fc-halfowned6"} {
+		for _, c := range calls {
+			if strings.Contains(c, "="+keep) || strings.Contains(c, "_"+keep) {
+				t.Errorf("the reaper touched %s, whose run may still be going: %q", keep, c)
+			}
+		}
+	}
+	if !strings.Contains(log.String(), "removed sandbox fc-dead111 left by a run that is no longer running") {
+		t.Errorf("the log does not say why fc-dead111 went:\n%s", log.String())
 	}
 }
 

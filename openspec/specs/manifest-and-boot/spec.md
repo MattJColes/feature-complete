@@ -63,6 +63,24 @@ shell, against a hardened copy of the compose model it froze before boot.
 - **WHEN** the app answers 503 for 60 seconds and then 200, with `boot_timeout` 180s
 - **THEN** boot succeeds
 
+### Requirement: A boot removes the sandboxes killed runs left behind
+
+Before it boots, `fc-runner` SHALL remove every labelled sandbox whose
+resources all name an owner process on the same machine and PID namespace
+that has exited, and every sandbox older than its maximum age. It MUST NOT
+remove a sandbox whose owner still runs or cannot be checked, until that
+sandbox outlives its maximum age.
+
+<!-- anchor: manifest-and-boot.reap -->
+
+#### Scenario: a run was killed a minute ago
+- **WHEN** a run is killed with SIGKILL mid-boot and another run boots a minute later
+- **THEN** the second boot removes the first run's containers and networks
+
+#### Scenario: another run is still going
+- **WHEN** a second sandbox was made by a process that is still running
+- **THEN** the boot leaves it alone until it outlives its maximum age
+
 ### Requirement: Test users log in with seeded fake passwords
 
 For each `auth.users` entry, `fc-runner` SHALL read `password_env` from the

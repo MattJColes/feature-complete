@@ -33,8 +33,9 @@ const DefaultOrphanAge = 3 * time.Hour
 const minOrphanAge = 30 * time.Minute
 
 // orphanListing is what the reaper reads for each labelled network and
-// container: the project, the two labels and Docker's own creation time.
-const orphanListing = `{{.Label "` + labelKey + `"}}|{{.Label "` + createdLabel + `"}}|{{.Label "` + maxAgeLabel + `"}}|{{.CreatedAt}}`
+// container: the project, the two labels, Docker's own creation time and
+// the owner label.
+const orphanListing = `{{.Label "` + labelKey + `"}}|{{.Label "` + createdLabel + `"}}|{{.Label "` + maxAgeLabel + `"}}|{{.CreatedAt}}|{{.Label "` + ownerLabel + `"}}`
 
 // dockerTime is how docker ls prints CreatedAt.
 const dockerTime = "2006-01-02 15:04:05.999999999 -0700 MST"
@@ -51,28 +52,59 @@ func (s *Sandbox) maxAge() time.Duration {
 	return max(age, minOrphanAge)
 }
 
-// labels mark a resource as this sandbox's, with when it was made and how
-// long it may live.
+// labels mark a resource as this sandbox's, with when it was made, how
+// long it may live and, where it can be read, the process that made it.
 func (s *Sandbox) labels() []string {
-	return []string{
+	l := []string{
 		"--label", labelKey + "=" + s.project,
 		"--label", createdLabel + "=" + strconv.FormatInt(s.created.Unix(), 10),
 		"--label", maxAgeLabel + "=" + strconv.Itoa(int(s.maxAge().Seconds())),
 	}
+	if s.owner != "" {
+		l = append(l, "--label", ownerLabel+"="+s.owner)
+	}
+	return l
 }
 
-// orphan is one project the listings found: its newest resource's age and
-// the longest max age any of its resources asked for.
+// ownerIsGone is ownerGone, or the test's stand-in for it.
+func (s *Sandbox) ownerIsGone(owner string) bool {
+	if s.gone != nil {
+		return s.gone(owner)
+	}
+	return ownerGone(owner)
+}
+
+// orphan is one project the listings found: its newest resource's age,
+// the longest max age any of its resources asked for, and the owners its
+// resources name.
 type orphan struct {
 	newest  time.Time
 	maxAge  time.Duration
 	unknown bool
+	owners  []string
+	unowned bool
+}
+
+// abandoned reports whether every resource of the project names an owner
+// and every one of those owners has exited. One resource with no owner, or
+// an owner still running or out of reach, leaves the project to its age.
+func (o *orphan) abandoned(gone func(string) bool) bool {
+	if o.unowned || len(o.owners) == 0 {
+		return false
+	}
+	for _, owner := range o.owners {
+		if !gone(owner) {
+			return false
+		}
+	}
+	return true
 }
 
 // reapOrphans removes the sandbox projects a killed run left behind: those
-// whose newest resource is older than its max age. It never touches a
-// resource without the sandbox label, or a project it cannot date. Errors
-// are logged, never returned: reaping must not stop a new run.
+// whose process has exited, and those whose newest resource is older than
+// its max age. It never touches a resource without the sandbox label, or a
+// project it can neither date nor tie to an exited process. Errors are
+// logged, never returned: reaping must not stop a new run.
 func (s *Sandbox) reapOrphans(ctx context.Context, now time.Time) {
 	if ctx.Err() != nil {
 		return
@@ -105,23 +137,30 @@ func (s *Sandbox) reapOrphans(ctx context.Context, now time.Time) {
 		if age == 0 {
 			age = s.maxAge()
 		}
-		if o.unknown || now.Sub(o.newest) <= max(age, minOrphanAge) {
-			continue
+		switch {
+		case o.abandoned(s.ownerIsGone):
+			s.reap(ctx, p, fmt.Sprintf("sandbox %s left by a run that is no longer running", p))
+		case !o.unknown && now.Sub(o.newest) > max(age, minOrphanAge):
+			s.reap(ctx, p, fmt.Sprintf("orphaned sandbox %s, last made %s ago", p, now.Sub(o.newest).Round(time.Minute)))
 		}
-		s.reap(ctx, p, now.Sub(o.newest))
 	}
 }
 
 // note adds one listing line to found.
 func (s *Sandbox) note(found map[string]*orphan, line string) {
 	f := strings.Split(strings.TrimSpace(line), "|")
-	if len(f) != 4 || !projectPattern.MatchString(f[0]) || f[0] == s.project {
+	if len(f) != 5 || !projectPattern.MatchString(f[0]) || f[0] == s.project {
 		return
 	}
 	o := found[f[0]]
 	if o == nil {
 		o = &orphan{}
 		found[f[0]] = o
+	}
+	if f[4] == "" {
+		o.unowned = true
+	} else if !slices.Contains(o.owners, f[4]) {
+		o.owners = append(o.owners, f[4])
 	}
 	var at time.Time
 	if secs, err := strconv.ParseInt(f[1], 10, 64); err == nil {
@@ -143,7 +182,7 @@ func (s *Sandbox) note(found map[string]*orphan, line string) {
 // reap removes project p: its containers, then its build phase's builder,
 // then its volumes and images, then its networks, which nothing may still
 // be attached to.
-func (s *Sandbox) reap(ctx context.Context, p string, age time.Duration) {
+func (s *Sandbox) reap(ctx context.Context, p, what string) {
 	var errs []error
 	fail := func(err error) {
 		if err != nil {
@@ -179,8 +218,8 @@ func (s *Sandbox) reap(ctx context.Context, p string, age time.Duration) {
 	nets, err := ids(ctx, s.docker, "network", "ls", "-q", "--filter", "label="+labelKey+"="+p)
 	fail(err)
 	fail(s.remove(ctx, n, "networks", []string{"network", "rm"}, nets))
-	fmt.Fprintf(s.opts.Log, "fc-sandbox: removed orphaned sandbox %s, last made %s ago: %d containers, %d builder, %d volumes, %d images, %d networks\n",
-		p, age.Round(time.Minute), n["containers"], n["builder"], n["volumes"], n["images"], n["networks"])
+	fmt.Fprintf(s.opts.Log, "fc-sandbox: removed %s: %d containers, %d builder, %d volumes, %d images, %d networks\n",
+		what, n["containers"], n["builder"], n["volumes"], n["images"], n["networks"])
 	if err := errors.Join(errs...); err != nil {
 		fmt.Fprintf(s.opts.Log, "fc-sandbox: orphaned sandbox %s was not all removed: %v\n", p, err)
 	}

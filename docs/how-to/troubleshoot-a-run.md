@@ -323,14 +323,19 @@ such as `fc-3f9a1c2e`. Its containers, networks, volumes and images
 carry its labels.
 
 You do not have to remove them yourself. Each time a run boots, it first
-removes every sandbox that has outlived its maximum age:
+removes the sandboxes that earlier runs left behind:
 
-- twice the `budget.max_minutes` of the run that made it, so 50 minutes
-  by default;
-- and never less than 30 minutes.
+- A sandbox whose run is no longer running goes at once. Each sandbox
+  records which process made it. On Linux, the next run on the same
+  machine checks whether that process still runs.
+- Any other sandbox goes once it outlives its maximum age: twice the
+  `budget.max_minutes` of the run that made it, so 50 minutes by default,
+  and never less than 30 minutes. Both numbers are defaults to tune.
 
-Both numbers are defaults to tune. A sandbox younger than that is left
-alone, in case another run is still using it.
+A sandbox whose run may still be going is left alone. That covers a run
+in another container that shares the Docker daemon, and a run on macOS,
+where the check cannot read the process list. Those wait for their
+maximum age.
 
 To see what is left, list the sandbox networks. Every sandbox has one,
 named after its project:
