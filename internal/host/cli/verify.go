@@ -146,6 +146,9 @@ func verify(ctx context.Context, o verifyOptions, configPath string, stdout, std
 		return fmt.Errorf("make the run folder: %w", err)
 	}
 
+	if err := r.checkBase(wd); err != nil {
+		return err
+	}
 	res, err := r.finished()
 	if err != nil {
 		return err
@@ -189,6 +192,31 @@ func (r *run) finished() (*contract.Result, error) {
 		return nil, nil //nolint:nilerr // a stale or broken result is replaced, not reported
 	}
 	return res, nil
+}
+
+// checkBase starts the run again when the run folder holds this run key's
+// request for another base. The run key names the head, not the base, and
+// the same head against another base is another diff, read with another
+// manifest and Feature Map: neither its result nor its resume state fits.
+// A request that is missing or unreadable says nothing about the base.
+func (r *run) checkBase(wd string) error {
+	raw, err := os.ReadFile(filepath.Join(r.dir, requestFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read %s: %w", requestFile, err)
+	}
+	var last struct {
+		RunKey string            `json:"run_key"`
+		Base   contract.Revision `json:"base"`
+	}
+	if err := json.Unmarshal(raw, &last); err != nil || last.RunKey != r.key || last.Base.SHA == r.pr.Base.SHA {
+		return nil //nolint:nilerr // a broken request is rewritten, not reported
+	}
+	fmt.Fprintf(r.progress, "fcx: the last run in %s used base %s, not %s; running it again\n",
+		relative(wd, r.dir), terminal(short(last.Base.SHA)), short(r.pr.Base.SHA))
+	return r.discard()
 }
 
 // discard removes a finished run's result, evidence and durable state from

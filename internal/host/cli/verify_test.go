@@ -603,6 +603,46 @@ func TestVerifyRunsAgainOnceAModelIsNamed(t *testing.T) {
 	}
 }
 
+// The run key names the head, not the base. The same head against another
+// base is another diff, read with another manifest and Feature Map, so a
+// result or resume state from the old base is not used.
+func TestVerifyRunsAgainWhenTheBaseChanges(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: failed", "")
+	gitIn(t, root, "branch", "older", "main")
+	gitIn(t, root, "checkout", "-q", "main")
+	writeFile(t, filepath.Join(root, "more.txt"), "more\n")
+	gitIn(t, root, "add", "-A")
+	gitIn(t, root, "commit", "-q", "-m", "more")
+	gitIn(t, root, "checkout", "-q", "feat")
+	gitIn(t, root, "rebase", "-q", "main")
+	// Detached, so the title stays the head's subject with two commits.
+	gitIn(t, root, "checkout", "-q", "--detach")
+
+	if out := fcx(t, "verify", "--base", "main"); out.code != 1 {
+		t.Fatalf("exit %d, want 1\n%s", out.code, out.stderr)
+	}
+	dir := runDir(t, root)
+	state := filepath.Join(dir, ".fc", "state", "fc.db")
+	writeFile(t, state, "recorded run\n")
+
+	out := fcx(t, "verify", "--base", "older")
+	if out.code != 1 || strings.Contains(out.stderr, "reusing") || !strings.Contains(out.stderr, "running it again") {
+		t.Errorf("exit %d, want a fresh run that says why\n%s", out.code, out.stderr)
+	}
+	if runs, err := os.ReadFile(filepath.Join(dir, "runs")); err != nil || string(runs) != "2" {
+		t.Errorf("the runner ran %q times, want twice", runs)
+	}
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Errorf("the old base's state survived: %v", err)
+	}
+	if req := readRequest(t, dir); req.Base.Ref != "older" {
+		t.Errorf("request base %+v, want older", req.Base)
+	}
+	if out := fcx(t, "verify", "--base", "older"); !strings.Contains(out.stderr, "reusing") {
+		t.Errorf("the same base again did not reuse the run\n%s", out.stderr)
+	}
+}
+
 func TestVerifyHeadManifest(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	writeFile(t, filepath.Join(root, ".feature-complete.yml"), strings.Replace(manifestYAML, "app:8080", "web:8080", 2))

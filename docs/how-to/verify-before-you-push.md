@@ -143,6 +143,11 @@ A run that ended `not_runnable` is the exception. Its cause, such as a
 model key you had not set yet, is usually fixed without a new commit. So
 `fcx` does not reuse it. It says so and runs again from scratch.
 
+A run against another base is not reused either. The run key names your
+head commit, not the base, so `--base` with a branch that gives another
+base commit uses the same folder. `fcx` notices, says so, and runs again
+from scratch.
+
 A run that stopped part way is different. Press Ctrl-C once and `fcx`
 asks `fc-runner` to remove the [sandbox](../reference/glossary.md#sandbox)
 before it exits; a second Ctrl-C quits at once. Either way `fcx` writes

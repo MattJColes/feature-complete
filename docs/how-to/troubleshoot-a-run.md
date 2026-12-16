@@ -52,7 +52,8 @@ fcx verify
 ```
 
 A new commit gets a new folder, so you do not need to delete anything
-after you commit a code fix.
+after you commit a code fix. A run against another base, such as with
+`--base`, runs again by itself.
 
 A run that ended `not_runnable` is never reused. Its cause, such as a
 missing key or Docker being stopped, is usually fixed without a new

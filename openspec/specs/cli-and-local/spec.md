@@ -32,8 +32,9 @@ and `evidence/` under `--output` (default `.fc/runs/<run id>/`).
 
 `fcx verify` SHALL print again a valid result for the same run key that the
 run folder already holds, rather than run twice, unless its verdict is
-`not_runnable`. A `not_runnable` result MUST NOT be reused: `fcx` SHALL
-remove it, the evidence and the durable state, and run again.
+`not_runnable`. A `not_runnable` result, or a run folder whose request
+names another base, MUST NOT be reused: `fcx` SHALL remove the result, the
+evidence and the durable state, and run again.
 
 <!-- anchor: cli-and-local.verify-reuse -->
 
@@ -44,6 +45,10 @@ remove it, the evidence and the durable state, and run again.
 #### Scenario: a run that could not run
 - **WHEN** a run ends `not_runnable` because Docker was stopped, and the developer starts Docker and runs `fcx verify` again on the same commit
 - **THEN** `fcx` runs it again from scratch
+
+#### Scenario: the same head against another base
+- **WHEN** a run against `--base main` finished and the developer runs `fcx verify --base release` on the same commit, whose base commit differs
+- **THEN** `fcx` runs it again from scratch rather than reusing the run against `main`
 
 ### Requirement: fcx verify --pr verifies a remote pull request locally
 
