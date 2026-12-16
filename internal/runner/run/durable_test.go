@@ -150,3 +150,33 @@ func TestARunKilledInTheTestAuditResumesToTheSameVerdict(t *testing.T) {
 		t.Errorf("resumed: %s %s tests %+v; uninterrupted: %s %s", got.Verdict, statuses(got), got.Tests, want.Verdict, statuses(want))
 	}
 }
+
+// A run killed after its attempts finished resumes with their recorded
+// results, and its run-result.json still counts what they spent, as a run
+// that was never interrupted does. Otherwise max_usd and the result
+// undercount every attempt that finished before the crash.
+func TestAResumedRunCountsTheAttemptsItDidNotRunAgain(t *testing.T) {
+	whole := t.TempDir()
+	helperRun(t, whole, false)
+	want := result(t, whole).Usage
+
+	dir := t.TempDir()
+	helperRun(t, dir, true)
+	helperRun(t, dir, false)
+	got := result(t, dir).Usage
+
+	for _, u := range []*contract.Usage{want, got} {
+		if u == nil || u.ModelCalls == nil || u.InputTokens == nil || u.EstimatedUSD == nil {
+			t.Fatalf("usage %+v", u)
+		}
+	}
+	// intent 2, sweep 1, two attempts, test audit 1
+	if *want.ModelCalls != 6 {
+		t.Errorf("the uninterrupted run made %d calls, want 6", *want.ModelCalls)
+	}
+	if *got.ModelCalls != *want.ModelCalls || *got.InputTokens != *want.InputTokens ||
+		*got.EstimatedUSD < *want.EstimatedUSD-1e-9 || *got.EstimatedUSD > *want.EstimatedUSD+1e-9 {
+		t.Errorf("resumed usage: %d calls, %d input tokens, $%g; uninterrupted: %d calls, %d input tokens, $%g",
+			*got.ModelCalls, *got.InputTokens, *got.EstimatedUSD, *want.ModelCalls, *want.InputTokens, *want.EstimatedUSD)
+	}
+}

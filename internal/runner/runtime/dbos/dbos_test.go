@@ -52,6 +52,10 @@ func helper() int {
 	logPath := filepath.Join(dir, "steps.log")
 	class := runtime.Class(os.Getenv("FC_CLASS"))
 	blockAlways := os.Getenv("FC_BLOCK_ALWAYS") != ""
+	// FC_CHILD_FIRST runs the child before step 2, so a kill in step 2
+	// comes after a finished child. FC_NO_BLOCK never blocks in step 2.
+	childFirst := os.Getenv("FC_CHILD_FIRST") != ""
+	noBlock := os.Getenv("FC_NO_BLOCK") != ""
 
 	var rt *Runtime
 	record := func(line string) {
@@ -82,11 +86,18 @@ func helper() int {
 		if _, err := rt.Step(ctx, "one", runtime.Safe, step("step1")); err != nil {
 			return nil, err
 		}
+		var child []byte
+		if childFirst {
+			var err error
+			if child, err = rt.ChildRun(ctx, "c/1/a/1", []byte("child in")); err != nil {
+				return nil, err
+			}
+		}
 		step2 := "ok"
 		_, err := rt.Step(ctx, "two", class, func(context.Context) ([]byte, runtime.Usage, error) {
 			first := count("step2") == 0
 			record("step2")
-			if first || blockAlways {
+			if (first || blockAlways) && !noBlock {
 				_ = os.WriteFile(filepath.Join(dir, "in-step-2"), nil, 0o600) //nolint:gosec // the test's own temp dir
 				select {}                                                     // wait to be killed
 			}
@@ -98,9 +109,10 @@ func helper() int {
 		case err != nil:
 			return nil, err
 		}
-		child, err := rt.ChildRun(ctx, "c/1/a/1", []byte("child in"))
-		if err != nil {
-			return nil, err
+		if !childFirst {
+			if child, err = rt.ChildRun(ctx, "c/1/a/1", []byte("child in")); err != nil {
+				return nil, err
+			}
 		}
 		if _, err := rt.Step(ctx, "three", runtime.Safe, step("step3")); err != nil {
 			return nil, err
@@ -110,7 +122,7 @@ func helper() int {
 	attempt := func(ctx context.Context, in []byte) ([]byte, error) {
 		return rt.Step(ctx, "attempt", runtime.Safe, func(context.Context) ([]byte, runtime.Usage, error) {
 			record("child")
-			return append([]byte("child saw "), in...), runtime.Usage{}, nil
+			return append([]byte("child saw "), in...), runtime.Usage{InputTokens: 100}, nil
 		})
 	}
 
@@ -154,6 +166,8 @@ type proc struct {
 	t   *testing.T
 	dir string
 	key string
+	// env is added to the helper's environment.
+	env []string
 }
 
 func newProc(t *testing.T) *proc {
@@ -169,6 +183,7 @@ func (p *proc) cmd(ctx context.Context, version string, class runtime.Class, blo
 	if blockAlways {
 		cmd.Env = append(cmd.Env, "FC_BLOCK_ALWAYS=1")
 	}
+	cmd.Env = append(cmd.Env, p.env...)
 	return cmd
 }
 
@@ -265,8 +280,34 @@ func TestSafeStepRunsAgainAfterAKill(t *testing.T) {
 	}
 	// Usage is summed from recorded steps, so the resumed process still
 	// counts step 1, which it did not run.
-	if r.Usage != 30 {
-		t.Errorf("usage = %d input tokens, want 30", r.Usage)
+	if r.Usage != 130 {
+		t.Errorf("usage = %d input tokens, want 130", r.Usage)
+	}
+}
+
+// A child attempt that finished before the crash is not run again on
+// resume; its recorded result comes back. Its spend must still count, so
+// the resumed run's usage matches a run that was never interrupted.
+func TestAFinishedChildStillCountsAfterAKill(t *testing.T) {
+	whole := newProc(t)
+	whole.env = []string{"FC_CHILD_FIRST=1", "FC_NO_BLOCK=1"}
+	want := whole.finish("1.0.0+contract.1", runtime.Safe, 20*time.Second)
+	if want.Error != "" || want.Usage != 130 {
+		t.Fatalf("uninterrupted run = %+v, want 130 input tokens", want)
+	}
+
+	p := newProc(t)
+	p.env = []string{"FC_CHILD_FIRST=1"}
+	p.killInStep2("1.0.0+contract.1", runtime.Safe, false)
+	r := p.finish("1.0.0+contract.1", runtime.Safe, 20*time.Second)
+	if r.Error != "" {
+		t.Fatal(r.Error)
+	}
+	if got := p.counts(); got["child"] != 1 {
+		t.Errorf("step bodies ran %v, want the child once", got)
+	}
+	if r.Usage != want.Usage {
+		t.Errorf("resumed usage = %d input tokens, want %d as in an uninterrupted run", r.Usage, want.Usage)
 	}
 }
 
