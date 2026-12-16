@@ -22,3 +22,10 @@ run-contract.result:
     kind: function_declaration
     has: { field: name, regex: '^runRequest$' }
   files: [internal/runner/app/*.go]
+
+run-contract.crash:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^crashed$' }
+  files: [internal/host/launch/launch.go]

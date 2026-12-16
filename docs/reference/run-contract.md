@@ -110,8 +110,12 @@ them. The result file is the record.
 exit path except a crash, then exits 0. A runner that fails to start the app
 still writes a result: `not_runnable` with reason `boot_failed`. So does a
 runner with no model credentials, with reason `no_model_credentials`. A non-zero
-runner exit means the runner itself failed. If no result exists, `fcx` reports
-`not_runnable` with reason `sandbox_unavailable`.
+runner exit means the runner itself failed. When it reports a failure of its
+own, such as a run that passed its recovery limit, it exits 3, and with no
+result `fcx` reports `not_runnable` with reason `sandbox_unavailable`. Any
+other exit, such as a panic's 2 or a signal, is a crash. A crash after
+`run_started` leaves the run's saved progress in place, so `fcx` writes no
+result and the next start resumes the run.
 
 The main fields:
 

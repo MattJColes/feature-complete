@@ -62,6 +62,19 @@ func stopGently(cmd *exec.Cmd) {
 // next launch with the same request resumes it.
 var ErrInterrupted = errors.New("the run was interrupted before fc-runner wrote a result")
 
+// ErrCrashed is Launch's error when fc-runner died after its run began,
+// from a panic or a signal fcx did not send, without writing a result.
+// Nothing is synthesised: the run's durable state holds what finished, so
+// the next launch with the same request resumes it. A run that keeps
+// crashing reaches the runner's recovery limit, which the runner reports
+// as its own failure, and that does get a not_runnable result.
+var ErrCrashed = errors.New("fc-runner crashed before it wrote a result")
+
+// exitRunnerFailed is the code fc-runner exits with when it reports its own
+// failure, the recovery limit included. A Go panic exits 2, and a signal
+// such as the out-of-memory killer's leaves no code.
+const exitRunnerFailed = 3
+
 // Options configures one launch.
 type Options struct {
 	// Runner is the fc-runner binary. Empty finds it with FindRunner.
@@ -104,8 +117,10 @@ func FindRunner() (string, error) {
 // allowlisted environment, checks every event it streams and reads its
 // result. A runner that fails without a result gives a synthesised
 // not_runnable result with reason sandbox_unavailable, unless ctx was
-// cancelled: then the error is ErrInterrupted and nothing is written. A
-// broken stream or an invalid result is an error: fcx cannot trust that run.
+// cancelled, when the error is ErrInterrupted, or the runner crashed after
+// its run began, when the error is ErrCrashed. Neither writes anything, so
+// the next launch resumes the run. A broken stream or an invalid result is
+// an error: fcx cannot trust that run.
 func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, error) {
 	v, err := contract.NewValidator()
 	if err != nil {
@@ -131,6 +146,8 @@ func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, 
 	switch {
 	case errors.Is(readErr, os.ErrNotExist) && ctx.Err() != nil:
 		return nil, ErrInterrupted
+	case errors.Is(readErr, os.ErrNotExist) && ran.begun && crashed(ran.waitErr):
+		return nil, fmt.Errorf("%w (%w)", ErrCrashed, ran.waitErr)
 	case errors.Is(readErr, os.ErrNotExist) && ran.waitErr != nil:
 		return synthesise(v, req, started,
 			fmt.Sprintf("fc-runner failed without a result (%v): %s", ran.waitErr, ran.tail))
@@ -216,6 +233,16 @@ type ran struct {
 	streamErr, waitErr error
 	// tail is the end of its stderr, unredacted.
 	tail string
+	// begun is true once the runner said run_started: its durable state is
+	// open and the run under way.
+	begun bool
+}
+
+// crashed is true when the runner died rather than reported a failure: a
+// panic's exit 2, or a signal.
+func crashed(waitErr error) bool {
+	var exit *exec.ExitError
+	return errors.As(waitErr, &exit) && exit.ExitCode() != exitRunnerFailed
 }
 
 // ErrRunnerUnavailable matches the error Criteria returns when fcx could not
@@ -279,13 +306,21 @@ func start(ctx context.Context, v *contract.Validator, req contract.Request, opt
 	if err := cmd.Start(); err != nil {
 		return ran{}, &unavailableError{detail: fmt.Sprintf("start %s: %v", runner, err)}
 	}
-	streamErr := readEvents(v, stdout, req.RunKey, opts.OnEvent)
+	var begun bool
+	streamErr := readEvents(v, stdout, req.RunKey, func(e contract.Event) {
+		if e.Type == contract.EventRunStarted {
+			begun = true
+		}
+		if opts.OnEvent != nil {
+			opts.OnEvent(e)
+		}
+	})
 	if streamErr != nil {
 		cancel() // stop a runner whose stream fcx can no longer trust
 		_, _ = io.Copy(io.Discard, stdout)
 	}
 	waitErr := cmd.Wait()
-	return ran{streamErr: streamErr, waitErr: waitErr, tail: tail.String()}, nil
+	return ran{streamErr: streamErr, waitErr: waitErr, tail: tail.String(), begun: begun}, nil
 }
 
 // writeRequest checks req against the schema and writes it, so the runner

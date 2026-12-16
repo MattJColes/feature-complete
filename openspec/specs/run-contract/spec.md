@@ -48,8 +48,9 @@ On every exit path except a crash, `fc-runner` SHALL write
 `evidence/evidence.json` (valid against `evidence.schema.json`), then exit
 0. A non-zero runner exit SHALL mean the runner itself failed, and `fcx`
 reports `not_runnable` with reason `sandbox_unavailable` when no result exists,
-unless `fcx` stopped the runner because it was interrupted: then `fcx` MUST
-NOT write a result, and SHALL exit 3 saying the next run resumes it.
+unless `fcx` stopped the runner because it was interrupted, or the runner
+crashed after its run began: then `fcx` MUST NOT write a result, and SHALL
+exit 3 saying the next run resumes it.
 
 <!-- anchor: run-contract.result -->
 
@@ -68,6 +69,25 @@ NOT write a result, and SHALL exit 3 saying the next run resumes it.
 #### Scenario: the developer presses Ctrl-C
 - **WHEN** one Ctrl-C stops `fc-runner` before it writes a result
 - **THEN** `fcx` writes no result, exits 3 saying the run was interrupted, and the next `fcx verify` resumes the run
+
+### Requirement: A crashed runner leaves its run to resume
+
+`fc-runner` SHALL exit 3 when it reports its own failure, including a run
+past its recovery limit. Any other non-zero exit, or death by a signal, after
+`run_started` SHALL be a crash: its durable state holds what finished, so
+`fcx` MUST NOT write a result, and SHALL exit 3 naming the crash, the runner
+log and that the next run resumes it. The recovery limit SHALL end a run that
+keeps crashing `not_runnable`.
+
+<!-- anchor: run-contract.crash -->
+
+#### Scenario: the runner panics mid-run
+- **WHEN** `fc-runner` panics after `run_started` and before it writes a result
+- **THEN** `fcx` writes no result and exits 3, and the next `fcx verify` resumes the run and shows `resumed after a crash (recovery 1)`
+
+#### Scenario: a crash loop
+- **WHEN** the run has crashed on each of its 5 recoveries and is started again
+- **THEN** `fc-runner` exits 3 saying the run crashed too often, and `fcx` writes `not_runnable` with reason `sandbox_unavailable`
 
 ### Requirement: Contract versions are checked on both sides
 

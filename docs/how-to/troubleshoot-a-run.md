@@ -319,6 +319,7 @@ with a [verdict](../reference/glossary.md#verdict), and the line starting
 | `base ref "nope" not found; check the name, or run git fetch and name the remote branch, such as --base origin/main` | Fetch, then pass `--base` with a branch that exists |
 | `fc-runner stdout line 3 is not a valid event` or `run-result.json is invalid` | `fcx` and `fc-runner` disagree. Rebuild both from the same commit |
 | `the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it` | You pressed Ctrl-C. Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
+| `fc-runner crashed before it wrote a result (exit status 2); its progress is saved, so run fcx verify again to resume it` | Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
 
 A code 3 is worth retrying once. If it repeats, read `runner.log` in the
 run folder. See [Exit codes](../reference/exit-codes.md).
@@ -349,15 +350,31 @@ After either one, or after a crash or a killed process, run
 - An attempt that was cut off is not continued. The criterion gets a new
   attempt, with its own evidence folder, such as `a2`.
 
-If `fc-runner` itself fails while `fcx` waits, `fcx` prints
-`fc-runner failed without a result`. The run ends `not_runnable` with
-reason `sandbox_unavailable`. That run is not reused, so the next
-`fcx verify` runs it again from scratch.
+If `fc-runner` itself crashes while `fcx` waits, from a panic or a kill
+such as the out-of-memory killer's, its progress is saved too. `fcx`
+writes no result and exits 3:
+
+```text
+fcx: fc-runner crashed before it wrote a result (exit status 2); its progress is saved, so run fcx verify again to resume it. Its log is in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14/runner.log
+```
+
+Run `fcx verify` again and the run resumes. Its progress says so:
+
+```text
+fcx: resumed after a crash (recovery 1)
+```
 
 A run that crashes, then crashes again on each of 5 restarts, ends
-`not_runnable` with reason `sandbox_unavailable`. `runner.log` says
+`not_runnable` with reason `sandbox_unavailable`. `fcx` prints
+`fc-runner failed without a result`, and `runner.log` says
 `the run crashed too often to finish`. The limit of 5 is a default to
-tune. The next `fcx verify` starts the run again from scratch.
+tune. That run is not reused, so the next `fcx verify` starts it again
+from scratch.
+
+`fcx` also prints `fc-runner failed without a result`, and ends the run
+`not_runnable` with reason `sandbox_unavailable`, when `fc-runner` fails
+before its run begins or reports a failure of its own. Read `runner.log`
+for why.
 
 ## Sandbox Containers Are Left Behind
 

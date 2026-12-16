@@ -2946,6 +2946,7 @@ with a [verdict](../reference/glossary.md#verdict), and the line starting
 | `base ref "nope" not found; check the name, or run git fetch and name the remote branch, such as --base origin/main` | Fetch, then pass `--base` with a branch that exists |
 | `fc-runner stdout line 3 is not a valid event` or `run-result.json is invalid` | `fcx` and `fc-runner` disagree. Rebuild both from the same commit |
 | `the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it` | You pressed Ctrl-C. Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
+| `fc-runner crashed before it wrote a result (exit status 2); its progress is saved, so run fcx verify again to resume it` | Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
 
 A code 3 is worth retrying once. If it repeats, read `runner.log` in the
 run folder. See [Exit codes](../reference/exit-codes.md).
@@ -2976,15 +2977,31 @@ After either one, or after a crash or a killed process, run
 - An attempt that was cut off is not continued. The criterion gets a new
   attempt, with its own evidence folder, such as `a2`.
 
-If `fc-runner` itself fails while `fcx` waits, `fcx` prints
-`fc-runner failed without a result`. The run ends `not_runnable` with
-reason `sandbox_unavailable`. That run is not reused, so the next
-`fcx verify` runs it again from scratch.
+If `fc-runner` itself crashes while `fcx` waits, from a panic or a kill
+such as the out-of-memory killer's, its progress is saved too. `fcx`
+writes no result and exits 3:
+
+```text
+fcx: fc-runner crashed before it wrote a result (exit status 2); its progress is saved, so run fcx verify again to resume it. Its log is in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14/runner.log
+```
+
+Run `fcx verify` again and the run resumes. Its progress says so:
+
+```text
+fcx: resumed after a crash (recovery 1)
+```
 
 A run that crashes, then crashes again on each of 5 restarts, ends
-`not_runnable` with reason `sandbox_unavailable`. `runner.log` says
+`not_runnable` with reason `sandbox_unavailable`. `fcx` prints
+`fc-runner failed without a result`, and `runner.log` says
 `the run crashed too often to finish`. The limit of 5 is a default to
-tune. The next `fcx verify` starts the run again from scratch.
+tune. That run is not reused, so the next `fcx verify` starts it again
+from scratch.
+
+`fcx` also prints `fc-runner failed without a result`, and ends the run
+`not_runnable` with reason `sandbox_unavailable`, when `fc-runner` fails
+before its run begins or reports a failure of its own. Read `runner.log`
+for why.
 
 ## Sandbox Containers Are Left Behind
 
@@ -3420,6 +3437,10 @@ sandbox's containers, volumes, images and networks, then exits. `fcx` waits up
 to two minutes for that, a default to tune. A second Ctrl-C quits at once.
 Either way the run has no verdict, so `fcx` writes no result. It exits 3 and
 says the run was interrupted.
+
+The same goes for a runner that crashes part way through the run, from a panic
+or a kill `fcx` did not send. `fcx` writes no result, exits 3 and says the
+runner crashed, so the next run resumes rather than starting again.
 
 A run that is killed outright leaves its sandbox behind. Every resource the
 sandbox makes is labelled with when it was made and how long it may live. The
@@ -4556,15 +4577,18 @@ after `fcx:`. Common causes are:
 - `--use-head-manifest` when the `CI` environment variable is set;
 - `fc-runner` sent a broken event stream, or a result that fails its schema;
 - `fcx report` given a folder whose files are missing, invalid or from different runs;
-- one Ctrl-C stopped the run before `fc-runner` wrote a result. `fcx verify` writes no result then, so running it again resumes the run.
+- one Ctrl-C stopped the run before `fc-runner` wrote a result. `fcx verify` writes no result then, so running it again resumes the run;
+- `fc-runner` crashed part way through the run, from a panic or a signal `fcx` did not send. Its progress is saved, so `fcx verify` writes no result and running it again resumes the run.
 
 Code 3 is kept apart from 1 and 2, so you can tell "the tool broke" from "the
 change failed". Retrying a code 3 is reasonable once you fix the cause.
 Retrying a code 1 without a change is not.
 
 `fcx verify` does not exit 3 when `fc-runner` is missing, cannot start, or
-stops without writing a result, unless you stopped it. It writes a
-`not_runnable` result with reason `sandbox_unavailable` and exits 2. stderr
+stops without writing a result, unless you stopped it or it crashed part way
+through the run. It writes a `not_runnable` result with reason
+`sandbox_unavailable` and exits 2. So does a run that crashed on each of its
+5 restarts, a default to tune, so a crash never asks to be resumed for ever. stderr
 says what happened and where `runner.log` is. `fcx criteria` also exits 2 when
 `fc-runner` is missing or cannot start, and stderr names `sandbox_unavailable`.
 
@@ -5510,8 +5534,12 @@ them. The result file is the record.
 exit path except a crash, then exits 0. A runner that fails to start the app
 still writes a result: `not_runnable` with reason `boot_failed`. So does a
 runner with no model credentials, with reason `no_model_credentials`. A non-zero
-runner exit means the runner itself failed. If no result exists, `fcx` reports
-`not_runnable` with reason `sandbox_unavailable`.
+runner exit means the runner itself failed. When it reports a failure of its
+own, such as a run that passed its recovery limit, it exits 3, and with no
+result `fcx` reports `not_runnable` with reason `sandbox_unavailable`. Any
+other exit, such as a panic's 2 or a signal, is a crash. A crash after
+`run_started` leaves the run's saved progress in place, so `fcx` writes no
+result and the next start resumes the run.
 
 The main fields:
 

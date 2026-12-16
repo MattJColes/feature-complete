@@ -313,6 +313,12 @@ func (r *run) execute(ctx context.Context, req contract.Request, reason string) 
 		// No result is written, so the next run resumes this one.
 		return nil, fmt.Errorf("%w; run fcx verify again to resume it", err)
 	}
+	if errors.Is(err, launch.ErrCrashed) {
+		// Nor for a crash: what finished is saved, and the runner's
+		// recovery limit ends a run that keeps crashing.
+		return nil, fmt.Errorf("%w; its progress is saved, so run fcx verify again to resume it. Its log is in %s",
+			err, filepath.Join(r.dir, runnerLog))
+	}
 	if err != nil {
 		return nil, err
 	}

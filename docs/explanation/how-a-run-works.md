@@ -189,6 +189,10 @@ to two minutes for that, a default to tune. A second Ctrl-C quits at once.
 Either way the run has no verdict, so `fcx` writes no result. It exits 3 and
 says the run was interrupted.
 
+The same goes for a runner that crashes part way through the run, from a panic
+or a kill `fcx` did not send. `fcx` writes no result, exits 3 and says the
+runner crashed, so the next run resumes rather than starting again.
+
 A run that is killed outright leaves its sandbox behind. Every resource the
 sandbox makes is labelled with when it was made and how long it may live. The
 next boot removes any that are past that age, and never touches a resource

@@ -896,6 +896,41 @@ func TestVerifyWhenInterrupted(t *testing.T) {
 	}
 }
 
+// A runner that crashes mid-run, rather than being stopped, has saved its
+// progress. fcx writes no result, so the next fcx verify resumes the run
+// instead of paying for finished model calls again.
+func TestVerifyResumesAfterTheRunnerCrashes(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: crash once", "")
+	out := fcx(t, "verify")
+	if out.code != 3 || !strings.Contains(out.stderr, "fc-runner crashed") ||
+		!strings.Contains(out.stderr, "run fcx verify again to resume it") || !strings.Contains(out.stderr, "runner.log") {
+		t.Fatalf("exit %d, want 3 saying the runner crashed and how to resume\n%s", out.code, out.stderr)
+	}
+	dir := runDir(t, root)
+	if _, err := os.Stat(filepath.Join(dir, "run-result.json")); !os.IsNotExist(err) {
+		t.Fatalf("a crashed run left a result: %v", err)
+	}
+	out = fcx(t, "verify")
+	if out.code != 0 || strings.Contains(out.stderr, "running it again") ||
+		!strings.Contains(out.stderr, "resumed after a crash (recovery 1)") {
+		t.Errorf("exit %d, want the run resumed\n%s", out.code, out.stderr)
+	}
+}
+
+// A run that keeps crashing reaches the runner's recovery limit, which the
+// runner reports as its own failure. That ends not_runnable, so the next
+// fcx verify starts afresh rather than resuming for ever.
+func TestVerifyEndsARunThatCrashesTooOften(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: crash too often", "")
+	out := fcx(t, "verify")
+	if out.code != 2 || !strings.Contains(out.stderr, "crashed too often") {
+		t.Fatalf("exit %d, want 2 naming the recovery limit\n%s", out.code, out.stderr)
+	}
+	if r := readResult(t, runDir(t, root)); r.Reason != "sandbox_unavailable" {
+		t.Errorf("reason %q", r.Reason)
+	}
+}
+
 func TestRunID(t *testing.T) {
 	for key, want := range map[string]string{
 		"fc/1/local/2958cd35b45e63fe/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253/e3b0c44298fc1c14": "9f3c2a71d4e8-e3b0c44298fc1c14",
