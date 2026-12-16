@@ -34,6 +34,11 @@ type fake struct {
 	skip     string
 	bootErr  error
 	sweepErr error
+	// sweepEvidence makes the sweep and the test audit record evidence and
+	// cite it.
+	sweepEvidence bool
+	// attemptErr makes every attempt fail before it records anything.
+	attemptErr error
 	// staleFirst makes each criterion's first attempt come back stale.
 	staleFirst bool
 	// noOutcome makes attempts end without a proposal.
@@ -81,25 +86,46 @@ func (f *fake) Boot(context.Context) (run.Session, error) {
 
 func (f *fake) Epoch() string { return "box-1" }
 
-func (f *fake) Sweep(_ context.Context, criteria []contract.Criterion) (run.SweepOutcome, error) {
+func (f *fake) Sweep(ctx context.Context, criteria []contract.Criterion) (run.SweepOutcome, error) {
 	f.mu.Lock()
 	f.given = append(f.given, len(criteria))
 	f.mu.Unlock()
 	pages := 2
+	finding := contract.Finding{
+		ID: "f-1", Severity: contract.SeverityLow, Title: "Unlabelled button", Body: "b", Category: "accessibility",
+		Source: "sweep", Route: &contract.FindingRoute{Path: "/invoices"},
+	}
+	if f.sweepEvidence {
+		it := f.stageEvidence(ctx, "sweep/invoices/axe.json", contract.StageSweep, `{"violations": 1}`)
+		finding.EvidenceIDs = []string{it.ID}
+	}
 	return run.SweepOutcome{
-		Usage: runtime.Usage{InputTokens: 500, CostUSD: 0.01, ModelCalls: 1},
-		Sweep: &contract.Sweep{Pages: &pages},
-		Findings: []contract.Finding{{
-			ID: "f-1", Severity: contract.SeverityLow, Title: "Unlabelled button", Body: "b", Category: "accessibility",
-			Source: "sweep", Route: &contract.FindingRoute{Path: "/invoices"},
-		}},
+		Usage:    runtime.Usage{InputTokens: 500, CostUSD: 0.01, ModelCalls: 1},
+		Sweep:    &contract.Sweep{Pages: &pages},
+		Findings: []contract.Finding{finding},
 	}, f.sweepErr
+}
+
+// stageEvidence records a log a stage other than exercise wrote.
+func (f *fake) stageEvidence(ctx context.Context, rel string, stage contract.Stage, body string) contract.EvidenceItem {
+	f.t.Helper()
+	it, err := f.w.Write(ctx, rel, []byte(body), capture.Meta{
+		Kind: contract.EvidenceLog, MediaType: "application/json", Stage: stage, Source: capture.SourceTool,
+		Tool: string(stage), Alt: rel,
+	})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return it
 }
 
 func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string) (agent.AttemptResult, error) {
 	f.mu.Lock()
 	f.attempts = append(f.attempts, fmt.Sprintf("%s/%d@%s", c.ID, attempt, epoch))
 	f.mu.Unlock()
+	if f.attemptErr != nil {
+		return agent.AttemptResult{}, f.attemptErr
+	}
 	if f.staleFirst && attempt == 1 {
 		return agent.AttemptResult{Attempt: 1, Stale: true}, nil
 	}
@@ -133,7 +159,7 @@ func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Crite
 	}}, nil
 }
 
-func (f *fake) Tests(_ context.Context, criteria []contract.Criterion) (testaudit.Result, error) {
+func (f *fake) Tests(ctx context.Context, criteria []contract.Criterion) (testaudit.Result, error) {
 	f.mu.Lock()
 	f.tests = true
 	f.given = append(f.given, len(criteria))
@@ -143,8 +169,14 @@ func (f *fake) Tests(_ context.Context, criteria []contract.Criterion) (testaudi
 		return testaudit.Result{}, run.ErrNoTests
 	}
 	passed := 3
-	return testaudit.Result{Tests: contract.Tests{Command: "go test ./...", Outcome: "passed", Passed: &passed},
-		Spend: runtime.Usage{InputTokens: 300, CostUSD: 0.02, ModelCalls: 1}}, nil
+	out := testaudit.Result{Tests: contract.Tests{Command: "go test ./...", Outcome: "passed", Passed: &passed},
+		Spend: runtime.Usage{InputTokens: 300, CostUSD: 0.02, ModelCalls: 1}}
+	if f.sweepEvidence {
+		it := f.stageEvidence(ctx, "test_audit/suite.log", contract.StageTestAudit, `{"ok": true}`)
+		out.Findings = []contract.Finding{{ID: "f-1", Severity: contract.SeverityLow, Title: "A weak test", Body: "b",
+			Category: "tests", Source: "test_audit", Path: "x_test.go", Line: 3, EvidenceIDs: []string{it.ID}}}
+	}
+	return out, nil
 }
 
 func (f *fake) Close(context.Context) error {
@@ -732,6 +764,109 @@ func TestStageErrorsAreRedactedWithTheRunsKnownSecrets(t *testing.T) {
 			_, _ = r.Run(t.Context(), runtime.NewMemory(r.Workflows()))
 			if strings.Contains(log.String(), seeded) || strings.Contains(wd.events.String(), seeded) {
 				t.Errorf("the seeded password reached the log or the events:\n%s\n%s", log.String(), wd.events.String())
+			}
+		})
+	}
+}
+
+// replay is a runtime that keeps each step's output across processes, so a
+// second runner on it replays what the first recorded, as a resume does.
+type replay struct {
+	runtime.Runtime
+	recorded map[string][]byte
+}
+
+func (r *replay) Step(ctx context.Context, name string, class runtime.Class, fn runtime.StepFunc) ([]byte, error) {
+	key := runtime.WorkflowID(ctx) + "/" + name
+	if out, ok := r.recorded[key]; ok {
+		return out, nil
+	}
+	out, err := r.Runtime.Step(ctx, name, class, fn)
+	if err == nil {
+		r.recorded[key] = out
+	}
+	return out, err
+}
+
+// The sweep's and the test audit's evidence is committed like a tool's. A
+// resumed run keeps it in the index under the same IDs, so the findings
+// still cite real items, no new item takes one of their IDs, and it is not
+// removed as unindexed. That holds even when the process died before the
+// commit, as the recorded step brings the items back.
+func TestSweepAndTestAuditEvidenceSurvivesAResume(t *testing.T) {
+	for name, loseJournal := range map[string]bool{"committed": false, "commit cut off": true} {
+		t.Run(name, func(t *testing.T) {
+			wd := newWorld(t)
+			dir := filepath.Join(wd.req.Workspace.Dir, "evidence")
+			recorded := map[string][]byte{}
+			runOnce := func(w *capture.Writer, f *fake) (contract.Result, error) {
+				f.t, f.w = t, w
+				r := run.New(run.Deps{
+					Request: wd.req, Stages: f, Events: wd.stream, Evidence: w,
+					RunnerVersion: "0.1.0-test", Now: wd.clock.Now, MaxAttempts: 3,
+				})
+				return r.Run(t.Context(), &replay{Runtime: runtime.NewMemory(r.Workflows()), recorded: recorded})
+			}
+
+			// The first process sweeps, then dies in its first attempt.
+			if _, err := runOnce(wd.w, &fake{criteria: 1, sweepEvidence: true, attemptErr: errors.New("killed")}); err == nil {
+				t.Fatal("the first process should have failed")
+			}
+			first := wd.w.Index().Items
+			if err := wd.w.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if loseJournal {
+				if err := os.Remove(filepath.Join(dir, capture.JournalFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+					t.Fatal(err)
+				}
+			}
+
+			// The second process resumes: the sweep is replayed, not run.
+			w, err := capture.NewWriter(dir, wd.req.RunKey, nil, capture.DefaultCaps())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = w.Close() })
+			wd.w = w
+			res, err := runOnce(w, &fake{criteria: 1, sweepEvidence: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wd.written()
+
+			raw, err := os.ReadFile(filepath.Join(dir, capture.IndexFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var idx contract.EvidenceIndex
+			if err := json.Unmarshal(raw, &idx); err != nil {
+				t.Fatal(err)
+			}
+			byID := map[string]contract.EvidenceItem{}
+			for _, it := range idx.Items {
+				if _, dup := byID[it.ID]; dup {
+					t.Errorf("ID %s is used twice", it.ID)
+				}
+				byID[it.ID] = it
+				if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(it.Path))); err != nil {
+					t.Errorf("indexed %s is gone: %v", it.Path, err)
+				}
+			}
+			for _, it := range first {
+				if got, ok := byID[it.ID]; !ok || got.Path != it.Path {
+					t.Errorf("the first process's %s (%s) is not in the resumed index: %+v", it.ID, it.Path, idx.Items)
+				}
+			}
+			if len(res.Findings) == 0 {
+				t.Fatal("no findings")
+			}
+			for _, f := range res.Findings {
+				for _, id := range f.EvidenceIDs {
+					if _, ok := byID[id]; !ok {
+						t.Errorf("finding %q cites %s, which the index does not hold", f.Title, id)
+					}
+				}
 			}
 		})
 	}

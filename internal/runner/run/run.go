@@ -52,6 +52,16 @@ type SweepOutcome struct {
 	Warnings []contract.Warning
 	// Usage is the triage model's spend on sweep summaries.
 	Usage runtime.Usage
+	// Items are the evidence the sweep recorded. The run fills them in, so
+	// a resumed run can commit them from the recorded step.
+	Items []contract.EvidenceItem `json:"items,omitzero"`
+}
+
+// testOutput is the test audit's recorded step: its result and the
+// evidence it recorded, for a resumed run to commit.
+type testOutput struct {
+	testaudit.Result
+	Items []contract.EvidenceItem `json:"items,omitzero"`
 }
 
 // Evidence is the run's evidence index.
@@ -61,6 +71,9 @@ type Evidence interface {
 	// does not list, and returns their paths.
 	RemoveUnindexed() ([]string, error)
 	WriteIndex() error
+	// Commit records items as kept once the step that wrote them is
+	// recorded, so a resumed run keeps them.
+	Commit(items []contract.EvidenceItem) error
 	// Redact replaces the run's known secrets, such as the test users'
 	// passwords, and the pattern rules' shapes in text that leaves the run.
 	Redact(text string) string
@@ -283,10 +296,12 @@ func (r *Runner) sweepStage(ctx context.Context, s *state, session Session) erro
 		return err
 	}
 	raw, err := r.stepped(ctx, "sweep", func(ctx context.Context) ([]byte, runtime.Usage, error) {
+		before := len(r.d.Evidence.Index().Items)
 		out, err := session.Sweep(ctx, s.criteria)
 		if err != nil {
 			return nil, runtime.Usage{}, err
 		}
+		out.Items = r.itemsSince(before)
 		b, err := json.Marshal(out)
 		return b, out.Usage, err
 	})
@@ -295,6 +310,9 @@ func (r *Runner) sweepStage(ctx context.Context, s *state, session Session) erro
 	}
 	var out SweepOutcome
 	if err := json.Unmarshal(raw, &out); err != nil {
+		return fmt.Errorf("run: sweep: %w", err)
+	}
+	if err := r.d.Evidence.Commit(out.Items); err != nil {
 		return fmt.Errorf("run: sweep: %w", err)
 	}
 	s.in.Sweep = out.Sweep
@@ -436,6 +454,7 @@ func (r *Runner) testStage(ctx context.Context, s *state, session Session) error
 		return r.finishStage(ctx, contract.StageTestAudit, t0, "skipped", "budget_exhausted")
 	}
 	raw, err := r.stepped(ctx, "test_audit", func(ctx context.Context) ([]byte, runtime.Usage, error) {
+		before := len(r.d.Evidence.Index().Items)
 		out, err := session.Tests(ctx, s.criteria)
 		if errors.Is(err, ErrNoTests) {
 			return []byte("null"), runtime.Usage{}, nil
@@ -443,7 +462,7 @@ func (r *Runner) testStage(ctx context.Context, s *state, session Session) error
 		if err != nil {
 			return nil, runtime.Usage{}, err
 		}
-		b, err := json.Marshal(out)
+		b, err := json.Marshal(testOutput{Result: out, Items: r.itemsSince(before)})
 		return b, out.Spend, err
 	})
 	if err != nil {
@@ -452,13 +471,26 @@ func (r *Runner) testStage(ctx context.Context, s *state, session Session) error
 	if string(raw) == "null" {
 		return r.finishStage(ctx, contract.StageTestAudit, t0, "skipped", "no_tests_command")
 	}
-	var out testaudit.Result
+	var out testOutput
 	if err := json.Unmarshal(raw, &out); err != nil {
+		return fmt.Errorf("run: test audit: %w", err)
+	}
+	if err := r.d.Evidence.Commit(out.Items); err != nil {
 		return fmt.Errorf("run: test audit: %w", err)
 	}
 	s.in.Tests = &out.Tests
 	s.in.Findings = append(s.in.Findings, out.Findings...)
 	return r.finishStage(ctx, contract.StageTestAudit, t0, "ok", "")
+}
+
+// itemsSince is the evidence indexed after the first before items. The
+// stages run one at a time, so it is what the current stage recorded.
+func (r *Runner) itemsSince(before int) []contract.EvidenceItem {
+	items := r.d.Evidence.Index().Items
+	if before >= len(items) {
+		return nil
+	}
+	return items[before:]
 }
 
 // verdictStage applies the rules to what the stages left. Its result is
