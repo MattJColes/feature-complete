@@ -1,0 +1,168 @@
+diff --git a/notes/app.py b/notes/app.py
+index ad15434..3905504 100644
+--- a/notes/app.py
++++ b/notes/app.py
+@@ -148,10 +148,12 @@ def _routes(app: FastAPI) -> None:
+         return response
+ 
+     @app.get("/", response_class=HTMLResponse)
+-    def notes_page(request: Request, conn: Conn, user: User) -> Response:
++    def notes_page(request: Request, conn: Conn, user: User, q: str = "") -> Response:
+         if user is None:
+             return _to_login()
+-        context = {"user": user, "notes": store.list_notes(conn, user["id"]), "errors": []}
++        q = q.strip()
++        context = {"user": user, "notes": store.list_notes(conn, user["id"], q), "errors": []}
++        context["q"] = q
+         return templates.TemplateResponse(request, "notes.html", context)
+ 
+     @app.post("/notes")
+@@ -210,8 +212,8 @@ def _routes(app: FastAPI) -> None:
+         return {"email": user["email"], "name": user["name"]}
+ 
+     @app.get("/api/notes")
+-    def api_list_notes(conn: Conn, user: ApiUser) -> list[NoteOut]:
+-        return [NoteOut(**n) for n in store.list_notes(conn, user["id"])]
++    def api_list_notes(conn: Conn, user: ApiUser, q: str | None = None) -> list[NoteOut]:
++        return [NoteOut(**n) for n in store.list_notes(conn, user["id"], q)]
+ 
+     @app.post("/api/notes", status_code=201)
+     def api_create_note(note: NoteIn, conn: Conn, user: ApiUser) -> NoteOut:
+diff --git a/notes/static/style.css b/notes/static/style.css
+index 7c7cc3c..d7bec7d 100644
+--- a/notes/static/style.css
++++ b/notes/static/style.css
+@@ -16,3 +16,8 @@ button.link { margin: 0; padding: 0; background: none; color: #fff; text-decorat
+ .note p { margin: 0; white-space: pre-wrap; }
+ .errors { color: #a4161a; }
+ .empty { color: #5b6475; }
++.search { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
++.search label { width: 100%; }
++.search input { flex: 1; }
++.search button { margin-top: 0; }
++.results { color: #5b6475; }
+diff --git a/notes/store.py b/notes/store.py
+index c0afb7b..599b8e2 100644
+--- a/notes/store.py
++++ b/notes/store.py
+@@ -71,13 +71,19 @@ def session_user(conn: Connection, token: str) -> dict[str, Any] | None:
+     return dict(user) if user else None
+ 
+ 
+-def list_notes(conn: Connection, user_id: int) -> list[dict[str, Any]]:
+-    """The user's notes, most recently changed first."""
+-    query = (
+-        select(notes)
+-        .where(notes.c.user_id == user_id)
+-        .order_by(notes.c.updated_at.desc(), notes.c.id.desc())
+-    )
++def _like_pattern(text: str) -> str:
++    """A LIKE pattern that finds text anywhere, with its wildcards escaped."""
++    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
++    return f"%{escaped}%"
++
++
++def list_notes(conn: Connection, user_id: int, q: str | None = None) -> list[dict[str, Any]]:
++    """The user's notes, most recently changed first. With q, only the notes
++    that match it, ignoring case."""
++    query = select(notes).where(notes.c.user_id == user_id)
++    if q and q.strip():
++        query = query.where(notes.c.title.ilike(_like_pattern(q.strip()), escape="\\"))
++    query = query.order_by(notes.c.updated_at.desc(), notes.c.id.desc())
+     return [dict(n) for n in conn.execute(query).mappings()]
+ 
+ 
+diff --git a/notes/templates/notes.html b/notes/templates/notes.html
+index 4ecd123..4ce0cac 100644
+--- a/notes/templates/notes.html
++++ b/notes/templates/notes.html
+@@ -12,6 +12,13 @@
+     <button type="submit">Add note</button>
+   </form>
+ </section>
++<form method="get" action="/" role="search" class="search">
++  <label for="q">Search notes</label>
++  <input id="q" name="q" type="search" value="{{ q }}" placeholder="Words in a title or note">
++  <button type="submit">Search</button>
++  {% if q %}<a href="/">Clear search</a>{% endif %}
++</form>
++{% if q %}<p class="results">{{ notes|length }} {{ "note matches" if notes|length == 1 else "notes match" }} “{{ q }}”.</p>{% endif %}
+ {% if notes %}
+ <ul class="notes">
+   {% for note in notes %}
+@@ -22,6 +29,6 @@
+   {% endfor %}
+ </ul>
+ {% else %}
+-<p class="empty">No notes yet.</p>
++<p class="empty">{% if q %}No notes match your search.{% else %}No notes yet.{% endif %}</p>
+ {% endif %}
+ {% endblock %}
+diff --git a/tests/test_search.py b/tests/test_search.py
+new file mode 100644
+index 0000000..60ad5f7
+--- /dev/null
++++ b/tests/test_search.py
+@@ -0,0 +1,62 @@
++from fastapi.testclient import TestClient
++
++
++def add(c: TestClient, title: str, body: str = "") -> int:
++    r = c.post("/api/notes", json={"title": title, "body": body})
++    assert r.status_code == 201, r.text
++    return r.json()["id"]
++
++
++def titles(c: TestClient, q: str) -> list[str]:
++    r = c.get("/api/notes", params={"q": q})
++    assert r.status_code == 200, r.text
++    return [n["title"] for n in r.json()]
++
++
++def test_search_finds_notes_by_a_title_word(alice: TestClient) -> None:
++    add(alice, "Groceries", "Milk and eggs")
++    add(alice, "Weekend trip", "Pack the tent")
++    assert titles(alice, "trip") == ["Weekend trip"]
++
++
++def test_search_ignores_case(alice: TestClient) -> None:
++    add(alice, "Groceries", "Milk and eggs")
++    add(alice, "Weekend trip", "Pack the tent")
++    assert titles(alice, "GROCER") == ["Groceries"]
++    assert titles(alice, "weekend TRIP") == ["Weekend trip"]
++
++
++def test_search_with_no_match_is_empty(alice: TestClient) -> None:
++    add(alice, "Groceries", "Milk and eggs")
++    assert titles(alice, "holiday") == []
++
++
++def test_search_treats_wildcards_as_text(alice: TestClient) -> None:
++    add(alice, "100% done", "")
++    add(alice, "Halfway there", "")
++    assert titles(alice, "%") == ["100% done"]
++
++
++def test_search_never_finds_another_users_notes(alice: TestClient, bob: TestClient) -> None:
++    add(alice, "Shared idea", "")
++    add(bob, "Shared idea", "")
++    add(bob, "Another", "")
++    assert titles(bob, "shared") == ["Shared idea"]
++    assert titles(alice, "another") == []
++
++
++def test_the_page_has_a_search_box_and_shows_only_matches(alice: TestClient) -> None:
++    add(alice, "Groceries", "Milk and eggs")
++    add(alice, "Weekend trip", "Pack the tent")
++    r = alice.get("/", params={"q": "groceries"})
++    assert r.status_code == 200
++    assert 'type="search"' in r.text
++    assert 'value="groceries"' in r.text
++    assert "Groceries" in r.text
++    assert "Weekend trip" not in r.text
++
++
++def test_the_page_says_when_nothing_matches(alice: TestClient) -> None:
++    add(alice, "Groceries", "Milk and eggs")
++    r = alice.get("/", params={"q": "holiday"})
++    assert "No notes match your search." in r.text

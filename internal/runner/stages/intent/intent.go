@@ -53,6 +53,10 @@ type Outcome struct {
 	// nothing boots.
 	Skip   bool
 	Reason string
+	// Stopped, with Skip, says why a run that cannot go ahead stopped at
+	// intent, such as a model that rejected the key. The run ends
+	// not_runnable with Reason.
+	Stopped string `json:",omitempty"`
 	// Criteria are numbered from 1, or keep the numbers the request gave.
 	Criteria []contract.Criterion
 	// Warnings holds infra_not_verified and criterion_dropped.

@@ -4,6 +4,12 @@ Runs of `fcx verify` (then called `fc verify`) against a real model, with what e
 numbers are single runs on one change, so treat them as anecdotes, not
 benchmarks. A benchmark repo will replace them.
 
+The `demo` workflow (`.github/workflows/demo.yml`) repeats these runs in CI
+with the `OPENROUTER_API_KEY` repo secret. It runs `scripts/demo.sh` on each
+sample app change listed in its matrix, puts each verdict in an annotation
+and the job summary, and uploads the evidence as an artifact. Run it from
+the Actions tab, or open a pull request that changes the demos.
+
 ## 2026-12-15: The Seeded CSV Export
 
 **Setup.** The invoices app (`testdata/apps/invoices`) on `main`, and the

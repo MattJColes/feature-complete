@@ -23,12 +23,20 @@ kept as a `log` transcript beside the report.
 
 The finding points at the first failing test the head checkout holds: a Go
 test by its package and function, a JUnit case by its `file` attribute, a
-pytest case by its module. When none is found it points at the line of
-`tests.command` in `.feature-complete.yml`, so it always has a location.
+pytest case by its module. The tests run in the app's own image, whose
+working folder is not known. A `file` given as an absolute path or `file://`
+URL there points at its longest tail that is a file in the checkout. A base
+name alone counts only when that file names the test. When none is found it
+points at the line of `tests.command` in `.feature-complete.yml`, so it
+always has a location.
 
 #### Scenario: a failing test
 - **WHEN** one test fails on head
 - **THEN** a `tests` finding cites the test result item, points at the failing test and the criteria still decide the verdict
+
+#### Scenario: a failing test reported by its path in the container
+- **WHEN** a JUnit report names the failing test's file as `/workspace/tests/export.test.ts` and the checkout holds `tests/export.test.ts`
+- **THEN** the `tests` finding points at `tests/export.test.ts`, at the line that names the test
 
 #### Scenario: a failing suite with no test to point at
 - **WHEN** the test command exits non-zero with no report the audit can read

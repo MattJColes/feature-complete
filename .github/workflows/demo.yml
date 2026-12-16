@@ -1,0 +1,112 @@
+# Demo runs: fcx verify against the sample apps in testdata/apps, each with a
+# change applied on a branch, using a real model through OpenRouter. Each
+# change says which verdict a good run gives: a seeded bug should fail, a
+# correct change should verify. The verdicts show as annotations and in the
+# job summary, and the evidence (videos, photos, traces, HAR) is uploaded as
+# an artifact per change.
+#
+# Needs the OPENROUTER_API_KEY repo secret. It runs on demand, and on pull
+# requests from this repo that change the demos, never on forks, which get
+# no secrets. A run costs model calls: the dogfood log (plan/dogfood.md) saw
+# about $0.03 to $0.06 a change with DeepSeek V4.1 Flash.
+#
+# The sample apps run only inside fcx's sandbox. The runner builds fcx and
+# fc-runner from this repo, as ci.yml does.
+name: demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: OpenRouter model id
+        required: false
+        default: deepseek/deepseek-v4.1-flash
+  pull_request:
+    paths:
+      - .github/workflows/demo.yml
+      - scripts/demo.sh
+      - scripts/demo_annotate.py
+      - testdata/apps/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    # A run took 3 to 6 minutes in the dogfood log, plus the image builds.
+    # 45 minutes is a default to tune.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: invoices
+            change: export
+            expect: failed
+          - app: notes
+            change: search
+            expect: failed
+          - app: notes
+            change: archive
+            expect: verified
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - name: Build fcx and fc-runner
+        run: |
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/" ./cmd/fcx ./cmd/fc-runner
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Verify ${{ matrix.app }}/${{ matrix.change }}
+        id: run
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          FC_DEMO_MODEL: ${{ inputs.model || 'deepseek/deepseek-v4.1-flash' }}
+          APP: ${{ matrix.app }}
+          CHANGE: ${{ matrix.change }}
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "::error title=demo::the OPENROUTER_API_KEY secret is not set"
+            exit 1
+          fi
+          code=0
+          scripts/demo.sh "$APP" "$CHANGE" "$RUNNER_TEMP/out" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: Report
+        if: always() && steps.run.outputs.code != ''
+        env:
+          APP: ${{ matrix.app }}
+          CHANGE: ${{ matrix.change }}
+          EXPECT: ${{ matrix.expect }}
+          CODE: ${{ steps.run.outputs.code }}
+        run: |
+          python3 -I scripts/demo_annotate.py "$RUNNER_TEMP/out" "$APP" "$CHANGE" "$EXPECT" "$CODE"
+          # Exit 3 means fcx itself failed, which is a bug to look at.
+          test "$CODE" != 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: demo-${{ matrix.app }}-${{ matrix.change }}
+          # .fc holds the runner's durable state, which is not evidence.
+          path: |
+            ${{ runner.temp }}/out
+            !${{ runner.temp }}/out/.fc
+          if-no-files-found: ignore
+          retention-days: 14

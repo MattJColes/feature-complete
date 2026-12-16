@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}My notes · Notes{% endblock %}
+{% block content %}
+<h1>My notes</h1>
+<section class="card">
+  <h2>New note</h2>
+  <form method="post" action="/notes">
+    <label for="new-title">Title</label>
+    <input id="new-title" name="title" maxlength="200" required>
+    <label for="new-body">Note</label>
+    <textarea id="new-body" name="body" rows="4"></textarea>
+    <button type="submit">Add note</button>
+  </form>
+</section>
+{% if notes %}
+<ul class="notes">
+  {% for note in notes %}
+  <li class="note" data-note-id="{{ note.id }}">
+    <h3><a href="/notes/{{ note.id }}">{{ note.title }}</a></h3>
+    <p>{{ note.body }}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No notes yet.</p>
+{% endif %}
+{% endblock %}

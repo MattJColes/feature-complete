@@ -1,0 +1,9 @@
+# The app's direct dependencies. requirements.txt pins them and their
+# dependencies, with hashes:
+#   uv pip compile --universal --python-version 3.13 --generate-hashes requirements.in -o requirements.txt
+fastapi
+uvicorn
+jinja2
+python-multipart
+sqlalchemy
+psycopg[binary]

@@ -72,7 +72,7 @@ func UIAttempt(ctx context.Context, cfg Config, env *tools.Env, featureMap, sand
 			return Outcome{}, err
 		}
 		closed = true
-		items, noVideo, err := finish(ctx, env, a, ui, out.Actions)
+		items, noVideo, err := finish(ctx, env, attemptRecorder{a}, ui, out.Actions)
 		if err != nil {
 			return Outcome{}, err
 		}
@@ -93,10 +93,32 @@ func (ui UI) viewport() contract.Viewport {
 	return ui.Viewport
 }
 
+// recorder is what finish needs of a browser attempt: a photo of the page
+// as the last action left it, the page's address, and a way to stop
+// recording. A *browser.Attempt is one through attemptRecorder.
+type recorder interface {
+	Screenshot(ctx context.Context) ([]byte, error)
+	URL() string
+	Close(ctx context.Context) (browser.Recording, error)
+}
+
+// attemptRecorder is a browser attempt as a recorder.
+type attemptRecorder struct{ *browser.Attempt }
+
+func (r attemptRecorder) Screenshot(context.Context) ([]byte, error) {
+	png, err := r.Page().Screenshot()
+	if err != nil {
+		return nil, fmt.Errorf("screenshot: %w", err)
+	}
+	return png, nil
+}
+
+func (r attemptRecorder) URL() string { return r.Page().URL() }
+
 // finish takes the photo after the last action, closes the context and
 // records what it saved. noVideo is true when there is no ffmpeg to make the
 // MP4 and preview: the photo, trace and HAR are still recorded.
-func finish(ctx context.Context, env *tools.Env, a *browser.Attempt, ui UI, actions int) (items []contract.EvidenceItem, noVideo bool, err error) {
+func finish(ctx context.Context, env *tools.Env, a recorder, ui UI, actions int) (items []contract.EvidenceItem, noVideo bool, err error) {
 	viewport := ui.viewport()
 	meta := func(kind contract.EvidenceKind, subkind, mediaType, alt string) capture.Meta {
 		return capture.Meta{
@@ -108,20 +130,25 @@ func finish(ctx context.Context, env *tools.Env, a *browser.Attempt, ui UI, acti
 	dir := env.Dir()
 	w := env.Evidence
 
-	png, err := a.Page().Screenshot()
+	png, err := a.Screenshot(ctx)
 	if err != nil {
 		_, _ = a.Close(ctx)
 		return nil, false, fmt.Errorf("agent: the photo after the last action: %w", err)
 	}
-	pm := meta(contract.EvidencePhoto, "", "image/png", "Photo after the last action of "+env.Criterion.ID+", at "+a.Page().URL())
+	pm := meta(contract.EvidencePhoto, "", "image/png", "Photo after the last action of "+env.Criterion.ID+", at "+a.URL())
 	after := true
 	pm.AfterLastAction = &after
 	photo, err := w.Write(ctx, path.Join(dir, "final-photo.png"), png, pm)
-	if err != nil {
+	switch {
+	case errors.Is(err, capture.ErrDropped):
+		// Over its cap: listed as dropped, which the run warns of, and the
+		// attempt carries on. Without the photo it cannot be verified.
+	case err != nil:
 		_, _ = a.Close(ctx)
 		return nil, false, fmt.Errorf("agent: %w", err)
+	default:
+		items = append(items, photo)
 	}
-	items = append(items, photo)
 
 	rec, err := a.Close(ctx)
 	if err != nil {

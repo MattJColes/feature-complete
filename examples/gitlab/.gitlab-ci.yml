@@ -1,11 +1,15 @@
 # feature-complete on GitLab. Include from your .gitlab-ci.yml, or copy.
 #
+# Planned: not usable yet. The `fcx gitlab-ci verify` and `fcx gitlab-ci
+# post` commands these jobs run are not built. They arrive in phase 3.
+# Until then, run `fcx verify` locally.
+#
 # GitLab has no workflow_run, so verify and post are two stages of one
 # merge request pipeline. The verify job gets no write token. The post job
 # never runs pull request code: it uses only the verify job's artifact and
 # the release image.
 #
-# Variables, as lgtmaybe sets them up (see the GitLab how-to):
+# Variables, set up as lgtmaybe sets them up:
 # - FC_GITLAB_TOKEN: project access token, `api` scope, Developer role.
 #   CI_JOB_TOKEN cannot post notes or upload files. Masked, environment
 #   scope `fc-post`, so only the post job receives it.

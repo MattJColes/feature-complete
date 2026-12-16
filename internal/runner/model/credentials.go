@@ -170,3 +170,21 @@ func keyVar(p Provider) string {
 		return "the provider's credential"
 	}
 }
+
+// CredentialError is a provider rejecting the key (HTTP 401 or 403). It
+// names the variable to check and never the key. A run that meets it ends
+// not_runnable with reason no_model_credentials.
+type CredentialError struct {
+	Provider Provider
+	Status   int
+	Err      error
+}
+
+func (e *CredentialError) Error() string {
+	return fmt.Sprintf("%s rejected the credential (HTTP %d): check %s: %v", e.Provider, e.Status, keyVar(e.Provider), e.Err)
+}
+
+func (e *CredentialError) Unwrap() error { return e.Err }
+
+// Reason is the not_runnable reason the run ends with.
+func (e *CredentialError) Reason() string { return "no_model_credentials" }
