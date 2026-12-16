@@ -1,12 +1,12 @@
 ---
-description: Build fcx and fc-runner from source, put them on your PATH, and check them with fcx version and fcx doctor.
+description: Download fcx and fc-runner from a release, or build them from source, put them on your PATH, and check them with fcx version and fcx doctor.
 ---
 
 # Install the CLI
 
 **Goal.** At the end you have `fcx` and `fc-runner` on your `PATH`, built
-from the same commit, and `fcx doctor` passes its tool checks. There is no
-release yet, so you build both from source.
+from the same release, and `fcx doctor` passes its tool checks. You
+download both from a GitHub release, or build them from source.
 
 You use `fcx` for every command. It starts `fc-runner`, which boots your app
 in the [sandbox](../reference/glossary.md#sandbox) and drives it. `fcx
@@ -22,40 +22,51 @@ an `fc` builtin that runs before anything on your `PATH`.
 - **Docker**, running, with the `compose` and `buildx` plugins. The app
   always runs in Linux containers, never on your machine.
 - **git**. `fcx` reads your change from a local repository.
-- **Go 1.26 or later.**
+- **Go 1.26 or later**, only if you build from source.
 - **ffmpeg** on your `PATH`. It turns browser recordings into the videos in
   a report. Without it a run still works, but its report has no videos.
 
 ## Steps
 
-1. **Clone and build.** Build both binaries with `CGO_ENABLED=0`:
+1. **Download a release.** Each
+   [release](https://github.com/MattJColes/feature-complete/releases) has
+   one archive per system, holding both binaries, and a `checksums.txt`.
+   Pick yours: `linux` or `darwin`, then `amd64` or `arm64`. Windows gets a
+   zip, but a run needs Linux.
 
     ```bash
-    git clone https://github.com/MattJColes/feature-complete.git
-    cd feature-complete
-    CGO_ENABLED=0 go build -o bin/ ./cmd/fcx ./cmd/fc-runner
+    VERSION=0.1.0
+    ARCHIVE=feature-complete_${VERSION}_linux_amd64.tar.gz
+    BASE=https://github.com/MattJColes/feature-complete/releases/download/v${VERSION}
+    curl -fsSLO "$BASE/$ARCHIVE"
+    curl -fsSLO "$BASE/checksums.txt"
     ```
 
-    `CGO_ENABLED=0` matters for `fc-runner`. It copies itself into helper
-    containers in the sandbox, so it must be a static binary. A dynamically
-    linked one fails every boot with `the helper binary is dynamically
-    linked; build fc-runner with CGO_ENABLED=0`.
+    Use the newest version on the releases page.
 
-    `go.mod` names a Go toolchain, and the `go` command downloads it if
-    yours is older. Set `GOTOOLCHAIN=local` to stop that.
-
-2. **Put both on your PATH, side by side.** `fcx` looks for `fc-runner` in
-   its own folder first, then on `PATH`. Keeping them together means `fcx`
-   never starts a runner from a different build.
+2. **Check the download.** `checksums.txt` holds the SHA-256 sum of every
+   archive. This line checks yours and prints `OK`:
 
     ```bash
+    grep " $ARCHIVE\$" checksums.txt | sha256sum -c -
+    ```
+
+    On macOS use `shasum -a 256 -c -` in place of `sha256sum -c -`. Stop
+    if it does not print `OK`.
+
+3. **Put both on your PATH, side by side.** `fcx` looks for `fc-runner` in
+   its own folder first, then on `PATH`. Keeping them together means `fcx`
+   never starts a runner from a different release.
+
+    ```bash
+    tar -xzf "$ARCHIVE" fcx fc-runner
     mkdir -p ~/.local/bin
-    install -m 0755 bin/fcx bin/fc-runner ~/.local/bin/
+    install -m 0755 fcx fc-runner ~/.local/bin/
     ```
 
     Use any folder on your `PATH`, such as `/usr/local/bin` with `sudo`.
 
-3. **Check the versions.** Each binary prints its version, then the version
+4. **Check the versions.** Each binary prints its version, then the version
    of the contract the two use to talk to each other:
 
     ```bash
@@ -63,17 +74,14 @@ an `fc` builtin that runs before anything on your `PATH`.
     fc-runner version
     ```
 
-    A build from source prints a pseudo version made from the commit:
+    A release prints its version:
 
     ```text
-    fcx 0.0.0-20261216002301-59283d7896e4
+    fcx 0.1.0
     contract 2.0
     ```
 
-    `+dirty` on the end means the clone had uncommitted edits when you built
-    it.
-
-4. **Pull the browser image.** `fc-runner` drives a browser that runs in a
+5. **Pull the browser image.** `fc-runner` drives a browser that runs in a
    Playwright server container. The first run pulls the image if it is
    missing, which needs network access to `mcr.microsoft.com` and makes that
    run slow. To pull it now instead:
@@ -82,11 +90,11 @@ an `fc` builtin that runs before anything on your `PATH`.
     docker pull mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
     ```
 
-    The image is pinned by digest in the source, so a newer build may pin a
-    different one. If the image is missing, `fcx doctor` warns and prints
+    The image is pinned by digest in each release, so a newer release may
+    pin a different one. If the image is missing, `fcx doctor` warns and prints
     the exact `docker pull` command for your build.
 
-5. **Run the tool checks.** From any folder, run:
+6. **Run the tool checks.** From any folder, run:
 
     ```bash
     fcx doctor --no-boot
@@ -112,6 +120,30 @@ an `fc` builtin that runs before anything on your `PATH`.
     Once your repository has a manifest, run `fcx doctor` there without
     `--no-boot`. It also boots your app. See
     [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
+
+## Build From Source
+
+Build from source to try a change that is not released yet, or for a system
+with no archive. You need Go 1.26 or later.
+
+```bash
+git clone https://github.com/MattJColes/feature-complete.git
+cd feature-complete
+CGO_ENABLED=0 go build -o bin/ ./cmd/fcx ./cmd/fc-runner
+install -m 0755 bin/fcx bin/fc-runner ~/.local/bin/
+```
+
+`CGO_ENABLED=0` matters for `fc-runner`. It copies itself into helper
+containers in the sandbox, so it must be a static binary. A dynamically
+linked one fails every boot with `the helper binary is dynamically linked;
+build fc-runner with CGO_ENABLED=0`.
+
+`go.mod` names a Go toolchain, and the `go` command downloads it if yours is
+older. Set `GOTOOLCHAIN=local` to stop that.
+
+A build from source prints a pseudo version made from the commit, such as
+`fcx 0.0.0-20261216002301-59283d7896e4`. `+dirty` on the end means the
+clone had uncommitted edits when you built it. Then carry on from step 5.
 
 ## The Browser Driver
 
