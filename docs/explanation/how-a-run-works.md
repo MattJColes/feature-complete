@@ -132,7 +132,10 @@ The agent has four tools:
 
 - `browser` navigates, clicks, fills forms, takes photos and reads the page.
 - `http` sends one request to the app and records the exchange.
-- `shell` runs one command in an app container, with no shell to parse it.
+- `shell` runs one command, with no shell to parse it, in a fresh
+  container of the service `surfaces.cli` names. The container is made for
+  that command and removed when it exits. It shares the app's network and
+  volumes, but not the running app's processes or scratch files.
 - `check` asserts a condition over what the attempt recorded, such as a
   response status or text on the page.
 

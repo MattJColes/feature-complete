@@ -44,8 +44,10 @@ network. Every other request is refused before it leaves the tool:
 - Neither tool uses a proxy. Chromium gets `--no-proxy-server` and the HTTP
   client has no proxy function, because CI hosts often set `HTTPS_PROXY` and
   sandbox traffic must never leave through it (found by the spike).
-- Shell tool: runs inside a sandbox container (the app container, or
-  `surfaces.cli.container`), none of which has a route out.
+- Shell tool: runs each command in a fresh container of the service
+  `surfaces.cli.container` names (the app service by default), never inside a
+  running one. The container has the same hardening, the run network and the
+  shared volumes, has no route out, and is removed when the command ends.
 
 The lock is enforced in code, not in the prompt. Nothing the model reads can
 change it.

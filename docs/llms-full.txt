@@ -796,7 +796,7 @@ Each of these has a default. Set one only when you need it.
 |---|---|---|
 | `surfaces.ui` | `true` | A [criterion](../reference/glossary.md#criterion) may drive the app in a browser. |
 | `surfaces.api` | `true` | A criterion may call the app over HTTP. |
-| `surfaces.cli` | `false` | A criterion may run the app's own command line. Set `cli: {container: <service>}` to name the compose service it runs in. |
+| `surfaces.cli` | `false` | A criterion may run the app's own command line. Set `cli: {container: <service>}` to name the compose service. Each command runs in a fresh container of that service, which shares the app's network and volumes and is removed when the command exits. |
 | `app.extra_origins` | `[]` | Other origins on the sandbox network the tools may reach, such as a separate API service. |
 | `gate.partial` | `fail` | Whether a `partially_verified` [verdict](../reference/glossary.md#verdict) exits 1 (`fail`) or 0 (`pass`). |
 | `gate.fail_on` | `high` | The lowest severity of confirmed finding that fails the run. |
@@ -3192,7 +3192,7 @@ project fits before you write a [manifest](../reference/glossary.md#manifest).
 |---|---|---|
 | Web app with a browser UI | Yes | The browser drives it and records what it sees |
 | HTTP API or backend service | Yes | The HTTP tool calls it and records each exchange |
-| Web app or API that also ships a command line | Yes | The shell tool runs the command in the app's container |
+| Web app or API that also ships a command line | Yes | The shell tool runs each command in a fresh container of the service you name |
 | Static site or docs site | Yes, if served | Serve it over HTTP and the browser can check it |
 | Worker or queue behind a web app or API | Yes | Criteria drive it through the app, and its logs are evidence |
 | CLI tool with no server | No | The manifest needs an HTTP health check |
@@ -3401,7 +3401,10 @@ The agent has four tools:
 
 - `browser` navigates, clicks, fills forms, takes photos and reads the page.
 - `http` sends one request to the app and records the exchange.
-- `shell` runs one command in an app container, with no shell to parse it.
+- `shell` runs one command, with no shell to parse it, in a fresh
+  container of the service `surfaces.cli` names. The container is made for
+  that command and removed when it exits. It shares the app's network and
+  volumes, but not the running app's processes or scratch files.
 - `check` asserts a condition over what the attempt recorded, such as a
   response status or text on the page.
 
@@ -3892,8 +3895,10 @@ receive:
   changed, and the difference between them.
 
 The model is not sent your whole source tree. The agent's shell tool can read
-files inside the app's containers, though, so anything in your images can
-reach the model as command output, redacted.
+the files in the image of the service `surfaces.cli` names, and the app's
+volumes, though, so anything there can reach the model as command output,
+redacted. Each command runs in a fresh container, never inside the running
+app.
 
 The provider's own terms decide how long it keeps a request. Pick a provider
 whose terms suit your code, as you would for any coding tool.
@@ -4323,8 +4328,8 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `surfaces` | object | no |  | Which surfaces criteria may target. |
 | `surfaces.ui` | boolean | no | `true` | Criteria may drive the app through a browser. |
 | `surfaces.api` | boolean or object | no | `true` | Criteria may call the app over HTTP. An object turns it on too, but its OpenAPI path is planned: nothing reads it yet. |
-| `surfaces.cli` | boolean or object | no | `false` | Criteria may run the app's own command line. An object names the container it runs in. |
-| `surfaces.cli.container` | string | yes |  | Service or container the CLI runs in. |
+| `surfaces.cli` | boolean or object | no | `false` | Criteria may run the app's own command line. An object names the compose service each command runs a fresh container of. |
+| `surfaces.cli.container` | string | yes |  | Compose service the CLI runs from. Each command runs in a fresh container of it, never in a running one. |
 | `tests` | object | no |  | How to run the repo's tests for the test audit. |
 | `tests.command` | string | yes |  | Test command. Run inside the sandbox. Test file paths may be appended. |
 | `tests.revert_check` | boolean | no | `true` | Revert the source change, keep the new tests and run them again. |
@@ -6597,8 +6602,10 @@ network. Every other request is refused before it leaves the tool:
 - Neither tool uses a proxy. Chromium gets `--no-proxy-server` and the HTTP
   client has no proxy function, because CI hosts often set `HTTPS_PROXY` and
   sandbox traffic must never leave through it (found by the spike).
-- Shell tool: runs inside a sandbox container (the app container, or
-  `surfaces.cli.container`), none of which has a route out.
+- Shell tool: runs each command in a fresh container of the service
+  `surfaces.cli.container` names (the app service by default), never inside a
+  running one. The container has the same hardening, the run network and the
+  shared volumes, has no route out, and is removed when the command ends.
 
 The lock is enforced in code, not in the prompt. Nothing the model reads can
 change it.

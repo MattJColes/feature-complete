@@ -77,7 +77,7 @@ type Env struct {
 	// Page is the attempt's browser page, nil when it has none.
 	Page Page
 	// Shell runs shell calls, nil when the cli surface is off.
-	Shell Execer
+	Shell CommandRunner
 	// Services are the containers shell calls may run in.
 	Services []string
 }

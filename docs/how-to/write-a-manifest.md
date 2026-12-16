@@ -213,7 +213,7 @@ Each of these has a default. Set one only when you need it.
 |---|---|---|
 | `surfaces.ui` | `true` | A [criterion](../reference/glossary.md#criterion) may drive the app in a browser. |
 | `surfaces.api` | `true` | A criterion may call the app over HTTP. |
-| `surfaces.cli` | `false` | A criterion may run the app's own command line. Set `cli: {container: <service>}` to name the compose service it runs in. |
+| `surfaces.cli` | `false` | A criterion may run the app's own command line. Set `cli: {container: <service>}` to name the compose service. Each command runs in a fresh container of that service, which shares the app's network and volumes and is removed when the command exits. |
 | `app.extra_origins` | `[]` | Other origins on the sandbox network the tools may reach, such as a separate API service. |
 | `gate.partial` | `fail` | Whether a `partially_verified` [verdict](../reference/glossary.md#verdict) exits 1 (`fail`) or 0 (`pass`). |
 | `gate.fail_on` | `high` | The lowest severity of confirmed finding that fails the run. |
