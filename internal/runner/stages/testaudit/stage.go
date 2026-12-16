@@ -78,7 +78,7 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 
 	changed := ChangedTests(deps.Files, deps.Diff)
 	news, newsErr := FindNewTests(deps.HeadDir, changed)
-	selected := Resolve(news, head.Report)
+	selected := locateSelected(deps.HeadDir, Resolve(news, head.Report))
 	check, revertFindings, err := revertCheck(ctx, deps, changed, selected, newsErr, timeout)
 	if err != nil {
 		return Result{}, err

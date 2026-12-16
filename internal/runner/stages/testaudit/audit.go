@@ -207,9 +207,11 @@ func Revert(selected []Selected, revert Run) (contract.RevertCheck, []contract.F
 		}
 		check.PassWithoutChange = append(check.PassWithoutChange, s.ID())
 		findings = append(findings, contract.Finding{
-			ID:       fmt.Sprintf("f-%d", len(findings)+1),
-			Path:     s.File,
-			Line:     s.Line,
+			ID:   fmt.Sprintf("f-%d", len(findings)+1),
+			Path: s.File,
+			// The finding schema needs a line with a path. Stage locates
+			// every test; a caller that did not gets the file's first line.
+			Line:     max(s.Line, 1),
 			Severity: contract.SeverityMedium,
 			Title:    redact.Redact(fmt.Sprintf("%s passes without the change", s.Case.Name), nil),
 			Body: redact.Redact(fmt.Sprintf("The revert check ran %s against base source, with only the new and changed tests "+

@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -52,6 +53,38 @@ func suiteLocation(headDir string, cases []Case) (string, int) {
 	return ManifestFile, manifestLine(root)
 }
 
+// locateSelected gives each new test from another language the line its
+// name is on, as a Go test already has. A finding needs a path and a line
+// to satisfy the finding schema, so a test whose name cannot be found
+// points at line 1 of its file. The checkout is read through its root, as
+// in suiteLocation.
+func locateSelected(headDir string, selected []Selected) []Selected {
+	out := slices.Clone(selected)
+	for i := range out {
+		out[i].Line = max(out[i].Line, 1)
+	}
+	root, err := os.OpenRoot(headDir)
+	if err != nil {
+		return out
+	}
+	defer func() { _ = root.Close() }()
+	for i, s := range selected {
+		if s.Line > 0 {
+			continue
+		}
+		c := s.Case
+		if c.File != "" {
+			// The report's file attribute may be absolute in the sandbox;
+			// the new test's own path is the one in the checkout.
+			c.File = s.File
+		}
+		if p, l, ok := testLocation(root, c, nil); ok && p == s.File {
+			out[i].Line = l
+		}
+	}
+	return out
+}
+
 // testLocation finds one failing case's file and line in the checkout.
 func testLocation(root *os.Root, c Case, goDirs []string) (string, int, bool) {
 	switch {
@@ -64,7 +97,7 @@ func testLocation(root *os.Root, c Case, goDirs []string) (string, int, bool) {
 		if err != nil {
 			return "", 0, false
 		}
-		return name, max(lineOf(src, func(l string) bool { return strings.Contains(l, c.Name) }), 1), true
+		return name, max(nameLine(src, c.Name), 1), true
 	case c.Package != "":
 		fn := regexp.MustCompile(`^func ` + regexp.QuoteMeta(strings.SplitN(c.Name, "/", 2)[0]) + `\(`)
 		for _, dir := range goDirs {
@@ -173,6 +206,33 @@ func manifestLine(root *os.Root) int {
 		}
 	}
 	return max(tests, 1)
+}
+
+// nameLine is the line that names a test from a JUnit report. Reporters
+// such as jest-junit put the describe blocks' names before the test's own,
+// so when the whole name is not in the file, the longest run of its last
+// words (two at least) that appears in quotes is looked for instead. It
+// returns 0 when neither is found.
+func nameLine(src []byte, name string) int {
+	if l := lineOf(src, func(l string) bool { return strings.Contains(l, name) }); l > 0 {
+		return l
+	}
+	words := strings.Fields(name)
+	for i := 1; i <= len(words)-2; i++ {
+		tail := strings.Join(words[i:], " ")
+		quoted := func(l string) bool {
+			for _, q := range []string{"'", `"`, "`"} {
+				if strings.Contains(l, q+tail+q) {
+					return true
+				}
+			}
+			return false
+		}
+		if l := lineOf(src, quoted); l > 0 {
+			return l
+		}
+	}
+	return 0
 }
 
 // lineOf is the 1-based number of the first line match accepts, or 0.

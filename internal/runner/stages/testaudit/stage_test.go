@@ -2,6 +2,7 @@ package testaudit_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -403,5 +404,64 @@ func TestOtherLanguagesNameTheirFilesForTheRevertRun(t *testing.T) {
 			!strings.HasPrefix(string(data), "<testsuite>") || !strings.HasSuffix(string(data), "</testsuite>") {
 			t.Errorf("suite report = %+v %q, %v: want the XML alone", it, data, err)
 		}
+	}
+}
+
+// TestATestInAnotherLanguageThatPassesWithoutTheChangeIsAValidFinding runs
+// a test that is not Go through the revert check. Its finding must carry a
+// location the finding schema accepts, or fcx refuses the whole result.
+func TestATestInAnotherLanguageThatPassesWithoutTheChangeIsAValidFinding(t *testing.T) {
+	v, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const jsSource = "import { test, describe } from 'vitest'\n\ndescribe('export', () => {\n  test('answers the export request', async () => {\n    expect(true).toBe(true)\n  })\n})\n"
+	jest := func(name string) func(string) []byte {
+		return func(outcome string) []byte {
+			return []byte(`<testsuites><testsuite name="export"><testcase classname="` + name + `" name="` + name +
+				`" file="/app/tests/export.test.ts">` + outcome + `</testcase></testsuite></testsuites>`)
+		}
+	}
+	for name, tc := range map[string]struct {
+		file, source string
+		report       func(string) []byte
+		wantLine     int
+	}{
+		"a jest name found after its describe": {"tests/export.test.ts", jsSource, jest("export answers the export request"), 4},
+		"a jest name not in the file":          {"tests/export.test.ts", jsSource, jest("renamed by a reporter"), 1},
+		"a pytest case": {"tests/test_export.py", "import pytest\n\n\ndef test_rows():\n    assert True\n", func(outcome string) []byte {
+			return []byte(`<testsuite><testcase classname="tests.test_export" name="test_rows">` + outcome + `</testcase></testsuite>`)
+		}, 4},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newStage(t)
+			s.head.runs[0] = sandbox.TestRun{Output: tc.report("")}
+			s.revert.runs[0] = sandbox.TestRun{Output: tc.report("")}
+			s.deps.Files = []contract.ChangedFile{{Path: tc.file, Status: "added"}}
+			s.deps.Diff = "+++ b/" + tc.file + "\n@@ -0,0 +1,1 @@\n+x\n"
+			s.deps.HeadDir = writeTree(t, map[string]string{tc.file: tc.source})
+			s.model.replies = []string{`{"tests": []}`}
+			out, err := testaudit.Audit(t.Context(), s.deps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rc := out.Tests.RevertCheck; !rc.Ran || len(rc.PassWithoutChange) != 1 {
+				t.Fatalf("revert check = %+v, want one test passing without the change", rc)
+			}
+			if len(out.Findings) != 1 {
+				t.Fatalf("findings = %+v, want the revert-check-pass finding", out.Findings)
+			}
+			f := out.Findings[0]
+			if f.Rule != "revert-check-pass" || f.Path != tc.file || f.Line != tc.wantLine {
+				t.Errorf("finding at %s:%d (%s), want %s:%d", f.Path, f.Line, f.Rule, tc.file, tc.wantLine)
+			}
+			raw, err := json.Marshal(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := v.Validate(contract.KindFinding, raw); err != nil {
+				t.Errorf("finding %s is not schema-valid: %v", raw, err)
+			}
+		})
 	}
 }
