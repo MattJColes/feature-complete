@@ -670,3 +670,42 @@ func TestAStageErrorEndsTheRunWithAnError(t *testing.T) {
 		t.Error("the session was not closed after the error")
 	}
 }
+
+// A file a dead process left in the evidence folder that no committed step
+// recorded, such as part of a video or a HAR copied in before its redaction,
+// is removed before the index is written, so nothing unindexed ships.
+func TestUnindexedEvidenceIsRemovedBeforeTheIndexIsWritten(t *testing.T) {
+	wd := newWorld(t)
+	stray := filepath.Join(wd.req.Workspace.Dir, "evidence", "ac-1", "a1", "network.har.zip")
+	if err := os.MkdirAll(filepath.Dir(stray), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stray, []byte("password=not-yet-redacted"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	f := &fake{t: t, w: wd.w, criteria: 1, costPerAttempt: 0.01}
+	r := run.New(run.Deps{
+		Request: wd.req, Stages: f, Events: wd.stream, Evidence: wd.w,
+		RunnerVersion: "0.1.0-test", Now: wd.clock.Now, MaxAttempts: 3, Log: &log,
+	})
+	if _, err := r.Run(t.Context(), runtime.NewMemory(r.Workflows())); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(stray); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the unindexed file is still in the evidence folder: %v", err)
+	}
+	wd.written()
+	items := wd.w.Index().Items
+	if len(items) == 0 {
+		t.Fatal("the run recorded no evidence")
+	}
+	for _, it := range items {
+		if _, err := os.Stat(filepath.Join(wd.req.Workspace.Dir, "evidence", filepath.FromSlash(it.Path))); err != nil {
+			t.Errorf("indexed %s was removed: %v", it.Path, err)
+		}
+	}
+	if !strings.Contains(log.String(), "ac-1/a1/network.har.zip") {
+		t.Errorf("the operator is not told what was removed: %q", log.String())
+	}
+}

@@ -127,7 +127,8 @@ link planted in the folder cannot lead a write out of it.
 A file over its [size cap](report-format.md#size-caps) is not kept. It is
 listed under `dropped` instead, and the run carries on. A file in `evidence/`
 that the index does not list, such as part of a video from an interrupted
-attempt, counts for nothing.
+attempt, counts for nothing. `fc-runner` removes it before it writes the
+index, so it never ships.
 
 Browser recordings are transcoded with `ffmpeg`, which must be on your
 `PATH`. `fcx doctor` checks for it.

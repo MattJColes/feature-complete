@@ -58,6 +58,9 @@ type SweepOutcome struct {
 // Evidence is the run's evidence index.
 type Evidence interface {
 	Index() contract.EvidenceIndex
+	// RemoveUnindexed removes every file in the evidence folder the index
+	// does not list, and returns their paths.
+	RemoveUnindexed() ([]string, error)
 	WriteIndex() error
 }
 
@@ -122,8 +125,8 @@ type attemptInput struct {
 }
 
 // Run runs the request under its run key on rt, built with r.Workflows(),
-// then writes the evidence index and run-result.json and emits
-// run_finished. A run that could not boot still ends with a result; an
+// then removes any evidence file the index does not list, writes the
+// evidence index and run-result.json and emits run_finished. A run that could not boot still ends with a result; an
 // error means the runner itself failed.
 func (r *Runner) Run(ctx context.Context, rt runtime.Runtime) (contract.Result, error) {
 	if err := r.d.Events.Emit(ctx, &contract.RunStarted{RunnerVersion: r.d.RunnerVersion, Model: modelName(r.d.Request)}); err != nil {
@@ -139,6 +142,16 @@ func (r *Runner) Run(ctx context.Context, rt runtime.Runtime) (contract.Result, 
 	var res contract.Result
 	if err := json.Unmarshal(out.Output, &res); err != nil {
 		return contract.Result{}, fmt.Errorf("run: read the result: %w", err)
+	}
+	// A file no recorded step indexed, such as one an interrupted call
+	// wrote before a crash, counts for nothing and may not be redacted, so
+	// it never ships (ADR 0012).
+	removed, err := r.d.Evidence.RemoveUnindexed()
+	if err != nil {
+		return contract.Result{}, fmt.Errorf("run: %w", err)
+	}
+	for _, p := range removed {
+		fmt.Fprintf(r.d.Log, "fc-runner: removed unindexed evidence %s\n", p)
 	}
 	if err := r.d.Evidence.WriteIndex(); err != nil {
 		return contract.Result{}, fmt.Errorf("run: %w", err)
