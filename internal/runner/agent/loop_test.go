@@ -215,6 +215,27 @@ func TestRunningOutOfTurnsIsUnverifiedAndKeepsTheEvidence(t *testing.T) {
 	}
 }
 
+// An attempt that runs out of turns says what it spent them on, so a
+// reader can tell a model that never proposed from one whose tools failed.
+func TestRunningOutOfTurnsSaysWhatTheAttemptDid(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, _, _ := setup(t, a.srv.URL,
+		[]model.ToolCall{use("http", `{"url": "/api/invoices"}`), use("http", `{"url": "/api/invoices/7"}`)},
+		nil,
+		[]model.ToolCall{use("propose", `{"status": "maybe"}`), use("browser", `{"action": "nonsense"}`)},
+	)
+	cfg.MaxTurns = 3
+	out, err := agent.Loop(t.Context(), cfg, env, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "The attempt reached max_turns (3) without a proposal. " +
+		"Tool calls: browser 1, http 2. Tool errors: 1. Rejected proposals: 1. Turns with no tool call: 1."
+	if out.Proposal.Reasoning != want {
+		t.Errorf("reasoning =\n%s\nwant\n%s", out.Proposal.Reasoning, want)
+	}
+}
+
 func TestAnInterruptedUnsafeCallIsNotRepeated(t *testing.T) {
 	a := newVoidApp(t)
 	cfg, env, m, rt := setup(t, a.srv.URL,

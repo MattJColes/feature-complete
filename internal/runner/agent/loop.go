@@ -129,6 +129,7 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 	// uncounted is set once a check failed but its record was left out for
 	// size: the rules cannot see it, so the attempt may not end verified.
 	uncounted := false
+	var did tally
 	for turn := 1; turn <= cfg.MaxTurns; turn++ {
 		stop, err := budgetLeft(ctx, cfg, turn)
 		if err != nil {
@@ -139,7 +140,7 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 			// by a check already recorded; never verified.
 			out.Stopped = stop
 			out.Proposal = Proposal{Status: contract.StatusUnverified, Reason: "budget_exhausted",
-				Reasoning: fmt.Sprintf("The attempt stopped before turn %d: %s.", turn, stop)}
+				Reasoning: fmt.Sprintf("The attempt stopped before turn %d: %s. %s", turn, stop, did)}
 			return out, nil
 		}
 		out.Turns = turn
@@ -152,6 +153,7 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 		out.Usage = out.Usage.Add(resp.Usage)
 		msgs = append(msgs, model.Message{Role: model.RoleAssistant, Text: resp.Text, ToolCalls: resp.ToolCalls})
 		if len(resp.ToolCalls) == 0 {
+			did.idle++
 			msgs = append(msgs, model.Message{Role: model.RoleUser, Text: "Call a tool, or call propose to end the attempt."})
 			continue
 		}
@@ -164,6 +166,7 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 					out.Proposal = holdBack(p, uncounted)
 					return out, nil
 				}
+				did.rejected++
 				results = append(results, model.ToolResult{CallID: tc.ID, Content: problem, IsError: true})
 				continue
 			}
@@ -171,6 +174,11 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 			if err != nil {
 				return Outcome{}, err
 			}
+			name := tc.Name
+			if _, known := cfg.Tools[name]; !known {
+				name = "unknown"
+			}
+			did.call(name, r.IsError)
 			if r.interrupted {
 				out.Interrupted = append(out.Interrupted, tc.Name)
 			}
@@ -189,8 +197,43 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 		msgs = append(msgs, model.Message{Role: model.RoleUser, ToolResults: results})
 	}
 	out.Proposal = Proposal{Status: contract.StatusUnverified, Reason: "max_turns",
-		Reasoning: fmt.Sprintf("The attempt reached max_turns (%d) without a proposal.", cfg.MaxTurns)}
+		Reasoning: fmt.Sprintf("The attempt reached max_turns (%d) without a proposal. %s", cfg.MaxTurns, did)}
 	return out, nil
+}
+
+// tally counts what an attempt spent its turns on, for the reasoning of one
+// that ran out of turns or budget. It holds counts and the names of the
+// attempt's own tools only: never tool output or a name the model made up,
+// which are untrusted.
+type tally struct {
+	calls    map[string]int
+	errors   int
+	rejected int
+	idle     int
+}
+
+func (t *tally) call(name string, failed bool) {
+	if t.calls == nil {
+		t.calls = map[string]int{}
+	}
+	t.calls[name]++
+	if failed {
+		t.errors++
+	}
+}
+
+func (t tally) String() string {
+	names := slices.Sorted(maps.Keys(t.calls))
+	used := "none"
+	if len(names) > 0 {
+		parts := make([]string, len(names))
+		for i, name := range names {
+			parts[i] = fmt.Sprintf("%s %d", name, t.calls[name])
+		}
+		used = strings.Join(parts, ", ")
+	}
+	return fmt.Sprintf("Tool calls: %s. Tool errors: %d. Rejected proposals: %d. Turns with no tool call: %d.",
+		used, t.errors, t.rejected, t.idle)
 }
 
 // opening is the first user message: the criterion and the Feature Map,
