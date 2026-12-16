@@ -129,3 +129,25 @@ func TestCloseRemovesTheProjectsImages(t *testing.T) {
 		t.Errorf("the images were removed at %d, before compose down at %d", rmi, down)
 	}
 }
+
+// TestCloseRemovesEveryContainerItLabelled covers a container Close does
+// not track by name, such as the health probe whose `docker run --rm` was
+// killed when the run was stopped: the container outlives its CLI and
+// keeps the run network in use. Close removes every container labelled
+// with the project before it removes the networks.
+func TestCloseRemovesEveryContainerItLabelled(t *testing.T) {
+	f, d := newFakeDocker(t,
+		rule{pattern: "ps -aq --filter label=dev.feature-complete.sandbox=fc-abcdef12", output: "c0ffee\nbeef42\n"},
+	)
+	if err := booted(t, d).Close(cancelled()); err != nil {
+		t.Fatal(err)
+	}
+	calls := f.calls()
+	rm := index(calls, "rm -f -v c0ffee beef42")
+	if rm < 0 {
+		t.Fatalf("Close never removed the labelled containers; calls:\n%v", calls)
+	}
+	if net := index(calls, "network rm fc-abcdef12-run"); net < rm {
+		t.Errorf("the run network was removed at %d, before the labelled containers at %d", net, rm)
+	}
+}
