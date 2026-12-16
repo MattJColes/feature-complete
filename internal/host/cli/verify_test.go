@@ -645,6 +645,78 @@ func TestVerifyRunsAgainWhenTheBaseChanges(t *testing.T) {
 	}
 }
 
+// The run key names the head, not the flags. A run with another model, or
+// with the head's manifest instead of the base's, is another run in the
+// same folder, so neither its result nor its resume state is used.
+func TestVerifyRunsAgainWhenAFlagChangesWhatRuns(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		first, next []string
+		says        string
+		check       func(contract.Request) bool
+	}{
+		{"model", []string{"verify"}, []string{"verify", "--model", "claude-opus-5-5"}, "not anthropic/claude-opus-5-5",
+			func(r contract.Request) bool { return r.Model != nil && r.Model.Model == "claude-opus-5-5" }},
+		{"model back", []string{"verify", "--model", "claude-opus-5-5"}, []string{"verify"}, "not anthropic/claude-sonnet-5-5",
+			func(r contract.Request) bool { return r.Model != nil && r.Model.Model == "claude-sonnet-5-5" }},
+		{"head manifest", []string{"verify"}, []string{"verify", "--use-head-manifest"}, "used the base's manifest, not the head's",
+			func(r contract.Request) bool { return r.ManifestSource == "head" }},
+		{"base manifest", []string{"verify", "--use-head-manifest"}, []string{"verify"}, "used the head's manifest, not the base's",
+			func(r contract.Request) bool { return r.ManifestSource == "base" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := repo(t, manifestYAML, "fake: failed", "")
+			if out := fcx(t, tc.first...); out.code != 1 {
+				t.Fatalf("exit %d, want 1\n%s", out.code, out.stderr)
+			}
+			dir := runDir(t, root)
+			state := filepath.Join(dir, ".fc", "state", "fc.db")
+			writeFile(t, state, "recorded run\n")
+
+			out := fcx(t, tc.next...)
+			if out.code != 1 || strings.Contains(out.stderr, "reusing") ||
+				!strings.Contains(out.stderr, "running it again") || !strings.Contains(out.stderr, tc.says) {
+				t.Errorf("exit %d, want a fresh run that says it uses %s\n%s", out.code, tc.says, out.stderr)
+			}
+			if runs, err := os.ReadFile(filepath.Join(dir, "runs")); err != nil || string(runs) != "2" {
+				t.Errorf("the runner ran %q times, want twice", runs)
+			}
+			if _, err := os.Stat(state); !os.IsNotExist(err) {
+				t.Errorf("the other run's state survived: %v", err)
+			}
+			if req := readRequest(t, dir); !tc.check(req) {
+				t.Errorf("the request is the old run's: model %+v, manifest from %s", req.Model, req.ManifestSource)
+			}
+			if out := fcx(t, tc.next...); !strings.Contains(out.stderr, "reusing") {
+				t.Errorf("the same flags again did not reuse the run\n%s", out.stderr)
+			}
+		})
+	}
+}
+
+// A model named with fcx config set changes what runs as --model does.
+func TestVerifyRunsAgainWhenTheConfiguredModelChanges(t *testing.T) {
+	root := repo(t, strings.Split(manifestYAML, "model:")[0], "fake: failed", "")
+	for _, kv := range [][]string{{"model.provider", "anthropic"}, {"model.model", "claude-sonnet-5-5"}} {
+		if out := fcx(t, "config", "set", kv[0], kv[1]); out.code != 0 {
+			t.Fatalf("config set %s: exit %d\n%s", kv[0], out.code, out.stderr)
+		}
+	}
+	if out := fcx(t, "verify"); out.code != 1 {
+		t.Fatalf("exit %d, want 1\n%s", out.code, out.stderr)
+	}
+	if out := fcx(t, "config", "set", "model.model", "claude-opus-5-5"); out.code != 0 {
+		t.Fatalf("config set: exit %d\n%s", out.code, out.stderr)
+	}
+	out := fcx(t, "verify")
+	if strings.Contains(out.stderr, "reusing") || !strings.Contains(out.stderr, "running it again") {
+		t.Errorf("exit %d, want a fresh run\n%s", out.code, out.stderr)
+	}
+	if req := readRequest(t, runDir(t, root)); req.Model == nil || req.Model.Model != "claude-opus-5-5" {
+		t.Errorf("model %+v", req.Model)
+	}
+}
+
 func TestVerifyHeadManifest(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	writeFile(t, filepath.Join(root, ".feature-complete.yml"), strings.Replace(manifestYAML, "app:8080", "web:8080", 2))

@@ -53,7 +53,13 @@ fcx verify
 
 A new commit gets a new folder, so you do not need to delete anything
 after you commit a code fix. A run against another base, such as with
-`--base`, runs again by itself.
+`--base`, runs again by itself. So does a run with another model, from
+`--model` or `fcx config set`, and a run that switches
+`--use-head-manifest` on or off. fcx names what changed:
+
+```text
+fcx: the last run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14 used model anthropic/claude-sonnet-5-5, not anthropic/claude-opus-5-5; running it again
+```
 
 A run that ended `not_runnable` is never reused. Its cause, such as a
 missing key or Docker being stopped, is usually fixed without a new

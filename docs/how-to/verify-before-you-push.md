@@ -145,7 +145,8 @@ model key you had not set yet, is usually fixed without a new commit. So
 A run against another base is not reused either. The run key names your
 head commit, not the base, so `--base` with a branch that gives another
 base commit uses the same folder. `fcx` notices, says so, and runs again
-from scratch.
+from scratch. The same goes for another model, from `--model` or
+`fcx config set`, and for switching `--use-head-manifest` on or off.
 
 A run that stopped part way is different. Press Ctrl-C once and `fcx`
 asks `fc-runner` to remove the [sandbox](../reference/glossary.md#sandbox)
