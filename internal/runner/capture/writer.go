@@ -131,6 +131,9 @@ type Writer struct {
 	dropped []contract.DroppedEvidence
 	// journaled holds the IDs in JournalFile.
 	journaled map[string]bool
+	// leftover holds the files a dead process left that its journal did not
+	// index: the rerun of a step that never recorded may replace them.
+	leftover map[string]bool
 }
 
 // NewWriter writes evidence under dir. secrets are exact strings, such as
@@ -148,12 +151,55 @@ func NewWriter(dir, runKey string, secrets []string, caps Caps) (*Writer, error)
 		return nil, fmt.Errorf("evidence folder: %w", err)
 	}
 	w := &Writer{root: root, runKey: runKey, secrets: slices.Clone(secrets), caps: caps, now: time.Now, next: 1,
-		journaled: map[string]bool{}}
+		journaled: map[string]bool{}, leftover: map[string]bool{}}
 	if err := w.load(); err != nil {
 		_ = root.Close()
 		return nil, err
 	}
+	if err := w.findLeftovers(); err != nil {
+		_ = root.Close()
+		return nil, err
+	}
 	return w, nil
+}
+
+// findLeftovers lists the regular files in the folder that the journal does
+// not index, such as those a step wrote before a crash cut it off.
+func (w *Writer) findLeftovers() error {
+	indexed := map[string]bool{IndexFile: true, JournalFile: true}
+	for _, it := range w.items {
+		indexed[it.Path] = true
+	}
+	err := fs.WalkDir(w.root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type().IsRegular() && !indexed[rel] {
+			w.leftover[rel] = true
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("evidence folder: %w", err)
+	}
+	return nil
+}
+
+// reclaim removes the file at rel when a dead process left it and no item
+// indexes it, so the rerun of a step that never recorded can write its own
+// file there again. It reports whether rel is free now. An indexed item's
+// file, and any file this process wrote, is never removed.
+func (w *Writer) reclaim(rel string) (bool, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.leftover[rel] || slices.ContainsFunc(w.items, func(it contract.EvidenceItem) bool { return it.Path == rel }) {
+		return false, nil
+	}
+	delete(w.leftover, rel)
+	if err := w.root.Remove(rel); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("replace evidence %s: %w", rel, err)
+	}
+	return true, nil
 }
 
 // AddSecrets adds exact strings to redact from every file written after
@@ -254,7 +300,9 @@ func (w *Writer) write(_ context.Context, rel string, data []byte, meta Meta) (c
 	}
 	if state == contract.RedactionFailed {
 		if _, err := w.root.Lstat(rel); !errors.Is(err, fs.ErrNotExist) {
-			return contract.EvidenceItem{}, fmt.Errorf("write evidence %s: the path is taken", rel)
+			if free, err := w.reclaim(rel); err != nil || !free {
+				return contract.EvidenceItem{}, errors.Join(fmt.Errorf("write evidence %s: the path is taken", rel), err)
+			}
 		}
 		return w.indexFailed(rel, meta, data)
 	}
@@ -294,7 +342,8 @@ func (w *Writer) Import(ctx context.Context, rel, src string, meta Meta) (contra
 	return w.index(rel, meta, contract.RedactionNotNeeded)
 }
 
-// create writes r to a new file at rel, refusing one that exists.
+// create writes r to a new file at rel, refusing one that exists unless a
+// dead process left it unindexed (see reclaim).
 func (w *Writer) create(rel string, r io.Reader) error {
 	if dir := path.Dir(rel); dir != "." {
 		if err := w.root.MkdirAll(dir, 0o750); err != nil {
@@ -302,6 +351,13 @@ func (w *Writer) create(rel string, r io.Reader) error {
 		}
 	}
 	f, err := w.root.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		if free, rerr := w.reclaim(rel); rerr != nil {
+			return rerr
+		} else if free {
+			f, err = w.root.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		}
+	}
 	if err != nil {
 		return fmt.Errorf("write evidence %s: %w", rel, err)
 	}

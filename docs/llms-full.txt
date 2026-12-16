@@ -2960,6 +2960,8 @@ After either one, or after a crash or a killed process, run
 - Stages and model calls that finished are not repeated, and their spend
   still counts toward the budget.
 - The app boots again, because a sandbox does not survive a crash.
+- A stage that was cut off, such as the sweep or the test audit, runs
+  again from its start. It replaces the files it left before the crash.
 - An attempt that was cut off is not continued. The criterion gets a new
   attempt, with its own evidence folder, such as `a2`.
 
@@ -4977,7 +4979,10 @@ decides a criterion under rule C2 of the [verdict rules](verdict-rules.md).
 
 ## How Files Are Written
 
-`fc-runner` writes each file once and never overwrites one. A text file is
+`fc-runner` writes each file once and never overwrites one the index
+lists. After a crash, a stage that had not finished, such as the sweep, runs
+again and writes the same paths. It replaces the files the dead process left
+there, as nothing indexed them. A text file is
 [redacted](glossary.md#redaction) first, then hashed and sized, so `sha256`
 is the hash of the file you have. Every write stays inside `evidence/`, so a
 link planted in the folder cannot lead a write out of it.

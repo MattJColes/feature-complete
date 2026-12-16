@@ -119,7 +119,10 @@ decides a criterion under rule C2 of the [verdict rules](verdict-rules.md).
 
 ## How Files Are Written
 
-`fc-runner` writes each file once and never overwrites one. A text file is
+`fc-runner` writes each file once and never overwrites one the index
+lists. After a crash, a stage that had not finished, such as the sweep, runs
+again and writes the same paths. It replaces the files the dead process left
+there, as nothing indexed them. A text file is
 [redacted](glossary.md#redaction) first, then hashed and sized, so `sha256`
 is the hash of the file you have. Every write stays inside `evidence/`, so a
 link planted in the folder cannot lead a write out of it.

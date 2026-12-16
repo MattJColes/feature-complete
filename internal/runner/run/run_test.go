@@ -35,6 +35,8 @@ type fake struct {
 	skip     string
 	bootErr  error
 	sweepErr error
+	// testsErr makes the test audit fail after it recorded its evidence.
+	testsErr error
 	// sweepEvidence makes the sweep and the test audit record evidence and
 	// cite it.
 	sweepEvidence bool
@@ -171,13 +173,26 @@ func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Crite
 	}); err != nil {
 		return agent.AttemptResult{}, err
 	}
-	one := 1
-	it, err := f.w.Write(ctx, fmt.Sprintf("exercise/%s/attempt-%d/http.json", c.ID, attempt),
-		[]byte(`{"request":{"method":"GET","url":"http://app:3000/api"},"response":{"status":200,"body":"{}"}}`),
-		capture.Meta{Kind: contract.EvidenceNetwork, Subkind: "exchange", MediaType: "application/json",
-			CriterionID: c.ID, Attempt: attempt, Stage: contract.StageExercise, Source: capture.SourceTool,
-			Tool: "http", Alt: "GET /api returned 200", RequestsCompleted: &one})
+	// The exchange is a recorded step, as a tool call is, so a replay
+	// brings its item back without writing it again.
+	raw, err := rt.Step(ctx, "http", runtime.Safe, func(ctx context.Context) ([]byte, runtime.Usage, error) {
+		one := 1
+		it, err := f.w.Write(ctx, fmt.Sprintf("exercise/%s/attempt-%d/http.json", c.ID, attempt),
+			[]byte(`{"request":{"method":"GET","url":"http://app:3000/api"},"response":{"status":200,"body":"{}"}}`),
+			capture.Meta{Kind: contract.EvidenceNetwork, Subkind: "exchange", MediaType: "application/json",
+				CriterionID: c.ID, Attempt: attempt, Stage: contract.StageExercise, Source: capture.SourceTool,
+				Tool: "http", Alt: "GET /api returned 200", RequestsCompleted: &one})
+		if err != nil {
+			return nil, runtime.Usage{}, err
+		}
+		b, err := json.Marshal(it)
+		return b, runtime.Usage{}, err
+	})
 	if err != nil {
+		return agent.AttemptResult{}, err
+	}
+	var it contract.EvidenceItem
+	if err := json.Unmarshal(raw, &it); err != nil {
 		return agent.AttemptResult{}, err
 	}
 	if err := f.w.Commit([]contract.EvidenceItem{it}); err != nil {
@@ -224,7 +239,7 @@ func (f *fake) Tests(ctx context.Context, criteria []contract.Criterion) (testau
 		out.Findings = []contract.Finding{{ID: "f-1", Severity: contract.SeverityLow, Title: "A weak test", Body: "b",
 			Category: "tests", Source: "test_audit", Path: "x_test.go", Line: 3, EvidenceIDs: []string{it.ID}}}
 	}
-	return out, nil
+	return out, f.testsErr
 }
 
 func (f *fake) Close(context.Context) error {
@@ -1084,4 +1099,55 @@ func TestEvidenceWarningsAreRaisedAsTheyHappen(t *testing.T) {
 		t.Errorf("redaction_failed = %q", m)
 	}
 	wd.written()
+}
+
+// A process that dies part-way through the sweep or the test audit leaves
+// that stage's files but no recorded step. The resumed run runs the stage
+// again, at the same paths, and replaces the dead process's files, which
+// nothing indexed.
+func TestAStageCutOffByACrashRunsAgainOverItsOwnFiles(t *testing.T) {
+	killed := errors.New("killed")
+	for name, first := range map[string]*fake{
+		"sweep":      {criteria: 1, sweepEvidence: true, sweepErr: killed},
+		"test audit": {criteria: 1, sweepEvidence: true, testsErr: killed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			wd := newWorld(t)
+			dir := filepath.Join(wd.req.Workspace.Dir, "evidence")
+			recorded := map[string][]byte{}
+			runOnce := func(w *capture.Writer, f *fake) (contract.Result, error) {
+				f.t, f.w = t, w
+				r := run.New(run.Deps{
+					Request: wd.req, Stages: f, Events: wd.stream, Evidence: w,
+					RunnerVersion: "0.1.0-test", Now: wd.clock.Now, MaxAttempts: 3,
+				})
+				return r.Run(t.Context(), &replay{Runtime: runtime.NewMemory(r.Workflows()), recorded: recorded})
+			}
+			if _, err := runOnce(wd.w, first); !errors.Is(err, killed) {
+				t.Fatalf("the first process: %v, want it killed", err)
+			}
+			if err := wd.w.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			w, err := capture.NewWriter(dir, wd.req.RunKey, nil, capture.DefaultCaps())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = w.Close() })
+			wd.w = w
+			res, err := runOnce(w, &fake{criteria: 1, sweepEvidence: true})
+			if err != nil {
+				t.Fatalf("the resumed run: %v", err)
+			}
+			wd.written()
+			for _, f := range res.Findings {
+				for _, id := range f.EvidenceIDs {
+					if _, _, err := w.Read(id); err != nil {
+						t.Errorf("finding %q cites %s: %v", f.Title, id, err)
+					}
+				}
+			}
+		})
+	}
 }

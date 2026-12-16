@@ -139,10 +139,16 @@ clear a change only by naming a criterion of the run.
 
 Each evidence file SHALL be written once, then hashed, sized and appended to
 `evidence.json` with its kind, stage, criterion, capture time, `source: tool`
-and alt text. Nothing the model writes SHALL be marked `source: tool`.
+and alt text. Nothing the model writes SHALL be marked `source: tool`. After
+a crash, a step that never recorded runs again and may replace the files a
+dead process left that nothing indexed; an indexed file is never replaced.
 
 <!-- anchor: exercise-and-evidence.indexed -->
 
 #### Scenario: the model writes a note
 - **WHEN** the agent saves a summary note
 - **THEN** it is indexed with `source: model` and cannot verify a criterion
+
+#### Scenario: a sweep cut off by a crash
+- **WHEN** the runner dies part-way through the sweep and the run resumes
+- **THEN** the sweep runs again, replaces the files it left at the same paths, and keeps every indexed item as it was

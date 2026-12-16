@@ -337,6 +337,8 @@ After either one, or after a crash or a killed process, run
 - Stages and model calls that finished are not repeated, and their spend
   still counts toward the budget.
 - The app boots again, because a sandbox does not survive a crash.
+- A stage that was cut off, such as the sweep or the test audit, runs
+  again from its start. It replaces the files it left before the crash.
 - An attempt that was cut off is not continued. The criterion gets a new
   attempt, with its own evidence folder, such as `a2`.
 
