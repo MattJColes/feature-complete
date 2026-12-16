@@ -53,9 +53,14 @@ func UnknownPrice() Price { return Price{Input: 15, Output: 75} }
 // datedSuffix is the snapshot date a platform may add to a model's name.
 var datedSuffix = regexp.MustCompile(`[-@][0-9]{8}$`)
 
+// bedrockVersion is the API version that ends a Bedrock model ID, such as
+// -v1:0, or -v1 with no revision.
+var bedrockVersion = regexp.MustCompile(`-v[0-9]+(:[0-9]+)?$`)
+
 // PriceOf returns the price of the named model and whether the table knows
 // it. Platform names are matched to the model they serve: a Bedrock prefix
-// such as us.anthropic. is dropped, and a date after - or @ is ignored. A
+// such as us.anthropic. is dropped with anything before it, a Bedrock API
+// version such as -v1:0 is ignored, and so is a date after - or @. A
 // Claude model named the OpenRouter way, such as anthropic/claude-sonnet-5.5,
 // loses its vendor prefix and has the dots in its version read as dashes.
 func PriceOf(name string) (Price, bool) {
@@ -68,6 +73,7 @@ func PriceOf(name string) (Price, bool) {
 	if strings.HasPrefix(name, "claude-") {
 		name = strings.ReplaceAll(name, ".", "-")
 	}
+	name = bedrockVersion.ReplaceAllString(name, "")
 	if p, ok := prices()[datedSuffix.ReplaceAllString(name, "")]; ok {
 		return p, true
 	}

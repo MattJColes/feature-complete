@@ -23,6 +23,22 @@ func TestPricesFollowTheModelWhateverThePlatformCallsIt(t *testing.T) {
 			t.Errorf("PriceOf(%q) = %+v, %v; want 4/20, known", name, p, known)
 		}
 	}
+	// Bedrock model IDs end in an API version, with or without a revision,
+	// and may carry a region or global prefix and a date as well.
+	for _, name := range []string{
+		"anthropic.claude-opus-5-5-v1:0", "us.anthropic.claude-opus-5-5-v1:0",
+		"global.anthropic.claude-opus-5-5-v1:0", "eu.anthropic.claude-opus-5-5-20260401-v1:0",
+		"anthropic.claude-opus-5-5-v1", "apac.anthropic.claude-opus-5-5-v2:1",
+		"arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.claude-opus-5-5-v1:0",
+	} {
+		p, known := budget.PriceOf(name)
+		if !known || p.Input != 4 || p.Output != 20 {
+			t.Errorf("PriceOf(%q) = %+v, %v; want 4/20, known", name, p, known)
+		}
+	}
+	if p, known := budget.PriceOf("us.anthropic.claude-sonnet-4-6-v1:0"); !known || p.Input != 3 || p.Output != 15 {
+		t.Errorf("a Bedrock Sonnet 4.6 = %+v, %v", p, known)
+	}
 	if p, _ := budget.PriceOf("claude-sonnet-4-6"); p.Input != 3 || p.Output != 15 {
 		t.Errorf("claude-sonnet-4-6 = %+v", p)
 	}
@@ -38,6 +54,7 @@ func TestPricesFollowTheModelWhateverThePlatformCallsIt(t *testing.T) {
 	// A name that only starts like a known one is not that model.
 	for _, name := range []string{
 		"claude-opus-5-55", "claude-opus-5-5-2026abcd", "claude-opus-5-5-202604011", "claude-opus-5-20260401-5", "gpt-5", "deepseek/deepseek-chat", "",
+		"anthropic.claude-opus-5-55-v1:0", "anthropic.claude-opus-5-5-v1:0-extra", "anthropic.claude-opus-5-5v1:0", "anthropic.claude-opus-5-v1:0-5",
 	} {
 		p, known := budget.PriceOf(name)
 		if known || p != budget.UnknownPrice() {

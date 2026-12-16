@@ -53,9 +53,10 @@ knows, so a budget stops an unknown model early rather than late.
 OpenRouter reports each call's cost as `usage.cost`, so the runner asks for
 usage accounting there and counts that figure. No other provider reports one.
 A reported cost that is not a number of zero or more is no report. The prices
-are Anthropic's first-party list prices and are defaults to tune. Bedrock and
-Vertex names, and OpenRouter names such as `anthropic/claude-sonnet-5.5`, map
-to the model they serve. Cache reads count at a tenth of the input price and
+are Anthropic's first-party list prices and are defaults to tune. Bedrock
+model IDs such as `us.anthropic.claude-sonnet-5-5-v1:0`, Vertex names, and
+OpenRouter names such as `anthropic/claude-sonnet-5.5`, map to the model they
+serve. Cache reads count at a tenth of the input price and
 cache writes at a quarter more.
 
 #### Scenario: a model from another provider

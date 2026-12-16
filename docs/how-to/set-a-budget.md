@@ -118,9 +118,10 @@ your model provider.
     `max_usd` to suit.
 
     A Claude model gets its list price under any of its names. That
-    includes a Bedrock name such as `us.anthropic.claude-sonnet-5-5`, a
-    date suffix such as `-20261101`, and the OpenRouter form
-    `anthropic/claude-sonnet-5.5`. The triage model is priced as itself.
+    includes a Bedrock model ID such as
+    `us.anthropic.claude-sonnet-5-5-v1:0`, a date suffix such as
+    `-20261101`, and the OpenRouter form `anthropic/claude-sonnet-5.5`.
+    The triage model is priced as itself.
 
 6. **See what a run spent.** No report shows a cost. They name the model
    only. The spend is in the `usage` block of `run-result.json`:
