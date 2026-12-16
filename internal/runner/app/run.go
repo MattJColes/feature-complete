@@ -26,6 +26,12 @@ import (
 // maxRequest caps run-request.json. A default to tune.
 const maxRequest = 32 << 20
 
+// closeWait bounds how long a stopped run waits for its sandboxes to be
+// removed before fc-runner exits. With the durable runtime's own short
+// shutdown before it, this keeps the runner inside the two minutes fcx
+// gives it after a SIGTERM. Ninety seconds is a default to tune.
+const closeWait = 90 * time.Second
+
 // Operator settings the runner reads from its environment. fcx passes them
 // through its allowlist; none is a secret.
 const (
@@ -62,8 +68,10 @@ func runCommand(stdout, stderr io.Writer, deps runDeps) *cobra.Command {
 	return cmd
 }
 
-// runRequest runs one request to its result.
-func runRequest(ctx context.Context, path string, stdout, stderr io.Writer, deps runDeps) error {
+// runRequest runs one request to its result. However it ends, it returns
+// only once every sandbox the run booted has been removed, or closeWait
+// has passed.
+func runRequest(ctx context.Context, path string, stdout, stderr io.Writer, deps runDeps) (err error) {
 	req, err := readRequest(path)
 	if err != nil {
 		return err
@@ -84,6 +92,8 @@ func runRequest(ctx context.Context, path string, stdout, stderr io.Writer, deps
 	defer func() { _ = w.Close() }()
 
 	opts, reason := liveOptions(ctx, req, w, stderr, deps)
+	sandboxes := &live.Sandboxes{}
+	opts.Sandboxes = sandboxes
 	stages := deps.stages
 	if stages == nil {
 		stages = func(o live.Options) run.Stages { return live.New(o) }
@@ -104,7 +114,18 @@ func runRequest(ctx context.Context, path string, stdout, stderr io.Writer, deps
 	if err != nil {
 		return fmt.Errorf("start the durable runtime: %w", err)
 	}
-	defer func() { _ = rt.Close(context.WithoutCancel(ctx)) }()
+	defer func() {
+		// Closing the runtime cancels a run still going, as a SIGTERM
+		// leaves it, and its workflow then removes its sandbox. That
+		// removal can outlast the runtime's shutdown, so it is waited for
+		// here: the process must not exit part way through it.
+		_ = rt.Close(context.WithoutCancel(ctx))
+		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeWait)
+		defer cancel()
+		if werr := sandboxes.Wait(wctx); werr != nil {
+			err = errors.Join(err, fmt.Errorf("remove the sandbox: %w", werr))
+		}
+	}()
 	if _, err := runner.Run(ctx, rt); err != nil {
 		if errors.Is(err, runtime.ErrRecoveryLimit) {
 			// The result has no field for why, so the reason goes on

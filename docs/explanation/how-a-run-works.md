@@ -184,8 +184,9 @@ covers the limits.
 ## If a Run Is Interrupted
 
 Press Ctrl-C once and `fcx` asks the runner to stop. The runner removes the
-sandbox's containers, volumes, images and networks, then exits. `fcx` waits up
-to two minutes for that, a default to tune. A second Ctrl-C quits at once.
+sandbox's containers, volumes, images and networks, then exits. It waits up to
+90 seconds for that, and `fcx` waits up to two minutes for the runner. Both
+are defaults to tune. A second Ctrl-C quits at once.
 Either way the run has no verdict, so `fcx` writes no result. It exits 3 and
 says the run was interrupted.
 

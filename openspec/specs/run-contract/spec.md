@@ -89,6 +89,25 @@ keeps crashing `not_runnable`.
 - **WHEN** the run has crashed on each of its 5 recoveries and is started again
 - **THEN** `fc-runner` exits 3 saying the run crashed too often, and `fcx` writes `not_runnable` with reason `sandbox_unavailable`
 
+### Requirement: A stopped runner removes its sandboxes before it exits
+
+A SIGTERM or SIGINT to `fc-runner` SHALL NOT make it exit until every
+sandbox the run booted is removed: its containers, any labelled helper among
+them, its volumes, images, builder, proxy and networks. The wait SHALL have
+its own bound, a default to tune, that keeps the runner inside the two
+minutes `fcx` waits after a SIGTERM. Once the wait begins, the runner MUST
+NOT boot another sandbox.
+
+<!-- anchor: run-contract.stop-cleanup -->
+
+#### Scenario: Ctrl-C while the app boots
+- **WHEN** `fcx` sends `fc-runner` SIGTERM while the app's services run and its health check waits
+- **THEN** once `fc-runner` exits, no network or container labelled with that run's sandbox project is left
+
+#### Scenario: a removal that hangs
+- **WHEN** a sandbox's removal is still running when the bound passes
+- **THEN** `fc-runner` exits anyway and names on stderr how many sandboxes were still closing
+
 ### Requirement: Contract versions are checked on both sides
 
 `contract_version` SHALL be `MAJOR.MINOR`. A new optional field bumps MINOR;

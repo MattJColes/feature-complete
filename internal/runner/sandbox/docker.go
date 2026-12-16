@@ -136,6 +136,9 @@ type Sandbox struct {
 	// its per-run image, once StartBrowser has run.
 	browser      string
 	browserImage string
+	// swept is set once Close has removed every labelled container, so a
+	// later Close does not list them again.
+	swept bool
 	// plan is the manifest's commands; tests runs from it.
 	plan plan
 	// testRuns numbers the test runs, to name their containers.
@@ -725,6 +728,9 @@ func (s *Sandbox) Close(ctx context.Context) error {
 	if err := s.stopBuild(ctx); err != nil {
 		errs = append(errs, err)
 	}
+	if err := s.removeLabelled(ctx); err != nil {
+		errs = append(errs, err)
+	}
 	// Whatever could not be removed stays listed, so a second Close retries it.
 	var kept []string
 	for _, n := range s.networks {
@@ -740,6 +746,27 @@ func (s *Sandbox) Close(ctx context.Context) error {
 	if err := os.RemoveAll(s.stateDir); err != nil {
 		return fmt.Errorf("remove the sandbox state: %w", err)
 	}
+	return nil
+}
+
+// removeLabelled removes every container still labelled with the project.
+// Close tracks most by name, but not a one-off such as the health probe:
+// when a stopped run kills its `docker run --rm`, the container outlives
+// the CLI and holds the run network open.
+func (s *Sandbox) removeLabelled(ctx context.Context) error {
+	if s.swept {
+		return nil
+	}
+	out, err := s.docker.output(ctx, "ps", "-aq", "--filter", "label="+labelKey+"="+s.project)
+	if err != nil {
+		return fmt.Errorf("list the sandbox's containers: %w", err)
+	}
+	if ids := strings.Fields(out); len(ids) > 0 {
+		if _, err := s.docker.output(ctx, append([]string{"rm", "-f", "-v"}, ids...)...); err != nil {
+			return fmt.Errorf("remove the sandbox's containers: %w", err)
+		}
+	}
+	s.swept = true
 	return nil
 }
 
