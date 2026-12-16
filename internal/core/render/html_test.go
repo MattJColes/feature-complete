@@ -52,21 +52,22 @@ func TestTheHTMLHoldsTheReportSections(t *testing.T) {
 		`<video controls preload="metadata" src="evidence/ac-1/a1/video.mp4"`,
 		`<a href="evidence/ac-1/a1/trace.zip">ac-1/a1/trace.zip</a>`,
 		`<span class="badge failed">failed</span><div class="rule">C2 · check_failed</div>`,
-		`<b>Why unverified:</b> a ui criterion needs a photo after the last action and a video or trace with at least one action.`,
+		`<b>Why unverified:</b> the model did not propose verified.`,
 		`<h2>Findings</h2>`,
-		`<div class="card finding high"><div><span class="badge failed">high</span>`,
-		`src/app/api/invoices/export/route.ts:14 · GET /api/invoices/export · evidence <a href="#ev-0023">ev-0023</a>`,
+		`<div class="card finding medium"><div><span class="badge unverified">medium</span>`,
+		`Accessibility: button-name on GET /invoices`,
+		`GET /invoices · evidence <a href="#ev-0001">ev-0001</a>`,
+		`<div class="card finding low"><div><span class="badge unverified">low</span>`,
 		`<h2>Baseline Sweep</h2>`,
 		`<div class="n">1</div><div class="l">axe violations</div>`,
 		`<h2>Base and Head</h2>`,
-		`<figcaption>base · desktop</figcaption>`,
-		`<figcaption>head · mobile</figcaption>`,
+		`<figcaption>base · mobile</figcaption>`,
+		`<figcaption>diff · mobile</figcaption>`,
 		`<h2>Tests</h2>`,
-		`<code>docker compose -f compose.fc.yml exec -T app npm test --</code>: passed, 3 passed, 0 failed, 0 skipped. Revert check: 2 of 3 new tests fail without the change. Still passing without it: <code>test_export_headers</code>. No new test covers criterion 5.`,
-		`<h2>Security</h2>`,
-		`Probe level baseline. 2 routes probed. Tools: baseline 0.1.0. 1 confirmed hit.`,
+		`<code>docker compose -f compose.fc.yml exec -T app npm test --</code>: passed, 9 passed, 0 failed, 0 skipped. Revert check: 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.`,
 		`<h2>Evidence Index</h2>`,
-		`<tr id="ev-0001"><td><a href="evidence/ac-1/a1/video.mp4">ev-0001</a></td><td>video</td><td>exercise</td><td>ac-1</td><td>49,204</td>`,
+		`<tr id="ev-0001"><td><a href="evidence/sweep/invoices/axe.json">ev-0001</a></td><td>metric/axe</td><td>sweep</td><td>-</td><td>641</td>`,
+		`<tr id="ev-0008"><td><a href="evidence/ac-1/a1/video.mp4">ev-0008</a></td><td>video</td><td>exercise</td><td>ac-1</td><td>40,853</td>`,
 		`<td>network/har</td>`,
 		`Run key <code>` + r.RunKey + `</code>. Started 2026-12-14T09:00:04Z, finished 2026-12-14T09:12:44Z.`,
 		`This page loads nothing from the network.`,
@@ -84,6 +85,29 @@ func TestTheHTMLHoldsTheReportSections(t *testing.T) {
 	if strings.Contains(html, `src="evidence/ac-1/a1/preview.gif"`) {
 		t.Error("the preview is shown as media")
 	}
+	// fc-runner does not probe yet, so the sample has no security section.
+	if strings.Contains(html, "<h2>Security</h2>") {
+		t.Error("a security section when no probe ran")
+	}
+}
+
+func TestTheHTMLShowsTheProbe(t *testing.T) {
+	r, idx := probed(t)
+	html := renderHTML(t, r, idx, sampleHTMLOptions())
+	order := []string{
+		`<div class="card finding high"><div><span class="badge failed">high</span>`,
+		`src/app/api/invoices/export/route.ts:14 · GET /api/invoices/export · evidence <a href="#ev-0099">ev-0099</a>`,
+		`<h2>Security</h2>`,
+		`Probe level baseline. 2 routes probed. Tools: baseline 0.1.0. 1 confirmed hit.`,
+	}
+	at := 0
+	for _, s := range order {
+		i := strings.Index(html[at:], s)
+		if i < 0 {
+			t.Fatalf("missing, or out of order, after byte %d: %s", at, s)
+		}
+		at += i + len(s)
+	}
 }
 
 // TestHTMLLoadsNothingFromTheNetwork checks every src and href is relative:
@@ -100,9 +124,17 @@ func TestHTMLLoadsNothingFromTheNetwork(t *testing.T) {
 			t.Errorf("reference %q is neither under evidence/ nor on the page", m[1])
 		}
 	}
-	for _, bad := range []string{"http://", "https://", "//", "@import", "url("} {
-		if strings.Contains(strings.ReplaceAll(html, "https://github.com", ""), bad) && bad != "//" {
-			t.Errorf("the page holds %q", bad)
+	// Text may name a URL, such as the page in a photo's alt text or the
+	// rule an axe finding links; it loads nothing. A URL in any attribute,
+	// in the CSS or in the script could.
+	if m := regexp.MustCompile(`\s[a-z-]+="(?:https?:)?//[^"]*"`).FindString(html); m != "" {
+		t.Errorf("an attribute holds a URL: %s", m)
+	}
+	for _, block := range regexp.MustCompile(`(?s)<(?:style|script)>.*?</(?:style|script)>`).FindAllString(html, -1) {
+		for _, bad := range []string{"http://", "https://", "@import", "url("} {
+			if strings.Contains(block, bad) {
+				t.Errorf("an inline style or script holds %q", bad)
+			}
 		}
 	}
 	if !strings.Contains(html, "<style>") || !strings.Contains(html, "<script>") {
@@ -163,22 +195,19 @@ func TestEvidenceLinksCannotLeaveTheEvidenceFolder(t *testing.T) {
 
 func TestBaseHeadAndDiffShowSideBySide(t *testing.T) {
 	r, idx := sample(t)
-	diff := idx.Items[14] // the desktop head photo, as a template
-	diff.ID, diff.Path, diff.Variant, diff.Alt = "ev-0099", "sweep/invoices-desktop-diff.png", "diff", "changed pixels in red"
-	idx.Items = append(idx.Items, diff)
 	html := renderHTML(t, r, idx, sampleHTMLOptions())
-	want := `<div class="compare n3" style="margin-bottom:14px"><figure><img loading="lazy" src="evidence/sweep/invoices-desktop-base.png"`
+	want := `<div class="compare n3" style="margin-bottom:14px"><figure><img loading="lazy" src="evidence/sweep/invoices/mobile-base.png"`
 	if !strings.Contains(html, want) {
-		t.Fatal("the desktop page is not a row of three")
+		t.Fatal("the mobile page is not a row of three")
 	}
 	i := strings.Index(html, want)
 	row := html[i : i+strings.Index(html[i:], "</div>")]
-	for _, s := range []string{"base · desktop", "head · desktop", "diff · desktop"} {
+	for _, s := range []string{"base · mobile", "head · mobile", "diff · mobile"} {
 		if !strings.Contains(row, s) {
 			t.Errorf("the row has no %q", s)
 		}
 	}
-	if strings.Index(row, "base · desktop") > strings.Index(row, "diff · desktop") {
+	if strings.Index(row, "base · mobile") > strings.Index(row, "diff · mobile") {
 		t.Error("diff shows before base")
 	}
 }
@@ -268,7 +297,7 @@ func TestAnUnknownStatusGetsTheNeutralBadge(t *testing.T) {
 }
 
 func TestSecurityCountsOnlyConfirmedHits(t *testing.T) {
-	r, _ := sample(t)
+	r, _ := probed(t)
 	unconfirmed := r.Findings[0]
 	unconfirmed.Confirmed = false
 	r.Findings = append(r.Findings, unconfirmed)
@@ -295,7 +324,7 @@ func TestAnEvidenceIDMissingFromTheIndexIsShown(t *testing.T) {
 }
 
 func TestHTMLFindingsShowWorstFirst(t *testing.T) {
-	r, idx := sample(t)
+	r, idx := probed(t)
 	slices.Reverse(r.Findings)
 	html := renderHTML(t, r, idx, sampleHTMLOptions())
 	hi := strings.Index(html, `<div class="card finding high">`)

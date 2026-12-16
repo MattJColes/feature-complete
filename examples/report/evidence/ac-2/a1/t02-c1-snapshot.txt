@@ -1,0 +1,101 @@
+- navigation "Main":
+  - text: Ledgerly
+  - link "Dashboard":
+    - /url: "#"
+  - link "Invoices":
+    - /url: "#"
+  - link "Customers":
+    - /url: "#"
+  - link "Settings":
+    - /url: "#"
+- main:
+  - heading "Invoices" [level=1]
+  - text: Acme Pty Ltd · member@fc.test From
+  - textbox "From"
+  - text: To
+  - textbox "To"
+  - button "Apply"
+  - button "Export CSV"
+  - button
+  - table "Invoices":
+    - rowgroup:
+      - row "Number Issued Customer Amount Status":
+        - columnheader "Number"
+        - columnheader "Issued"
+        - columnheader "Customer"
+        - columnheader "Amount"
+        - columnheader "Status"
+    - rowgroup:
+      - row "INV-1224 2026-06-24 Kestrel Air $1042.50 Paid":
+        - cell "INV-1224"
+        - cell "2026-06-24"
+        - cell "Kestrel Air"
+        - cell "$1042.50"
+        - cell "Paid"
+      - row "INV-1223 2026-06-17 Bluegum Labs $1005.00 Paid":
+        - cell "INV-1223"
+        - cell "2026-06-17"
+        - cell "Bluegum Labs"
+        - cell "$1005.00"
+        - cell "Paid"
+      - row "INV-1222 2026-06-10 Harbour Foods $967.50 Due":
+        - cell "INV-1222"
+        - cell "2026-06-10"
+        - cell "Harbour Foods"
+        - cell "$967.50"
+        - cell "Due"
+      - row "INV-1221 2026-06-03 Wattle & Co $930.00 Paid":
+        - cell "INV-1221"
+        - cell "2026-06-03"
+        - cell "Wattle & Co"
+        - cell "$930.00"
+        - cell "Paid"
+      - row "INV-1220 2026-05-24 Kestrel Air $892.50 Paid":
+        - cell "INV-1220"
+        - cell "2026-05-24"
+        - cell "Kestrel Air"
+        - cell "$892.50"
+        - cell "Paid"
+      - row "INV-1219 2026-05-17 Bluegum Labs $855.00 Due":
+        - cell "INV-1219"
+        - cell "2026-05-17"
+        - cell "Bluegum Labs"
+        - cell "$855.00"
+        - cell "Due"
+      - row "INV-1218 2026-05-10 Harbour Foods $817.50 Paid":
+        - cell "INV-1218"
+        - cell "2026-05-10"
+        - cell "Harbour Foods"
+        - cell "$817.50"
+        - cell "Paid"
+      - row "INV-1217 2026-05-03 Wattle & Co $780.00 Paid":
+        - cell "INV-1217"
+        - cell "2026-05-03"
+        - cell "Wattle & Co"
+        - cell "$780.00"
+        - cell "Paid"
+      - row "INV-1216 2026-04-24 Kestrel Air $742.50 Due":
+        - cell "INV-1216"
+        - cell "2026-04-24"
+        - cell "Kestrel Air"
+        - cell "$742.50"
+        - cell "Due"
+      - row "INV-1215 2026-04-17 Bluegum Labs $705.00 Paid":
+        - cell "INV-1215"
+        - cell "2026-04-17"
+        - cell "Bluegum Labs"
+        - cell "$705.00"
+        - cell "Paid"
+      - row "INV-1214 2026-04-10 Harbour Foods $667.50 Paid":
+        - cell "INV-1214"
+        - cell "2026-04-10"
+        - cell "Harbour Foods"
+        - cell "$667.50"
+        - cell "Paid"
+      - row "INV-1213 2026-04-03 Wattle & Co $630.00 Due":
+        - cell "INV-1213"
+        - cell "2026-04-03"
+        - cell "Wattle & Co"
+        - cell "$630.00"
+        - cell "Due"
+  - status

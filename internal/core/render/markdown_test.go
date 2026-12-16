@@ -2,6 +2,7 @@ package render
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,6 +28,39 @@ func sample(t *testing.T) (contract.Result, contract.EvidenceIndex) {
 		if err := json.Unmarshal(raw, v); err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
+	}
+	return r, idx
+}
+
+// probed is the sample with a baseline security probe added: a summary and
+// one confirmed high hit, listed first with its evidence item. fc-runner
+// does not probe yet, so the sample has no security section; this keeps
+// the renderers' security output under test.
+func probed(t *testing.T) (contract.Result, contract.EvidenceIndex) {
+	t.Helper()
+	r, idx := sample(t)
+	routes, requests := 2, 3
+	r.Security = &contract.Security{
+		Level: "baseline", RoutesProbed: &routes,
+		Tools: []contract.SecurityTool{{Name: "baseline", Version: "0.1.0"}},
+	}
+	idx.Items = append(idx.Items, contract.EvidenceItem{
+		ID: "ev-0099", Kind: contract.EvidenceNetwork, Subkind: "replay", Path: "probe/idor-export.json",
+		MediaType: "application/json", Stage: contract.StageProbe, Source: "tool", Tool: "probe.idor",
+		Redaction: contract.RedactionApplied, Alt: "Probe: a member of Acme exported Globex's invoices.",
+		RequestsCompleted: &requests,
+	})
+	hit := contract.Finding{
+		Path: "src/app/api/invoices/export/route.ts", Line: 14, Severity: contract.SeverityHigh,
+		Title:      "Export returns another account's invoices",
+		Body:       "The export endpoint trusts the account_id query parameter.",
+		Suggestion: "Ignore account_id for non-admins and use the session's account.",
+		Category:   "security", Route: &contract.FindingRoute{Method: "GET", Path: "/api/invoices/export"},
+		Source: string(contract.StageProbe), Rule: "idor", Confirmed: true, EvidenceIDs: []string{"ev-0099"},
+	}
+	r.Findings = append([]contract.Finding{hit}, r.Findings...)
+	for i := range r.Findings {
+		r.Findings[i].ID = fmt.Sprintf("f-%d", i+1)
 	}
 	return r, idx
 }
@@ -62,14 +96,14 @@ func TestTheMarkdownFollowsTheFixedShape(t *testing.T) {
 	order := []string{
 		"## feature-complete: failed (3 of 5 criteria verified)",
 		"| # | Criterion | Result | Evidence |",
-		"| 1 | A CSV of every invoice they can see downloads | verified | video, photo, trace, request log |",
-		"| 2 | The CSV holds only March 2026 invoices | failed - check failed | video, photo, trace, failed check |",
+		"| 1 | A CSV of every invoice they can see downloads | verified | video, photo, trace, request log, log, check |",
+		"| 2 | The CSV holds only March 2026 invoices | failed - check failed | video, photo, trace, request log, log, failed check |",
+		"| 4 | The response is 403 | unverified - model unverified | request log |",
 		"| 5 | ",
-		"unverified (assumed) - no evidence",
+		"verified (assumed)",
 		"**Tests:**",
-		"**Security (baseline):**",
 		"**Runtime:**",
-		"<details><summary>Findings (4)</summary>",
+		"<details><summary>Findings (2)</summary>",
 		"</details>",
 		"Model: `claude-sonnet-5-5`. Rules v2, rule V4.",
 		"<!-- fc-run:" + r.RunKey + " -->",
@@ -162,7 +196,7 @@ func TestALongSummaryCutsFindingsFirst(t *testing.T) {
 			t.Errorf("the cut summary lost %q", s)
 		}
 	}
-	if !strings.Contains(md, "Export returns another account") {
+	if !strings.Contains(md, "Accessibility: button-name on GET /invoices") {
 		t.Error("the cut keeps the first findings, the most severe")
 	}
 }
@@ -251,7 +285,7 @@ func TestJSONIsTheRunResult(t *testing.T) {
 // The cut keeps the worst findings, whatever order the result lists them in.
 func TestTheCutKeepsTheWorstFindings(t *testing.T) {
 	r, idx := sample(t)
-	low := r.Findings[3]
+	low := r.Findings[1]
 	r.Findings = nil
 	for range 60 {
 		f := low
@@ -288,7 +322,7 @@ func TestOnlyAnHTTPReportURLIsLinked(t *testing.T) {
 }
 
 func TestUnconfirmedFindingsAreMarkedAndNeverCountAsHits(t *testing.T) {
-	r, idx := sample(t)
+	r, idx := probed(t)
 	r.Findings[0].Confirmed = false
 	r.Model = &contract.ResultModel{}
 	md := Markdown(r, idx, MarkdownOptions{})

@@ -1,0 +1,11 @@
+{
+  "of": "ev-0024",
+  "asserted": {
+    "evidence_id": "ev-0024",
+    "contains": "No invoices yet"
+  },
+  "outcome": "pass",
+  "detail": [
+    "contains \"No invoices yet\": yes"
+  ]
+}

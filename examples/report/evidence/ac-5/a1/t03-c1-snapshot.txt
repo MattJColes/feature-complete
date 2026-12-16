@@ -1,0 +1,21 @@
+- navigation "Main":
+  - text: Ledgerly
+  - link "Dashboard":
+    - /url: "#"
+  - link "Invoices":
+    - /url: "#"
+  - link "Customers":
+    - /url: "#"
+  - link "Settings":
+    - /url: "#"
+- main:
+  - heading "Invoices" [level=1]
+  - text: Acme Pty Ltd · member@fc.test From
+  - textbox "From": 2030-01-01
+  - text: To
+  - textbox "To"
+  - button "Apply"
+  - button "Export CSV"
+  - button
+  - text: No invoices yet
+  - status

@@ -1,0 +1,11 @@
+{
+  "of": "ev-0005",
+  "asserted": {
+    "evidence_id": "ev-0005",
+    "contains": "Exported 24 invoices"
+  },
+  "outcome": "pass",
+  "detail": [
+    "contains \"Exported 24 invoices\": yes"
+  ]
+}

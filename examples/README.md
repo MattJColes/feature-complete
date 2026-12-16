@@ -14,10 +14,16 @@ schemas in [`schemas/`](../schemas/). Change a schema and an example together.
 | `report/` | A complete sample run: `report.md`, `report.json` (the run result), `report.html` and `evidence/` |
 
 The sample report is a static mock. Its evidence was recorded by driving a
-stand-in page with Playwright, so the photos, videos, trace and HAR are real
-files, but the app, the pull request and the model's words are made up. The
-validator re-derives every criterion status and the verdict from the evidence
-with verdict rules v2, so the mock cannot drift from the rules.
+stand-in page with Playwright, then written through `fc-runner`'s own
+evidence writer, tools, sweep and test audit code. So the file names, kinds
+and fields are the ones a real run writes, and the photos, videos, trace and
+HAR are real files. The app, the pull request, the test output and the
+model's words are made up. The validator re-derives every criterion status
+and the verdict from the evidence with verdict rules v2, so the mock cannot
+drift from the rules.
+
+The sample has no security section: `fc-runner` does not run the security
+probe yet.
 
 Open `report/report.html` straight from disk. It loads nothing from the
 network.

@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "http://app:3000/api/invoices/export"
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-length": "25",
+      "content-type": "application/json",
+      "date": "Mon, 14 Dec 2026 09:07:40 GMT"
+    },
+    "body": "{\"error\":\"sign in first\"}"
+  }
+}

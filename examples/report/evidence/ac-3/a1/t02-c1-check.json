@@ -1,0 +1,13 @@
+{
+  "of": "ev-0021",
+  "asserted": {
+    "evidence_id": "ev-0021",
+    "status": 200,
+    "contains": "Globex"
+  },
+  "outcome": "pass",
+  "detail": [
+    "status 200, want 200: yes",
+    "contains \"Globex\": yes"
+  ]
+}

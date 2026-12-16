@@ -119,9 +119,11 @@ func TestTheSampleSARIFMatchesItsGolden(t *testing.T) {
 }
 
 // edgeResult has every kind of finding placement and a not_runnable verdict.
+// Its first three findings are the probe hit, the sweep's route-only axe
+// finding and the test audit's unconfirmed weak test.
 func edgeResult(t *testing.T) (contract.Result, contract.EvidenceIndex) {
 	t.Helper()
-	r, idx := sample(t)
+	r, idx := probed(t)
 	no := false
 	r.Verdict, r.Reason = contract.VerdictNotRunnable, "boot_failed"
 	r.Findings = append(r.Findings,
@@ -190,12 +192,13 @@ func TestSARIFPlacesEachFinding(t *testing.T) {
 		{"f-1", `"route":"GET /api/invoices/export"`},
 		{"f-1", `"evidence":["evidence/probe/idor-export.json"]`},
 		{"f-1", `"featureCompleteFingerprint/v1":"` + fingerprint("src/app/api/invoices/export/route.ts", "Export returns another account's invoices") + `"`},
-		{"f-2", `"criterionId":"ac-2"`},
-		{"f-2", `"level":"warning"`},
 		// A route only: a logical location, no file.
-		{"f-4", `"locations":[{"logicalLocations":[{"fullyQualifiedName":"GET /invoices","kind":"resource","name":"GET /invoices"}]}]`},
-		{"f-4", `"level":"note"`},
-		{"f-4", `"featureCompleteIdentity/v1":"` + identity("GET /invoices", "accessibility", "RIGHT", "", 0) + `"`},
+		{"f-2", `"locations":[{"logicalLocations":[{"fullyQualifiedName":"GET /invoices","kind":"resource","name":"GET /invoices"}]}]`},
+		{"f-2", `"level":"warning"`},
+		{"f-2", `"featureCompleteIdentity/v1":"` + identity("GET /invoices", "accessibility", "RIGHT", "", 0) + `"`},
+		// A file and a line from the model, unconfirmed: a region, as a note.
+		{"f-3", `"region":{"startLine":34}`},
+		{"f-3", `"level":"note"`},
 		// The old side of the diff names the file but no line.
 		{"f-5", `"locations":[{"physicalLocation":{"artifactLocation":{"uri":"src/old.ts","uriBaseId":"%SRCROOT%"}}}]`},
 		// An unanchored line is a guess: no region. Unconfirmed is a note.
@@ -205,6 +208,8 @@ func TestSARIFPlacesEachFinding(t *testing.T) {
 		{"f-6", `"anchored":false`},
 		// No file and no route: the criterion.
 		{"f-7", `"locations":[{"logicalLocations":[{"fullyQualifiedName":"criterion ac-2","kind":"object","name":"criterion ac-2"}]}]`},
+		{"f-7", `"criterionId":"ac-2"`},
+		{"f-7", `"level":"warning"`},
 		{"f-7", `"evidence":["ev-missing"]`},
 	} {
 		got := jsonOf(t, res[c.id])
@@ -212,7 +217,7 @@ func TestSARIFPlacesEachFinding(t *testing.T) {
 			t.Errorf("%s lacks %s\n%s", c.id, c.want, got)
 		}
 	}
-	if strings.Contains(jsonOf(t, res["f-4"]), "physicalLocation") {
+	if strings.Contains(jsonOf(t, res["f-2"]), "physicalLocation") {
 		t.Error("a route-only finding has a physical location")
 	}
 
