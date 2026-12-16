@@ -56,6 +56,9 @@ func sampleRun(t *testing.T) string {
 
 // TestReportReproducesTheSampleGoldens is task 23's acceptance test for fcx
 // report: re-rendering the sample run gives every golden file byte for byte.
+// The one difference is meant: report.md's golden is the posted summary,
+// which says to open report.html from the run's artifact, and a local
+// render points at the run folder's report.html instead.
 func TestReportReproducesTheSampleGoldens(t *testing.T) {
 	ex := examples(t)
 	golden := func(name string) string {
@@ -63,7 +66,15 @@ func TestReportReproducesTheSampleGoldens(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return string(b)
+		if name != "report.md" {
+			return string(b)
+		}
+		const posted = "Evidence: open `report.html` from the run's artifact."
+		local := "Evidence: open `" + filepath.Join(".fc", "runs", "sample", "report.html") + "`."
+		if !strings.Contains(string(b), posted) {
+			t.Fatalf("the report.md golden lacks %q", posted)
+		}
+		return strings.Replace(string(b), posted, local, 1)
 	}
 	dir := sampleRun(t)
 	sarif := filepath.Join(t.TempDir(), "out.sarif")

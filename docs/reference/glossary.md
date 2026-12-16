@@ -277,7 +277,7 @@ it.
 ## Security Probe
 
 A scan of an app for security problems. This version of `fcx` does not run
-one, so reports read "not probed".
+one, so reports have no Security line.
 
 ## SHA
 

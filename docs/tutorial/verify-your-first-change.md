@@ -208,7 +208,6 @@ Criteria
   2  failed      The CSV lists only the March invoice - check failed
 
 Tests     docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./... passed: 2 passed, 0 failed, 0 skipped. The revert check did not run: the tree without the change does not build: invoices.
-Security  not probed.
 Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 0 axe violations.
 
 Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
@@ -263,7 +262,7 @@ The three lines below the criteria cover more than the change's claims:
   change's new tests without the change, to see whether they would catch
   its removal. Here the new test cannot compile without the change, so the
   check could not judge it.
-- **Security** reads `not probed.`: `fcx` runs no security checks.
+- There is no **Security** line: `fcx` runs no security checks yet.
 - **Runtime** is the [baseline sweep](../reference/glossary.md#baseline-sweep).
   It found no errors.
 

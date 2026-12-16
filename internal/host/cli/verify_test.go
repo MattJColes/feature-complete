@@ -274,7 +274,9 @@ func TestVerifyWritesTheRunFolder(t *testing.T) {
 	if err := json.Unmarshal(raw, &idx); err != nil {
 		t.Fatal(err)
 	}
-	if want := render.Markdown(r, idx, render.MarkdownOptions{}); string(md) != want {
+	if want := render.Markdown(r, idx, render.MarkdownOptions{
+		ReportPath: filepath.Join(".fc", "runs", filepath.Base(dir), "report.html"),
+	}); string(md) != want {
 		t.Errorf("report.md is not the rendered summary:\n%s", md)
 	}
 	html, err := os.ReadFile(filepath.Join(dir, "report.html"))

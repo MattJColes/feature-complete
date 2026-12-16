@@ -127,12 +127,12 @@ func TestHumanUsesColourOnlyWhenAsked(t *testing.T) {
 func TestHumanNotRunnableNamesTheReason(t *testing.T) {
 	r := contract.Result{RulesVersion: 1, Verdict: contract.VerdictNotRunnable, VerdictRule: "V1", Reason: "boot_failed", Gate: contract.Gate{ExitCode: 2}}
 	out := Human(r, contract.EvidenceIndex{}, HumanOptions{})
-	for _, want := range []string{"feature-complete: not_runnable (0 of 0 criteria verified)", "Reason: boot failed.", "Tests     not run.", "Security  not probed.", "Runtime   no sweep.", "Rules v1, rule V1. Exit 2."} {
+	for _, want := range []string{"feature-complete: not_runnable (0 of 0 criteria verified)", "Reason: boot failed.", "Tests     not run.", "Runtime   no sweep.", "Rules v1, rule V1. Exit 2."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "Criteria\n") || strings.Contains(out, "Findings\n") || strings.Contains(out, "Report:") {
+	if strings.Contains(out, "Criteria\n") || strings.Contains(out, "Findings\n") || strings.Contains(out, "Report:") || strings.Contains(out, "Security") {
 		t.Errorf("empty sections shown:\n%s", out)
 	}
 	agent := Agent(r, contract.EvidenceIndex{})

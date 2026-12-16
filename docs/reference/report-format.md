@@ -57,7 +57,7 @@ The summary has a fixed shape, in this order:
 2. For a `not_runnable` or `not_applicable` run, a `**Reason:**` line, such as `boot failed`.
 3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(assumed)` for an [assumed criterion](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
 4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), and any criterion no new test covers. It reads `not run.` when there was no test audit.
-5. A `**Security:**` line. It reads `not probed.`, since this version of `fcx` does not probe.
+5. A `**Security:**` line, only when a [security probe](glossary.md#security-probe) ran. This version of `fcx` does not probe, so its reports have no Security line.
 6. A `**Runtime:**` line with the [baseline sweep](glossary.md#baseline-sweep) counts: pages, console errors, failed requests, server log errors, axe violations and visual changes.
 7. One `**Warning (<code>):**` line per [warning](#warnings).
 8. The [findings](glossary.md#finding), worst first, in a collapsed `<details>` block. Each reads `[SEVERITY · category] Title (location). Body`, with `· unconfirmed` added to the tag of an unconfirmed finding.
@@ -69,8 +69,12 @@ In the `Evidence` column, the kinds are `video`, `photo`, `trace`,
 failed shows as `failed check`. A criterion with no valid evidence shows
 `none`.
 
-The evidence line reads "open `report.html` from the run's artifact". For a
-run on your machine, that is `report.html` in the run folder.
+The evidence line says where the full report is. For a run on your machine,
+it names `report.html` in the run folder, such as
+"open `.fc/runs/9f3c2a71d4e8-e3b0c44298fc1c14/report.html`". The path is
+relative to the folder you ran `fcx` in. A report posted from CI reads
+"open `report.html` from the run's artifact", or links the full report when
+an [evidence store](glossary.md#evidence-store) hosts it.
 
 Text from your change, the model or your app is escaped, so it shows as plain
 text. A link, image, HTML tag or `@` mention in a criterion or finding cannot
@@ -102,7 +106,8 @@ The page has these parts, in order:
    cites.
 5. The [baseline sweep](glossary.md#baseline-sweep) counts, then base, head
    and diff photos of each page that looks different on your branch.
-6. The test audit, then a Security section that reads "Not probed."
+6. The test audit, then a Security section when a security probe ran. This
+   version does not probe, so the page has no Security section.
 7. The [evidence index](evidence-index.md): every file with its kind, stage,
    criterion, size, the start of its SHA-256 and its
    [redaction](glossary.md#redaction) status. Hover over the short hash to
@@ -131,7 +136,6 @@ Findings
                          GET /invoices
 
 Tests     npm test -- passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. tests/export.test.ts::test_export_headers passes without it. No new test covers criterion 5.
-Security  not probed.
 Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 0 visual changes.
 
 Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
