@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -101,12 +102,13 @@ func helper() int {
 			}
 		}
 		step2 := "ok"
-		_, err = rt.Step(ctx, "two", class, func(context.Context) ([]byte, runtime.Usage, error) {
+		_, err = rt.Step(ctx, "two", class, func(c context.Context) ([]byte, runtime.Usage, error) {
 			first := count("step2") == 0
 			record("step2")
 			if (first || blockAlways) && !noBlock {
 				_ = os.WriteFile(filepath.Join(dir, "in-step-2"), nil, 0o600) //nolint:gosec // the test's own temp dir
-				select {}                                                     // wait to be killed
+				<-c.Done()                                                    // wait to be killed or stopped
+				return nil, runtime.Usage{}, c.Err()
 			}
 			return []byte("two done"), runtime.Usage{InputTokens: 10}, nil
 		})
@@ -133,7 +135,10 @@ func helper() int {
 		})
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	// As fc-runner's main does: a SIGTERM cancels the context.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	var err error
 	rt, err = New(ctx, Options{
@@ -198,6 +203,13 @@ func (p *proc) cmd(ctx context.Context, version string, class runtime.Class, blo
 // started.
 func (p *proc) killInStep2(version string, class runtime.Class, blockAlways bool) {
 	p.t.Helper()
+	p.signalInStep2(version, class, blockAlways, syscall.SIGKILL)
+}
+
+// signalInStep2 starts the helper and sends it sig once step 2 has started,
+// then waits for it to end.
+func (p *proc) signalInStep2(version string, class runtime.Class, blockAlways bool, sig syscall.Signal) {
+	p.t.Helper()
 	marker := filepath.Join(p.dir, "in-step-2")
 	_ = os.Remove(marker)
 	cmd := p.cmd(p.t.Context(), version, class, blockAlways)
@@ -218,7 +230,7 @@ func (p *proc) killInStep2(version string, class runtime.Class, blockAlways bool
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if err := cmd.Process.Signal(syscall.SIGKILL); err != nil {
+	if err := cmd.Process.Signal(sig); err != nil {
 		p.t.Fatal(err)
 	}
 	_ = cmd.Wait()
@@ -331,6 +343,37 @@ func TestRecoveriesCountsEachResume(t *testing.T) {
 	}
 	if r.Recoveries != "2" {
 		t.Errorf("after two kills: recoveries = %q, want 2", r.Recoveries)
+	}
+}
+
+// A SIGTERM, as one Ctrl-C in fcx sends, stops the process without giving
+// the run up: DBOS must not mark it cancelled, or the next start would begin
+// again under /r/1 and pay for finished steps twice. The next start resumes
+// it, and an unsafe step it stopped is interrupted, never repeated.
+func TestAStoppedRunResumes(t *testing.T) {
+	for _, class := range []runtime.Class{runtime.Safe, runtime.Unsafe} {
+		t.Run(string(class), func(t *testing.T) {
+			p := newProc(t)
+			p.signalInStep2("1.0.0+contract.1", class, false, syscall.SIGTERM)
+			r := p.finish("1.0.0+contract.1", class, 20*time.Second)
+			if r.Error != "" {
+				t.Fatal(r.Error)
+			}
+			if r.ID != p.key || r.Recoveries != "1" {
+				t.Errorf("finished as %q after %s recoveries, want %q resumed once", r.ID, r.Recoveries, p.key)
+			}
+			want := map[string]int{"step1": 1, "step2": 2, "child": 1, "step3": 1}
+			wantStep2 := "ok"
+			if class == runtime.Unsafe {
+				want["step2"], wantStep2 = 1, "interrupted"
+			}
+			if got := p.counts(); !equal(got, want) {
+				t.Errorf("step bodies ran %v, want %v", got, want)
+			}
+			if r.Step2 != wantStep2 {
+				t.Errorf("step 2 = %q, want %q", r.Step2, wantStep2)
+			}
+		})
 	}
 }
 

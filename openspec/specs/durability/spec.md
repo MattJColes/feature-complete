@@ -40,15 +40,30 @@ on a workflow no executor of its version will run.
 
 When `fc-runner` picks up a run that has saved progress, it SHALL emit
 `run_resumed` with `recovery_attempt`, how many times the run has been
-recovered after a crash, right after `run_started`, and SHALL set `resumed`
-in the result to the same count. A run that never crashed SHALL do neither.
-`fcx` SHALL show the event as `resumed after a crash (recovery <n>)`.
+recovered after it was stopped or crashed, right after `run_started`, and
+SHALL set `resumed` in the result to the same count. A run that never
+stopped part way SHALL do neither. `fcx` SHALL show the event as
+`resumed after a crash (recovery <n>)`.
 
 <!-- anchor: durability.resumed -->
 
 #### Scenario: a run killed twice
 - **WHEN** the runner is killed mid-run twice and started a third time with the same request
 - **THEN** the stream has `run_resumed` with `recovery_attempt` 2 after `run_started`, and the result has `resumed` 2
+
+### Requirement: A stopped run is resumed, not cancelled
+
+A SIGTERM or SIGINT to `fc-runner` SHALL stop the run without marking its
+workflow cancelled, so the next start with the same request resumes it
+under the same workflow ID, as after a crash. The steps it was in SHALL NOT
+be recorded, and an unsafe call it stopped MUST NOT run again. Each stop
+SHALL count toward the recovery limit.
+
+<!-- anchor: durability.stop -->
+
+#### Scenario: Ctrl-C during boot
+- **WHEN** one Ctrl-C makes `fcx` send `fc-runner` SIGTERM while the app boots, and the developer runs `fcx verify` again
+- **THEN** the run resumes with `run_resumed`, and the intent stage's recorded output is replayed rather than its model calls made again
 
 ### Requirement: Stages are steps and attempts are child workflows
 

@@ -340,7 +340,13 @@ sandbox to be removed, so containers may be left behind. The next section
 says what happens to them.
 
 After either one, or after a crash or a killed process, run
-`fcx verify` again. The run picks up where it stopped:
+`fcx verify` again. The run picks up where it stopped, and says so:
+
+```text
+fcx: resumed after a crash (recovery 1)
+```
+
+The line reads the same after a Ctrl-C. On resume:
 
 - Stages and model calls that finished are not repeated, and their spend
   still counts toward the budget.
@@ -365,7 +371,8 @@ fcx: resumed after a crash (recovery 1)
 ```
 
 A run that crashes, then crashes again on each of 5 restarts, ends
-`not_runnable` with reason `sandbox_unavailable`. `fcx` prints
+`not_runnable` with reason `sandbox_unavailable`. Each Ctrl-C counts as a
+restart too. `fcx` prints
 `fc-runner failed without a result`, and `runner.log` says
 `the run crashed too often to finish`. The limit of 5 is a default to
 tune. That run is not reused, so the next `fcx verify` starts it again

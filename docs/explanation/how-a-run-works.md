@@ -200,14 +200,15 @@ without the label.
 
 Each run keeps its resume state inside its run folder. Run the same
 `fcx verify` again on the same commit, and the run picks up where it stopped.
-When it picks up a run that crashed part way, `fcx` says so and counts the
-recoveries:
+When it picks up a run that stopped part way, from a Ctrl-C or a crash, `fcx`
+says so and counts the recoveries:
 
 ```text
 fcx: resumed after a crash (recovery 1)
 ```
 
-The result's `resumed` field holds the same count. On resume:
+The result's `resumed` field holds the same count. A Ctrl-C counts as a
+recovery too. On resume:
 
 - Finished stages and model calls return their recorded output, so you do not
   pay for them twice.
@@ -217,7 +218,8 @@ The result's `resumed` field holds the same count. On resume:
   blind. If it was in flight when the run died, the agent is told it was
   interrupted.
 - After 5 recoveries (a default to tune), the run ends `not_runnable` with
-  reason `sandbox_unavailable` instead of trying again.
+  reason `sandbox_unavailable` instead of trying again. Stopping the same run
+  with Ctrl-C 5 times reaches the limit too.
 
 A run that already finished returns its recorded result. A new commit, or an
 edit with `--working`, is a new run. To run the same commit again from

@@ -90,6 +90,14 @@ type record struct {
 
 // New opens the state database, registers wf and launches DBOS, which
 // resumes this version's unfinished workflows before it returns.
+//
+// DBOS runs on a context that ctx's cancellation does not reach. A
+// workflow whose context is cancelled is marked CANCELLED for good, and a
+// cancelled run starts again from scratch under /r/<n>. A SIGTERM or
+// SIGINT, which cancels ctx, must instead leave the run PENDING to resume,
+// as a crash does. Start stops waiting when ctx is cancelled, and Close
+// stops the running workflows: DBOS cancels them for shutdown, which it
+// does not record, and checkpoints none of the steps they were in.
 func New(ctx context.Context, opts Options, wf runtime.Workflows) (*Runtime, error) {
 	if opts.StateDir == "" || opts.Version == "" {
 		return nil, errors.New("dbos runtime: StateDir and Version are both required")
@@ -108,7 +116,7 @@ func New(ctx context.Context, opts Options, wf runtime.Workflows) (*Runtime, err
 	if _, err := rand.Read(epoch); err != nil {
 		return nil, fmt.Errorf("dbos runtime: epoch: %w", err)
 	}
-	dctx, err := transact.NewContext(ctx, transact.Config{
+	dctx, err := transact.NewContext(context.WithoutCancel(ctx), transact.Config{
 		AppName:            "fc-runner",
 		DatabaseURL:        "sqlite:" + filepath.Join(opts.StateDir, DatabaseFile),
 		ApplicationVersion: opts.Version,

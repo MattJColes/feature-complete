@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/runner/live"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/run"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/intent"
 )
 
@@ -42,10 +44,16 @@ func runHelper() int {
 			return nil, nil
 		},
 		stages: func(o live.Options) run.Stages {
+			if os.Getenv("FC_STAGES") == "stopping" {
+				return stopping{dir: o.Request.Workspace.Dir}
+			}
 			return crashing{dir: o.Request.Workspace.Dir, crashes: crashes}
 		},
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	// As fc-runner's main does: a SIGTERM or SIGINT cancels the context.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	if err := runRequest(ctx, os.Getenv("FC_REQUEST"), os.Stdout, os.Stderr, deps); err != nil {
 		fmt.Fprintln(os.Stderr, "helper:", err)
@@ -79,11 +87,102 @@ func (crashing) Boot(context.Context) (run.Session, error) {
 	return nil, errors.New("a skipped change never boots")
 }
 
+// stopping is a stage set whose intent stage finishes, counting its calls
+// in intent-calls, and whose boot waits to be stopped the first time. The
+// next boot fails, so the resumed run ends not_runnable.
+type stopping struct{ dir string }
+
+func (s stopping) Intent(context.Context, intent.Emitter) (intent.Outcome, error) {
+	path := filepath.Join(s.dir, "intent-calls")
+	raw, _ := os.ReadFile(path)
+	if err := os.WriteFile(path, append(raw, 'x'), 0o600); err != nil { //nolint:gosec // the test's own run folder
+		return intent.Outcome{}, err
+	}
+	return intent.Outcome{Class: intent.Runtime, Spend: runtime.Usage{InputTokens: 2000, ModelCalls: 2}}, nil
+}
+
+func (s stopping) Boot(ctx context.Context) (run.Session, error) {
+	marker := filepath.Join(s.dir, "boot-started")
+	if _, err := os.Stat(marker); err == nil {
+		return nil, bootFailed{}
+	}
+	if err := os.WriteFile(marker, nil, 0o600); err != nil {
+		return nil, err
+	}
+	<-ctx.Done()
+	return nil, fmt.Errorf("boot: %w", ctx.Err())
+}
+
+// bootFailed is a boot error that ends the run not_runnable.
+type bootFailed struct{}
+
+func (bootFailed) Error() string  { return "the app did not boot" }
+func (bootFailed) Reason() string { return "boot_failed" }
+
 // runnerProc runs the helper on one request.
-func runnerProc(ctx context.Context, path string, crashes int) *exec.Cmd {
+func runnerProc(ctx context.Context, path string, crashes int, env ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^$") //nolint:gosec // this test binary
 	cmd.Env = append(os.Environ(), helperEnv+"=1", "FC_REQUEST="+path, "FC_CRASHES="+strconv.Itoa(crashes))
+	cmd.Env = append(cmd.Env, env...)
 	return cmd
+}
+
+// A SIGTERM, as one Ctrl-C in fcx sends, stops the run without giving it
+// up: the next start resumes it, and the intent stage's finished model
+// calls are not made again.
+func TestAStoppedRunResumes(t *testing.T) {
+	path, dir := request(t, nil)
+	cmd := runnerProc(t.Context(), path, 0, "FC_STAGES=stopping")
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "boot-started")); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+			t.Fatalf("boot never started\n%s", stderr.String())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err == nil {
+		t.Fatalf("a stopped runner exited 0\n%s", stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, run.ResultFile)); !os.IsNotExist(err) {
+		t.Fatalf("a stopped run wrote a result: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	again := runnerProc(ctx, path, 0, "FC_STAGES=stopping")
+	stderr.Reset()
+	again.Stderr = &stderr
+	stream, err := again.Output()
+	if err != nil {
+		t.Fatalf("the resumed run: %v\n%s", err, stderr.String())
+	}
+	res, events := checkOutput(t, stream, dir)
+	if events[1].Type != contract.EventRunResumed {
+		t.Fatalf("events %v: want run_resumed right after run_started", types(events))
+	}
+	if res.Resumed == nil || *res.Resumed != 1 || res.Reason != "boot_failed" {
+		t.Errorf("result resumed %v, reason %q; want 1 and boot_failed", res.Resumed, res.Reason)
+	}
+	if calls, _ := os.ReadFile(filepath.Join(dir, "intent-calls")); string(calls) != "x" {
+		t.Errorf("the intent stage ran %d times, want once: its recorded output is replayed", len(calls))
+	}
+	// The replayed intent step still counts what it spent.
+	if u := res.Usage; u == nil || u.ModelCalls == nil || *u.ModelCalls != 2 {
+		t.Errorf("usage %+v, want the intent stage's 2 model calls", res.Usage)
+	}
 }
 
 // killInIntent starts the runner and kills it with SIGKILL once its intent
