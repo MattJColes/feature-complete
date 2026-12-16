@@ -44,7 +44,7 @@ func progress(w io.Writer) func(contract.Event) {
 		case *contract.StageFinished:
 			line = string(d.Stage) + " " + d.Outcome
 			if d.Reason != "" {
-				line += " (" + strings.ReplaceAll(d.Reason, "_", " ") + ")"
+				line += " (" + humaniseReason(d.Reason) + ")"
 			}
 		case *contract.CriteriaProposed:
 			line = fmt.Sprintf("%d %s", len(d.Criteria), plural(len(d.Criteria), "criterion", "criteria"))
@@ -72,6 +72,36 @@ func progress(w io.Writer) func(contract.Event) {
 			_, _ = fmt.Fprintln(w, terminal(l))
 		}
 	}
+}
+
+// humaniseReason spells out a reason code, such as no_tests_command, in
+// words. Only the code is changed: a reason that is free text, or the
+// detail after "code: ", keeps its underscores, so a name such as
+// ANTHROPIC_API_KEY prints as it is spelt.
+func humaniseReason(reason string) string {
+	code, detail, hasDetail := strings.Cut(reason, ": ")
+	if !isReasonCode(code) {
+		return reason
+	}
+	code = strings.ReplaceAll(code, "_", " ")
+	if hasDetail {
+		return code + ": " + detail
+	}
+	return code
+}
+
+// isReasonCode reports whether s is a snake_case code: lower-case letters
+// and digits joined by underscores.
+func isReasonCode(s string) bool {
+	if s == "" || s[0] < 'a' || s[0] > 'z' {
+		return false
+	}
+	for _, r := range s {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '_' {
+			return false
+		}
+	}
+	return true
 }
 
 // colour reports whether the human format is coloured: only on a terminal,
