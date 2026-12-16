@@ -110,7 +110,8 @@ type Usage struct {
 	// counts only when CostReported is set.
 	CostUSD float64
 	// CostReported is set when the provider reported the cost of every call
-	// summed here. OpenRouter does; the other providers do not.
+	// summed here. OpenRouter does, and ollama reports a cost of nothing;
+	// the other providers do not.
 	CostReported bool
 }
 

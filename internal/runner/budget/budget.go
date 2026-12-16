@@ -51,15 +51,32 @@ func (b Budget) Check(minutes float64, spent runtime.Usage) (contract.BudgetUsed
 	return used, stop
 }
 
+// UnpricedWarning is what the operator is told when a model call had no
+// reported cost and no known price, or "" when every call was priced.
+// max_usd counts only priced spend, so it cannot hold such a model.
+func UnpricedWarning(spent runtime.Usage) string {
+	if spent.UnpricedCalls == 0 {
+		return ""
+	}
+	return "a model call had no known price and its provider reported no cost, " +
+		"so budget.max_usd does not count it and cannot stop the run; " +
+		"budget.max_minutes and budget.max_turns still apply, " +
+		"and run-result.json leaves out usage.estimated_usd"
+}
+
 // ResultUsage is the usage run-result.json records for the operator. It is
-// never posted.
+// never posted. When a call had no price the spend is unknown, so
+// estimated_usd is left out rather than understated.
 func ResultUsage(elapsed time.Duration, spent runtime.Usage) *contract.Usage {
 	minutes := elapsed.Minutes()
-	return &contract.Usage{
+	u := &contract.Usage{
 		Minutes:      &minutes,
 		ModelCalls:   &spent.ModelCalls,
 		InputTokens:  &spent.InputTokens,
 		OutputTokens: &spent.OutputTokens,
-		EstimatedUSD: &spent.CostUSD,
 	}
+	if spent.UnpricedCalls == 0 {
+		u.EstimatedUSD = &spent.CostUSD
+	}
+	return u
 }

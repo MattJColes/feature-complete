@@ -30,20 +30,24 @@ const MaxRecoveryAttempts = 5
 
 // Usage is model spend recorded by steps. It is summed from recorded
 // outputs, so a resumed run still counts what it spent before the crash.
+// UnpricedCalls counts model calls with no reported cost and no known
+// price; their spend is not in CostUSD.
 type Usage struct {
-	InputTokens  int64   `json:"input_tokens,omitempty"`
-	OutputTokens int64   `json:"output_tokens,omitempty"`
-	CostUSD      float64 `json:"cost_usd,omitempty"`
-	ModelCalls   int     `json:"model_calls,omitempty"`
+	InputTokens   int64   `json:"input_tokens,omitempty"`
+	OutputTokens  int64   `json:"output_tokens,omitempty"`
+	CostUSD       float64 `json:"cost_usd,omitempty"`
+	ModelCalls    int     `json:"model_calls,omitempty"`
+	UnpricedCalls int     `json:"unpriced_calls,omitempty"`
 }
 
 // Add returns u plus o.
 func (u Usage) Add(o Usage) Usage {
 	return Usage{
-		InputTokens:  u.InputTokens + o.InputTokens,
-		OutputTokens: u.OutputTokens + o.OutputTokens,
-		CostUSD:      u.CostUSD + o.CostUSD,
-		ModelCalls:   u.ModelCalls + o.ModelCalls,
+		InputTokens:   u.InputTokens + o.InputTokens,
+		OutputTokens:  u.OutputTokens + o.OutputTokens,
+		CostUSD:       u.CostUSD + o.CostUSD,
+		ModelCalls:    u.ModelCalls + o.ModelCalls,
+		UnpricedCalls: u.UnpricedCalls + o.UnpricedCalls,
 	}
 }
 

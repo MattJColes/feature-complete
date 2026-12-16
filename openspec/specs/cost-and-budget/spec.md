@@ -45,13 +45,15 @@ and each check emits a `budget` event. A stopped run skips the test audit.
 The runner SHALL count each model call's spend as the cost the provider
 reported for it, or, when the provider reported none, estimate it from the
 call's input, output and cache tokens and the model's list price per million
-tokens. A model it has no price for MUST be priced at the highest price it
-knows, so a budget stops an unknown model early rather than late.
+tokens. A call it cannot price MUST NOT be given an invented price: its
+tokens are counted, the operator is warned once that `budget.max_usd`
+cannot hold the run, and the result leaves out `usage.estimated_usd`.
 
 <!-- anchor: cost-and-budget.estimate -->
 
 OpenRouter reports each call's cost as `usage.cost`, so the runner asks for
-usage accounting there and counts that figure. No other provider reports one.
+usage accounting there and counts that figure. A local ollama call costs
+nothing, so ollama reports a cost of zero. No other provider reports one.
 A reported cost that is not a number of zero or more is no report. The prices
 are Anthropic's first-party list prices and are defaults to tune. Bedrock
 model IDs such as `us.anthropic.claude-sonnet-5-5-v1:0`, Vertex names, and
@@ -61,7 +63,11 @@ cache writes at a quarter more.
 
 #### Scenario: a model from another provider
 - **WHEN** the run uses a model the price table does not list, through a provider that reports no cost
-- **THEN** its calls are priced at the highest known price, and a budget that would let a known model finish may stop it sooner
+- **THEN** its calls add no spend, `fc-runner` warns once that `max_usd` cannot stop the run, `max_minutes` and `max_turns` still apply, and `run-result.json` has no `usage.estimated_usd`
+
+#### Scenario: a local ollama model
+- **WHEN** the run uses a model through ollama
+- **THEN** its calls cost nothing and `max_usd` is never reached
 
 #### Scenario: OpenRouter reports the cost
 - **WHEN** the run uses `deepseek/deepseek-v4.1-flash` through OpenRouter and each reply carries `usage.cost`

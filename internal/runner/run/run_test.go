@@ -41,6 +41,8 @@ type fake struct {
 	// noTests makes the session have no tests.command.
 	noTests        bool
 	costPerAttempt float64
+	// unpriced makes each attempt's model call one with no known price.
+	unpriced bool
 
 	mu       sync.Mutex
 	booted   bool
@@ -105,7 +107,11 @@ func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Crite
 		return agent.AttemptResult{Attempt: attempt}, nil
 	}
 	if _, err := rt.Step(ctx, "turn", runtime.Safe, func(context.Context) ([]byte, runtime.Usage, error) {
-		return []byte("{}"), runtime.Usage{InputTokens: 1000, ModelCalls: 1, CostUSD: f.costPerAttempt}, nil
+		u := runtime.Usage{InputTokens: 1000, ModelCalls: 1, CostUSD: f.costPerAttempt}
+		if f.unpriced {
+			u.CostUSD, u.UnpricedCalls = 0, 1
+		}
+		return []byte("{}"), u, nil
 	}); err != nil {
 		return agent.AttemptResult{}, err
 	}
@@ -156,6 +162,7 @@ type world struct {
 	stream *run.Stream
 	w      *capture.Writer
 	clock  *clock
+	log    bytes.Buffer
 }
 
 type clock struct {
@@ -213,7 +220,7 @@ func (wd *world) runWith(f *fake, reason string) (contract.Result, error) {
 	}
 	r := run.New(run.Deps{
 		Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w,
-		RunnerVersion: "0.1.0-test", Now: wd.clock.Now, MaxAttempts: 3, Reason: reason,
+		RunnerVersion: "0.1.0-test", Now: wd.clock.Now, MaxAttempts: 3, Reason: reason, Log: &wd.log,
 	})
 	rt := runtime.NewMemory(r.Workflows())
 	return r.Run(wd.t.Context(), rt)
@@ -368,6 +375,42 @@ func TestTheBudgetStopsNewWorkAfterCriterion3Of5(t *testing.T) {
 	last := events[len(events)-1].Data.(*contract.RunFinished)
 	if last.Verdict != res.Verdict || last.ResultPath != run.ResultFile {
 		t.Errorf("run_finished %+v", last)
+	}
+}
+
+// A model with no known price cannot be held to max_usd. The run says so
+// once, keeps going on its time and turn limits, and leaves estimated_usd
+// out of the result rather than report a figure it made up.
+func TestAnUnpricedModelWarnsOnceAndLeavesTheCostOut(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{criteria: 5, unpriced: true}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(f.attempts) != 5 || slices.ContainsFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "budget_exhausted" }) {
+		t.Errorf("attempts %v, warnings %+v; want all five run", f.attempts, res.Warnings)
+	}
+	if got := strings.Count(wd.log.String(), "budget.max_usd"); got != 1 {
+		t.Errorf("the log warned %d times, want once:\n%s", got, wd.log.String())
+	}
+	written := wd.written()
+	if written.Usage == nil || written.Usage.EstimatedUSD != nil || written.Usage.ModelCalls == nil || *written.Usage.ModelCalls == 0 {
+		t.Errorf("usage %+v, want calls and no estimated_usd", written.Usage)
+	}
+}
+
+// A fully priced run prints no such warning.
+func TestAPricedModelDoesNotWarnAboutPrices(t *testing.T) {
+	wd := newWorld(t)
+	if _, err := wd.run(&fake{criteria: 2, costPerAttempt: 0.01}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if strings.Contains(wd.log.String(), "budget.max_usd") {
+		t.Errorf("log %q", wd.log.String())
+	}
+	if u := wd.written().Usage; u == nil || u.EstimatedUSD == nil {
+		t.Errorf("usage %+v, want estimated_usd", u)
 	}
 }
 

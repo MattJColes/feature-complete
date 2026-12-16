@@ -70,10 +70,11 @@ below are defaults to tune, not measurements:
 When the provider reports what a call cost, as OpenRouter does, the runner
 counts that. Otherwise it estimates spend from each call's tokens and the
 model's list price. The prices are Anthropic's first-party list prices, a
-default to tune; Bedrock, Vertex and your own contract may differ. A model
-the runner has no price for is priced at the highest price it knows. So
-`max_usd` stops an unknown model early, never late. Raise `max_usd` if that
-stops your runs too soon.
+default to tune; Bedrock, Vertex and your own contract may differ. A local
+ollama model costs nothing. For any other model the runner has no price
+for, it does not make one up. It counts the tokens, warns once that
+`max_usd` cannot hold the run, and leaves the cost out of the result.
+`max_minutes` and `max_turns` still cap that run.
 
 When time or money runs out, the runner stops starting new criteria and skips
 the test audit. It finishes the verdict with the evidence it has. Criteria it

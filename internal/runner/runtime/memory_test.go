@@ -62,8 +62,8 @@ func TestMemoryNeedsItsWorkflows(t *testing.T) {
 }
 
 func TestUsageAdd(t *testing.T) {
-	got := Usage{1, 2, 0.5, 1}.Add(Usage{10, 20, 0.25, 2})
-	if got != (Usage{11, 22, 0.75, 3}) {
+	got := Usage{1, 2, 0.5, 1, 1}.Add(Usage{10, 20, 0.25, 2, 1})
+	if got != (Usage{11, 22, 0.75, 3, 2}) {
 		t.Errorf("Add = %+v", got)
 	}
 }
