@@ -108,7 +108,7 @@ func (s *session) bootBase(ctx context.Context) (sweep.BaseSession, error) {
 		return sweep.BaseSession{}, fmt.Errorf("boot base: %w", err)
 	}
 	fail := func(err error) (sweep.BaseSession, error) {
-		return sweep.BaseSession{}, errors.Join(err, sb.Close(context.WithoutCancel(ctx)))
+		return sweep.BaseSession{}, errors.Join(err, s.st.closeSandbox(context.WithoutCancel(ctx), sb))
 	}
 	br, err := startBrowser(ctx, sb, s.lock, s.driver, s.st.o.Log)
 	if err != nil {
@@ -200,7 +200,7 @@ func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (tes
 			if err != nil {
 				return nil, nil, err
 			}
-			return sb, sb.Close, nil
+			return sb, func(ctx context.Context) error { return s.st.closeSandbox(ctx, sb) }, nil
 		},
 		Evidence: s.st.o.Evidence, Model: s.st.o.Model, ModelName: s.st.mainModel(), Criteria: criteria,
 	})

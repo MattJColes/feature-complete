@@ -132,7 +132,7 @@ func (s *session) cookieHeader(role string) http.Header {
 
 // Close stops the browser and removes the sandbox.
 func (s *session) Close(ctx context.Context) error {
-	return errors.Join(s.br.Close(), s.sb.Close(ctx))
+	return errors.Join(s.br.Close(), s.st.closeSandbox(ctx, s.sb))
 }
 
 // viewport is the first manifest viewport, for doctor's photos.

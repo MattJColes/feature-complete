@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
@@ -48,11 +49,20 @@ type Options struct {
 	Scratch string
 	// Log receives Docker and browser output, never stdout.
 	Log io.Writer
+	// Sandboxes counts the sandboxes these stages boot until each is
+	// closed, so fc-runner can wait for them before it exits. Nil counts
+	// nothing.
+	Sandboxes *Sandboxes
 }
 
 // Stages are the real stages: the sandbox, the browser and the model.
 type Stages struct {
 	o Options
+
+	mu sync.Mutex
+	// ends holds each booted sandbox's func to end its count in
+	// o.Sandboxes, until closeSandbox has closed it.
+	ends map[*sandbox.Sandbox]func()
 }
 
 var _ run.Stages = (*Stages)(nil)
@@ -85,7 +95,7 @@ func (s *Stages) Boot(ctx context.Context) (run.Session, error) {
 	}
 	sess, err := open(ctx, s, sb)
 	if err != nil {
-		if cerr := sb.Close(context.WithoutCancel(ctx)); cerr != nil {
+		if cerr := s.closeSandbox(context.WithoutCancel(ctx), sb); cerr != nil {
 			err = errors.Join(err, fmt.Errorf("close the sandbox: %w", cerr))
 		}
 		return nil, err
@@ -99,11 +109,43 @@ func (s *Stages) boot(ctx context.Context, dir string, buildOnly bool) (*sandbox
 	if err != nil {
 		return nil, &sandbox.UnavailableError{Err: err}
 	}
+	end, err := s.o.Sandboxes.begin()
+	if err != nil {
+		return nil, &sandbox.UnavailableError{Err: err}
+	}
+	// Its project is fc-<id>, the label on all it makes: naming it in the
+	// log lets an operator find what a run left behind.
+	fmt.Fprintf(s.o.Log, "fc-runner: booting sandbox fc-%s\n", id)
 	sb, err := sandbox.Boot(ctx, s.sandboxOptions(dir, id, buildOnly))
 	if err != nil {
+		// A failed Boot has already removed what it made.
+		end()
 		return nil, fmt.Errorf("live: %w", err)
 	}
+	s.mu.Lock()
+	if s.ends == nil {
+		s.ends = map[*sandbox.Sandbox]func(){}
+	}
+	s.ends[sb] = end
+	s.mu.Unlock()
 	return sb, nil
+}
+
+// closeSandbox removes sb and ends its count, whether or not the removal
+// succeeded: the count is of closes still running, not of clean ones.
+func (s *Stages) closeSandbox(ctx context.Context, sb *sandbox.Sandbox) error {
+	err := sb.Close(ctx)
+	s.mu.Lock()
+	end := s.ends[sb]
+	delete(s.ends, sb)
+	s.mu.Unlock()
+	if end != nil {
+		end()
+	}
+	if err != nil {
+		return fmt.Errorf("live: %w", err)
+	}
+	return nil
 }
 
 // sandboxOptions are the boot options for the tree in dir.

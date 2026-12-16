@@ -29,3 +29,10 @@ run-contract.crash:
     kind: function_declaration
     has: { field: name, regex: '^crashed$' }
   files: [internal/host/launch/launch.go]
+
+run-contract.stop-cleanup:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^Wait$' }
+  files: [internal/runner/live/sandboxes.go]

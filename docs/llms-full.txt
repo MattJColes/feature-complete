@@ -2959,9 +2959,11 @@ run folder. See [Exit codes](../reference/exit-codes.md).
 ## A Run Was Interrupted
 
 **One Ctrl-C** stops the run cleanly. `fcx` asks `fc-runner` to stop,
-and the runner removes its sandbox before it exits. `fcx` waits up to two
-minutes for that, a default to tune. The run has no verdict, so `fcx`
-writes no result and exits 3:
+and the runner removes its sandbox before it exits. The runner waits up to
+90 seconds for the removal, and `fcx` waits up to two minutes for the
+runner. Both are defaults to tune. If the removal takes longer, the runner
+exits anyway and says how many sandboxes were still closing. The run has no
+verdict, so `fcx` writes no result and exits 3:
 
 ```text
 fcx: the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it
@@ -3025,7 +3027,8 @@ for why.
 A run that is killed, rather than stopped, cannot remove its sandbox.
 Every sandbox is a Docker Compose project named `fc-` and a random ID,
 such as `fc-3f9a1c2e`. Its containers, networks, volumes and images
-carry its labels.
+carry its labels. `runner.log` names each sandbox a run boots, in a line
+such as `fc-runner: booting sandbox fc-3f9a1c2e`.
 
 You do not have to remove them yourself. Each time a run boots, it first
 removes the sandboxes that earlier runs left behind:
@@ -3450,8 +3453,9 @@ covers the limits.
 ## If a Run Is Interrupted
 
 Press Ctrl-C once and `fcx` asks the runner to stop. The runner removes the
-sandbox's containers, volumes, images and networks, then exits. `fcx` waits up
-to two minutes for that, a default to tune. A second Ctrl-C quits at once.
+sandbox's containers, volumes, images and networks, then exits. It waits up to
+90 seconds for that, and `fcx` waits up to two minutes for the runner. Both
+are defaults to tune. A second Ctrl-C quits at once.
 Either way the run has no verdict, so `fcx` writes no result. It exits 3 and
 says the run was interrupted.
 
