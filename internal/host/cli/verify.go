@@ -237,6 +237,10 @@ func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contrac
 		return nil, err
 	}
 	out, err := launchRunner(ctx, req, progress(r.progress), r.stderr)
+	if errors.Is(err, launch.ErrInterrupted) {
+		// No result is written, so the next run resumes this one.
+		return nil, fmt.Errorf("%w; run fcx verify again to resume it", err)
+	}
 	if err != nil {
 		return nil, err
 	}

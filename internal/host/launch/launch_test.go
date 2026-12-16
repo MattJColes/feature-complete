@@ -3,6 +3,7 @@ package launch
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -243,10 +244,12 @@ func TestARejectedStreamLetsTheRunnerCleanUp(t *testing.T) {
 	}
 }
 
-func TestACancelledToolCleansUp(t *testing.T) {
-	req, dir := setup(t, "wait-then-clean-up", "anthropic")
+// cancelOnceStarted is a context cancelled, as one Ctrl-C cancels fcx's,
+// once the fake runner in dir says it has started.
+func cancelOnceStarted(t *testing.T, dir string) context.Context {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
+	t.Cleanup(cancel)
 	go func() {
 		for {
 			if _, err := os.Stat(filepath.Join(dir, "started")); err == nil {
@@ -260,6 +263,12 @@ func TestACancelledToolCleansUp(t *testing.T) {
 			}
 		}
 	}()
+	return ctx
+}
+
+func TestACancelledToolCleansUp(t *testing.T) {
+	req, dir := setup(t, "wait-then-clean-up", "anthropic")
+	ctx := cancelOnceStarted(t, dir)
 	err := Tool(ctx, req, ToolOptions{Runner: fakeRunner(t), Environ: environ(), Args: []string{"map", "init"}})
 	if err == nil {
 		t.Fatal("a cancelled tool reported success")
@@ -306,6 +315,37 @@ func TestACrashWithNoResultIsSandboxUnavailable(t *testing.T) {
 		if err := v.Validate(kind, raw); err != nil {
 			t.Errorf("%s is invalid: %v", name, err)
 		}
+	}
+}
+
+// An interrupted run gets no synthesised result. One would stand in for
+// the run and stop the next fcx verify resuming it.
+func TestAnInterruptedRunIsNotSynthesised(t *testing.T) {
+	req, dir := setup(t, "wait-then-clean-up", "anthropic")
+	out, err := Launch(cancelOnceStarted(t, dir), req, Options{Runner: fakeRunner(t), Environ: environ()})
+	if !errors.Is(err, ErrInterrupted) || out != nil {
+		t.Fatalf("outcome %+v, err = %v, want ErrInterrupted", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cleaned")); err != nil {
+		t.Errorf("the runner was stopped without the chance to clean up: %v", err)
+	}
+	for _, name := range []string{ResultFile, filepath.FromSlash(EvidenceFile)} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			t.Errorf("%s was written for an interrupted run: %v", name, err)
+		}
+	}
+}
+
+func TestACancelledLaunchIsInterruptedNotUnavailable(t *testing.T) {
+	req, dir := setup(t, "ok", "anthropic")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	out, err := Launch(ctx, req, Options{Runner: fakeRunner(t), Environ: environ()})
+	if !errors.Is(err, ErrInterrupted) || out != nil {
+		t.Fatalf("outcome %+v, err = %v, want ErrInterrupted", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ResultFile)); !os.IsNotExist(err) {
+		t.Errorf("%s was written for an interrupted run: %v", ResultFile, err)
 	}
 }
 

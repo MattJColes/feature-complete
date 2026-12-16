@@ -1915,8 +1915,9 @@ model key you had not set yet, is usually fixed without a new commit. So
 
 A run that stopped part way is different. Press Ctrl-C once and `fcx`
 asks `fc-runner` to remove the [sandbox](../reference/glossary.md#sandbox)
-before it exits; a second Ctrl-C quits at once. Run the same command again
-and the run picks up from the steps that finished.
+before it exits; a second Ctrl-C quits at once. Either way `fcx` writes
+no result and exits 3. Run the same command again and the run picks up
+from the steps that finished.
 
 ## Where Things Are
 
@@ -2838,6 +2839,7 @@ with a [verdict](../reference/glossary.md#verdict), and the line starting
 | `not a git repository (run fcx from inside one)` | Run `fcx verify` inside your repository |
 | `base ref "nope" not found; check the name, or run git fetch and name the remote branch, such as --base origin/main` | Fetch, then pass `--base` with a branch that exists |
 | `fc-runner stdout line 3 is not a valid event` or `run-result.json is invalid` | `fcx` and `fc-runner` disagree. Rebuild both from the same commit |
+| `the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it` | You pressed Ctrl-C. Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
 
 A code 3 is worth retrying once. If it repeats, read `runner.log` in the
 run folder. See [Exit codes](../reference/exit-codes.md).
@@ -2846,24 +2848,30 @@ run folder. See [Exit codes](../reference/exit-codes.md).
 
 **One Ctrl-C** stops the run cleanly. `fcx` asks `fc-runner` to stop,
 and the runner removes its sandbox before it exits. `fcx` waits up to two
-minutes for that, a default to tune. The run then ends `not_runnable` with
-reason `sandbox_unavailable`, and `fcx` prints
-`fc-runner failed without a result`. Run `fcx verify` again to try
-again. A `not_runnable` run is not reused.
+minutes for that, a default to tune. The run has no verdict, so `fcx`
+writes no result and exits 3:
+
+```text
+fcx: the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it
+```
 
 **A second Ctrl-C** quits `fcx` at once. It does not wait for the
 sandbox to be removed, so containers may be left behind. The next section
 says what happens to them.
 
-If `fcx` or `fc-runner` stops before it writes a result, run
-`fcx verify` again. This happens after a second Ctrl-C, a crash or a
-killed process. The run picks up where it stopped:
+After either one, or after a crash or a killed process, run
+`fcx verify` again. The run picks up where it stopped:
 
 - Stages and model calls that finished are not repeated, and their spend
   still counts toward the budget.
 - The app boots again, because a sandbox does not survive a crash.
 - An attempt that was cut off is not continued. The criterion gets a new
   attempt, with its own evidence folder, such as `a2`.
+
+If `fc-runner` itself fails while `fcx` waits, `fcx` prints
+`fc-runner failed without a result`. The run ends `not_runnable` with
+reason `sandbox_unavailable`. That run is not reused, so the next
+`fcx verify` runs it again from scratch.
 
 A run that crashes, then crashes again on each of 5 restarts, ends
 `not_runnable` with reason `sandbox_unavailable`. `runner.log` says
@@ -3285,6 +3293,8 @@ covers the limits.
 Press Ctrl-C once and `fcx` asks the runner to stop. The runner removes the
 sandbox's containers, volumes, images and networks, then exits. `fcx` waits up
 to two minutes for that, a default to tune. A second Ctrl-C quits at once.
+Either way the run has no verdict, so `fcx` writes no result. It exits 3 and
+says the run was interrupted.
 
 A run that is killed outright leaves its sandbox behind. Every resource the
 sandbox makes is labelled with when it was made and how long it may live. The
@@ -4343,7 +4353,7 @@ verdict are on [Verdict rules](verdict-rules.md).
 | 0 | Pass | `verified`, `not_applicable`, and `partially_verified` when `gate.partial` is `pass` |
 | 1 | The change failed | `failed`, and `partially_verified` when `gate.partial` is `fail` (the default) |
 | 2 | The change could not be run | `not_runnable` |
-| 3 | `fcx` or `fc-runner` itself failed, or the command was used wrongly | None. Code 3 is never a verdict |
+| 3 | `fcx` or `fc-runner` itself failed, the run was interrupted, or the command was used wrongly | None. Code 3 is never a verdict |
 
 `fcx report` re-renders a finished run and exits with the same code the run
 did. A finished run is reused for the same [run key](glossary.md#run-key),
@@ -4392,15 +4402,16 @@ after `fcx:`. Common causes are:
 - an unknown flag, or a `--format` that is not `human`, `json`, `markdown` or `agent`;
 - `--use-head-manifest` when the `CI` environment variable is set;
 - `fc-runner` sent a broken event stream, or a result that fails its schema;
-- `fcx report` given a folder whose files are missing, invalid or from different runs.
+- `fcx report` given a folder whose files are missing, invalid or from different runs;
+- one Ctrl-C stopped the run before `fc-runner` wrote a result. `fcx verify` writes no result then, so running it again resumes the run.
 
 Code 3 is kept apart from 1 and 2, so you can tell "the tool broke" from "the
 change failed". Retrying a code 3 is reasonable once you fix the cause.
 Retrying a code 1 without a change is not.
 
 `fcx verify` does not exit 3 when `fc-runner` is missing, cannot start, or
-stops without writing a result. It writes a `not_runnable` result with reason
-`sandbox_unavailable` and exits 2. stderr says what happened and where
+stops without writing a result, unless you stopped it. It writes a
+`not_runnable` result with reason `sandbox_unavailable` and exits 2. stderr says what happened and where
 `runner.log` is.
 
 ## Other Commands

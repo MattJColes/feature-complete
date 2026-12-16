@@ -47,7 +47,9 @@ On every exit path except a crash, `fc-runner` SHALL write
 `run-result.json` (valid against `run-result.schema.json`) and
 `evidence/evidence.json` (valid against `evidence.schema.json`), then exit
 0. A non-zero runner exit SHALL mean the runner itself failed, and `fcx`
-reports `not_runnable` with reason `sandbox_unavailable` when no result exists.
+reports `not_runnable` with reason `sandbox_unavailable` when no result exists,
+unless `fcx` stopped the runner because it was interrupted: then `fcx` MUST
+NOT write a result, and SHALL exit 3 saying the next run resumes it.
 
 <!-- anchor: run-contract.result -->
 
@@ -62,6 +64,10 @@ reports `not_runnable` with reason `sandbox_unavailable` when no result exists.
 #### Scenario: no model credentials
 - **WHEN** the request's model provider has no credentials in the runner's environment
 - **THEN** the runner boots nothing, writes a `not_runnable` result with reason `no_model_credentials`, names the variable to set on stderr, and exits 0
+
+#### Scenario: the developer presses Ctrl-C
+- **WHEN** one Ctrl-C stops `fc-runner` before it writes a result
+- **THEN** `fcx` writes no result, exits 3 saying the run was interrupted, and the next `fcx verify` resumes the run
 
 ### Requirement: Contract versions are checked on both sides
 

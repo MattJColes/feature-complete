@@ -13,7 +13,7 @@ verdict are on [Verdict rules](verdict-rules.md).
 | 0 | Pass | `verified`, `not_applicable`, and `partially_verified` when `gate.partial` is `pass` |
 | 1 | The change failed | `failed`, and `partially_verified` when `gate.partial` is `fail` (the default) |
 | 2 | The change could not be run | `not_runnable` |
-| 3 | `fcx` or `fc-runner` itself failed, or the command was used wrongly | None. Code 3 is never a verdict |
+| 3 | `fcx` or `fc-runner` itself failed, the run was interrupted, or the command was used wrongly | None. Code 3 is never a verdict |
 
 `fcx report` re-renders a finished run and exits with the same code the run
 did. A finished run is reused for the same [run key](glossary.md#run-key),
@@ -62,15 +62,16 @@ after `fcx:`. Common causes are:
 - an unknown flag, or a `--format` that is not `human`, `json`, `markdown` or `agent`;
 - `--use-head-manifest` when the `CI` environment variable is set;
 - `fc-runner` sent a broken event stream, or a result that fails its schema;
-- `fcx report` given a folder whose files are missing, invalid or from different runs.
+- `fcx report` given a folder whose files are missing, invalid or from different runs;
+- one Ctrl-C stopped the run before `fc-runner` wrote a result. `fcx verify` writes no result then, so running it again resumes the run.
 
 Code 3 is kept apart from 1 and 2, so you can tell "the tool broke" from "the
 change failed". Retrying a code 3 is reasonable once you fix the cause.
 Retrying a code 1 without a change is not.
 
 `fcx verify` does not exit 3 when `fc-runner` is missing, cannot start, or
-stops without writing a result. It writes a `not_runnable` result with reason
-`sandbox_unavailable` and exits 2. stderr says what happened and where
+stops without writing a result, unless you stopped it. It writes a
+`not_runnable` result with reason `sandbox_unavailable` and exits 2. stderr says what happened and where
 `runner.log` is.
 
 ## Other Commands

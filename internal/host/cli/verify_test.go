@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/render"
@@ -696,6 +698,37 @@ func TestVerifyWhenTheRunnerCrashes(t *testing.T) {
 	}
 	if r := readResult(t, runDir(t, root)); r.Reason != "sandbox_unavailable" {
 		t.Errorf("reason %q", r.Reason)
+	}
+}
+
+// One Ctrl-C cancels fcx's context. fcx must not write a not_runnable
+// result for the run it stopped: that would stand in for the run, and the
+// next fcx verify could not resume it.
+func TestVerifyWhenInterrupted(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: interrupt once", "")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		for ctx.Err() == nil {
+			if started, _ := filepath.Glob(filepath.Join(root, ".fc", "runs", "*", "started")); len(started) > 0 {
+				cancel()
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	var stdout, stderr bytes.Buffer
+	code := Execute(ctx, []string{"verify"}, &stdout, &stderr)
+	if code != 3 || !strings.Contains(stderr.String(), "interrupted") ||
+		!strings.Contains(stderr.String(), "run fcx verify again to resume it") {
+		t.Fatalf("exit %d, want 3 saying the run was interrupted\n%s", code, stderr.String())
+	}
+	dir := runDir(t, root)
+	if _, err := os.Stat(filepath.Join(dir, "run-result.json")); !os.IsNotExist(err) {
+		t.Fatalf("an interrupted run left a result: %v", err)
+	}
+	if out := fcx(t, "verify"); out.code != 0 || strings.Contains(out.stderr, "reusing") {
+		t.Errorf("exit %d, want the next run to go ahead\n%s", out.code, out.stderr)
 	}
 }
 

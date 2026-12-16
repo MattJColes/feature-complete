@@ -145,8 +145,9 @@ model key you had not set yet, is usually fixed without a new commit. So
 
 A run that stopped part way is different. Press Ctrl-C once and `fcx`
 asks `fc-runner` to remove the [sandbox](../reference/glossary.md#sandbox)
-before it exits; a second Ctrl-C quits at once. Run the same command again
-and the run picks up from the steps that finished.
+before it exits; a second Ctrl-C quits at once. Either way `fcx` writes
+no result and exits 3. Run the same command again and the run picks up
+from the steps that finished.
 
 ## Where Things Are
 

@@ -269,6 +269,7 @@ with a [verdict](../reference/glossary.md#verdict), and the line starting
 | `not a git repository (run fcx from inside one)` | Run `fcx verify` inside your repository |
 | `base ref "nope" not found; check the name, or run git fetch and name the remote branch, such as --base origin/main` | Fetch, then pass `--base` with a branch that exists |
 | `fc-runner stdout line 3 is not a valid event` or `run-result.json is invalid` | `fcx` and `fc-runner` disagree. Rebuild both from the same commit |
+| `the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it` | You pressed Ctrl-C. Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
 
 A code 3 is worth retrying once. If it repeats, read `runner.log` in the
 run folder. See [Exit codes](../reference/exit-codes.md).
@@ -277,24 +278,30 @@ run folder. See [Exit codes](../reference/exit-codes.md).
 
 **One Ctrl-C** stops the run cleanly. `fcx` asks `fc-runner` to stop,
 and the runner removes its sandbox before it exits. `fcx` waits up to two
-minutes for that, a default to tune. The run then ends `not_runnable` with
-reason `sandbox_unavailable`, and `fcx` prints
-`fc-runner failed without a result`. Run `fcx verify` again to try
-again. A `not_runnable` run is not reused.
+minutes for that, a default to tune. The run has no verdict, so `fcx`
+writes no result and exits 3:
+
+```text
+fcx: the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it
+```
 
 **A second Ctrl-C** quits `fcx` at once. It does not wait for the
 sandbox to be removed, so containers may be left behind. The next section
 says what happens to them.
 
-If `fcx` or `fc-runner` stops before it writes a result, run
-`fcx verify` again. This happens after a second Ctrl-C, a crash or a
-killed process. The run picks up where it stopped:
+After either one, or after a crash or a killed process, run
+`fcx verify` again. The run picks up where it stopped:
 
 - Stages and model calls that finished are not repeated, and their spend
   still counts toward the budget.
 - The app boots again, because a sandbox does not survive a crash.
 - An attempt that was cut off is not continued. The criterion gets a new
   attempt, with its own evidence folder, such as `a2`.
+
+If `fc-runner` itself fails while `fcx` waits, `fcx` prints
+`fc-runner failed without a result`. The run ends `not_runnable` with
+reason `sandbox_unavailable`. That run is not reused, so the next
+`fcx verify` runs it again from scratch.
 
 A run that crashes, then crashes again on each of 5 restarts, ends
 `not_runnable` with reason `sandbox_unavailable`. `runner.log` says

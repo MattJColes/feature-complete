@@ -56,6 +56,12 @@ func stopGently(cmd *exec.Cmd) {
 	cmd.WaitDelay = cleanupGrace
 }
 
+// ErrInterrupted is Launch's error when its context was cancelled, as one
+// Ctrl-C cancels fcx's, and the runner stopped without writing a result.
+// Nothing is synthesised: the run's durable state is left as it is, so the
+// next launch with the same request resumes it.
+var ErrInterrupted = errors.New("the run was interrupted before fc-runner wrote a result")
+
 // Options configures one launch.
 type Options struct {
 	// Runner is the fc-runner binary. Empty finds it with FindRunner.
@@ -97,8 +103,9 @@ func FindRunner() (string, error) {
 // Launch writes the request into req.Workspace.Dir, starts fc-runner with an
 // allowlisted environment, checks every event it streams and reads its
 // result. A runner that fails without a result gives a synthesised
-// not_runnable result with reason sandbox_unavailable. A broken stream or an
-// invalid result is an error: fcx cannot trust that run.
+// not_runnable result with reason sandbox_unavailable, unless ctx was
+// cancelled: then the error is ErrInterrupted and nothing is written. A
+// broken stream or an invalid result is an error: fcx cannot trust that run.
 func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, error) {
 	v, err := contract.NewValidator()
 	if err != nil {
@@ -108,6 +115,9 @@ func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, 
 	ran, err := start(ctx, v, req, opts, "run")
 	var unavailable *unavailableError
 	if errors.As(err, &unavailable) {
+		if ctx.Err() != nil {
+			return nil, ErrInterrupted
+		}
 		return synthesise(v, req, started, unavailable.detail)
 	}
 	if err != nil {
@@ -119,6 +129,8 @@ func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, 
 	dir := req.Workspace.Dir
 	raw, readErr := os.ReadFile(filepath.Join(dir, ResultFile)) //nolint:gosec // inside the run directory fcx made
 	switch {
+	case errors.Is(readErr, os.ErrNotExist) && ctx.Err() != nil:
+		return nil, ErrInterrupted
 	case errors.Is(readErr, os.ErrNotExist) && ran.waitErr != nil:
 		return synthesise(v, req, started,
 			fmt.Sprintf("fc-runner failed without a result (%v): %s", ran.waitErr, ran.tail))
