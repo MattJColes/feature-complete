@@ -76,6 +76,9 @@ func TestTheTimeLimitStopsAnAttemptBeforeItsNextTurn(t *testing.T) {
 	if !strings.Contains(out.Stopped, "budget.max_minutes") {
 		t.Errorf("stopped = %q, want the budget named", out.Stopped)
 	}
+	if did := "Tool calls: http 2. Tool errors: 0. Rejected proposals: 0. Turns with no tool call: 0."; !strings.HasSuffix(p.Reasoning, did) {
+		t.Errorf("reasoning = %q, want it to end with what the attempt did: %q", p.Reasoning, did)
+	}
 	if out.Turns != 2 || len(m.sent) != 2 || len(out.Items) != 2 {
 		t.Errorf("turns %d, model calls %d, items %d; want 2 of each", out.Turns, len(m.sent), len(out.Items))
 	}

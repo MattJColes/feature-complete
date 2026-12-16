@@ -49,7 +49,7 @@ start to recording stop.
 
 #### Scenario: the agent runs out of turns
 - **WHEN** an attempt reaches `max_turns` without a proposal
-- **THEN** the proposal is `unverified` and the recorded evidence is kept
+- **THEN** the proposal is `unverified`, the recorded evidence is kept, and the reasoning counts the attempt's calls per tool, tool errors, rejected proposals and turns with no tool call
 
 #### Scenario: the runner is killed mid-attempt
 - **WHEN** the runner dies before the attempt's context closes

@@ -82,7 +82,9 @@ ends `unverified`, or `failed` by a check it already recorded. It finishes the
 verdict with the evidence it has. Criteria it never started end `unverified`,
 and the result warns `budget_exhausted`. An
 attempt that hits `max_turns` without a proposal is `unverified`, and its
-evidence is kept. A run that hits a budget never claims more than it proved.
+evidence is kept. Its reasoning counts what it spent its turns on: calls per
+tool, tool errors, rejected proposals and turns with no tool call. Many
+turns with no tool call point at the model, not your app. A run that hits a budget never claims more than it proved.
 [Set a budget](../how-to/set-a-budget.md) covers the settings.
 
 ## Keeping Cost Down
