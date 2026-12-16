@@ -23,6 +23,13 @@ manifest-and-boot.boot:
     has: { field: name, regex: '^Boot$' }
   files: [internal/runner/sandbox/*.go]
 
+manifest-and-boot.reap:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^reapOrphans$' }
+  files: [internal/runner/sandbox/*.go]
+
 manifest-and-boot.test-users:
   language: go
   rule:

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -135,5 +136,75 @@ func TestBootRemovesOrphanedSandboxes(t *testing.T) {
 				t.Errorf("the boot removed %s %s, which is not an orphan", kind, n)
 			}
 		}
+	}
+}
+
+// TestBootRemovesASandboxWhoseRunDied leaves behind what a run killed a
+// minute ago would: a fresh project whose labels name a process that has
+// exited. The next Boot must remove it at once, not hours later, and leave
+// a fresh project whose process still runs alone.
+func TestBootRemovesASandboxWhoseRunDied(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	if runtime.GOOS != "linux" {
+		t.Skip("a sandbox's owner is read from /proc, which only Linux has")
+	}
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+	suffix := hex.EncodeToString(b)
+	dead, live := "fc-reapdead"+suffix, "fc-reaplive"+suffix
+	owner := func(cmd *exec.Cmd) string {
+		t.Helper()
+		if err := cmd.Start(); err != nil {
+			t.Fatalf("start %s: %v", cmd.Path, err)
+		}
+		o, err := sandbox.OwnerOf(cmd.Process.Pid)
+		if err != nil {
+			t.Fatalf("OwnerOf: %v", err)
+		}
+		return o
+	}
+	running := exec.CommandContext(t.Context(), "sleep", "600")
+	liveOwner := owner(running)
+	t.Cleanup(func() { _ = running.Process.Kill(); _ = running.Wait() })
+	exited := exec.CommandContext(t.Context(), "sleep", "600")
+	deadOwner := owner(exited)
+	_ = exited.Process.Kill()
+	_ = exited.Wait()
+
+	labels := func(project, owner string) []string {
+		return []string{
+			"--label", "dev.feature-complete.sandbox=" + project,
+			"--label", fmt.Sprintf("dev.feature-complete.created=%d", time.Now().Unix()),
+			"--label", "dev.feature-complete.max-age=3600",
+			"--label", "dev.feature-complete.owner=" + owner,
+		}
+	}
+	deadNet, liveNet := dead+"-run", live+"-run"
+	t.Cleanup(func() {
+		_ = exec.CommandContext(context.WithoutCancel(t.Context()), "docker", "network", "rm", deadNet, liveNet).Run()
+	})
+	for _, n := range []struct{ name, project, owner string }{{deadNet, dead, deadOwner}, {liveNet, live, liveOwner}} {
+		args := append(append([]string{"network", "create", "--internal"}, labels(n.project, n.owner)...), n.name)
+		if out, err := sandboxtest.Docker(t, args...); err != nil {
+			t.Fatalf("docker %s: %v: %s", strings.Join(args, " "), err, out)
+		}
+	}
+
+	log := &sandboxtest.LockedBuffer{}
+	opts := sandboxtest.Options(t, ".feature-complete.yml", log)
+	opts.Workspace = t.TempDir()
+	sb, err := sandbox.Boot(t.Context(), opts)
+	if err == nil {
+		_ = sb.Close(t.Context())
+		t.Fatal("a boot with an empty workspace succeeded")
+	}
+	exists := func(name string) bool {
+		return exec.CommandContext(t.Context(), "docker", "inspect", "--type", "network", name).Run() == nil
+	}
+	if exists(deadNet) {
+		t.Errorf("the network of a run that died, %s, survived the boot:\n%s", deadNet, log)
+	}
+	if !exists(liveNet) {
+		t.Errorf("the boot removed %s, whose run is still going:\n%s", liveNet, log)
 	}
 }

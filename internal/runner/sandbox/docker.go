@@ -140,6 +140,10 @@ type Sandbox struct {
 	plan plan
 	// testRuns numbers the test runs, to name their containers.
 	testRuns int
+	// owner is the owner label for this process, empty where it cannot be
+	// read; gone stands in for ownerGone in tests.
+	owner string
+	gone  func(string) bool
 }
 
 // plan is the manifest's commands, parsed.
@@ -195,6 +199,9 @@ func Boot(ctx context.Context, opts Options) (*Sandbox, error) {
 		return nil, fmt.Errorf("make the sandbox state directory: %w", err)
 	}
 	s := &Sandbox{opts: opts, project: "fc-" + opts.ID, created: time.Now(), stateDir: stateDir, plan: p}
+	// Without /proc there is no owner to record, and a later Boot removes
+	// what this run leaves behind by its max age alone.
+	s.owner, _ = ownerOf(os.Getpid())
 	if err := s.boot(ctx, p); err != nil {
 		if cerr := s.Close(context.WithoutCancel(ctx)); cerr != nil {
 			fmt.Fprintf(opts.Log, "fc-sandbox: cleanup after a failed boot: %v\n", cerr)
