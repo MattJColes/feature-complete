@@ -2,12 +2,13 @@
 
 Usage: demo_annotate.py <output folder> <app> <change> <expected verdict> <exit code>
 
-Prints one workflow command per criterion and one for the run, so the
-verdicts show on the run's page and through the check run annotations API,
-then appends report.md to $GITHUB_STEP_SUMMARY when that is set. It exits 1
-when the run did not produce a result, and 0 otherwise: a verdict that
-differs from the expected one is a warning, because a model run is not
-deterministic and one run proves little either way.
+Prints one workflow command for the run and one per criterion, failures
+first as errors, so the verdicts show on the run's page and through the
+check run annotations API. Then it appends report.md to
+$GITHUB_STEP_SUMMARY when that is set. It exits 1 when the run did not
+produce a result, and 0 otherwise: a verdict that differs from the
+expected one is a warning, because a model run is not deterministic and
+one run proves little either way.
 """
 
 from __future__ import annotations
@@ -51,7 +52,11 @@ def main(argv: list[str]) -> int:
         f"{usage.get('minutes', 0):.1f} min"
     )
     print(command("notice" if verdict == expected else "warning", f"demo {name}", line))
-    for c in criteria:
+    # GitHub keeps 10 annotations of each level per step, so failures are
+    # errors and the rest warnings, each listed before any verified notice.
+    level = {"failed": "error", "verified": "notice"}
+    for c in sorted(criteria, key=lambda c: c.get("status") == "verified"):
+        kind = level.get(c.get("status", ""), "warning")
         crit = c.get("criterion") or {}
         title = f"demo {name} {crit.get('id', '?')} {c.get('status', '?')}"
         text = (
@@ -59,7 +64,7 @@ def main(argv: list[str]) -> int:
             f"Then {crit.get('then', '')}. "
             f"{c.get('reason_code', '')}: {c.get('reasoning', '')}"
         )
-        print(command("notice", title, text[:2000]))
+        print(command(kind, title, text[:2000]))
 
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:

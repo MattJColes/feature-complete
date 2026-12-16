@@ -57,6 +57,12 @@ jobs:
           - app: notes
             change: archive
             expect: verified
+          - app: shop
+            change: discount-codes
+            expect: failed
+          - app: shop
+            change: sort-products
+            expect: verified
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
