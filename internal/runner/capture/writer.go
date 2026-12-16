@@ -434,17 +434,25 @@ func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contrac
 // removed it. The item names what was captured, is marked failed, and so
 // never verifies anything. Over its kind's cap it is dropped, as a kept file
 // would be; it takes nothing from the bundle cap.
+//
+// Its sha256 is the hash of no bytes, never the hash of data. No file is
+// kept, so there is nothing to check a sum against, and publishing the hash
+// of unredacted bytes would let a reader of the index confirm a guess at the
+// secret they hold.
 func (w *Writer) indexFailed(rel string, meta Meta, data []byte) (contract.EvidenceItem, error) {
 	size := int64(len(data))
 	if limit := w.caps.of(meta.Kind); size > limit {
 		w.drop(rel, size, limit)
 		return contract.EvidenceItem{}, fmt.Errorf("%s is %d bytes, cap %d: %w", rel, size, limit, ErrDropped)
 	}
-	sum := sha256.Sum256(data)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.appendItem(rel, meta, contract.RedactionFailed, hex.EncodeToString(sum[:]), size), nil
+	return w.appendItem(rel, meta, contract.RedactionFailed, noBytesSHA256, size), nil
 }
+
+// noBytesSHA256 is the SHA-256 of zero bytes: the sum an item carries when
+// it has no file.
+const noBytesSHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 // appendItem numbers and appends an item. The caller holds mu.
 func (w *Writer) appendItem(rel string, meta Meta, state contract.Redaction, sum string, size int64) contract.EvidenceItem {

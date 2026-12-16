@@ -71,7 +71,7 @@ Every item has these:
 | `kind` | What the file is. See [Kinds](#kinds) |
 | `path` | Relative to `evidence/`. Never holds `..`, a leading slash or a backslash |
 | `media_type` | Such as `video/mp4`, `image/png`, `application/zip` or `text/plain` |
-| `sha256`, `size` | The file's SHA-256 hash and its size in bytes, taken after [redaction](glossary.md#redaction) |
+| `sha256`, `size` | The file's SHA-256 hash and its size in bytes, taken after [redaction](glossary.md#redaction). An item whose redaction failed has no file, so its `sha256` is the hash of zero bytes |
 | `stage` | The stage that recorded it: `exercise`, `sweep` or `test_audit` |
 | `captured_at` | When the tool recorded it |
 | `source` | Who wrote it. Always `tool`: the model cannot add evidence |

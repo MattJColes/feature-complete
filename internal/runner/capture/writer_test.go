@@ -651,6 +651,12 @@ func TestAFailedRedactionRemovesTheFile(t *testing.T) {
 			if item.Redaction != contract.RedactionFailed || item.Path != rel {
 				t.Fatalf("item %+v, want redaction failed at %s", item, rel)
 			}
+			// No file is kept, so there is nothing to check a sum against,
+			// and a hash of the unredacted bytes would let a reader confirm
+			// a guess at a secret. The item carries the hash of no bytes.
+			if empty := sha256.Sum256(nil); item.SHA256 != hex.EncodeToString(empty[:]) {
+				t.Errorf("sha256 %s, want the hash of no bytes: a failed item must not hash what it captured", item.SHA256)
+			}
 			if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel))); !errors.Is(err, os.ErrNotExist) {
 				t.Errorf("the unredacted file is still in the evidence folder: %v", err)
 			}

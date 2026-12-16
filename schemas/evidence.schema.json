@@ -193,7 +193,7 @@
           "type": "string"
         },
         "redaction": {
-          "description": "applied: secrets were scrubbed. not_needed: the format cannot hold text secrets, such as a PNG from a seeded page. failed: the file was removed, as it may still hold a secret, and the item never verifies anything.",
+          "description": "applied: secrets were scrubbed. not_needed: the format cannot hold text secrets, such as a PNG from a seeded page. failed: the file was removed, as it may still hold a secret, the item never verifies anything, and its sha256 is the hash of zero bytes, never of what was captured.",
           "enum": [
             "applied",
             "not_needed",
