@@ -15,3 +15,7 @@ unified diff.
   `fcx verify` end-to-end test and the first-change tutorial use it, so the
   filter criterion fails. It holds only `change.diff`, applied with `git
   apply`, so it still applies when `main.go` changes elsewhere.
+
+`export/description.md` is the change's pull request description. The demo
+workflow (`.github/workflows/demo.yml`, through `scripts/demo.sh`) commits
+the change with it as the message and runs `fcx verify` with a real model.
