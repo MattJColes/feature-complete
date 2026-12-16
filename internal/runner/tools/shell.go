@@ -13,13 +13,14 @@ import (
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 )
 
-// Execer runs a command in a sandbox container. *sandbox.Sandbox is one.
-type Execer interface {
-	Exec(ctx context.Context, service string, args ...string) (output string, exit int, err error)
+// CommandRunner runs one command in a fresh container of a sandbox
+// service, never in a running one. *sandbox.Sandbox is one.
+type CommandRunner interface {
+	Run(ctx context.Context, service string, args ...string) (output string, exit int, err error)
 }
 
-// Shell runs one command in a named sandbox container and records the
-// transcript.
+// Shell runs one command in a fresh container of a named sandbox service
+// and records the transcript.
 type Shell struct{}
 
 type shellInput struct {
@@ -31,7 +32,7 @@ type shellInput struct {
 func (Shell) Spec() model.Tool {
 	return model.Tool{
 		Name:        "shell",
-		Description: "Run one command in a container of the app, such as its command line tool, and record the transcript as evidence. command is the program and its arguments; no shell parses it.",
+		Description: "Run one command, such as the app's command line tool, in a fresh container of the named service, and record the transcript as evidence. Each call gets its own container, which shares the app's network and volumes but not its running processes or scratch files, and is removed when the command exits. command is the program and its arguments; no shell parses it.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
@@ -47,7 +48,8 @@ func (Shell) Spec() model.Tool {
 // Class is always unsafe: a command can change anything.
 func (Shell) Class(json.RawMessage) runtime.Class { return runtime.Unsafe }
 
-// Call runs the command in a container the manifest names.
+// Call runs the command in a fresh container of a service the manifest
+// names.
 func (Shell) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	var in shellInput
 	if r, ok := decode(call.Input, &in); !ok {
@@ -62,7 +64,7 @@ func (Shell) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	if len(in.Command) == 0 {
 		return failed("command is empty"), nil
 	}
-	out, exit, err := env.Shell.Exec(ctx, in.Service, in.Command...)
+	out, exit, err := env.Shell.Run(ctx, in.Service, in.Command...)
 	if err != nil && exit <= 0 {
 		return failed("the command could not run: %s", env.redact(err.Error())), nil
 	}

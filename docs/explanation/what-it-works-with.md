@@ -15,7 +15,7 @@ project fits before you write a [manifest](../reference/glossary.md#manifest).
 |---|---|---|
 | Web app with a browser UI | Yes | The browser drives it and records what it sees |
 | HTTP API or backend service | Yes | The HTTP tool calls it and records each exchange |
-| Web app or API that also ships a command line | Yes | The shell tool runs the command in the app's container |
+| Web app or API that also ships a command line | Yes | The shell tool runs each command in a fresh container of the service you name |
 | Static site or docs site | Yes, if served | Serve it over HTTP and the browser can check it |
 | Worker or queue behind a web app or API | Yes | Criteria drive it through the app, and its logs are evidence |
 | CLI tool with no server | No | The manifest needs an HTTP health check |

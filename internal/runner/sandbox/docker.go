@@ -143,6 +143,8 @@ type Sandbox struct {
 	plan plan
 	// testRuns numbers the test runs, to name their containers.
 	testRuns int
+	// cliRuns numbers the shell tool's commands, to name their containers.
+	cliRuns int
 	// owner is the owner label for this process, empty where it cannot be
 	// read; gone stands in for ownerGone in tests.
 	owner string

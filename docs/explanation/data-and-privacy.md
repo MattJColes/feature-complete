@@ -45,8 +45,10 @@ receive:
   changed, and the difference between them.
 
 The model is not sent your whole source tree. The agent's shell tool can read
-files inside the app's containers, though, so anything in your images can
-reach the model as command output, redacted.
+the files in the image of the service `surfaces.cli` names, and the app's
+volumes, though, so anything there can reach the model as command output,
+redacted. Each command runs in a fresh container, never inside the running
+app.
 
 The provider's own terms decide how long it keeps a request. Pick a provider
 whose terms suit your code, as you would for any coding tool.

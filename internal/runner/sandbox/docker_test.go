@@ -1,6 +1,7 @@
 package sandbox_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -83,6 +84,81 @@ func TestBootInvoicesHardenedAndClosed(t *testing.T) {
 			t.Fatalf("a request to example.com succeeded from inside the sandbox: %s", out)
 		}
 		t.Logf("fetch from the app container: exit %d: %s", code, out)
+	})
+
+	t.Run("the shell runs each command in a fresh container of its own", func(t *testing.T) {
+		app, code, err := sb.Exec(t.Context(), "app", "/invoices", "hostname")
+		if err != nil || code != 0 {
+			t.Fatalf("hostname in the app container: exit %d: %v: %s", code, err, app)
+		}
+		ctrs := func() string {
+			out, err := sandboxtest.Docker(t, "ps", "-aq", "--filter", "label=com.docker.compose.project="+sb.Project())
+			if err != nil {
+				t.Fatal(err)
+			}
+			return strings.TrimSpace(out)
+		}
+		before := ctrs()
+		seen := map[string]bool{strings.TrimSpace(app): true}
+		for i := range 2 {
+			out, code, err := sb.Run(t.Context(), "app", "/invoices", "hostname")
+			if err != nil || code != 0 {
+				t.Fatalf("run %d: exit %d: %v: %s", i+1, code, err, out)
+			}
+			host := strings.TrimSpace(out)
+			if seen[host] {
+				t.Errorf("run %d ran in container %s, which an earlier command or the app already used", i+1, host)
+			}
+			seen[host] = true
+		}
+		if after := ctrs(); after != before {
+			t.Errorf("the run containers were not removed: before %q, after %q", before, after)
+		}
+		// A fresh container shares the app's volumes and run network, as
+		// the app's own command line would, and still cannot get out.
+		if out, code, err := sb.Run(t.Context(), "app", "/invoices", "migrate"); err != nil || code != 0 {
+			t.Errorf("migrate in a fresh container: exit %d: %v: %s", code, err, out)
+		}
+		if out, code, err := sb.Run(t.Context(), "app", "/invoices", "fetch", "http://example.com/"); err != nil || code == 0 {
+			t.Errorf("a fresh container reached example.com: exit %d: %v: %s", code, err, out)
+		}
+	})
+
+	t.Run("a cut-off command's container is hardened, then removed", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			// serve never exits by itself, so the call ends only when cut off.
+			_, _, _ = sb.Run(ctx, "app", "/invoices", "serve")
+		}()
+		var name string
+		for range 100 {
+			out, _ := sandboxtest.Docker(t, "ps", "--filter", "name="+sb.Project()+"-cli-", "--format", "{{.Names}}")
+			if name = strings.TrimSpace(out); name != "" {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if name == "" {
+			cancel()
+			<-done
+			t.Fatal("the command's container never appeared")
+		}
+		got, err := sandboxtest.Docker(t, "inspect", "--format",
+			`{{.Config.User}}|{{.HostConfig.CapDrop}}|{{.HostConfig.ReadonlyRootfs}}|{{.HostConfig.SecurityOpt}}|{{.HostConfig.PortBindings}}|{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}|{{index .Config.Labels "dev.feature-complete.sandbox"}}`, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "65532:65532|[ALL]|true|[no-new-privileges:true]|map[]|" + sb.RunNetwork() + " |" + sb.Project()
+		if strings.TrimSpace(got) != want {
+			t.Errorf("command container %s:\n got  %s\n want %s", name, strings.TrimSpace(got), want)
+		}
+		cancel()
+		<-done
+		if out, err := sandboxtest.Docker(t, "ps", "-a", "--filter", "name="+name, "--format", "{{.Names}}"); err != nil || strings.TrimSpace(out) != "" {
+			t.Errorf("the cut-off command's container %s is still there: %q %v", name, out, err)
+		}
 	})
 
 	t.Run("the runner dials a service by name and nothing else", func(t *testing.T) {

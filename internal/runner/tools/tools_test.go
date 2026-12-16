@@ -301,7 +301,7 @@ type fakeShell struct {
 	ran []string
 }
 
-func (f *fakeShell) Exec(_ context.Context, service string, args ...string) (string, int, error) {
+func (f *fakeShell) Run(_ context.Context, service string, args ...string) (string, int, error) {
 	f.ran = append(f.ran, service+": "+strings.Join(args, " "))
 	if args[0] == "missing" {
 		return "", -1, errors.New("exec: not found")
@@ -589,7 +589,7 @@ func TestAHugeDroppedTranscriptReachesTheModelCut(t *testing.T) {
 
 type bigShell struct{}
 
-func (bigShell) Exec(context.Context, string, ...string) (string, int, error) {
+func (bigShell) Run(context.Context, string, ...string) (string, int, error) {
 	return strings.Repeat("row\n", 1<<20), 0, nil
 }
 

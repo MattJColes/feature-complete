@@ -34,8 +34,8 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `surfaces` | object | no |  | Which surfaces criteria may target. |
 | `surfaces.ui` | boolean | no | `true` | Criteria may drive the app through a browser. |
 | `surfaces.api` | boolean or object | no | `true` | Criteria may call the app over HTTP. An object turns it on too, but its OpenAPI path is planned: nothing reads it yet. |
-| `surfaces.cli` | boolean or object | no | `false` | Criteria may run the app's own command line. An object names the container it runs in. |
-| `surfaces.cli.container` | string | yes |  | Service or container the CLI runs in. |
+| `surfaces.cli` | boolean or object | no | `false` | Criteria may run the app's own command line. An object names the compose service each command runs a fresh container of. |
+| `surfaces.cli.container` | string | yes |  | Compose service the CLI runs from. Each command runs in a fresh container of it, never in a running one. |
 | `tests` | object | no |  | How to run the repo's tests for the test audit. |
 | `tests.command` | string | yes |  | Test command. Run inside the sandbox. Test file paths may be appended. |
 | `tests.revert_check` | boolean | no | `true` | Revert the source change, keep the new tests and run them again. |

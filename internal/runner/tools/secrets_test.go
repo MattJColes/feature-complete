@@ -35,7 +35,7 @@ func (p *leakyPage) Click(context.Context, tools.Target) error {
 // fail with it in the error.
 type leakyShell struct{}
 
-func (leakyShell) Exec(_ context.Context, _ string, args ...string) (string, int, error) {
+func (leakyShell) Run(_ context.Context, _ string, args ...string) (string, int, error) {
 	if args[0] == "broken" {
 		return "", -1, errors.New("exec failed near " + seeded)
 	}

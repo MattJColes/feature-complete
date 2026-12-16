@@ -13,8 +13,8 @@ ADR 0005 (target lock), ADR 0012 (browser and media). Schema:
 
 The exercise loop SHALL offer only these tools: `browser` (navigate, click,
 fill, select, press, upload a fixture, read ARIA snapshot, screenshot),
-`http` (one request to an allowed origin), `shell` (a command in a named
-sandbox container) and `check` (assert a condition over recorded data). Each
+`http` (one request to an allowed origin), `shell` (a command in a fresh
+container of a named sandbox service, never in a running one) and `check` (assert a condition over recorded data). Each
 tool MUST refuse any origin other than `app.base_url` and
 `app.extra_origins`, and each tool SHALL declare its replay class. `check`
 SHALL assert an exchange's status and response headers, matched by name in
@@ -28,6 +28,10 @@ lacks. Its text conditions SHALL NOT read headers.
 #### Scenario: the page opens a WebSocket out
 - **WHEN** a page from the app opens a WebSocket to `wss://example.com`
 - **THEN** the WebSocket route closes it, the action returns `blocked_origin`, and a WebSocket to the app's own origin still connects
+
+#### Scenario: the agent runs the app's command line
+- **WHEN** the agent runs `/invoices seed` with the shell tool twice
+- **THEN** each command runs in its own new container of the named service, made from the frozen compose model and removed when it exits, and neither runs inside the app's running container
 
 #### Scenario: the agent checks a response header
 - **WHEN** the agent checks that the `Content-Type` header of an exchange answered with `content-type: text/csv` contains `text/csv`

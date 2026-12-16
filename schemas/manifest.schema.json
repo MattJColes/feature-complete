@@ -170,14 +170,14 @@
               ],
               "properties": {
                 "container": {
-                  "description": "Service or container the CLI runs in.",
+                  "description": "Compose service the CLI runs from. Each command runs in a fresh container of it, never in a running one.",
                   "type": "string"
                 }
               }
             }
           ],
           "default": false,
-          "description": "Criteria may run the app's own command line. An object names the container it runs in."
+          "description": "Criteria may run the app's own command line. An object names the compose service each command runs a fresh container of."
         }
       }
     },

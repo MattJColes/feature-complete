@@ -45,6 +45,13 @@ func main() {
 	switch cmd {
 	case "serve":
 		err = serve()
+	case "hostname":
+		// The sandbox tests tell containers apart by their hostname, which
+		// Docker sets to the container's ID.
+		var name string
+		if name, err = os.Hostname(); err == nil {
+			fmt.Println(name)
+		}
 	case "migrate":
 		err = os.WriteFile(filepath.Join(dataDir, "schema"), []byte("invoices v1\n"), 0o600)
 		if err == nil {
