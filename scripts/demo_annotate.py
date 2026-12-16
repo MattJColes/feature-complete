@@ -45,7 +45,8 @@ def main(argv: list[str]) -> int:
     criteria = result.get("criteria") or []
     verified = sum(1 for c in criteria if c.get("status") == "verified")
     line = (
-        f"verdict {verdict} (expected {expected}), {verified} of {len(criteria)} criteria verified, "
+        f"verdict {verdict} (expected {expected}), "
+        f"{verified} of {len(criteria)} criteria verified, "
         f"model {model.get('model', '?')}, {usage.get('model_calls', '?')} calls, "
         f"{usage.get('minutes', 0):.1f} min"
     )
@@ -54,7 +55,8 @@ def main(argv: list[str]) -> int:
         crit = c.get("criterion") or {}
         title = f"demo {name} {crit.get('id', '?')} {c.get('status', '?')}"
         text = (
-            f"Given {crit.get('given', '')} When {crit.get('when', '')} Then {crit.get('then', '')}. "
+            f"Given {crit.get('given', '')} When {crit.get('when', '')} "
+            f"Then {crit.get('then', '')}. "
             f"{c.get('reason_code', '')}: {c.get('reasoning', '')}"
         )
         print(command("notice", title, text[:2000]))
@@ -62,10 +64,16 @@ def main(argv: list[str]) -> int:
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         report = Path(out) / "report.md"
-        body = report.read_text(encoding="utf-8") if report.is_file() else "No report.md was written.\n"
+        body = (
+            report.read_text(encoding="utf-8")
+            if report.is_file()
+            else "No report.md was written.\n"
+        )
         with open(summary, "a", encoding="utf-8") as f:
             f.write(f"## Demo: {name}\n\n{line}.\n\n")
-            f.write("Evidence (videos, photos, traces) is in this run's artifact for the change.\n\n")
+            f.write(
+                "Evidence (videos, photos, traces) is in this run's artifact for the change.\n\n"
+            )
             f.write(body + "\n")
     return 0
 
