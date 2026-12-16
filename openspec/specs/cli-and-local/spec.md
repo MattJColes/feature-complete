@@ -28,6 +28,23 @@ and `evidence/` under `--output` (default `.fc/runs/<run id>/`).
 - **WHEN** the developer runs `fcx verify --working` with an unsaved edit, then edits again and re-runs
 - **THEN** the second run has a different worktree digest and so a new run key
 
+### Requirement: fcx verify reuses a finished run unless it was not_runnable
+
+`fcx verify` SHALL print again a valid result for the same run key that the
+run folder already holds, rather than run twice, unless its verdict is
+`not_runnable`. A `not_runnable` result MUST NOT be reused: `fcx` SHALL
+remove it, the evidence and the durable state, and run again.
+
+<!-- anchor: cli-and-local.verify-reuse -->
+
+#### Scenario: a failed run
+- **WHEN** a run ends `failed` and the developer runs `fcx verify` again on the same commit
+- **THEN** `fcx` prints the finished result again and does not start `fc-runner`
+
+#### Scenario: a run that could not run
+- **WHEN** a run ends `not_runnable` because Docker was stopped, and the developer starts Docker and runs `fcx verify` again on the same commit
+- **THEN** `fcx` runs it again from scratch
+
 ### Requirement: fcx verify --pr verifies a remote pull request locally
 
 `fcx verify --pr <url or number>` SHALL fetch the pull request through its

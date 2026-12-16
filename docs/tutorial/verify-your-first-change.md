@@ -305,9 +305,8 @@ prints the finished run's result and the folder to delete to run again.
 ## If Something Goes Wrong
 
 - **`not_runnable` with `Reason: no model credentials.`** The key was not
-  set when the run started. Set it, delete the run folder named in the
-  summary, and run again. `fcx` reuses a finished run, even a failed one,
-  until you delete its folder.
+  set when the run started. Set it and run again. `fcx` never reuses a
+  `not_runnable` run, so the next run starts afresh.
 - **`Reason: no manifest.`** The manifest is not committed on `main`. Go
   back to step 3.
 - Anything else: see [Troubleshoot a run](../how-to/troubleshoot-a-run.md).

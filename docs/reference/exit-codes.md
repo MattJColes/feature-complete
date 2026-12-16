@@ -18,7 +18,8 @@ verdict are on [Verdict rules](verdict-rules.md).
 `fcx report` re-renders a finished run and exits with the same code the run
 did. A finished run is reused for the same [run key](glossary.md#run-key),
 so running `fcx verify` again on the same commit gives the same code. Delete
-the run folder under `.fc/runs/` to run it afresh.
+the run folder under `.fc/runs/` to run it afresh. A `not_runnable` run, code
+2, is never reused: the next `fcx verify` runs it again.
 
 ## Code 0
 

@@ -16,6 +16,13 @@ cli-and-local.verify-local:
     has: { field: name, regex: '^verify$' }
   files: [internal/host/cli/*.go]
 
+cli-and-local.verify-reuse:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^discard$' }
+  files: [internal/host/cli/verify.go]
+
 cli-and-local.exit-codes:
   language: go
   rule:

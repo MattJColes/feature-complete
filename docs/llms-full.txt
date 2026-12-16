@@ -565,9 +565,8 @@ prints the finished run's result and the folder to delete to run again.
 ## If Something Goes Wrong
 
 - **`not_runnable` with `Reason: no model credentials.`** The key was not
-  set when the run started. Set it, delete the run folder named in the
-  summary, and run again. `fcx` reuses a finished run, even a failed one,
-  until you delete its folder.
+  set when the run started. Set it and run again. `fcx` never reuses a
+  `not_runnable` run, so the next run starts afresh.
 - **`Reason: no manifest.`** The manifest is not committed on `main`. Go
   back to step 3.
 - Anything else: see [Troubleshoot a run](../how-to/troubleshoot-a-run.md).
@@ -1908,9 +1907,11 @@ A finished run is not run twice. If the run key matches a finished run,
 fcx: reusing the finished run in .fc/runs/338884913aa9-e3b0c44298fc1c14; delete that folder to run again
 ```
 
-This includes a run that ended `not_runnable`, such as one started before
-you set your model key. Delete the folder it names, or make a new commit,
-to run again.
+Delete the folder it names, or make a new commit, to run again.
+
+A run that ended `not_runnable` is the exception. Its cause, such as a
+model key you had not set yet, is usually fixed without a new commit. So
+`fcx` does not reuse it. It says so and runs again from scratch.
 
 A run that stopped part way is different. Press Ctrl-C once and `fcx`
 asks `fc-runner` to remove the [sandbox](../reference/glossary.md#sandbox)
@@ -2207,7 +2208,8 @@ The examples on this page come from a sample run with made-up data.
 A new commit gets a new run key and a new run folder. If you run
 `fcx verify` again on the same commit, fcx prints
 `reusing the finished run in .fc/runs/<run id>; delete that folder to run again`
-and shows the old result. Delete the folder to run it again.
+and shows the old result. Delete the folder to run it again. A
+`not_runnable` run is the exception: fcx runs it again from scratch.
 
 ## Re-Render a Report
 
@@ -2609,9 +2611,9 @@ fcx: reusing the finished run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14; delete 
 ```
 
 A run belongs to your head commit, plus your uncommitted edits with
-`--working`. fcx never runs the same commit twice. That holds even when
-the old result was `not_runnable`. Delete the folder it names, then run
-again:
+`--working`. fcx does not run the same commit twice once a run has ended
+`verified`, `partially_verified`, `failed` or `not_applicable`. To run it
+again anyway, delete the folder it names, then run again:
 
 ```bash
 rm -rf .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14
@@ -2620,6 +2622,15 @@ fcx verify
 
 A new commit gets a new folder, so you do not need to delete anything
 after you commit a code fix.
+
+A run that ended `not_runnable` is never reused. Its cause, such as a
+missing key or Docker being stopped, is usually fixed without a new
+commit. Fix it and run `fcx verify` again. fcx says it is starting
+afresh:
+
+```text
+fcx: the last run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14 was not_runnable (sandbox_unavailable); running it again
+```
 
 ## fc verify Prints Nothing
 
@@ -2691,7 +2702,7 @@ line for that stage names the cause, such as
 Then fcx prints `fc-runner failed without a result`, and the run ends
 `not_runnable` with reason `sandbox_unavailable`.
 
-In each case, fix the key, delete the run folder, and run again. See
+In each case, fix the key and run again. See
 [Connect a model](connect-a-model.md) for each provider's variables.
 
 ## Every not_runnable Reason
@@ -2837,8 +2848,8 @@ run folder. See [Exit codes](../reference/exit-codes.md).
 and the runner removes its sandbox before it exits. `fcx` waits up to two
 minutes for that, a default to tune. The run then ends `not_runnable` with
 reason `sandbox_unavailable`, and `fcx` prints
-`fc-runner failed without a result`. To try again, delete the run folder,
-as in [The Same Result Comes Back After a Fix](#the-same-result-comes-back-after-a-fix).
+`fc-runner failed without a result`. Run `fcx verify` again to try
+again. A `not_runnable` run is not reused.
 
 **A second Ctrl-C** quits `fcx` at once. It does not wait for the
 sandbox to be removed, so containers may be left behind. The next section
@@ -2857,7 +2868,7 @@ killed process. The run picks up where it stopped:
 A run that crashes, then crashes again on each of 5 restarts, ends
 `not_runnable` with reason `sandbox_unavailable`. `runner.log` says
 `the run crashed too often to finish`. The limit of 5 is a default to
-tune. Delete the run folder to start from scratch.
+tune. The next `fcx verify` starts the run again from scratch.
 
 ## Sandbox Containers Are Left Behind
 
@@ -3295,7 +3306,10 @@ Each run keeps its resume state inside its run folder. Run the same
 
 A run that already finished returns its recorded result. A new commit, or an
 edit with `--working`, is a new run. To run the same commit again from
-scratch, delete its run folder.
+scratch, delete its run folder. A run that ended `not_runnable` is the
+exception. Its cause, such as a missing key, is usually fixed without a new
+commit, so `fcx` clears its result, evidence and resume state and runs it
+again.
 
 ## Next
 
@@ -4267,9 +4281,10 @@ A `not_runnable` or `not_applicable` verdict always names its reason.
 | `infra_only` | `not_applicable` | The change touches infrastructure as code only | Nothing. The sandbox cannot deploy it |
 | `library_internal` | `not_applicable` | The triage model found no effect a user or API client could see | Nothing. If it is wrong, describe the visible change in your commit message |
 
-A finished run is kept and reused for the same [run key](glossary.md#run-key).
-After you fix something outside the change, such as starting Docker, delete
-the run folder under `.fc/runs/` before you run `fcx verify` again.
+A finished run is kept and reused for the same [run key](glossary.md#run-key),
+unless it ended `not_runnable`. After you fix something outside the change,
+such as starting Docker, run `fcx verify` again. It starts that run again
+from scratch.
 
 ## Worked Example
 
@@ -4333,7 +4348,8 @@ verdict are on [Verdict rules](verdict-rules.md).
 `fcx report` re-renders a finished run and exits with the same code the run
 did. A finished run is reused for the same [run key](glossary.md#run-key),
 so running `fcx verify` again on the same commit gives the same code. Delete
-the run folder under `.fc/runs/` to run it afresh.
+the run folder under `.fc/runs/` to run it afresh. A `not_runnable` run, code
+2, is never reused: the next `fcx verify` runs it again.
 
 ## Code 0
 
@@ -4436,7 +4452,8 @@ commit, a dash, and a digest of the uncommitted files `--working` adds. `fcx` wr
 folder also holds `.fc/state/`, where `fc-runner` keeps what it needs to
 resume an interrupted run. A run folder stays until you delete it. A finished
 run is reused for the same [run key](glossary.md#run-key), so delete its
-folder to run the same commit again.
+folder to run the same commit again. A `not_runnable` run is never reused:
+`fcx` clears its result, evidence and `.fc/state/` and runs again.
 
 ## Outputs
 

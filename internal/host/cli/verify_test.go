@@ -556,6 +556,51 @@ func TestVerifyReusesAFinishedRun(t *testing.T) {
 	}
 }
 
+// A not_runnable run is not reused: what stopped it, such as a missing key
+// or Docker being down, is usually fixed without a new commit. The next run
+// starts from scratch, so the runner's durable state goes too: it would
+// otherwise replay the recorded not_runnable result.
+func TestVerifyRunsANotRunnableRunAgain(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: not_runnable", "")
+	if out := fcx(t, "verify"); out.code != 2 {
+		t.Fatalf("exit %d, want 2\n%s", out.code, out.stderr)
+	}
+	dir := runDir(t, root)
+	state := filepath.Join(dir, ".fc", "state", "fc.db")
+	stale := filepath.Join(dir, "evidence", "ac-9", "a1", "old.json")
+	writeFile(t, state, "recorded run\n")
+	writeFile(t, stale, "{}\n")
+
+	out := fcx(t, "verify")
+	if out.code != 2 || strings.Contains(out.stderr, "reusing") || !strings.Contains(out.stderr, "running it again") {
+		t.Errorf("exit %d, want a fresh run that says why\n%s", out.code, out.stderr)
+	}
+	runs, err := os.ReadFile(filepath.Join(dir, "runs"))
+	if err != nil || string(runs) != "2" {
+		t.Errorf("the runner ran %q times, want twice", runs)
+	}
+	for _, p := range []string{state, stale} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("%s survived the fresh run: %v", p, err)
+		}
+	}
+}
+
+// A not_runnable result fcx wrote itself is not reused either: naming the
+// model is enough for the next run to go ahead.
+func TestVerifyRunsAgainOnceAModelIsNamed(t *testing.T) {
+	root := repo(t, strings.Split(manifestYAML, "model:")[0], "fake: verified", "")
+	notRunnable(t, root, "no_model_credentials", fcx(t, "verify"))
+	for _, kv := range [][]string{{"model.provider", "anthropic"}, {"model.model", "claude-sonnet-5-5"}} {
+		if out := fcx(t, "config", "set", kv[0], kv[1]); out.code != 0 {
+			t.Fatalf("config set %s: exit %d\n%s", kv[0], out.code, out.stderr)
+		}
+	}
+	if out := fcx(t, "verify"); out.code != 0 {
+		t.Errorf("exit %d, want the run to go ahead\n%s", out.code, out.stderr)
+	}
+}
+
 func TestVerifyHeadManifest(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	writeFile(t, filepath.Join(root, ".feature-complete.yml"), strings.Replace(manifestYAML, "app:8080", "web:8080", 2))

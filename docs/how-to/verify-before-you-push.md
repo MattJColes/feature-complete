@@ -137,9 +137,11 @@ A finished run is not run twice. If the run key matches a finished run,
 fcx: reusing the finished run in .fc/runs/338884913aa9-e3b0c44298fc1c14; delete that folder to run again
 ```
 
-This includes a run that ended `not_runnable`, such as one started before
-you set your model key. Delete the folder it names, or make a new commit,
-to run again.
+Delete the folder it names, or make a new commit, to run again.
+
+A run that ended `not_runnable` is the exception. Its cause, such as a
+model key you had not set yet, is usually fixed without a new commit. So
+`fcx` does not reuse it. It says so and runs again from scratch.
 
 A run that stopped part way is different. Press Ctrl-C once and `fcx`
 asks `fc-runner` to remove the [sandbox](../reference/glossary.md#sandbox)

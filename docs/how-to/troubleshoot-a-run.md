@@ -42,9 +42,9 @@ fcx: reusing the finished run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14; delete 
 ```
 
 A run belongs to your head commit, plus your uncommitted edits with
-`--working`. fcx never runs the same commit twice. That holds even when
-the old result was `not_runnable`. Delete the folder it names, then run
-again:
+`--working`. fcx does not run the same commit twice once a run has ended
+`verified`, `partially_verified`, `failed` or `not_applicable`. To run it
+again anyway, delete the folder it names, then run again:
 
 ```bash
 rm -rf .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14
@@ -53,6 +53,15 @@ fcx verify
 
 A new commit gets a new folder, so you do not need to delete anything
 after you commit a code fix.
+
+A run that ended `not_runnable` is never reused. Its cause, such as a
+missing key or Docker being stopped, is usually fixed without a new
+commit. Fix it and run `fcx verify` again. fcx says it is starting
+afresh:
+
+```text
+fcx: the last run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14 was not_runnable (sandbox_unavailable); running it again
+```
 
 ## fc verify Prints Nothing
 
@@ -124,7 +133,7 @@ line for that stage names the cause, such as
 Then fcx prints `fc-runner failed without a result`, and the run ends
 `not_runnable` with reason `sandbox_unavailable`.
 
-In each case, fix the key, delete the run folder, and run again. See
+In each case, fix the key and run again. See
 [Connect a model](connect-a-model.md) for each provider's variables.
 
 ## Every not_runnable Reason
@@ -270,8 +279,8 @@ run folder. See [Exit codes](../reference/exit-codes.md).
 and the runner removes its sandbox before it exits. `fcx` waits up to two
 minutes for that, a default to tune. The run then ends `not_runnable` with
 reason `sandbox_unavailable`, and `fcx` prints
-`fc-runner failed without a result`. To try again, delete the run folder,
-as in [The Same Result Comes Back After a Fix](#the-same-result-comes-back-after-a-fix).
+`fc-runner failed without a result`. Run `fcx verify` again to try
+again. A `not_runnable` run is not reused.
 
 **A second Ctrl-C** quits `fcx` at once. It does not wait for the
 sandbox to be removed, so containers may be left behind. The next section
@@ -290,7 +299,7 @@ killed process. The run picks up where it stopped:
 A run that crashes, then crashes again on each of 5 restarts, ends
 `not_runnable` with reason `sandbox_unavailable`. `runner.log` says
 `the run crashed too often to finish`. The limit of 5 is a default to
-tune. Delete the run folder to start from scratch.
+tune. The next `fcx verify` starts the run again from scratch.
 
 ## Sandbox Containers Are Left Behind
 

@@ -32,7 +32,8 @@ commit, a dash, and a digest of the uncommitted files `--working` adds. `fcx` wr
 folder also holds `.fc/state/`, where `fc-runner` keeps what it needs to
 resume an interrupted run. A run folder stays until you delete it. A finished
 run is reused for the same [run key](glossary.md#run-key), so delete its
-folder to run the same commit again.
+folder to run the same commit again. A `not_runnable` run is never reused:
+`fcx` clears its result, evidence and `.fc/state/` and runs again.
 
 ## Outputs
 

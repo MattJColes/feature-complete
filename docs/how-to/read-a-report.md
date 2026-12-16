@@ -222,7 +222,8 @@ The examples on this page come from a sample run with made-up data.
 A new commit gets a new run key and a new run folder. If you run
 `fcx verify` again on the same commit, fcx prints
 `reusing the finished run in .fc/runs/<run id>; delete that folder to run again`
-and shows the old result. Delete the folder to run it again.
+and shows the old result. Delete the folder to run it again. A
+`not_runnable` run is the exception: fcx runs it again from scratch.
 
 ## Re-Render a Report
 

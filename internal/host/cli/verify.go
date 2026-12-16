@@ -146,34 +146,61 @@ func verify(ctx context.Context, o verifyOptions, configPath string, stdout, std
 		return fmt.Errorf("make the run folder: %w", err)
 	}
 
-	res, reused, err := r.finished()
+	res, err := r.finished()
 	if err != nil {
 		return err
 	}
-	if reused {
+	switch {
+	case res == nil:
+	case res.Verdict == contract.VerdictNotRunnable:
+		// What stopped it, such as a missing key or Docker being down, is
+		// usually fixed without a new commit, so it is run again.
+		fmt.Fprintf(progressOut, "fcx: the last run in %s was not_runnable (%s); running it again\n",
+			relative(wd, r.dir), terminal(res.Reason))
+		if err := r.discard(); err != nil {
+			return err
+		}
+		res = nil
+	default:
 		fmt.Fprintf(progressOut, "fcx: reusing the finished run in %s; delete that folder to run again\n", relative(wd, r.dir))
-	} else if res, err = r.execute(ctx, configPath, ci); err != nil {
-		return err
+	}
+	if res == nil {
+		if res, err = r.execute(ctx, configPath, ci); err != nil {
+			return err
+		}
 	}
 	return r.report(res, wd)
 }
 
 // finished returns the result already in the run folder for this run key,
-// if there is one: a finished run is not run twice.
-func (r *run) finished() (*contract.Result, bool, error) {
+// if there is one: a finished run is not run twice, unless it was
+// not_runnable.
+func (r *run) finished() (*contract.Result, error) {
 	raw, err := os.ReadFile(filepath.Join(r.dir, launch.ResultFile))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, false, nil
+		return nil, nil
 	}
 	if err != nil {
-		return nil, false, fmt.Errorf("read %s: %w", launch.ResultFile, err)
+		return nil, fmt.Errorf("read %s: %w", launch.ResultFile, err)
 	}
 	res, err := validResult(raw)
 	if err != nil || res.RunKey != r.key {
 		// Not this run's, or not valid: run again over it.
-		return nil, false, nil //nolint:nilerr // a stale or broken result is replaced, not reported
+		return nil, nil //nolint:nilerr // a stale or broken result is replaced, not reported
 	}
-	return res, true, nil
+	return res, nil
+}
+
+// discard removes a finished run's result, evidence and durable state from
+// the run folder, so the next run starts from scratch. The state must go:
+// fc-runner returns the recorded result of a workflow that finished.
+func (r *run) discard() error {
+	for _, name := range []string{launch.ResultFile, evidenceDir, stateDir()} {
+		if err := os.RemoveAll(filepath.Join(r.dir, name)); err != nil {
+			return fmt.Errorf("clear the last run: %w", err)
+		}
+	}
+	return nil
 }
 
 func validResult(raw []byte) (*contract.Result, error) {

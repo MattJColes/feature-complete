@@ -195,7 +195,10 @@ Each run keeps its resume state inside its run folder. Run the same
 
 A run that already finished returns its recorded result. A new commit, or an
 edit with `--working`, is a new run. To run the same commit again from
-scratch, delete its run folder.
+scratch, delete its run folder. A run that ended `not_runnable` is the
+exception. Its cause, such as a missing key, is usually fixed without a new
+commit, so `fcx` clears its result, evidence and resume state and runs it
+again.
 
 ## Next
 
