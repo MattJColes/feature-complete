@@ -46,5 +46,13 @@ def test_homepage_says_how_to_get_it() -> None:
 def test_homepage_claims_only_what_runs() -> None:
     """Posting to forges, CI and the security probe are not built yet."""
     homepage = (_ROOT / "docs/index.md").read_text(encoding="utf-8").casefold()
-    for unbuilt in ("github action", "gitlab", "gitea", "azure devops", "security probe", "probes for"):
+    unbuilt_features = (
+        "github action",
+        "gitlab",
+        "gitea",
+        "azure devops",
+        "security probe",
+        "probes for",
+    )
+    for unbuilt in unbuilt_features:
         assert unbuilt not in homepage, f"the home page claims {unbuilt!r}"
