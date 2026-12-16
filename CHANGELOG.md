@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/MattJColes/feature-complete/compare/v0.1.0...v0.1.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* say what an attempt did when it runs out of turns or budget ([1608f54](https://github.com/MattJColes/feature-complete/commit/1608f546795042199ea3888b66632c147fa3e90a6b4630e957edc88da4175d9a))
+
 ## 0.1.0 (2026-12-16)
 
 
