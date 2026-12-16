@@ -113,6 +113,12 @@ also photographs each page at each viewport, on the base and on your change. A
 visible difference the change does not explain becomes a low
 [finding](../reference/glossary.md#finding).
 
+A 5xx is a `high` finding, which fails the run. But the bug may be older
+than your change. So the sweep asks the base build for the same page or
+request. If base answers 5xx too, the finding is kept as `low`, unconfirmed
+and `pre-existing`, and it cannot fail the run. The base build boots at most
+once for this and the photos together.
+
 ## Exercise
 
 Each criterion runs as an attempt. The attempt gets a fresh browser, logged

@@ -207,6 +207,7 @@ only at or above `gate.fail_on`.
 | Source | Category | Rule | Severity |
 |---|---|---|---|
 | `sweep` | `runtime` | | `high` for a 5xx from a page or from a request it made. `medium` for console errors or server log errors |
+| `sweep` | `runtime` | `pre-existing` | `low` and unconfirmed, for a 5xx the base branch gives too. Its title starts `Pre-existing:` |
 | `sweep` | `accessibility` | `axe:<rule id>` | `medium` when any violation is serious or critical, else `low` |
 | `sweep` | `visual` | `visual` | `low`, for a page that changed and no criterion explains |
 | `test_audit` | `tests` | `revert-check-pass` | `medium`, for a new test that passes without the change |

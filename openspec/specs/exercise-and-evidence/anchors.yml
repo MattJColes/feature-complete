@@ -37,6 +37,13 @@ exercise-and-evidence.sweep:
     has: { field: name, regex: '^Run$' }
   files: [internal/runner/stages/sweep/sweep.go]
 
+exercise-and-evidence.pre-existing:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^PreExisting$' }
+  files: [internal/runner/stages/sweep/base.go]
+
 exercise-and-evidence.visual:
   language: go
   rule:

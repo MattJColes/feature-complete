@@ -3272,6 +3272,12 @@ also photographs each page at each viewport, on the base and on your change. A
 visible difference the change does not explain becomes a low
 [finding](../reference/glossary.md#finding).
 
+A 5xx is a `high` finding, which fails the run. But the bug may be older
+than your change. So the sweep asks the base build for the same page or
+request. If base answers 5xx too, the finding is kept as `low`, unconfirmed
+and `pre-existing`, and it cannot fail the run. The base build boots at most
+once for this and the photos together.
+
 ## Exercise
 
 Each criterion runs as an attempt. The attempt gets a fresh browser, logged
@@ -3496,8 +3502,10 @@ one of five verdicts:
 
 A run with any failed criterion is `failed`, even when the others passed. A
 confirmed finding at or above `gate.fail_on` (default `high`) fails the run
-too. A 5xx on a page the change touches is one such finding. A broken promise
-should block a merge whatever else passed.
+too. A 5xx on a page the change touches is one such finding, unless the base
+branch gives the same 5xx. Then the change did not cause it, and it is
+reported as `pre-existing` instead. A broken promise should block a merge
+whatever else passed.
 
 ## Test Audit
 
@@ -4323,6 +4331,12 @@ Only confirmed findings count. Today the
 finding: a 5xx from a page or from a request a page made. So a run can be
 `failed` with every criterion `verified`.
 
+A 5xx the base branch gives too was not caused by your change, so it does
+not fail the run. When the run has a base checkout, the sweep asks the base
+build for the same page. If base also answers 5xx, the finding stays in the
+report as `low` and unconfirmed, with rule `pre-existing`. A run with no base
+checkout cannot tell, so every 5xx stays a confirmed `high` finding.
+
 ### Reasons
 
 A `not_runnable` or `not_applicable` verdict always names its reason.
@@ -4691,6 +4705,7 @@ only at or above `gate.fail_on`.
 | Source | Category | Rule | Severity |
 |---|---|---|---|
 | `sweep` | `runtime` | | `high` for a 5xx from a page or from a request it made. `medium` for console errors or server log errors |
+| `sweep` | `runtime` | `pre-existing` | `low` and unconfirmed, for a 5xx the base branch gives too. Its title starts `Pre-existing:` |
 | `sweep` | `accessibility` | `axe:<rule id>` | `medium` when any violation is serious or critical, else `low` |
 | `sweep` | `visual` | `visual` | `low`, for a page that changed and no criterion explains |
 | `test_audit` | `tests` | `revert-check-pass` | `medium`, for a new test that passes without the change |

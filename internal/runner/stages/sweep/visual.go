@@ -11,6 +11,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -155,6 +156,8 @@ func (c *PhotoCache) Put(k PhotoKey, photo []byte) error {
 type BaseSession struct {
 	Browser Visitor
 	State   *playwright.StorageState
+	// Client reaches the base app, such as one dialling through its sandbox.
+	Client  *http.Client
 	BaseURL string
 	Close   func(ctx context.Context) error
 }

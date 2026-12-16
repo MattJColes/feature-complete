@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"path/filepath"
 
 	"github.com/mxschmitt/playwright-go"
@@ -18,10 +19,12 @@ import (
 	"github.com/MattJColes/feature-complete/internal/runner/tools"
 )
 
-// Sweep visits the routes the diff and the criteria name, compares each
-// page with base when there is a base checkout, and asks the triage model
-// whether each change is one a criterion explains.
-func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (run.SweepOutcome, error) {
+// Sweep visits the routes the diff and the criteria name. When there is a
+// base checkout, it checks each 5xx against base, so one base already gives
+// cannot fail the gate, and compares each page with base. It asks the
+// triage model whether each visual change is one a criterion explains. The
+// base build boots at most once, and only when a check needs it.
+func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (_ run.SweepOutcome, err error) {
 	req := s.st.o.Request
 	diff, err := readWorkspace(req.Workspace.Dir, req.Change.DiffPath)
 	if err != nil {
@@ -34,7 +37,18 @@ func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (run
 	if err != nil {
 		return run.SweepOutcome{}, fmt.Errorf("live: %w", err)
 	}
-	changes, err := s.visual(ctx, out.Shots)
+	base := sweep.NewSharedBase(s.bootBase)
+	defer func() {
+		if cerr := base.Close(context.WithoutCancel(ctx)); cerr != nil && err == nil {
+			err = fmt.Errorf("live: close base: %w", cerr)
+		}
+	}()
+	if req.Workspace.BaseDir != "" {
+		if err := sweep.PreExisting(ctx, base.Boot, &out); err != nil {
+			return run.SweepOutcome{}, fmt.Errorf("live: %w", err)
+		}
+	}
+	changes, err := s.visual(ctx, out.Shots, base.Boot)
 	if err != nil {
 		return run.SweepOutcome{}, err
 	}
@@ -59,7 +73,7 @@ func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (run
 
 // visual compares the head photos with base. With no base checkout there
 // is nothing to compare.
-func (s *session) visual(ctx context.Context, shots []sweep.Shot) ([]sweep.Change, error) {
+func (s *session) visual(ctx context.Context, shots []sweep.Shot, boot func(context.Context) (sweep.BaseSession, error)) ([]sweep.Change, error) {
 	req := s.st.o.Request
 	if req.Workspace.BaseDir == "" || len(shots) == 0 {
 		return nil, nil
@@ -78,7 +92,7 @@ func (s *session) visual(ctx context.Context, shots []sweep.Shot) ([]sweep.Chang
 	}
 	changes, err := sweep.Visual(ctx, sweep.VisualDeps{
 		Cache: cache, BaseCommit: req.Base.SHA, ManifestHash: hash, Evidence: s.st.o.Evidence,
-		Boot: s.bootBase,
+		Boot: boot,
 	}, shots)
 	if err != nil {
 		return nil, fmt.Errorf("live: %w", err)
@@ -105,7 +119,8 @@ func (s *session) bootBase(ctx context.Context) (sweep.BaseSession, error) {
 		_ = br.Close()
 		return fail(fmt.Errorf("base: %w", err))
 	}
-	return sweep.BaseSession{Browser: br, State: base.states[s.firstUI], BaseURL: s.base, Close: base.Close}, nil
+	client := &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}}
+	return sweep.BaseSession{Browser: br, State: base.states[s.firstUI], Client: client, BaseURL: s.base, Close: base.Close}, nil
 }
 
 // Attempt runs one attempt of c as the body of its child workflow: in the

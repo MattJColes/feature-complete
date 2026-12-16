@@ -98,6 +98,24 @@ a route. A 5xx is a finding; a 4xx is evidence only.
 - **WHEN** a page asks `/api/me` before sign-in and gets 401
 - **THEN** the failed request is recorded and no finding is raised
 
+### Requirement: A 5xx the base build also gives is pre-existing
+
+With a base checkout, the runner SHALL ask the base build for each route
+and page request that answered 5xx in the sweep, and a 5xx base also gives
+SHALL stay a finding at `low`, unconfirmed, with rule `pre-existing`, so it
+cannot fail the gate. Without a base checkout, a 5xx stays a confirmed
+`high` finding.
+
+<!-- anchor: exercise-and-evidence.pre-existing -->
+
+#### Scenario: a 5xx base gives too
+- **WHEN** `GET /api/summary` answers 500 on head and on base
+- **THEN** its finding is `low`, unconfirmed, with rule `pre-existing`, and the gate does not fail on it
+
+#### Scenario: a 5xx the change brings
+- **WHEN** `GET /api/summary` answers 500 on head and 200 on base
+- **THEN** its finding stays a confirmed `high`
+
 ### Requirement: Visual comparison photographs base and head
 
 For each touched page and viewport the runner SHALL photograph the base

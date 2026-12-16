@@ -110,6 +110,12 @@ Only confirmed findings count. Today the
 finding: a 5xx from a page or from a request a page made. So a run can be
 `failed` with every criterion `verified`.
 
+A 5xx the base branch gives too was not caused by your change, so it does
+not fail the run. When the run has a base checkout, the sweep asks the base
+build for the same page. If base also answers 5xx, the finding stays in the
+report as `low` and unconfirmed, with rule `pre-existing`. A run with no base
+checkout cannot tell, so every 5xx stays a confirmed `high` finding.
+
 ### Reasons
 
 A `not_runnable` or `not_applicable` verdict always names its reason.
