@@ -1,0 +1,335 @@
+---
+description: Fix the problems you are most likely to hit with fcx verify, from Docker and fc-runner setup to not_runnable reasons, failed boots, blocked build hosts, interrupted runs and leftover containers.
+---
+
+# Troubleshoot a Run
+
+**Goal.** `fcx verify` did not give you a useful result. This page lists
+the problems people hit most, what each one looks like, and the fix. Find
+the message you saw, then follow its fix.
+
+## Before You Start
+
+- `fcx` and `fc-runner` built and on your `PATH`. See
+  [Install the CLI](install-the-cli.md).
+- The run folder, if the run got that far. `fcx verify` prints its path on
+  the last line, such as `Report: .fc/runs/<run id>/report.html`. Its
+  `runner.log` holds `fc-runner`'s full log, and is the first place to look.
+
+## Start With fcx doctor
+
+Run `fcx doctor` in your repository first. It checks your manifest,
+`fc-runner`, Docker, ffmpeg and the browser image. Then it boots your app
+in the [sandbox](../reference/glossary.md#sandbox) and logs in as each
+test user. It calls no model, so it needs no key and costs nothing. Each
+failed check prints its fix:
+
+```text
+fail  container runtime  failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory
+      fix: start Docker
+```
+
+`fcx doctor --no-boot` checks the tools only. See
+[Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
+
+## The Same Result Comes Back After a Fix
+
+You fixed the problem and ran `fcx verify` again, but it shows the old
+result:
+
+```text
+fcx: reusing the finished run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14; delete that folder to run again
+```
+
+A run belongs to your head commit, plus your uncommitted edits with
+`--working`. fcx never runs the same commit twice. That holds even when
+the old result was `not_runnable`. Delete the folder it names, then run
+again:
+
+```bash
+rm -rf .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14
+fcx verify
+```
+
+A new commit gets a new folder, so you do not need to delete anything
+after you commit a code fix.
+
+## fc verify Prints Nothing
+
+The command is `fcx`, not `fc`. bash and zsh have an `fc` builtin, for
+editing shell history, that runs before anything on your `PATH`. So
+`fc verify` prints nothing and exits 0.
+
+## Docker Is Not Running
+
+`fcx doctor` fails its `container runtime` check with `fix: start Docker`.
+In a run, the boot stage fails and the run ends `not_runnable` with reason
+`sandbox_unavailable`. The progress line starts `fcx: boot failed` and
+names the cause, such as `sandbox unavailable: docker is not reachable`.
+
+Start Docker Desktop or the Docker daemon, and check that `docker version`
+shows a `Server` section. fcx passes `DOCKER_HOST` and `DOCKER_CONTEXT` on
+to `fc-runner`, so a non-default Docker works the same way. The sandbox
+needs Linux containers.
+
+## fc-runner Is Not Found
+
+```text
+fcx: fc-runner failed without a result: fc-runner not found next to fcx or on PATH: exec: "fc-runner": executable file not found in $PATH
+fcx: its log is in /home/you/app/.fc/runs/b2ffb04db1f5-e3b0c44298fc1c14/runner.log
+feature-complete: not_runnable (0 of 0 criteria verified)
+Reason: sandbox unavailable.
+```
+
+fcx looks for `fc-runner` in the folder `fcx` is in, then on your `PATH`.
+Build it next to `fcx`, from a checkout of feature-complete:
+
+```bash
+CGO_ENABLED=0 go build -o "$(dirname "$(command -v fcx)")/fc-runner" ./cmd/fc-runner
+```
+
+Then check both report the same version with `fcx version` and
+`fc-runner version`.
+
+## The Model Key Is Missing or Wrong
+
+A missing key ends the run `not_runnable` before it does any work:
+
+```text
+fcx: intent skipped (no model credentials)
+...
+feature-complete: not_runnable (0 of 0 criteria verified)
+Reason: no model credentials.
+```
+
+`runner.log` says which variable it wanted:
+
+```text
+fc-runner: anthropic needs an API key: set ANTHROPIC_API_KEY
+```
+
+Check these in order:
+
+1. **A model is named.** If neither the manifest nor your config names one,
+   fcx says `fcx: no model named: set model.provider and model.model in .feature-complete.yml or with fcx config set`.
+2. **The key is exported** in the shell you run `fcx` from, under the name
+   the log gives.
+3. **The key matches the provider.** fcx passes `fc-runner` only the
+   variables of the provider the run uses. With `provider: anthropic`, an
+   `OPENAI_API_KEY` never reaches the runner.
+
+A key that is set but wrong fails at the first model call. The progress
+line for that stage names the cause, such as
+`anthropic rejected the credential (HTTP 401): check ANTHROPIC_API_KEY`.
+Then fcx prints `fc-runner failed without a result`, and the run ends
+`not_runnable` with reason `sandbox_unavailable`.
+
+In each case, fix the key, delete the run folder, and run again. See
+[Connect a model](connect-a-model.md) for each provider's variables.
+
+## Every not_runnable Reason
+
+A `not_runnable` run exits 2, and its `Reason:` line names one of these.
+
+| Reason | What happened | Fix |
+|---|---|---|
+| `no_manifest` | Your base branch has no `.feature-complete.yml`. fcx says `no .feature-complete.yml on the base branch` | Commit a [manifest](../reference/glossary.md#manifest) to the base branch, or add `--use-head-manifest` to use your branch's. See [Write a manifest](write-a-manifest.md) |
+| `manifest_invalid` | The manifest breaks its schema. fcx lists each problem, such as `at /app: missing properties 'start', 'health', 'base_url'` | Fix each field named. `fcx doctor` checks the manifest in your working tree |
+| `no_model_credentials` | No model is named, or its key is missing | See [The Model Key Is Missing or Wrong](#the-model-key-is-missing-or-wrong) |
+| `sandbox_unavailable` | Docker is not reachable, the browser would not start, or `fc-runner` stopped without writing a result | Read the lines above the verdict and `runner.log`. See [Docker Is Not Running](#docker-is-not-running), [fc-runner Is Not Found](#fc-runner-is-not-found) and [A Run Was Interrupted](#a-run-was-interrupted) |
+| `boot_failed` | A step that builds or starts your app failed | See [The App Did Not Boot](#the-app-did-not-boot) |
+| `no_criteria_attempted` | The run tried no [criterion](../reference/glossary.md#criterion). Usually the budget ran out first | See [Set a budget](set-a-budget.md) |
+
+`fcx` reads the manifest from your base branch, so a fix on your own
+branch is not used until it reaches the base. `--use-head-manifest` reads
+your branch's copy instead, to try the fix first.
+
+A `not_applicable` run is not a problem. Its reason, `docs_only`,
+`config_only`, `infra_only` or `library_internal`, says the change has
+nothing to run. It exits 0.
+
+## The App Did Not Boot
+
+The run ends `not_runnable` with reason `boot_failed`. The progress line
+names the step that failed and its exit code:
+
+```text
+fcx: boot failed (boot step build failed with exit code 1)
+```
+
+The steps run in this order, and each one comes from your manifest:
+
+| Step | What it runs |
+|---|---|
+| `build` | `app.build` |
+| `start` | `app.start` |
+| `health` | A request to `app.health` until it answers 2xx, for up to `app.boot_timeout` (default `180s`) |
+| `setup[0]`, `setup[1]`, ... | Each `setup` command, in order |
+
+To read the failure, open `runner.log`. Each step starts with a line such
+as `fc-sandbox: build: docker compose ...`, followed by everything the step
+printed. The last lines before the next `fc-sandbox:` line usually say what
+broke.
+
+A failed `health` step ends with a line such as
+`health check http://app:8080/health did not answer 2xx within 3m0s`.
+Check the app's own log lines above it, and raise `app.boot_timeout` if
+the app is only slow.
+
+Some failures happen before a step runs, so they have no exit code. The
+message names the manifest field to fix, such as:
+
+- `app.base_url host "web" is not a service in the compose model`
+- `service app has a build section, so the manifest needs app.build`
+
+Fix the step, then try the boot alone with `fcx doctor`. It runs the same
+steps without a model, so each try is free. It also names the step that
+failed and suggests a fix.
+
+## A Package Host Is Blocked During the Build
+
+The build can reach only the hosts listed in the manifest's
+`egress.build`, through a proxy. Anything else is refused, and the build
+step fails. `runner.log` shows each refusal:
+
+```text
+fc-proxy: refused CONNECT registry.npmjs.org:443: refused: registry.npmjs.org is not in egress.build
+```
+
+`fcx doctor` names the refused hosts in its fix for the `build` step. Add
+each host to `egress.build`:
+
+```yaml
+egress:
+  build:
+    [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com,
+     production.cloudfront.docker.com, docker-images-prod.s3.dualstack.us-east-1.amazonaws.com,
+     registry.npmjs.org]
+```
+
+Base image pulls go through the proxy too, so list Docker Hub's hosts, as
+above, when your Dockerfile starts `FROM` an image on Docker Hub. Some
+rules to know:
+
+- Each entry is an exact host name. Wildcards are not allowed.
+- Only ports 80 and 443 are allowed.
+- A host that resolves to a private or loopback address is refused, even
+  when listed.
+- After the build, the app has no network at all. An app that calls an
+  outside API while it runs needs that call stubbed in the sandbox.
+
+If your machine reaches registries through a mirror, set
+`FC_REGISTRY_MIRRORS` to a comma-separated list of mirror hosts before you
+run `fcx`. Set `FC_REGISTRY_CA` to the path of the mirror's CA bundle if it
+needs one. Each mirror's host is added to the allowlist for you.
+
+## Videos Are Not Recorded
+
+`fc-runner` needs ffmpeg on its `PATH` to turn browser recordings into
+video. Without it, `runner.log` says:
+
+```text
+fc-runner: ffmpeg is not installed: exec: "ffmpeg": executable file not found in $PATH; ui attempts will fail to record
+```
+
+Install ffmpeg with your package manager, such as `brew install ffmpeg` or
+`sudo apt-get install ffmpeg`, and run again. `fcx doctor` checks for it.
+
+## The Browser Does Not Start
+
+The run ends `sandbox_unavailable`, and the `boot failed` progress line
+says `install the browser driver`, `start the browser` or
+`connect to the browser`. Check two things:
+
+- **The browser image is on your machine.** `fcx doctor` checks it, and
+  its fix is the exact `docker pull` command for the pinned image.
+- **The Playwright driver could download.** The first run downloads
+  Playwright's driver into your user cache folder. On a machine with no
+  internet access, install the driver yourself and set
+  `PLAYWRIGHT_DRIVER_PATH` to its folder.
+
+## fcx Exits With Code 3
+
+Exit code 3 means `fcx` itself failed or was used wrongly. It never comes
+with a [verdict](../reference/glossary.md#verdict), and the line starting
+`fcx:` says what went wrong. Common ones:
+
+| Message | Fix |
+|---|---|
+| `--format "xml" is not one of human, json, markdown, agent` | Use one of the listed formats |
+| `not a git repository (run fcx from inside one)` | Run `fcx verify` inside your repository |
+| `base ref "nope" not found; check the name, or run git fetch and name the remote branch, such as --base origin/main` | Fetch, then pass `--base` with a branch that exists |
+| `fc-runner stdout line 3 is not a valid event` or `run-result.json is invalid` | `fcx` and `fc-runner` disagree. Rebuild both from the same commit |
+
+A code 3 is worth retrying once. If it repeats, read `runner.log` in the
+run folder. See [Exit codes](../reference/exit-codes.md).
+
+## A Run Was Interrupted
+
+**One Ctrl-C** stops the run cleanly. `fcx` asks `fc-runner` to stop,
+and the runner removes its sandbox before it exits. `fcx` waits up to two
+minutes for that, a default to tune. The run then ends `not_runnable` with
+reason `sandbox_unavailable`, and `fcx` prints
+`fc-runner failed without a result`. To try again, delete the run folder,
+as in [The Same Result Comes Back After a Fix](#the-same-result-comes-back-after-a-fix).
+
+**A second Ctrl-C** quits `fcx` at once. It does not wait for the
+sandbox to be removed, so containers may be left behind. The next section
+says what happens to them.
+
+If `fcx` or `fc-runner` stops before it writes a result, run
+`fcx verify` again. This happens after a second Ctrl-C, a crash or a
+killed process. The run picks up where it stopped:
+
+- Stages and model calls that finished are not repeated, and their spend
+  still counts toward the budget.
+- The app boots again, because a sandbox does not survive a crash.
+- An attempt that was cut off is not continued. The criterion gets a new
+  attempt, with its own evidence folder, such as `a2`.
+
+A run that crashes on 5 restarts in a row ends `not_runnable` with
+reason `sandbox_unavailable`. `runner.log` says
+`the run crashed too often to finish`. The limit of 5 is a default to
+tune. Delete the run folder to start from scratch.
+
+## Sandbox Containers Are Left Behind
+
+A run that is killed, rather than stopped, cannot remove its sandbox.
+Every sandbox is a Docker Compose project named `fc-` and a random ID,
+such as `fc-3f9a1c2e`. Its containers, networks, volumes and images
+carry its labels.
+
+You do not have to remove them yourself. Each time a run boots, it first
+removes every sandbox that has outlived its maximum age:
+
+- twice that run's `budget.max_minutes`, so 50 minutes by default;
+- and never less than 30 minutes.
+
+Both numbers are defaults to tune. A sandbox younger than that is left
+alone, in case another run is still using it.
+
+To see what is left, list the sandbox networks. Every sandbox has one,
+named after its project:
+
+```bash
+docker network ls --filter label=dev.feature-complete.sandbox --format '{{.Label "dev.feature-complete.sandbox"}}  {{.Name}}'
+docker ps -a --filter name=fc- --format '{{.Names}}  {{.Status}}'
+```
+
+To remove one now, remove its containers, then its networks, by the names
+listed:
+
+```bash
+docker rm -f fc-3f9a1c2e-app-1 fc-3f9a1c2e-browser
+docker network rm fc-3f9a1c2e-run
+```
+
+## Related
+
+- [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)
+- [Read a report](read-a-report.md)
+- [Set a budget](set-a-budget.md)
+- [Write a manifest](write-a-manifest.md)
+- [Connect a model](connect-a-model.md)
+- [Exit codes](../reference/exit-codes.md)
+- [How a run works](../explanation/how-a-run-works.md)
