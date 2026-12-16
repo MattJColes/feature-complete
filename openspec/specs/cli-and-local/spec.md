@@ -33,9 +33,9 @@ and `evidence/` under `--output` (default `.fc/runs/<run id>/`).
 `fcx verify` SHALL print again a valid result for the same run key that the
 run folder already holds, rather than run twice, unless its verdict is
 `not_runnable`. A `not_runnable` result, or a run folder whose request
-names another base, another model choice or another manifest source, MUST
-NOT be reused: `fcx` SHALL remove the result, the evidence and the durable
-state, and run again.
+names another base, another model choice, another budget or another
+manifest source, MUST NOT be reused: `fcx` SHALL remove the result, the
+evidence and the durable state, and run again.
 
 <!-- anchor: cli-and-local.verify-reuse -->
 
@@ -52,7 +52,7 @@ state, and run again.
 - **THEN** `fcx` runs it again from scratch rather than reusing the run against `main`
 
 #### Scenario: the same head with another model or manifest
-- **WHEN** a run finished and the developer runs `fcx verify --model <another model>`, or adds `--use-head-manifest`, on the same commit
+- **WHEN** a run finished and the developer runs `fcx verify --model <another model>`, adds `--use-head-manifest`, or sets another budget with `fcx config set`, on the same commit
 - **THEN** `fcx` says what changed and runs it again from scratch
 
 ### Requirement: fcx verify --pr verifies a remote pull request locally

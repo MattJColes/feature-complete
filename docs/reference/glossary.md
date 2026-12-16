@@ -258,10 +258,9 @@ The ID that names one run. On your machine it is
 `fc/1/local/<repo id>/<head commit>/<worktree digest>`. The repo ID is the
 same in every clone of the repo. The worktree digest covers the uncommitted
 files `--working` adds. The same key resumes the same run, so a retry never
-repeats finished work. The key leaves out the base, the model and where
-the manifest came from, so `fcx` checks them too: the same head against
-another base, with another model, or with `--use-head-manifest` switched,
-starts afresh. If `fc-runner` changed version since an unfinished
+repeats finished work. The key leaves out the base, the model, the budget
+and where the manifest came from, so `fcx` checks them too. The same head
+with any of them changed starts afresh. If `fc-runner` changed version since an unfinished
 run, it starts afresh with `/r/1`, `/r/2` and so on after the key.
 
 ## Sandbox

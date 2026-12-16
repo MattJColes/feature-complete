@@ -199,10 +199,11 @@ func (r *run) finished() (*contract.Result, error) {
 }
 
 // checkLast starts the run again when the run folder holds this run key's
-// request for another base, model or manifest. The run key names the head,
-// not the base or the flags. The same head against another base is another
+// request for another base, model, manifest or budget. The run key names
+// the head, not the base, the flags or the settings. The same head against another base is another
 // diff, read with another manifest and Feature Map; with another model, or
-// with the head's manifest instead of the base's, it is another run:
+// with the head's manifest instead of the base's, or with another budget,
+// it is another run:
 // neither its result nor its resume state fits. req is the request this run
 // would send, or empty with the reason fcx ends it not_runnable itself. A
 // request that is missing or unreadable says nothing about the last run.
@@ -223,7 +224,7 @@ func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 		now.ManifestSource = config.SourceHead
 	}
 	if reason == "" {
-		now.Model = req.Model
+		now.Model, now.Budget = req.Model, req.Budget
 	}
 	var differs []string
 	if last.Base.SHA != now.Base.SHA {
@@ -234,6 +235,9 @@ func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 	}
 	if !sameModel(last.Model, now.Model) {
 		differs = append(differs, fmt.Sprintf("model %s, not %s", terminal(describeModel(last.Model)), terminal(describeModel(now.Model))))
+	}
+	if !sameBudget(last.Budget, now.Budget) {
+		differs = append(differs, fmt.Sprintf("budget %s, not %s", describeBudget(last.Budget), describeBudget(now.Budget)))
 	}
 	if len(differs) == 0 {
 		return nil
@@ -249,6 +253,23 @@ func sameModel(a, b *contract.ModelChoice) bool {
 		return a == b
 	}
 	return *a == *b
+}
+
+// sameBudget is true when a and b set the same limits.
+func sameBudget(a, b *contract.Budget) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// describeBudget names a budget's limits.
+func describeBudget(b *contract.Budget) string {
+	if b == nil {
+		return "none"
+	}
+	return fmt.Sprintf("max_minutes %d, max_usd %s, max_turns %d",
+		b.MaxMinutes, strconv.FormatFloat(b.MaxUSD, 'f', -1, 64), b.MaxTurns)
 }
 
 // describeModel names a model choice as provider/model, with the triage

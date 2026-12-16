@@ -57,6 +57,10 @@ your model provider.
     source as `(manifest)`. Run it in your repository's top folder to see
     the manifest's value.
 
+    A new budget makes a new run. `fcx verify` does not reuse a finished
+    run on the same commit that had other limits. It says so and runs
+    again from scratch.
+
 3. **Know what happens when time or money runs out.** The run checks
    `max_minutes` and `max_usd` before it starts each criterion, before
    each model turn of the criterion it is on, and once after the last

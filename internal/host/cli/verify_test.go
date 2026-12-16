@@ -717,6 +717,29 @@ func TestVerifyRunsAgainWhenTheConfiguredModelChanges(t *testing.T) {
 	}
 }
 
+// A budget set with fcx config set changes what runs: a finished run with
+// another budget is not reused.
+func TestVerifyRunsAgainWhenTheBudgetChanges(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: failed", "")
+	if out := fcx(t, "verify"); out.code != 1 {
+		t.Fatalf("exit %d, want 1\n%s", out.code, out.stderr)
+	}
+	if out := fcx(t, "config", "set", "budget.max_usd", "7.5"); out.code != 0 {
+		t.Fatalf("config set: exit %d\n%s", out.code, out.stderr)
+	}
+	out := fcx(t, "verify")
+	if strings.Contains(out.stderr, "reusing") || !strings.Contains(out.stderr, "running it again") ||
+		!strings.Contains(out.stderr, "max_usd 7.5") {
+		t.Errorf("exit %d, want a fresh run that names the new budget\n%s", out.code, out.stderr)
+	}
+	if req := readRequest(t, runDir(t, root)); req.Budget == nil || req.Budget.MaxUSD != 7.5 {
+		t.Errorf("budget %+v", req.Budget)
+	}
+	if out := fcx(t, "verify"); !strings.Contains(out.stderr, "reusing") {
+		t.Errorf("the same budget again did not reuse the run\n%s", out.stderr)
+	}
+}
+
 func TestVerifyHeadManifest(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	writeFile(t, filepath.Join(root, ".feature-complete.yml"), strings.Replace(manifestYAML, "app:8080", "web:8080", 2))
