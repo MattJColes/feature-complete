@@ -88,8 +88,10 @@ shapes:
   `password`, quoted or bare, and `Authorization: Bearer` headers;
 - the password in a connection URL, such as `postgres://app:secret@db`.
 
-Each test user's password is added as an extra secret for the run, and is
-replaced wherever it appears in an evidence file.
+Each test user's password is added as an extra secret for the run. It is
+replaced wherever it appears in an evidence file, and in every tool result
+the agent's model reads: page text, HTTP responses, command output and
+error messages.
 
 Redaction runs before text goes to the model, and before each text evidence
 file is indexed. That covers HTTP exchanges, logs, transcripts and the text

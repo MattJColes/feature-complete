@@ -3671,8 +3671,9 @@ this verified" can at worst cost a pass.
 ## Redaction
 
 Everything sent to a model, and every text evidence file, is
-[redacted](../reference/glossary.md#redaction) first. In evidence files,
-test users' passwords are treated as secrets too. An evidence item whose redaction failed cannot
+[redacted](../reference/glossary.md#redaction) first. In evidence files
+and in the tool results the agent reads, test users' passwords are treated
+as secrets too. An evidence item whose redaction failed cannot
 verify a [criterion](../reference/glossary.md#criterion).
 [Data and privacy](data-and-privacy.md) covers what is caught and what leaves
 your machine.
@@ -3788,8 +3789,10 @@ shapes:
   `password`, quoted or bare, and `Authorization: Bearer` headers;
 - the password in a connection URL, such as `postgres://app:secret@db`.
 
-Each test user's password is added as an extra secret for the run, and is
-replaced wherever it appears in an evidence file.
+Each test user's password is added as an extra secret for the run. It is
+replaced wherever it appears in an evidence file, and in every tool result
+the agent's model reads: page text, HTTP responses, command output and
+error messages.
 
 Redaction runs before text goes to the model, and before each text evidence
 file is indexed. That covers HTTP exchanges, logs, transcripts and the text

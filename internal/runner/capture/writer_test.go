@@ -256,6 +256,24 @@ func TestASecretAddedLaterIsRedactedFromThenOn(t *testing.T) {
 	}
 }
 
+// Redact is for text that leaves the runner without becoming a file, such
+// as a tool result the model reads. It knows the same secrets as the files.
+func TestRedactUsesTheRunsKnownSecrets(t *testing.T) {
+	w, _ := newTestWriter(t, DefaultCaps())
+	const late = "s3eded-pw-4f1c"
+	w.AddSecrets(late)
+	for name, tc := range map[string]struct{ in, want string }{
+		"secret from the start": {"pw " + testPassword, "pw [REDACTED]"},
+		"secret added later":    {"pw " + late + ".", "pw [REDACTED]."},
+		"pattern rule":          {"key " + awsKey, "key [REDACTED]"},
+		"nothing secret":        {"Export CSV", "Export CSV"},
+	} {
+		if got := w.Redact(tc.in); got != tc.want {
+			t.Errorf("%s: Redact(%q) = %q, want %q", name, tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestAddRedactsEveryTextEntryInAZip(t *testing.T) {
 	for _, kind := range []contract.EvidenceKind{contract.EvidenceNetwork, contract.EvidenceTrace} {
 		t.Run(string(kind), func(t *testing.T) {

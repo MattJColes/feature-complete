@@ -11,6 +11,7 @@ import (
 	"path"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
@@ -91,6 +92,16 @@ func (e *Env) meta(kind contract.EvidenceKind, subkind, mediaType, tool, alt str
 		CriterionID: e.Criterion.ID, Attempt: e.Attempt, Stage: contract.StageExercise,
 		Source: "tool", Tool: tool, Alt: alt,
 	}
+}
+
+// redact is text from the app, or an error that may quote it, made safe
+// for the model: the run's known secrets and the pattern rules' shapes are
+// replaced. An env with no evidence writer still gets the pattern rules.
+func (e *Env) redact(text string) string {
+	if e.Evidence == nil {
+		return redact.Redact(text, nil)
+	}
+	return e.Evidence.Redact(text)
 }
 
 // failed is a Result the agent reads as a failed call.

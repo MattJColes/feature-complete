@@ -8,7 +8,6 @@ import (
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/injection"
-	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
@@ -119,15 +118,15 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		return failed("unknown action %q", in.Action), nil
 	}
 	if b := (*browser.BlockedError)(nil); errors.As(err, &b) {
-		return Result{Content: "blocked_origin: " + b.Error(), IsError: true, Action: true}, nil
+		return Result{Content: "blocked_origin: " + env.redact(b.Error()), IsError: true, Action: true}, nil
 	}
 	if errors.Is(err, errNoTarget) {
 		return failed("%s needs a role and a name", in.Action), nil
 	}
 	if err != nil {
-		return Result{Content: fmt.Sprintf("%s failed: %v", in.Action, err), IsError: true, Action: true}, nil
+		return Result{Content: fmt.Sprintf("%s failed: %s", in.Action, env.redact(err.Error())), IsError: true, Action: true}, nil
 	}
-	return Result{Content: fmt.Sprintf("%s done. The page is now %s.", in.Action, p.URL()), Action: true}, nil
+	return Result{Content: fmt.Sprintf("%s done. The page is now %s.", in.Action, env.redact(p.URL())), Action: true}, nil
 }
 
 var errNoTarget = errors.New("no target")
@@ -142,24 +141,24 @@ func needTarget(t Target, do func() error) error {
 func snapshot(ctx context.Context, env *Env, call Call) (Result, error) {
 	text, err := env.Page.Snapshot(ctx)
 	if err != nil {
-		return failed("snapshot failed: %v", err), nil
+		return failed("snapshot failed: %s", env.redact(err.Error())), nil
 	}
 	meta := env.meta(contract.EvidenceLog, "aria_snapshot", "text/plain", "browser",
-		"Accessibility snapshot of "+env.Page.URL())
+		"Accessibility snapshot of "+env.redact(env.Page.URL()))
 	item, err := env.Evidence.Write(ctx, env.rel(call, "snapshot.txt"), []byte(text), meta)
 	if err != nil {
 		return Result{}, fmt.Errorf("browser: record the snapshot: %w", err)
 	}
-	content := fmt.Sprintf("Recorded as %s.\n%s", item.ID, injection.Wrap(injection.Page, redact.Redact(text, nil)))
+	content := fmt.Sprintf("Recorded as %s.\n%s", item.ID, injection.Wrap(injection.Page, env.redact(text)))
 	return Result{Content: content, Items: []contract.EvidenceItem{item}}, nil
 }
 
 func screenshot(ctx context.Context, env *Env, call Call) (Result, error) {
 	png, err := env.Page.Screenshot(ctx)
 	if err != nil {
-		return failed("screenshot failed: %v", err), nil
+		return failed("screenshot failed: %s", env.redact(err.Error())), nil
 	}
-	meta := env.meta(contract.EvidencePhoto, "", "image/png", "browser", "Photo of "+env.Page.URL())
+	meta := env.meta(contract.EvidencePhoto, "", "image/png", "browser", "Photo of "+env.redact(env.Page.URL()))
 	after := false
 	meta.AfterLastAction = &after
 	item, err := env.Evidence.Write(ctx, env.rel(call, "photo.png"), png, meta)

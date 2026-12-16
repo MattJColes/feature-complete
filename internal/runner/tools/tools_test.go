@@ -53,11 +53,17 @@ func newApp(t *testing.T) *app {
 
 func newEnv(t *testing.T, baseURL string) *tools.Env {
 	t.Helper()
+	return newEnvIn(t, baseURL, t.TempDir())
+}
+
+// newEnvIn is newEnv with its evidence written under dir.
+func newEnvIn(t *testing.T, baseURL, dir string) *tools.Env {
+	t.Helper()
 	lock, err := browser.NewLock(baseURL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, capture.DefaultCaps())
+	w, err := capture.NewWriter(dir, "fc/1/local/repo/abc/def", nil, capture.DefaultCaps())
 	if err != nil {
 		t.Fatal(err)
 	}
