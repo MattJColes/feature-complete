@@ -1,52 +1,88 @@
 ---
-description: What each fcx exit code means, how the verdict maps to it, and how CI should treat code 3.
+description: What each fcx exit code means, how the verdict maps to it, and what to do about each one.
 ---
 
 # Exit Codes
 
-Every `fcx` command that produces a [verdict](glossary.md#verdict) exits with
-the [gate](glossary.md#gate)'s code. CI can fail a job on the code alone. The
-rules that pick the verdict are on [Verdict rules](verdict-rules.md). The
-mapping is the `Gate` function in `internal/core/verdict`.
+`fcx verify` exits with a code set by the [verdict](glossary.md#verdict). A
+script or a Git hook can act on the code alone. The rules that pick the
+verdict are on [Verdict rules](verdict-rules.md).
 
 | Code | Meaning | Verdicts |
 |---|---|---|
 | 0 | Pass | `verified`, `not_applicable`, and `partially_verified` when `gate.partial` is `pass` |
 | 1 | The change failed | `failed`, and `partially_verified` when `gate.partial` is `fail` (the default) |
 | 2 | The change could not be run | `not_runnable` |
-| 3 | The tool broke, or the command was used wrongly | None. Never a verdict |
+| 3 | `fcx` or `fc-runner` itself failed, or the command was used wrongly | None. Code 3 is never a verdict |
+
+`fcx report` re-renders a finished run and exits with the same code the run
+did. A finished run is reused for the same [run key](glossary.md#run-key),
+so running `fcx verify` again on the same commit gives the same code. Delete
+the run folder under `.fc/runs/` to run it afresh.
+
+## Code 0
+
+Every [criterion](glossary.md#criterion) is `verified`, or the change has
+nothing to run, such as a docs-only change. With `gate.partial: pass` in the
+[manifest](glossary.md#manifest), a `partially_verified` run also exits 0.
 
 ## Code 1
 
-A [criterion](glossary.md#criterion) failed, or a confirmed finding is at or
-above `gate.fail_on`, which defaults to `high`. A `partially_verified` run
-also exits 1 unless the manifest sets `gate.partial: pass`. The default is
-`fail` because "some of it is proven" is not a pass. Open question 4 tracks
-whether to change it.
+At least one of these is true:
+
+- a criterion is `failed`;
+- a confirmed [finding](glossary.md#finding) is at or above `gate.fail_on`, which defaults to `high`;
+- the run is `partially_verified`, and `gate.partial` is `fail`, the default.
+
+The default for `gate.partial` is `fail` because "some of it is proven" is
+not a pass. Open `report.html` in the run folder to see which criterion or
+finding caused it, then fix the change.
 
 ## Code 2
 
-The run could not prove anything. The result names a reason, such as
-`no_manifest`, `boot_failed`, `no_model_credentials`, `sandbox_unavailable`
-or `no_criteria_attempted`. A fork pull request without the opt-in ends here
-with `no_model_credentials`. Treat code 2 as "needs a person", not as a pass.
+The run could not prove anything. The result names a reason, and stderr says
+what went wrong. The reasons are:
+
+- `no_manifest`
+- `manifest_invalid`
+- `boot_failed`
+- `no_model_credentials`
+- `sandbox_unavailable`
+- `no_criteria_attempted`
+
+Each one, with what to do, is on [Verdict rules](verdict-rules.md#reasons).
+Treat code 2 as "needs a person", never as a pass.
 
 ## Code 3
 
-A usage error, such as an unknown flag or format, or a failure inside `fcx` or
-`fc-runner` itself. stderr says what went wrong. It is kept apart from 1 and
-2 so CI can tell "the tool broke" from "the change failed". Retrying a code 3
-is reasonable. Retrying a code 1 is not.
+`fcx` exits 3 when it cannot produce a trustworthy result. stderr says why,
+after `fcx:`. Common causes are:
 
-## On a Forge
+- an unknown flag, or a `--format` that is not `human`, `json`, `markdown` or `agent`;
+- `--use-head-manifest` when the `CI` environment variable is set;
+- `fc-runner` sent a broken event stream, or a result that fails its schema;
+- `fcx report` given a folder whose files are missing, invalid or from different runs.
 
-The post job maps the same verdict to a check run conclusion and a commit
-status on the [forge](glossary.md#forge).
+Code 3 is kept apart from 1 and 2, so you can tell "the tool broke" from "the
+change failed". Retrying a code 3 is reasonable once you fix the cause.
+Retrying a code 1 without a change is not.
 
-| Verdict | GitHub check conclusion | Commit status |
-|---|---|---|
-| `verified` | `success` | `success` |
-| `not_applicable` | `neutral` | `success` |
-| `partially_verified` | `failure`, or `neutral` with `gate.partial: pass` | `failure`, or `success` |
-| `failed` | `failure` | `failure` |
-| `not_runnable` | `action_required` | `error` |
+`fcx verify` does not exit 3 when `fc-runner` is missing, cannot start, or
+stops without writing a result. It writes a `not_runnable` result with reason
+`sandbox_unavailable` and exits 2. stderr says what happened and where
+`runner.log` is.
+
+## Other Commands
+
+| Command | Exit codes |
+|---|---|
+| `fcx verify` | 0, 1 or 2 from the verdict, as above. 3 when `fcx` itself failed |
+| `fcx report <run folder>` | The code the run's verdict gives. 3 when the folder cannot be read |
+| `fcx criteria` | 0 with the criteria, or when the change has nothing to run. 2 when the change cannot run. 3 when `fcx` or `fc-runner` failed |
+| `fcx doctor` | 0 when every check passes. 2 when any check fails. 3 when `fcx` itself failed |
+| `fcx map lint` | 0 when the [Feature Map](glossary.md#feature-map) has no problems. 1 when it has any. 3 when the file cannot be read |
+| `fcx init`, `fcx map init`, `fcx config`, `fcx version` | 0 on success. 3 on any error |
+
+`fcx config set` exits 3 when you give it a key that holds an API key or
+token. Keys come from the environment or your cloud sign-in, never the
+config file.

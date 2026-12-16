@@ -1,67 +1,101 @@
 ---
-description: Write .feature-complete.yml so feature-complete can build, start, seed and log in to your app, then prove it boots.
+description: Draft .feature-complete.yml with fcx init, fill in how to build, start, seed and log in to your app, and check it boots with fcx doctor.
 ---
 
 # Write a Manifest
 
-**Goal.** This page is for a maintainer adding feature-complete to a repo.
-At the end the repo has a valid [manifest](../reference/glossary.md#manifest),
-`.feature-complete.yml`, on its default branch, and `fcx doctor` boots the
-app with it. Every key is listed in the [manifest reference](../reference/manifest.md);
-this page walks through them in the order you need them.
+**Goal.** At the end your repository has a
+[manifest](../reference/glossary.md#manifest), `.feature-complete.yml`, on
+its main branch, and `fcx doctor` boots your app with it. The manifest tells
+feature-complete how to build and start your app in the
+[sandbox](../reference/glossary.md#sandbox), seed it, log in to it and run
+its tests. Every key is listed in the [manifest reference](../reference/manifest.md).
 
 ## Before You Start
 
 - `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
-- A way to start the app and its services with one command, such as a
-  compose file. The app must not need a real third-party service at run
-  time, because the run phase has no route out.
-- A way to seed fake test users, one per role.
+- A compose file that builds and starts your app and its services, such as
+  `compose.fc.yml`. Every manifest command is a `docker compose` call.
+- A way to seed fake test users, one per role, if your app has a login.
+- An app that needs no real third-party service once it is running. The
+  sandbox has no route to the internet after the build.
 
 ## Steps
 
-1. **Say how to build and start the app.** Create `.feature-complete.yml`
-   at the repo root with `version: 1` and an `app` block. Each command is a
-   `docker compose` call: `build` for `app.build`, `up` for `app.start`, and
-   `exec` or `run` for `setup`. There is no shell, so `&&`, pipes and
-   variables are refused. Every command names the same compose files.
-   `app.build` runs in the build phase. That phase may reach only the hosts
-   you list under `egress.build`, and base image pulls count, so list your
-   registry hosts too. Docker Hub redirects image layer downloads to more
-   than one host: `production.cloudflare.docker.com`,
-   `production.cloudfront.docker.com` and
-   `docker-images-prod.s3.dualstack.us-east-1.amazonaws.com`, so list all
-   three. If a build fails because the proxy refused a host, the build log
-   names it. `app.start` runs on the [sandbox](../reference/glossary.md#sandbox)'s
-   internal network. `app.health` is polled until it answers 2xx or
-   `app.boot_timeout` passes. `app.base_url` is the only origin the browser
-   and HTTP tools may reach. Download everything in `app.build`. A step
-   that fetches from the internet at start-up or in `setup` fails, because
-   the run phase has no route out. The run then ends
-   `not_runnable` ([verdict](../reference/glossary.md#verdict)) with reason
-   `boot_failed`, naming the step (such as `start`) and its
-   [redacted](../reference/glossary.md#redaction) output.
+1. **Draft it with fcx init.** Run it at the repository root:
+
+    ```bash
+    fcx init
+    ```
+
+    ```text
+    Wrote .feature-complete.yml. Check each line marked TODO, then run fcx doctor.
+    ```
+
+    `fcx init` reads your compose file, Dockerfile and package manifests,
+    such as `package.json`, `pyproject.toml`, `Gemfile` and `go.mod`. It never
+    runs anything. For a Next.js app with a Postgres service, the draft
+    begins:
 
     ```yaml
+    # Drafted by fcx init. Check every line marked TODO, then run fcx doctor.
+    # Every command is a docker compose call: fc-runner runs no shell.
     version: 1
     app:
       build: docker compose -f compose.fc.yml build
       start: docker compose -f compose.fc.yml up -d
-      health: http://app:3000/api/healthz
-      base_url: http://app:3000
-      boot_timeout: 180s
-    egress:
-      build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, production.cloudfront.docker.com, docker-images-prod.s3.dualstack.us-east-1.amazonaws.com, registry.npmjs.org, binaries.prisma.sh]
+      health: http://app:3000/api/health # TODO: check the app answers 2xx here once it is up
+      base_url: http://app:3000 # TODO: check the service name and port
+    setup:
+      - docker compose -f compose.fc.yml exec -T app npx prisma migrate deploy # TODO: check, and add your seed command
     ```
 
-2. **Seed data and test users.** `setup` commands run in order after boot,
-   such as migrations and seeding. Each `auth.users` entry is one role. Its
-   `password_env` names a variable inside the app container that holds a
-   fake password. The value never sits in the manifest or on the host.
-   A setup command that exits non-zero ends the run `not_runnable` with
-   reason `boot_failed`. The reason names the command by its place in the
-   list, such as `setup[1]` for the second one, and shows its redacted
-   output.
+    It prefers `compose.fc.yml` over `compose.yml` or `docker-compose.yml`.
+    It picks the first service with a build and a port as the app.
+    Services that run a task and exit, such as `tests`, `migrate` or `seed`,
+    or a service under a profile, stay out of `start`. If a manifest is
+    already there, `fcx init` stops; pass `--force` to replace it.
+
+2. **Check the app block.** These four keys are required:
+
+    | Key | What it is |
+    |---|---|
+    | `app.build` | A `docker compose ... build` command. |
+    | `app.start` | A `docker compose ... up` command that starts the app and its services. |
+    | `app.health` | A URL polled until it answers 2xx. It defaults to waiting `180s`, set by `app.boot_timeout`, a default to tune. |
+    | `app.base_url` | The app's origin. The browser and HTTP tools may reach only this origin, plus any in `app.extra_origins`. |
+
+    The URLs use compose service names, such as `http://app:3000`, because
+    the browser runs inside the sandbox's network. Use the port the app
+    listens on inside its container.
+
+    `fc-runner` runs no shell. It reads each command word by word, so `&&`,
+    pipes and `$VARIABLES` are refused. Every command must name the same
+    compose files, profiles and env file as `app.start`.
+
+3. **List the hosts the build needs.** The build reaches the internet only
+   through a proxy that allows the hosts under `egress.build`. Base image
+   pulls count. `fcx init` lists Docker Hub's hosts and the package registry
+   your project uses:
+
+    ```yaml
+    egress:
+      build:
+        - registry-1.docker.io
+        - auth.docker.io
+        - production.cloudflare.docker.com
+        - production.cloudfront.docker.com
+        - docker-images-prod.s3.dualstack.us-east-1.amazonaws.com
+        - registry.npmjs.org
+        - binaries.prisma.sh
+    ```
+
+    Download everything during the build. Once the app starts, nothing can
+    reach the internet, so a start-up step that downloads fails.
+
+4. **Seed data and log in.** `setup` commands run in order after the health
+   check passes, usually migrations then a seed. Each is a `docker compose
+   exec` or `run` command. `auth` names one fake test user per role:
 
     ```yaml
     setup:
@@ -74,141 +108,151 @@ this page walks through them in the order you need them.
         - role: admin
           email: admin@fc.test
           password_env: FC_ADMIN_PW
+        - role: member
+          email: member@fc.test
+          password_env: FC_MEMBER_PW
     ```
 
-3. **Choose what a run may do.** `surfaces` says whether a
-   [criterion](../reference/glossary.md#criterion) may use the browser, the
-   HTTP API or the app's own command line. `tests.command` runs the suite
-   for the test audit, and `tests.revert_check` turns the
-   [revert check](../reference/glossary.md#revert-check) on or off.
-   `security.level` sets the [security probe](../reference/glossary.md#security-probe).
-   `model` picks the provider and model; credentials never go here.
-   `budget`, `triggers` and `gate` have defaults to tune.
+    `password_env` names an environment variable inside the app container
+    that holds the fake password, set in your compose file. The password
+    never appears in the manifest or on your machine.
 
-    `tests.command` is a `docker compose run` or `exec` on the same compose
-    files as `app.start`. Give the tests their own service, so the app's
-    container stays as it shipped. Print `go test -json` or JUnit XML to
-    standard output, so the audit can read each test's result. The sandbox
-    mounts `/tmp` without exec rights, so a Go service sets `GOTMPDIR` to a
-    tmpfs it declares with `exec`. The invoices test app does it this way:
+    `login: ui` fills in the form at `login_path`, which defaults to
+    `/login`. `login: api` posts `email` and `password` as form fields to
+    `login_path` instead. Either way the app must set a cookie or local
+    storage that keeps the user logged in. Leave out `auth` if your app has
+    no login.
+
+5. **Say how to run the tests.** The [test audit](../reference/glossary.md#test-audit)
+   runs your suite on the change, then runs the change's new tests without
+   the change. That second run is the [revert check](../reference/glossary.md#revert-check).
 
     ```yaml
     tests:
       command: docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./...
     ```
 
-    Every key is checked against the schema today, but the local MVP does
-    not act on all of them yet. `security` waits for the probe in Phase 3.
-    `triggers` matters only once the GitHub Action exists in Phase 2, and so
-    does `evidence.store`, because a local run keeps its evidence on disk.
+    Use `docker compose run` or `exec` on the same compose files. Give the
+    tests their own service, so the app's container stays as it shipped.
+    Print `go test -json` or JUnit XML to standard output, so the audit can
+    read each test's result. The sandbox mounts `/tmp` without the right to
+    run programs, so a Go test service sets `GOTMPDIR` to a tmpfs it
+    declares with `exec`, such as `tmpfs: ["/gotmp:exec"]`.
 
-4. **Validate the file.** The schema allows no unknown keys, so a typo
-   fails with the schema error. Settings resolve as built-in defaults, then
-   your user file, then the manifest, then flags. `fcx config get <key>`
-   prints a value and the layer that set it. Run it from the repo root and
-   it also checks `.feature-complete.yml`, so it doubles as the way to
-   validate a manifest on its own:
+    `tests.timeout` defaults to `600s`, a default to tune. Set
+    `tests.revert_check: false` to skip the revert check.
+
+6. **Name a model.** `fcx verify` needs a model provider and model name.
+   Put them in the manifest so everyone on the repository uses the same
+   one:
+
+    ```yaml
+    model:
+      provider: anthropic
+      model: claude-sonnet-5-5
+    ```
+
+    Keys and tokens never go in the manifest. They come from your
+    environment. See [Connect a model](connect-a-model.md).
+
+7. **Check the file.** `fcx config get` prints a setting and where it came
+   from. Run from the repository root, it also checks the manifest against
+   the schema:
 
     ```bash
     fcx config get app.boot_timeout
     ```
 
     ```text
-    180s	(manifest)
+    180s	(default)
     ```
 
     An invalid manifest exits 3 and lists every problem with its place in
-    the file. Here `health` is misspelt and `max_minutes` is a word, so
-    `fcx config get` prints:
+    the file. Here `health` is misspelt:
 
     ```text
     fcx: .feature-complete.yml is invalid:
       at /app: missing property 'health'
       at /app: additional properties 'helth' not allowed
-      at /budget/max_minutes: got string, want integer
     ```
 
-    The same problems end a run `not_runnable` with reason
-    `manifest_invalid`. Secrets never go in config: `fcx config set
-    model.api_key ...` refuses the key and exits 3.
-
-5. **Or let fcx init draft it.** `fcx init` reads your compose file,
-   Dockerfile and package manifests (`package.json`, `pyproject.toml`,
-   `Gemfile`, `go.mod`). It writes a draft with a `TODO` comment on each
-   line it guessed. It never runs the app, and it will not overwrite a
-   manifest without `--force`.
+8. **Boot it with fcx doctor.** `fcx doctor` builds and starts the app in
+   the sandbox, runs `setup`, logs in as each role and takes a photo per
+   role. Fix each failure it reports until the last line reads `0 failed`.
+   See [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
 
     ```bash
-    fcx init
+    fcx doctor
     ```
 
-    ```text
-    Wrote .feature-complete.yml. Check each line marked TODO, then run fcx doctor.
-    ```
-
-    For a FastAPI repo whose `compose.fc.yml` has `api`, `worker`, `db`,
-    `redis` and a `migrate` service under a profile, the draft starts:
-
-    ```yaml
-    version: 1
-    app:
-      build: docker compose -f compose.fc.yml build
-      start: docker compose -f compose.fc.yml up -d api worker db redis
-      health: http://api:8000/health # TODO: check the app answers 2xx here once it is up
-      base_url: http://api:8000 # TODO: check the service name and port
-    setup:
-      - docker compose -f compose.fc.yml exec -T api alembic upgrade head # TODO: check, and add your seed command
-    tests:
-      command: docker compose -f compose.fc.yml exec -T api pytest -q
-    ```
-
-    It picks the app's service as the first built service with a port. A
-    service under a profile, or named `tests`, `migrate` or `seed`, runs a
-    task and exits, so `start` leaves it out. A service named `tests` runs
-    the test command. It also lists the build hosts for Docker Hub and your
-    package registries under `egress.build`, and a commented `auth` block
-    to fill in. With no compose file, the draft shows the `compose.fc.yml`
-    to add.
-
-6. **Check your setup.** Run `fcx doctor`. It checks the manifest, the
-   runner, Docker, ffmpeg and the browser image. Then it boots the app in
-   the sandbox, logs in as every role and takes one photo per role. See
-   [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
-   On the test app a passing run ends:
-
-    ```text
-    fcx doctor: 13 passed, 0 failed, 0 skipped
-    ```
-
-7. **Merge it to the default branch first.** In CI the manifest is always
-   read from the base branch with `git show`
-   ([ADR 0004](../decisions/0004-manifest-and-feature-map-from-base.md)).
-   A pull request that edits it runs with the base copy and gets a
-   `config_changed` warning. So the pull request that adds the first
-   manifest cannot verify itself; it ends `not_runnable` with reason
-   `no_manifest`. To test an edit locally before you push, read the head
-   copy instead. When `CI` is set, `fcx` refuses the flag and exits 3.
+9. **Commit it to your main branch.** `fcx verify` reads the manifest from
+   the base branch, not from your change. So a branch that edits the
+   manifest is still verified with the base branch's copy, and the run warns
+   `config_changed`. Commit the manifest to `main` before you verify a
+   branch. To try a manifest edit on your branch first, add
+   `--use-head-manifest`:
 
     ```bash
     fcx verify --use-head-manifest
     ```
 
+    ```text
+    fcx: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's
+    ```
+
+    Reading the base copy means a change cannot alter how it is checked.
+    The [design decision](../decisions/0004-manifest-and-feature-map-from-base.md)
+    explains why.
+
+## Other Settings
+
+Each of these has a default. Set one only when you need it.
+
+| Key | Default | What it does |
+|---|---|---|
+| `surfaces.ui` | `true` | A [criterion](../reference/glossary.md#criterion) may drive the app in a browser. |
+| `surfaces.api` | `true` | A criterion may call the app over HTTP. |
+| `surfaces.cli` | `false` | A criterion may run the app's own command line. Set `cli: {container: <service>}` to name the compose service it runs in. |
+| `app.extra_origins` | `[]` | Other origins on the sandbox network the tools may reach, such as a separate API service. |
+| `gate.partial` | `fail` | Whether a `partially_verified` [verdict](../reference/glossary.md#verdict) exits 1 (`fail`) or 0 (`pass`). |
+| `gate.fail_on` | `high` | The lowest severity of confirmed finding that fails the run. |
+| `budget.max_minutes`, `budget.max_usd`, `budget.max_turns` | `25`, `5`, `40` | Limits for one run, all defaults to tune. See [Set a budget](set-a-budget.md). |
+| `model.triage_model` | `model.model` | A cheaper model for sorting the change and summaries. |
+| `feature_map` | `.feature-complete/feature-map.md` | Where the [Feature Map](../reference/glossary.md#feature-map) lives. See [Write a Feature Map](write-a-feature-map.md). |
+| `viewports` | desktop 1280x800, mobile 390x844 | The window sizes for photos and the visual comparison. |
+
+The schema accepts a few more keys. Keys not on this page have no effect
+on a local run.
+
+## Rules for the Compose File
+
+The sandbox runs a hardened copy of your compose file. It keeps what it
+needs to run the app and changes the rest:
+
+- It drops `ports`, `networks`, `container_name`, `restart` and resource
+  limits, and joins every service to its own internal network.
+- It refuses keys that raise privilege or reach the host, such as
+  `privileged`, `cap_add`, `devices`, `network_mode`, `pid` and `secrets`.
+- It refuses a bind mount from outside the repository.
+- Every container runs as non-root, with all Linux capabilities dropped and
+  a read-only root file system.
+
+A refused key stops the boot and names the key. Keep a separate
+`compose.fc.yml` if your everyday compose file needs any of them. The
+[security model](../explanation/security-model.md) explains the sandbox.
+
 ## Check It Worked
 
-- `fcx doctor` prints `0 failed` and exits 0: build, start, health, setup
-  and login per role all pass.
-- A run on a pull request does not end `not_runnable` with reason
-  `no_manifest` or `manifest_invalid`.
+- `fcx doctor` exits 0 and its last line reads `0 failed`.
+- The manifest is committed on your main branch.
+- `fcx verify` on a branch prints no `manifest_invalid` or `no_manifest`
+  reason.
 
 ## Related
 
 - [Manifest reference](../reference/manifest.md)
-- Full examples for
-  [Next.js with Postgres](https://github.com/MattJColes/feature-complete/blob/main/examples/manifests/nextjs-postgres.feature-complete.yml),
-  [FastAPI with Postgres and Redis](https://github.com/MattJColes/feature-complete/blob/main/examples/manifests/fastapi-postgres-redis.feature-complete.yml)
-  and [Rails](https://github.com/MattJColes/feature-complete/blob/main/examples/manifests/rails.feature-complete.yml)
-- [Write a Feature Map](write-a-feature-map.md): the
-  [Feature Map](../reference/glossary.md#feature-map) tells the agent where
-  features live
-- [Choose a model](choose-a-model.md)
-- [Set budgets and triggers](set-budgets-and-triggers.md)
+- The [invoices sample app's manifest](https://github.com/MattJColes/feature-complete/blob/main/testdata/apps/invoices/.feature-complete.yml)
+  and its [compose file](https://github.com/MattJColes/feature-complete/blob/main/testdata/apps/invoices/compose.fc.yml)
+- [Connect a model](connect-a-model.md)
+- [Write a Feature Map](write-a-feature-map.md)
+- [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)

@@ -59,12 +59,6 @@
           "description": "override model.model, to compare models on the same change"
         },
         {
-          "name": "--pr",
-          "type": "url or number",
-          "default": "",
-          "description": "read a remote pull request instead of the worktree (phase 2)"
-        },
-        {
           "name": "--working",
           "type": "bool",
           "default": "false",
@@ -76,7 +70,7 @@
       "name": "fcx doctor",
       "summary": "Check this repo and machine are ready to verify a change",
       "usage": "fcx doctor [flags]",
-      "description": "Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass or fail for each with a fix, and exits 2 when a check fails. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, for a machine or image that cannot boot the app, such as the release image (it needs no git repo).",
+      "description": "Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass or fail for each with a fix, and exits 2 when a check fails. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, for a machine that cannot boot the app, such as a Mac (it needs no git repo).",
       "flags": [
         {
           "name": "--no-boot",
@@ -149,7 +143,7 @@
       "name": "fcx report",
       "summary": "Re-render the reports from a result folder",
       "usage": "fcx report \u003cresult folder\u003e [flags]",
-      "description": "Report reads run-result.json, evidence/evidence.json and, when it is there, run-request.json from a run folder. It checks each against its schema and that all three are for the same run key, then rebuilds report.md and report.html and prints the chosen format. It exits with the gate's code, as fcx verify does. It does not re-run the verdict rules or check the evidence files' sums: the post job does that, in phase 2.",
+      "description": "Report reads run-result.json, evidence/evidence.json and, when it is there, run-request.json from a run folder. It checks each against its schema and that all three are for the same run key, then rebuilds report.md and report.html and prints the chosen format. It exits with the gate's code, as fcx verify does. It does not re-run the verdict rules or check the evidence files' sums.",
       "flags": [
         {
           "name": "--format",
@@ -190,12 +184,6 @@
           "description": "what to print on stdout: human, json, markdown, agent; report.html is always written"
         },
         {
-          "name": "--leads",
-          "type": "path",
-          "default": "",
-          "description": "lgtmaybe findings to turn into assumed criteria (phase 2)"
-        },
-        {
           "name": "--model",
           "type": "string",
           "default": "",
@@ -206,18 +194,6 @@
           "type": "path",
           "default": "",
           "description": "folder for the result, the reports and the evidence (default .fc/runs/\u003crun id\u003e/)"
-        },
-        {
-          "name": "--post",
-          "type": "bool",
-          "default": "false",
-          "description": "with --pr, post the result to the pull request (phase 2)"
-        },
-        {
-          "name": "--pr",
-          "type": "url or number",
-          "default": "",
-          "description": "verify a remote pull request instead of the worktree (phase 2)"
         },
         {
           "name": "--sarif",

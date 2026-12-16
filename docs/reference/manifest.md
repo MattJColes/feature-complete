@@ -41,9 +41,6 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `tests.command` | string | yes |  | Test command. Run inside the sandbox. Test file paths may be appended. |
 | `tests.revert_check` | boolean | no | `true` | Revert the source change, keep the new tests and run them again. |
 | `tests.timeout` | duration | no | `"600s"` | How long the test command may run. A default to tune. |
-| `security` | object | no |  | The scoped security probe. It runs against the sandbox only. |
-| `security.level` | `off` / `baseline` / `standard` | no | `"baseline"` | off: no probe. baseline: native checks only. standard: adds ZAP and nuclei. |
-| `security.exclude_paths` | list of string | no | `[]` | Route globs the probe never touches. |
 | `budget` | object | no |  | Hard limits for one run. Defaults to tune. |
 | `budget.max_minutes` | integer | no | `25` | Wall-clock limit for the whole run. |
 | `budget.max_usd` | number | no | `5` | Model spend limit: the cost the provider reported, or an estimate from token counts. Enforced, never posted. |
@@ -53,24 +50,11 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `model.model` | string | yes |  | Model name, spelt as the provider spells it. |
 | `model.triage_model` | string | no |  | Cheaper model for intake and sweep summaries. Defaults to `model`. |
 | `model.api_base` | URL | no |  | Endpoint for azure, ollama and openai-compatible. |
-| `triggers` | object | no |  | When CI runs a verify. A label, a slash command, or a change under one of the paths. |
-| `triggers.labels` | list of string | no | `["verify"]` | A pull request with one of these labels is verified. |
-| `triggers.paths` | list of string | no | `[]` | A pull request that changes a file matching one of these globs is verified. |
 | `egress` | object | no |  | Network access for the build phase. |
 | `egress.build` | list of string | no | `[]` | Hosts the build phase may reach through the allowlist proxy, such as registry.npmjs.org. The run phase has no egress. |
 | `gate` | object | no |  | How the verdict and findings map to a pass or fail exit code. |
 | `gate.fail_on` | `info` / `low` / `medium` / `high` / `critical` | no | `"high"` | Lowest confirmed finding severity that fails the run. |
 | `gate.partial` | `fail` / `pass` | no | `"fail"` | Whether partially_verified fails the gate. |
-| `evidence` | object | no |  | Where the posted report's evidence lives. |
-| `evidence.store` | object | no |  | The evidence store. Without one, evidence stays in the CI artifact. |
-| `evidence.store.kind` | `artifact` / `branch` / `gitlab_uploads` / `s3` / `r2` / `gcs` / `azure_blob` | yes |  | Which store adapter to use. Bucket stores also need bucket and public_base_url. |
-| `evidence.store.bucket` | string | no |  | Bucket or container name, for bucket stores. |
-| `evidence.store.prefix` | string | no | `"fc"` | Key prefix inside the bucket. |
-| `evidence.store.region` | string | no |  | Bucket region, where the store needs one. |
-| `evidence.store.endpoint` | URL | no |  | S3-compatible endpoint, such as an R2 account endpoint. |
-| `evidence.store.public_base_url` | URL | no |  | Base URL that serves the bucket, such as a CDN or R2 custom domain. |
-| `evidence.store.ttl_days` | integer | no | `30` | Days the store keeps a run's evidence before its lifecycle rule deletes it. A default to tune. |
-| `evidence.store.private_repo_ack` | `"capability_urls"` | no |  | Required for a bucket store on a private repo: accepts that anyone with a link can open that run's evidence. |
 | `feature_map` | string | no | `".feature-complete/feature-map.md"` | Path of the Feature Map, read from the base branch. |
 | `viewports` | list of object | no | `[{"name": "desktop", "width": 1280, "height": 800}, {"name": "mobile", "width": 390, "height": 844}]` | Widths for photos and visual comparison. |
 

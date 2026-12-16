@@ -1,128 +1,213 @@
 ---
-description: Run fcx verify on your local branch or uncommitted edits before you push, and read the result without posting anything.
+description: The everyday loop - commit, run fcx verify on your branch or uncommitted edits, read the result, and run again after a fix.
 ---
 
 # Verify Before You Push
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
-
-**Goal.** This page is for a developer who wants proof a change works before
-opening a pull request. At the end you have run `fcx verify` on your branch,
-or on edits you have not committed, and you have a local report with a
-[verdict](../reference/glossary.md#verdict). Nothing is posted anywhere.
+**Goal.** You want proof a change works before you open a pull request.
+This page is the everyday loop: commit, run `fcx verify`, read the result,
+fix and run again. Everything happens on your machine. `fcx` posts nothing
+anywhere and writes its report to disk.
 
 ## Before You Start
 
-- `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
-- Docker running.
-- A [manifest](../reference/glossary.md#manifest) on the base branch, and
+- `fcx` and `fc-runner` installed, and Docker running. See
+  [Install the CLI](install-the-cli.md).
+- A [manifest](../reference/glossary.md#manifest) on your main branch, and
   `fcx doctor` passing. See
   [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
-- A model credential in your environment. See
-  [Choose a model](choose-a-model.md).
+- A model named in the manifest and its key in your environment. See
+  [Connect a model](connect-a-model.md).
 
 ## Steps
 
-1. **Check which base you compare against.** By default `fcx verify`
-   compares your committed changes with `origin/HEAD`. If that is missing it
-   tries `origin/main`, `origin/master`, `main`, then `master`. Pass
-   `--base` to choose. The change is measured from the merge base, the
-   commit where your branch left the base. A commit that landed on the base
-   after you branched does not show up as a change of yours. `fcx` prints
-   what it resolved before it starts:
+1. **Commit your change on a branch.** `fcx` reads what the change does
+   from your commit messages and the diff. Write a commit message that says
+   what a user can now do. The model turns it into numbered
+   [criteria](../reference/glossary.md#criterion), so a vague message gives
+   vague criteria.
 
-    ```text
-    fcx: base origin/main at 4b1d7e2c9a0f
-    fcx: head feat/export-csv at 9f3c2a71d4e8, 4 files changed
-    fcx: run key fc/1/local/2958cd35b45e63fe/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253/e3b0c44298fc1c14
+    ```bash
+    git switch -c export-csv
+    # edit, then:
+    git commit -am "Export invoices as CSV" -m "Members can export their invoices as CSV from GET /api/invoices/export."
     ```
 
-2. **Verify your commits.**
+    With one commit, its subject is the change's title. With several, the
+    branch name is the title, and every commit message joins the
+    description.
+
+2. **Preview the criteria (optional).** `fcx criteria` runs only the first
+   step. It asks the model what the change claims and boots nothing, so it
+   is a cheap first look:
+
+    ```bash
+    fcx criteria
+    ```
+
+    ```text
+    1. Given a member with an invoice, when they call GET /api/invoices/export, then the reply is CSV with a row for the invoice.
+       [api, risk medium, stated, /api/invoices/export, as member]
+    ```
+
+    If a criterion is wrong, reword your commit message and look again.
+
+3. **Run the verification.**
 
     ```bash
     fcx verify
     ```
 
-    Progress goes to stderr, one line as each stage starts and ends. The
-    result, `report.md`, `report.html` and `evidence/` land in
-    `.fc/runs/<run id>/`, or in `--output`. The `.fc` folder holds its own
-    `.gitignore`, so git never sees it. The summary on stdout ends with the
-    report's path:
+    `fcx` first prints what it compares and the change's
+    [run key](../reference/glossary.md#run-key):
+
+    ```text
+    fcx: base main at eb7087794bff
+    fcx: head export-csv at 338884913aa9, 4 files changed
+    fcx: run key fc/1/local/7e5e275c0e65a03e/338884913aa98e49c08a07cccc411d6dd754713b/e3b0c44298fc1c14
+    ```
+
+    The base is `origin/HEAD` if it is set, else the first of
+    `origin/main`, `origin/master`, `main` and `master` that exists. Pass
+    `--base <ref>` to choose another. The change is everything since your
+    branch left the base, so commits that landed on the base later are not
+    counted as yours.
+
+    Progress goes to stderr, one line as each stage starts and ends. Add
+    the global `--quiet` flag to keep only the result and errors.
+
+4. **Read the result.** The summary on stdout gives the
+   [verdict](../reference/glossary.md#verdict), each criterion's result and
+   the path to the full report:
 
     ```text
     feature-complete: failed (1 of 2 criteria verified)
-      1. verified   the reply is CSV with a row for the invoice [C7 ok]
-      2. failed     the CSV lists only the March invoice [C2 check_failed]
-    Findings: none
-    Model: claude-sonnet-5-5. Rules v2, rule V4.
-    Report: .fc/runs/2e5a5b61d236-e3b0c44298fc1c14/report.html
+
+    Criteria
+      1  verified    The reply is CSV with a row for the invoice
+      2  failed      The CSV lists only the March invoice - check failed
+
+    Tests     docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./... passed: 2 passed, 0 failed, 0 skipped. The revert check did not run: the tree without the change does not build: invoices.
+    Security  not probed.
+    Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 0 axe violations.
+
+    Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
+    Report: .fc/runs/338884913aa9-e3b0c44298fc1c14/report.html
     ```
 
-    Add `--quiet` to drop the progress lines and keep only the summary and
-    errors.
+    Open `report.html` in a browser. It is one file that loads nothing from
+    the network, and it links each criterion to its evidence: videos,
+    photos, HTTP exchanges and checks. See [Read a report](read-a-report.md).
 
-3. **Include uncommitted edits.** Add `--working` to verify what is in your
-   worktree now, including new files that git does not ignore.
+5. **Check the exit code.** `fcx verify` exits with a code you can script
+   against:
 
-    ```bash
-    fcx verify --working
-    ```
+    | Code | Meaning |
+    |---|---|
+    | 0 | `verified` or `not_applicable` |
+    | 1 | `failed`, or `partially_verified` unless the manifest sets `gate.partial: pass` |
+    | 2 | `not_runnable`: the change could not be run, and the summary's `Reason:` line says why |
+    | 3 | `fcx` itself failed, or a flag was wrong. stderr says what happened |
 
-4. **Know when a run is new.** Each run has a
-   [run key](../reference/glossary.md#run-key). Locally it is built from a
-   repo ID, the head commit and a digest of your uncommitted files. Running
-   again with the same key resumes or returns the earlier run; it does not
-   start over: `fcx` prints that it is reusing the finished run, and you
-   delete its folder to run again. With `--working`, any new edit or new file changes the
-   digest, so it starts a fresh run. Staging a file does not, because the
-   run reads your files, not the index. Without `--working` the run reads
-   only commits, so the digest is always `e3b0c44298fc1c14`, the digest of
-   no changes. The key is the last of the lines `fcx` prints at the start,
-   shown in step 1.
+    See [Exit codes](../reference/exit-codes.md).
 
-5. **Test a manifest change.** The manifest comes from the base branch, even
-   locally. `--use-head-manifest` reads it from your head instead, so you
-   can try an edit before pushing ([CLI reference](../reference/cli.md)). CI
-   refuses that flag. The run says which copy it used:
+6. **Fix and run again.** Commit the fix and run `fcx verify` again. A new
+   commit gives a new run key, so it is a fresh run.
 
-    ```text
-    fcx: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's
-    ```
+## Include Uncommitted Edits
 
-    Without the flag, a change that edits the manifest gets a
-    `config_changed` warning, and the run still uses the base branch's copy.
+`--working` verifies your worktree as it is now. It includes edited files
+and new files that git does not ignore:
 
-6. **Pick an output format.** `--format human` is the default.
-   `--format json` prints the run result, `--format markdown` prints the
-   report body, and `--format agent` prints one line per
-   [criterion](../reference/glossary.md#criterion) and finding for a coding
-   agent. `--sarif <path>` also writes findings as SARIF, which
-   [Upload findings as SARIF](upload-findings-as-sarif.md) explains. The
-   HTML report is always written. Human output is coloured only on a
-   terminal, and `--no-color` or `NO_COLOR` turns colour off.
+```bash
+fcx verify --working
+```
 
-7. **Use the exit code.** 0 means `verified` or `not_applicable`. 1 means
-   `failed`, or `partially_verified` when `gate.partial` is `fail`. 2 means
-   the change could not run, and 3 means the tool itself broke. See
-   [Exit codes](../reference/exit-codes.md).
+The run key's last part becomes a digest of your uncommitted files. Each
+new edit or new file changes it, so the next `fcx verify --working` is a
+fresh run. Staging a file changes nothing, because `fcx` reads your files,
+not git's index.
 
-8. **Verify a teammate's pull request.** `--pr` takes a pull request URL or
-   number. `fcx` fetches it through its [forge](../reference/glossary.md#forge)
-   with your own token and runs it locally. It posts nothing unless you add
-   `--post`. TODO(phase-2): which token variable each forge reads.
+## Running Again on the Same Change
+
+A finished run is not run twice. If the run key matches a finished run,
+`fcx` prints its result again and says so:
+
+```text
+fcx: reusing the finished run in .fc/runs/338884913aa9-e3b0c44298fc1c14; delete that folder to run again
+```
+
+This includes a run that ended `not_runnable`, such as one started before
+you set your model key. Delete the folder it names, or make a new commit,
+to run again.
+
+A run that stopped part way is different. Press Ctrl-C once and `fcx`
+asks `fc-runner` to remove the [sandbox](../reference/glossary.md#sandbox)
+before it exits; a second Ctrl-C quits at once. Run the same command again
+and the run picks up from the steps that finished.
+
+## Where Things Are
+
+Each run has a folder under `.fc/runs/`, named from the head commit and the
+worktree digest. `--output <folder>` puts it somewhere else. The `.fc`
+folder holds its own `.gitignore`, so git never sees it.
+
+| File | What it holds |
+|---|---|
+| `report.html` | The full report, with evidence links. |
+| `report.md` | The same report as Markdown. |
+| `run-result.json` | The result, as data. |
+| `evidence/` | Every piece of evidence, and `evidence.json`, its index. |
+| `runner.log` | `fc-runner`'s log. Start here when a run breaks. |
+
+`fcx report .fc/runs/<run id>` prints a finished run's summary again and
+exits with its code. It takes the same `--format` values as `fcx verify`.
+
+## Choose What Gets Printed
+
+`--format` picks what goes to stdout. `report.html` is always written.
+
+- `human`, the default: the summary above. It is coloured only on a
+  terminal. `--no-color` or `NO_COLOR` turns colour off.
+- `json`: the run result.
+- `markdown`: the report body.
+- `agent`: one line per criterion and finding, with evidence paths, for a
+  coding agent to act on.
+
+`--sarif <path>` also writes the findings as a SARIF file, for tools that
+read that format.
+
+## Try a Manifest Edit
+
+`fcx verify` reads the manifest and the
+[Feature Map](../reference/glossary.md#feature-map) from the base branch,
+not your branch. If your branch edits the manifest, the run warns:
+
+```text
+fcx: warning config_changed: your change edits .feature-complete.yml; this run uses the base branch's copy. Try the edit with --use-head-manifest.
+```
+
+Add `--use-head-manifest` to read both from your branch instead. Use it to
+try an edit before you merge it.
+
+## Other Flags
+
+- `--model <name>` overrides `model.model` for one run, to compare models.
+- `--base <ref>` picks the base, such as `--base origin/release`.
+
+The full list is in the [CLI reference](../reference/cli.md).
 
 ## Check It Worked
 
-- `.fc/runs/<run id>/report.html` opens from disk.
-- The exit code matches the verdict in the summary.
-- A second `fcx verify --working` after an edit starts a new run.
-- A clean run prints `feature-complete: verified` with every criterion
-  `verified`, and exits 0.
+- The summary's verdict matches the exit code.
+- `report.html` opens from disk and its evidence links work.
+- After an edit, `fcx verify --working` starts a fresh run rather than
+  reusing the last one.
 
 ## Related
 
 - [Verify your first change](../tutorial/verify-your-first-change.md)
 - [Read a report](read-a-report.md)
-- [CLI reference](../reference/cli.md)
-- [Use from a coding agent over MCP](use-from-a-coding-agent-over-mcp.md)
+- [Troubleshoot a run](troubleshoot-a-run.md)
+- [Set a budget](set-a-budget.md)
+- [Exit codes](../reference/exit-codes.md)

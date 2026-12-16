@@ -17,7 +17,19 @@ from pathlib import Path
 from typing import Any
 
 # Old docs path -> new docs path, both relative to docs/.
-REDIRECTS: dict[str, str] = {}
+REDIRECTS: dict[str, str] = {
+    # One guide now covers every model provider.
+    "how-to/verify-with-anthropic.md": "how-to/connect-a-model.md",
+    "how-to/verify-with-openai.md": "how-to/connect-a-model.md",
+    "how-to/verify-with-openrouter.md": "how-to/connect-a-model.md",
+    "how-to/verify-with-zai.md": "how-to/connect-a-model.md",
+    "how-to/verify-with-bedrock-oidc.md": "how-to/connect-a-model.md",
+    "how-to/verify-with-vertex-wif.md": "how-to/connect-a-model.md",
+    "how-to/verify-with-azure.md": "how-to/connect-a-model.md",
+    "how-to/run-models-locally.md": "how-to/connect-a-model.md",
+    "how-to/use-a-custom-openai-compatible-endpoint.md": "how-to/connect-a-model.md",
+    "how-to/set-budgets-and-triggers.md": "how-to/set-a-budget.md",
+}
 
 _STUB = """<!doctype html>
 <html lang="en">

@@ -1,53 +1,81 @@
 ---
-description: Write and maintain the Feature Map that tells the feature-complete agent where each feature lives, how to drive it and what traps to avoid.
+description: Draft a Feature Map with fcx map init, fill in where each feature lives and how to drive it, and check it with fcx map lint.
 ---
 
 # Write a Feature Map
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
-
-**Goal.** This page is for a maintainer whose runs waste turns finding
-their way around the app. At the end the repo has a
+**Goal.** At the end your repository has a
 [Feature Map](../reference/glossary.md#feature-map) at
-`.feature-complete/feature-map.md` on its default branch. It lints clean,
-and the agent uses its entries as recipes. A map is optional: without one a
-run carries on and warns `feature_map_missing`.
+`.feature-complete/feature-map.md` on its main branch, and `fcx map lint`
+passes. The map is a Markdown file that tells the agent where each feature
+lives, how to reach it and what traps to avoid. With a good map, runs waste
+fewer turns finding their way around your app.
+
+A map is optional. Without one, a run carries on and warns:
+
+```text
+Warning (feature_map_missing): There is no Feature Map at .feature-complete/feature-map.md, so the run had no routes, roles or gotchas to go on. Draft one with fcx map init.
+```
+
+## What the Map Is For
+
+The map is used twice in a run:
+
+- When the model writes the [criteria](../reference/glossary.md#criterion),
+  it reads the map to name the right routes and roles.
+- When the agent tries a criterion, it gets the map's opening sections and
+  each feature entry that matches the criterion.
+
+An entry matches a criterion in two ways:
+
+- A path in its `How to Get to It (User POV)` section matches the
+  criterion's route. Put each path in backticks. A method before it, such
+  as `GET /api/invoices`, and a query after it are ignored. A `:id` or
+  `{id}` segment matches any one segment.
+- The criterion names one of its sub-feature IDs, such as `invoice-void`.
+
+When nothing matches, the agent gets only the titles of your features.
 
 ## Before You Start
 
-- A working [manifest](../reference/glossary.md#manifest). See
-  [Write a manifest](write-a-manifest.md).
-- The roles and seed data your manifest's `setup` creates.
+- A [manifest](../reference/glossary.md#manifest) committed on your main
+  branch, and `fcx doctor` passing. See [Write a manifest](write-a-manifest.md).
+- Test users in the manifest's `auth` block, if your app has a login. The
+  draft crawls the app as each of them.
 - The [example map](https://github.com/MattJColes/feature-complete/blob/main/examples/feature-map.md)
-  open beside you. It maps a stand-in invoices app called Ledgerly.
+  open beside you. It maps a made-up invoices app called Ledgerly.
 
 ## Steps
 
-1. **Draft it with fcx map init.** It boots the app, logs in as each role and
-   follows same-origin links breadth-first. A page group is a path with its
-   IDs replaced, so `/invoices/7` and `/invoices/8` are one group,
-   `/invoices/:id`. It writes one draft entry per page group, with `TODO`
-   where it could not tell. It skips the login page, sign-out links and
-   file downloads. `--max-pages` caps the pages opened for each role. It
-   defaults to 50, a default to tune.
+1. **Draft it with fcx map init.** Run it at the repository root:
 
     ```bash
-    fcx map init --output .feature-complete/feature-map.md
+    fcx map init
     ```
 
-    The crawl only opens pages. It never clicks, fills or submits a form,
-    even one labelled `Delete`. The browser also refuses any request other
-    than GET or HEAD, so a page's own script cannot post either. Each form
-    lands in the draft, and each one that changes data becomes a gotcha.
-    It needs no model. On the test app, the crawl after boot takes about
-    six seconds and prints:
+    It boots your committed app in the [sandbox](../reference/glossary.md#sandbox),
+    logs in as each role and follows links within the app. It needs no
+    model. On the sample invoices app it prints:
 
     ```text
+    fcx: booting c8f51e5c8cd4 and crawling it as each role; fc-runner's log is in .fc/map/c8f51e5c8cd4-e3b0c44298fc1c14/runner.log
     Drafted 2 feature entries in .feature-complete/feature-map.md. Edit every TODO, then run fcx map lint.
     ```
 
-    Part of that draft:
+    The crawl only opens pages. It never clicks a button or submits a form,
+    even one labelled `Delete`, and the browser refuses any request other
+    than GET or HEAD. Each form it finds lands in the draft, and each one
+    that changes data becomes a gotcha.
+
+    Pages with only their IDs different, such as `/invoices/7` and
+    `/invoices/8`, become one entry for `/invoices/:id`. It skips the login
+    page and sign-out links. `--max-pages` caps the pages it opens for each
+    role; it defaults to 50, a default to tune. It will not replace an
+    existing map without `--force`.
+
+2. **Fill in each TODO.** The draft has the whole structure, with `TODO`
+   wherever the crawl could not tell. Here is one entry from the invoices
+   app's draft:
 
     ```markdown
     ## Team
@@ -62,88 +90,95 @@ run carries on and warns `feature_map_missing`.
 
     - Go to `/settings/team` directly.
     - Choose `Team` on the Invoices page.
+
+    ### Driving It with feature-complete
+
+    Preconditions:
+
+    - Logged in as `admin` or `member`.
+
+    - TODO: the steps, naming elements by role and accessible name. Forms here:
+      `Delete` (`POST /settings/team/delete`).
+
+    ### Gotchas
+
+    - `Delete` (`POST /settings/team/delete`) changes data; the crawl did not submit it.
+    - TODO: loading quirks, time zones and actions that are not replay-safe.
     ```
 
-    The draft gives every page group the four sections. Replace each `TODO`
-    with what you know. Pages only reached by filling a form, such as a
-    search result, are not in the draft. Add them by hand.
+    Replace every `TODO` with what you know. Pages reached only by filling
+    in a form, such as search results, are not in the draft. Add them by
+    hand.
 
-2. **Write the three opening sections.** After the H1, add
-   `Baseline Preconditions` (the state every recipe starts from),
-   `Driving Conventions` (how to find elements, which tool for what) and
-   `Proof and Skip Reporting` (what evidence each kind of check needs).
-   Copy them from the example and change the facts.
+3. **Lint it.** `fcx map lint` checks the map's structure. It reads
+   `.feature-complete/feature-map.md`, or the path you give it:
 
-3. **Write one entry per feature.** Each feature is an H2 with one paragraph
-   on what the user sees. Then come exactly four H3 sections, in this order:
-
-    - `Sub-features`: one line per sub-feature, each with an ID such as
-      `invoices-filter-date`.
-    - `How to Get to It (User POV)`: navigation, direct URLs and API routes.
-    - `Driving It with feature-complete`: starts with `Preconditions:`, then
-      steps that name elements by role and accessible name.
-    - `Gotchas`: loading quirks, time zones, actions that are not
-      [replay-safe](../reference/glossary.md#replay-safe).
-
-    Keep implementation details out. A large app can move a feature into
-    `.feature-complete/features/<id>.md` and link it from the map.
-
-4. **Lint it.** `fcx` lints the map on every run. Each break is a
-   `feature_map_invalid` warning that names the feature, never a failed run.
-   To check the map on its own, run `fcx map lint`. It reads
-   `.feature-complete/feature-map.md`, or the path you give it. It prints
-   one warning per feature that breaks the contract and exits 1, so CI can
-   run it:
+    ```bash
+    fcx map lint
+    ```
 
     ```text
-    warning feature_map_invalid: Feature Map entry "Invoices List": missing "Gotchas"
+    .feature-complete/feature-map.md: no problems.
+    ```
+
+    Each problem is one warning naming the feature, and the command exits 1:
+
+    ```text
+    warning feature_map_invalid: Feature Map entry "Invoices List": "Gotcha" is not one of the four sections; missing "Gotchas"
     .feature-complete/feature-map.md: 1 problem.
     ```
 
-    A clean map prints `no problems.` and exits 0. An H2 with no H3 is a
-    general section, not a feature, so notes like `Feature Entry Contract`
-    in the example pass.
+    Lint checks headings, not content, so a draft full of `TODO` still
+    passes. A run gives the same `feature_map_invalid` warnings, and carries
+    on.
 
-5. **Merge it to the default branch.** The map is read from the base branch,
-   like the manifest. A pull request that edits it runs with the base copy
-   and warns `config_changed`
-   ([ADR 0004](../decisions/0004-manifest-and-feature-map-from-base.md)).
+4. **Commit it to your main branch.** Like the manifest, the map is read
+   from the base branch, so a branch that edits it is verified with the
+   base copy. To try your branch's copy, run `fcx verify
+   --use-head-manifest`, which reads both the manifest and the map from
+   your branch.
 
-6. **Check the agent uses it.** The intent stage uses the map to name routes
-   and roles in each [criterion](../reference/glossary.md#criterion). Then,
-   for each criterion, the agent gets the map's opening and its general
-   sections, plus each feature entry that matches. An entry matches in two
-   ways:
+5. **Keep it current.** Add a gotcha whenever one costs a run, such as a
+   slow-loading table or a time zone trap.
 
-    - A path in its `How to Get to It (User POV)` section matches the
-      criterion's route. Put each path in backticks. A method before it,
-      such as `GET /api/invoices`, and a query after it are ignored. A
-      `:id` or `{id}` segment matches any one segment.
-    - The criterion names one of its sub-feature IDs, such as
-      `invoice-void`.
+## The Format
 
-    When nothing matches, the agent gets only the titles of your features.
-    Each attempt's `attempt_finished` event lists the titles of the entries
-    it was given as `feature_entries`. See the
-    [run contract](../reference/run-contract.md).
+The map starts with an H1 title, then three H2 sections that apply to
+every feature:
 
-7. **Keep it current.** Add a gotcha whenever one costs a run. After merges,
-   `fcx map refresh` will propose updates as a pull request; it is planned for
-   a later phase. TODO(phase-3): how to schedule `fcx map refresh` in CI.
+- `Baseline Preconditions`: the state every recipe starts from, such as
+  seed data and the test users.
+- `Driving Conventions`: how to find elements and which tool to use for
+  what.
+- `Proof and Skip Reporting`: what evidence each kind of check needs.
+
+Then comes one H2 per feature. Each feature has one paragraph on what the
+user sees, then exactly these four H3 sections, in this order:
+
+| Section | What goes in it |
+|---|---|
+| `Sub-features` | One line per sub-feature, each with an ID in backticks, such as `invoices-filter-date`. |
+| `How to Get to It (User POV)` | Navigation, direct URLs and API routes, each path in backticks. |
+| `Driving It with feature-complete` | Starts with `Preconditions:`, then steps that name elements by role and accessible name. |
+| `Gotchas` | Loading quirks, time zones and actions that are not [replay-safe](../reference/glossary.md#replay-safe). |
+
+An H2 with no H3 sections is a general note, not a feature, so lint lets
+it pass. Keep implementation details, such as file names and class names,
+out of the map: the agent drives the app as a user would. A large app can
+move a feature into `.feature-complete/features/<id>.md` and link it from
+the map.
 
 ## Check It Worked
 
-- `fcx map lint` prints `no problems.`
-- A run reports no `feature_map_missing` or `feature_map_invalid` warning.
-- Criteria name the routes and roles from your map.
-- Each criterion's attempt lists the entry you expect in `feature_entries`.
-  If it is empty, check that the entry names the criterion's route in
-  backticks.
+- `fcx map lint` prints `no problems.` and exits 0.
+- `grep TODO .feature-complete/feature-map.md` prints nothing.
+- A run shows no `feature_map_missing` or `feature_map_invalid` warning.
+- The criteria in a run name the routes and roles from your map.
 
 ## Related
 
-- [Feature map spec](https://github.com/MattJColes/feature-complete/blob/main/openspec/specs/feature-map/spec.md)
 - [Write a manifest](write-a-manifest.md)
+- [Example Feature Map](https://github.com/MattJColes/feature-complete/blob/main/examples/feature-map.md)
 - [Security model](../explanation/security-model.md): the map reaches the
-  model as untrusted text, inside its own marker family
+  model as untrusted text
 - [How a run works](../explanation/how-a-run-works.md)

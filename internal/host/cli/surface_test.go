@@ -108,6 +108,16 @@ func TestCLITreeShowsWhatAUserCanRun(t *testing.T) {
 	if f := flags["--format"]; f.Default != "human" || f.Type != "string" {
 		t.Errorf("--format is %+v", f)
 	}
+	// Flags for features that are not built yet stay hidden, from --help
+	// and from the reference, until they are.
+	criteria := doc.Commands[slices.Index(names, "fcx criteria")]
+	for cmd, unbuilt := range map[*treeCommand][]string{&verify: {"--pr", "--post", "--leads"}, &criteria: {"--pr"}} {
+		for _, f := range cmd.Flags {
+			if slices.Contains(unbuilt, f.Name) {
+				t.Errorf("%s lists %s, which is not built", cmd.Name, f.Name)
+			}
+		}
+	}
 }
 
 // planned is the part of docs/cli-planned.yml this test reads.

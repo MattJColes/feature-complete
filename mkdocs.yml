@@ -1,5 +1,5 @@
 site_name: feature-complete
-site_description: Proves a pull request works by running it. Restates the change as acceptance criteria, boots it in a sandbox with no secrets, drives it through a real browser, HTTP and a shell, and posts a verdict backed by evidence.
+site_description: Proves a pull request works by running it. Restates the change as acceptance criteria, boots it in a sandbox with no secrets, drives it through a real browser, HTTP and a shell, and reports a verdict backed by evidence.
 site_url: https://feature-complete.coles.codes/
 repo_url: https://github.com/MattJColes/feature-complete
 repo_name: MattJColes/feature-complete
@@ -96,60 +96,24 @@ markdown_extensions:
 
 nav:
   - Home: index.md
-  - Tutorial:
+  - Get started:
+      - Install fcx: how-to/install-the-cli.md
       - Verify your first change: tutorial/verify-your-first-change.md
-  - How-to:
-      - Install and run:
-          - Install the CLI: how-to/install-the-cli.md
+  - Guides:
+      - Set up a repository:
           - Write a manifest: how-to/write-a-manifest.md
           - Write a Feature Map: how-to/write-a-feature-map.md
           - Check your setup with fcx doctor: how-to/check-your-setup-with-fcx-doctor.md
-          - Verify before you push: how-to/verify-before-you-push.md
-          - Use as a GitHub Action: how-to/use-as-github-action.md
-          - Post as a GitHub App: how-to/post-as-a-github-app.md
-          - Verify on GitLab: how-to/verify-on-gitlab.md
-          - Verify on Gitea: how-to/verify-on-gitea.md
-          - Verify on Azure DevOps: how-to/verify-on-azure-devops.md
       - Models:
           - Choose a model: how-to/choose-a-model.md
-          - Verify with Claude (Anthropic): how-to/verify-with-anthropic.md
-          - Verify with OpenAI: how-to/verify-with-openai.md
-          - Verify with OpenRouter: how-to/verify-with-openrouter.md
-          - Verify with z.ai (GLM): how-to/verify-with-zai.md
-          - Verify with Bedrock OIDC: how-to/verify-with-bedrock-oidc.md
-          - Verify with Vertex WIF: how-to/verify-with-vertex-wif.md
-          - Verify with Azure OpenAI: how-to/verify-with-azure.md
-          - Run models locally: how-to/run-models-locally.md
-          - Other OpenAI-compatible servers: how-to/use-a-custom-openai-compatible-endpoint.md
-      - Evidence:
-          - Store evidence in S3 or R2: how-to/store-evidence-in-s3-or-r2.md
-          - Store evidence in GCS: how-to/store-evidence-in-gcs.md
-          - Store evidence in Azure Blob: how-to/store-evidence-in-azure-blob.md
-          - Store evidence on a branch: how-to/store-evidence-on-a-branch.md
+          - Connect a model: how-to/connect-a-model.md
+      - Everyday use:
+          - Verify before you push: how-to/verify-before-you-push.md
           - Read a report: how-to/read-a-report.md
           - Open a trace: how-to/open-a-trace.md
-      - Configure:
-          - Tune the security probe: how-to/tune-the-security-probe.md
-          - Set budgets and triggers: how-to/set-budgets-and-triggers.md
-          - Run alongside lgtmaybe: how-to/run-alongside-lgtmaybe.md
-          - Harden runners for public repos: how-to/harden-runners-for-public-repos.md
-          - Use from a coding agent (MCP): how-to/use-from-a-coding-agent-over-mcp.md
-          - Upload findings as SARIF: how-to/upload-findings-as-sarif.md
-      - Maintainers:
-          - Releasing: how-to/releasing.md
-          - Write the docs: how-to/write-docs.md
-          - Set up the docs domain: how-to/set-up-the-docs-domain.md
-  - Reference:
-      - Manifest: reference/manifest.md
-      - CLI: reference/cli.md
-      - Run contract: reference/run-contract.md
-      - Evidence index: reference/evidence-index.md
-      - Report format: reference/report-format.md
-      - Verdict rules: reference/verdict-rules.md
-      - Exit codes: reference/exit-codes.md
-      - Glossary: reference/glossary.md
-      - Changelog: changelog.md
-  - Explanation:
+          - Set a budget: how-to/set-a-budget.md
+          - Troubleshoot a run: how-to/troubleshoot-a-run.md
+  - Concepts:
       - Why run the code: explanation/why-run-the-code.md
       - What it works with: explanation/what-it-works-with.md
       - How a run works: explanation/how-a-run-works.md
@@ -158,18 +122,32 @@ nav:
       - Data and privacy: explanation/data-and-privacy.md
       - Trust and cost: explanation/trust-and-cost.md
       - Relation to lgtmaybe: explanation/relation-to-lgtmaybe.md
-  - Decisions:
-      - Open questions: decisions/open-questions.md
-      - 0001 Split along the trust boundary: decisions/0001-split-along-the-trust-boundary.md
-      - 0002 Reuse lgtmaybe by porting: decisions/0002-reuse-lgtmaybe-by-porting.md
-      - 0003 Fork safety inverts lgtmaybe's: decisions/0003-fork-safety-inverts-lgtmaybe.md
-      - 0004 Manifest and Feature Map from base: decisions/0004-manifest-and-feature-map-from-base.md
-      - 0005 No secrets and closed egress: decisions/0005-sandbox-has-no-secrets-and-closed-egress.md
-      - 0006 Verdict from rules over evidence: decisions/0006-verdict-from-rules-over-evidence.md
-      - 0007 Durability: decisions/0007-durability.md
-      - 0008 Evidence stores: decisions/0008-evidence-stores.md
-      - 0009 Verdict rules, version 1: decisions/0009-verdict-rules.md
-      - 0010 Go for both binaries: decisions/0010-go-for-both-binaries.md
-      - 0011 Model access: decisions/0011-model-access.md
-      - 0012 Browser automation: decisions/0012-browser-automation.md
-      - 0013 Security probe tooling: decisions/0013-security-probe-tooling.md
+  - Reference:
+      - CLI: reference/cli.md
+      - Manifest: reference/manifest.md
+      - Verdict rules: reference/verdict-rules.md
+      - Exit codes: reference/exit-codes.md
+      - Report format: reference/report-format.md
+      - Evidence index: reference/evidence-index.md
+      - Glossary: reference/glossary.md
+      - Changelog: changelog.md
+  - Contributing:
+      - Run contract: reference/run-contract.md
+      - Releasing: how-to/releasing.md
+      - Write the docs: how-to/write-docs.md
+      - Set up the docs domain: how-to/set-up-the-docs-domain.md
+      - Design decisions:
+          - Open questions: decisions/open-questions.md
+          - 0001 Split along the trust boundary: decisions/0001-split-along-the-trust-boundary.md
+          - 0002 Reuse lgtmaybe by porting: decisions/0002-reuse-lgtmaybe-by-porting.md
+          - 0003 Fork safety inverts lgtmaybe's: decisions/0003-fork-safety-inverts-lgtmaybe.md
+          - 0004 Manifest and Feature Map from base: decisions/0004-manifest-and-feature-map-from-base.md
+          - 0005 No secrets and closed egress: decisions/0005-sandbox-has-no-secrets-and-closed-egress.md
+          - 0006 Verdict from rules over evidence: decisions/0006-verdict-from-rules-over-evidence.md
+          - 0007 Durability: decisions/0007-durability.md
+          - 0008 Evidence stores: decisions/0008-evidence-stores.md
+          - 0009 Verdict rules: decisions/0009-verdict-rules.md
+          - 0010 Go for both binaries: decisions/0010-go-for-both-binaries.md
+          - 0011 Model access: decisions/0011-model-access.md
+          - 0012 Browser automation: decisions/0012-browser-automation.md
+          - 0013 Security probe tooling: decisions/0013-security-probe-tooling.md

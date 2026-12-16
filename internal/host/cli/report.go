@@ -39,8 +39,7 @@ func newReportCmd(noColour *bool) *cobra.Command {
 		Long: "Report reads run-result.json, evidence/evidence.json and, when it is there, run-request.json from " +
 			"a run folder. It checks each against its schema and that all three are for the same run key, then " +
 			"rebuilds report.md and report.html and prints the chosen format. It exits with the gate's code, as " +
-			"fcx verify does. It does not re-run the verdict rules or check the evidence files' sums: the post " +
-			"job does that, in phase 2.",
+			"fcx verify does. It does not re-run the verdict rules or check the evidence files' sums.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := o.check(); err != nil {

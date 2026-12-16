@@ -1,38 +1,55 @@
 ---
-description: The evidence/evidence.json index - every recorded file with its kind, hash, size, redaction status and the criterion it proves.
+description: The evidence/evidence.json index - every file a run recorded, with its kind, hash, size, redaction status and the criterion it proves.
 ---
 
 # Evidence Index
 
-Every run writes `evidence/evidence.json` next to `run-result.json`. It lists
-every file the run recorded. Only items listed here count toward a
+Every run writes `evidence/evidence.json` in its run folder, next to
+`run-result.json`. It lists every file the run recorded as
+[evidence](glossary.md#evidence). Only items listed here count towards a
 [verdict](glossary.md#verdict) under the [verdict rules](verdict-rules.md).
-The post job checks every listed file before it trusts it. The schema is
+The schema is
 [`evidence.schema.json`](https://github.com/MattJColes/feature-complete/blob/main/schemas/evidence.schema.json).
+
+You rarely need to read the index by hand. `report.html` shows the same list
+with links to each file. Read it when you script against a run, or when you
+want to check a file's hash yourself.
 
 ## Layout
 
 Evidence for a [criterion](glossary.md#criterion) sits under its ID and
-attempt. Run-wide evidence sits under its stage.
+attempt number. Evidence that serves the whole run sits under its stage.
 
 ```text
-evidence/
+.fc/runs/<run id>/evidence/
   evidence.json
+  ac-1/a1/t02-c1-photo.png
+  ac-1/a1/t03-c1-snapshot.txt
+  ac-1/a1/final-photo.png
   ac-1/a1/video.mp4
   ac-1/a1/preview.gif
-  ac-1/a1/after-export.png
   ac-1/a1/trace.zip
   ac-1/a1/network.har.zip
-  ac-2/a1/check-export-filter.json
-  sweep/invoices-desktop-base.png
-  sweep/invoices-desktop-head.png
-  sweep/axe-invoices.json
-  test_audit/revert-check.json
-  probe/idor-export.json
+  ac-2/a1/t01-c1-http.json
+  ac-2/a1/t02-c1-check.json
+  ac-3/a1/t01-c1-shell.txt
+  sweep/invoices/console.txt
+  sweep/invoices/failed-requests.json
+  sweep/invoices/server.log
+  sweep/invoices/axe.json
+  sweep/invoices/desktop-base.png
+  sweep/invoices/desktop-head.png
+  sweep/invoices/desktop-diff.png
+  test_audit/suite.log
+  test_audit/suite.xml
+  test_audit/revert-check.log
+  test_audit/revert-check.xml
 ```
 
-This is part of the
-[sample report's evidence](https://github.com/MattJColes/feature-complete/tree/main/examples/report/evidence).
+A file the agent's tools write is named after the tool call:
+`t<turn>-c<call>-<name>`. So `t02-c1-photo.png` is the first call in the
+agent's second turn. A file in the sweep folder is named after the page's
+path, such as `invoices` for `/invoices`, or `root` for `/`.
 
 ## Top-Level Fields
 
@@ -42,7 +59,7 @@ This is part of the
 | `run_key` | The [run key](glossary.md#run-key) this evidence belongs to |
 | `created_at` | When the index was written |
 | `items` | One entry per file, described below |
-| `dropped` | Files left out because they were over a [size cap](report-format.md#size-caps), each with its path, size and cap |
+| `dropped` | Files left out because they were over a [size cap](report-format.md#size-caps), each with its `path`, `size` and `cap` in bytes. Absent when nothing was dropped |
 
 ## Item Fields
 
@@ -50,72 +67,95 @@ Every item has these:
 
 | Field | Meaning |
 |---|---|
-| `id` | `ev-0001` and up. Reports and findings refer to items by ID |
-| `kind` | What the file is (see the next table) |
-| `path` | Relative to `evidence/`. No `..`, no leading slash, no backslash |
-| `media_type` | Such as `video/mp4`, `image/png` or `application/zip` |
-| `sha256`, `size` | The file's hash and size in bytes. The post job checks both |
-| `stage` | `intent`, `boot`, `exercise`, `sweep`, `test_audit` or `probe` |
+| `id` | `ev-0001` and up. Results and findings refer to items by ID |
+| `kind` | What the file is. See [Kinds](#kinds) |
+| `path` | Relative to `evidence/`. Never holds `..`, a leading slash or a backslash |
+| `media_type` | Such as `video/mp4`, `image/png`, `application/zip` or `text/plain` |
+| `sha256`, `size` | The file's SHA-256 hash and its size in bytes, taken after [redaction](glossary.md#redaction) |
+| `stage` | The stage that recorded it: `exercise`, `sweep` or `test_audit` |
 | `captured_at` | When the tool recorded it |
-| `source` | `tool` or `model`. Only `tool` items can verify a criterion |
-| `redaction` | `applied`, `not_needed` or `failed` |
-| `alt` | Alt text, shown wherever the item is shown |
+| `source` | Who wrote it. Always `tool`: the model cannot add evidence |
+| `redaction` | `applied`, `not_needed` or `failed`. See [Redaction](#redaction) |
+| `alt` | A one-line description, used as alt text wherever the item is shown |
 
 Some items also have:
 
 | Field | Meaning |
 |---|---|
-| `criterion_id`, `attempt` | The criterion and attempt it belongs to. Absent for run-wide items |
-| `tool` | The tool that wrote it, such as `browser.video` |
-| `subkind` | A finer type, such as `transcript`, `console`, `server`, `har`, `axe`, `visual_diff` or `junit` |
-| `viewport` | The viewport name, width and height |
-| `variant` | For visual comparison: `base`, `head` or `diff` |
+| `criterion_id`, `attempt` | The criterion and attempt it belongs to. Absent for sweep and test audit items |
+| `tool` | The tool that wrote it: `browser`, `http`, `shell`, `check`, `sweep` or `tests` |
+| `subkind` | A finer type. See [Kinds](#kinds) |
+| `viewport` | For a photo or video: the viewport's `name`, `width` and `height` |
+| `variant` | For a visual comparison photo: `base`, `head` or `diff` |
 | `actions` | For a video or trace: how many user actions it records |
-| `after_last_action` | For a photo: taken after the attempt's last action |
-| `requests_completed` | For a network item: completed requests to the sandbox origin |
-| `outcome` | For a check: `pass` or `fail`. Required on a check |
-| `preview_of` | For a preview: the video it shows |
-| `duration_ms` | For a video or trace |
+| `after_last_action` | For a photo: `true` when it was taken after the attempt's last action |
+| `requests_completed` | For a network item: how many requests to the app completed |
+| `outcome` | For a check: `pass` or `fail` |
+| `preview_of` | For a preview: the ID of the video it shows |
 
 ## Kinds
 
-| Kind | File | What it shows |
-|---|---|---|
-| `video` | MP4 (H.264) | The browser during one attempt |
-| `preview` | GIF, or WebP when the GIF is too big | A short loop of a video for inline display |
-| `photo` | PNG | One screen at one moment and viewport |
-| `trace` | Playwright `trace.zip` | Every action, DOM snapshot and request. Open it with the [trace viewer](../how-to/open-a-trace.md) |
-| `network` | Zipped HAR, or request JSON | HTTP requests and responses |
-| `log` | Text or NDJSON | Console output, server logs, or a shell transcript |
-| `test_result` | JUnit XML or JSON | Test runs, including the [revert check](glossary.md#revert-check) |
-| `metric` | CSV or JSON | Timings and counts |
-| `check` | JSON | A tool's pass or fail assertion, such as "the export honours the date filter" |
+| Kind | Subkind | File | What it shows |
+|---|---|---|---|
+| `video` | | `video.mp4` | The browser during one `ui` attempt |
+| `preview` | | `preview.gif`, or `preview.webp` when the GIF is too big | A short loop of the video |
+| `photo` | | `final-photo.png`, `*-photo.png` | One screen at one moment. `final-photo.png` is taken after the last action |
+| `photo` | `visual_diff` for the diff | `sweep/<page>/<viewport>-base.png`, `-head.png`, `-diff.png` | A page that looks different on your branch. The diff marks changed pixels in red |
+| `trace` | | `trace.zip` | Every browser action, page snapshot and request. Open it with the [trace viewer](../how-to/open-a-trace.md) |
+| `network` | `har` | `network.har.zip` | Every request and response the browser made, as a zipped [HAR](glossary.md#har) |
+| `network` | `exchange` | `*-http.json`, `sweep/<page>/exchange.json` | One HTTP request and its response |
+| `log` | `aria_snapshot` | `*-snapshot.txt` | The page's accessibility tree, as the agent read it |
+| `log` | `transcript` | `*-shell.txt`, `test_audit/*.log` | A command, its output and its exit code |
+| `log` | `console` | `sweep/<page>/console.txt` | Browser console errors while a page loaded |
+| `log` | `failed_requests` | `sweep/<page>/failed-requests.json` | Requests a page made that failed |
+| `log` | `server` | `sweep/<page>/server.log` | Error lines the app's server logged while a page loaded |
+| `metric` | `axe` | `sweep/<page>/axe.json` | Accessibility violations found by axe-core |
+| `test_result` | `junit` or `go_test_json` | `test_audit/*.xml`, `test_audit/*.ndjson` | A test report from your test command, for the suite or the [revert check](glossary.md#revert-check) |
+| `check` | | `*-check.json` | A pass or fail assertion over another item, such as "the response status is 403" |
+
+A `check` names the item it checks in its `of` field. It records what it
+asserted, the outcome and one line of detail per assertion. A failed check
+decides a criterion under rule C2 of the [verdict rules](verdict-rules.md).
 
 ## How Files Are Written
 
-`fc-runner` writes each file once and never overwrites it. A text kind is
-[redacted](glossary.md#redaction) first, then the file is hashed and sized,
-so `sha256` is the hash of what ships. A file over its
-[size cap](report-format.md#size-caps) is deleted and listed under
-`dropped`. Every file operation is confined to the `evidence/` folder, so a
-symlink cannot lead a write out of it. When the run ends, any file the index
-does not list, such as a half-written video from an interrupted attempt, is
-removed. Nothing unindexed ships.
+`fc-runner` writes each file once and never overwrites one. A text file is
+[redacted](glossary.md#redaction) first, then hashed and sized, so `sha256`
+is the hash of the file you have. Every write stays inside `evidence/`, so a
+link planted in the folder cannot lead a write out of it.
 
-Browser recordings arrive as WebM and are transcoded with ffmpeg:
+A file over its [size cap](report-format.md#size-caps) is not kept. It is
+listed under `dropped` instead, and the run carries on. A file in `evidence/`
+that the index does not list, such as part of a video from an interrupted
+attempt, counts for nothing.
+
+Browser recordings are transcoded with `ffmpeg`, which must be on your
+`PATH`. `fcx doctor` checks for it.
 
 | Output | Settings |
 |---|---|
-| `video` | H.264, `yuv420p`, `+faststart`, no audio, so it plays inline on GitHub and GitLab |
-| `preview` | GIF at 10 fps and 640 px wide with a two-pass palette. A WebP at the same size when the GIF is 5 MB or more |
+| `video` | H.264, `yuv420p`, `+faststart`, no audio, so it plays in a browser |
+| `preview` | GIF at 10 fps and 640 px wide, with a two-pass palette. A WebP at the same size when the GIF is 5 MB or more. Dropped if both are 5 MB or more, and the video stays |
 
-`fc-runner` needs `ffmpeg` on its `PATH`. The runner image has it.
+To check a file by hand, compare its hash with the index:
+
+```bash
+sha256sum .fc/runs/<run id>/evidence/ac-1/a1/final-photo.png
+```
 
 ## Redaction
 
-HAR files, logs, transcripts and response bodies pass through
-[redaction](glossary.md#redaction) before they leave `fc-runner`, and again in
-the post job before upload. `not_needed` is for formats that cannot hold text
-secrets, such as a PNG of a page with seeded data. An item whose redaction
-`failed` stays in the index so the gap is visible, but it can never verify a
-criterion.
+Every text kind is [redacted](glossary.md#redaction) before it is written:
+logs, transcripts, request logs, HTTP exchanges, checks, test reports and
+traces. In a zip such as `trace.zip` or `network.har.zip`, every text entry is
+redacted. Redaction removes known secret shapes and the manifest's test user
+passwords.
+
+| Status | Meaning |
+|---|---|
+| `applied` | The file was scanned and any secrets replaced |
+| `not_needed` | A video, preview or photo. These are not scanned |
+| `failed` | The file could not be scanned, for example text that is not UTF-8. It stays in the index so the gap is visible, but it can never verify a criterion |
+
+Photos and videos show the screen as it was. Seed your app with test data,
+not real data, so a photo holds nothing you would not share.

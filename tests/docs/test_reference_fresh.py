@@ -32,3 +32,12 @@ def test_every_manifest_key_is_described() -> None:
     for line in MANIFEST_OUT.read_text(encoding="utf-8").splitlines():
         if line.startswith("| `"):
             assert not line.rstrip().endswith("|  |"), f"undescribed key: {line}"
+
+
+def test_keys_for_unbuilt_features_stay_off_the_page() -> None:
+    """The schema already accepts security, triggers and evidence, but the
+    probe, CI triggers and evidence stores are not built, so a user reading
+    the reference must not be told to set them."""
+    page = generate_manifest()
+    for key in ("security", "triggers", "evidence"):
+        assert f"| `{key}" not in page, f"the manifest reference documents unbuilt `{key}`"

@@ -1,135 +1,281 @@
 ---
-description: Read a feature-complete report line by line, from the verdict and criteria table to the evidence, findings, test audit, security and runtime lines.
+description: Read what fcx verify prints, report.md and report.html - the verdict, each criterion and its evidence, the findings, the test audit and warnings - and decide what to do next.
 ---
 
 # Read a Report
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
-
-**Goal:** you are reviewing a pull request and feature-complete has posted a
-report. At the end you will know what each part says, which proof backs it,
-and what to open before you approve. This page walks through the sample
-report:
-[`report.md`](https://github.com/MattJColes/feature-complete/blob/main/examples/report/report.md)
-(the posted summary) and
-[`report.html`](https://github.com/MattJColes/feature-complete/blob/main/examples/report/report.html)
-(the full offline report). Its data is fake.
+**Goal.** You ran `fcx verify` on a branch and want to know what the result
+means. At the end you can say which [criteria](../reference/glossary.md#criterion)
+were proven, what proves them, why the run got its
+[verdict](../reference/glossary.md#verdict), and what to fix before you
+push.
 
 ## Before You Start
 
-- A report: a posted comment, or a run folder from `fcx verify` or a CI
-  artifact. The folder holds `report.md`, `report.html` and `evidence/`.
-- To view the sample HTML, download it with its `evidence/` folder and open
-  it from disk. It loads nothing from the network.
+- A finished run. `fcx verify` writes it to `.fc/runs/<run id>/` in your
+  repository, or to the folder you gave `--output`. See
+  [Verify before you push](verify-before-you-push.md).
+- A web browser, to open `report.html`. The page loads nothing from the
+  network.
+
+The examples on this page come from a sample run with made-up data.
 
 ## Steps
 
-1. **Read the heading.** The heading
-   `feature-complete: failed (3 of 5 criteria verified)` gives the run's
-   [verdict](../reference/glossary.md#verdict) and how many
-   [criteria](../reference/glossary.md#criterion) passed. The five
-   verdicts are `verified`, `partially_verified`, `failed`, `not_runnable`
-   and `not_applicable`. A `not_runnable` report always names its reason.
-2. **Scan the criteria table.** Each row is one Given/When/Then criterion,
-   its result and the kinds of evidence behind it. Row 2 is
-   `failed - check failed`: a tool check found the date filter ignored.
-   Row 5 is `unverified (assumed)`. An
-   [assumed criterion](../reference/glossary.md#assumed-criterion) is one
-   the pull request did not state; it counts like a stated one.
-3. **Open the evidence for a criterion.** In `report.html`, each criterion
-   card shows the quote it came from, what the model proposed, and the rule
-   that decided. Card 5 says the model proposed `verified`, but rule C5 made
-   it `unverified`: a `ui` criterion needs a photo and a video or trace.
-   Photos and videos play inline; traces and network logs are linked files.
-   See [Open a trace](open-a-trace.md).
-4. **Read the findings.** The collapsed block lists each
-   [finding](../reference/glossary.md#finding) with its severity, category,
-   location and the evidence it cites. Here a `high` security finding and a
-   failed criterion both make the run `failed`.
-5. **Read the tests line.** It reports the
-   [test audit](../reference/glossary.md#test-audit). First comes the test
-   command and its counts: `npm test --` in the `app` service passed, 3
-   passed. Then the
-   [revert check](../reference/glossary.md#revert-check), which runs each
-   new test without the change. Here 2 of 3 new tests fail without it, as
-   they should. `test_export_headers` passes without it, so it does not
-   test the change. Last, the line names any criterion no new test covers.
-6. **Read the security line.** `Security (baseline): 1 high confirmed`
-   names the [security probe](../reference/glossary.md#security-probe) level
-   and counts what it confirmed on the changed routes, by severity. Then it
-   names the worst hit and its route, here `GET /api/invoices/export`. TODO(phase-3): describe the line when
-   the probe is off or at `standard`.
-7. **Read the runtime line.** It sums the
-   [baseline sweep](../reference/glossary.md#baseline-sweep): pages visited,
-   console errors, failed requests, server log errors, accessibility
-   violations and visual changes. After the
-   criteria, the runner opens each page the change touches, at each
-   viewport, and fetches each touched endpoint. Touched means a GET path the
-   diff adds or a criterion's route. Paths with parameters are skipped,
-   since the sweep never guesses an ID. Each problem is one finding,
-   anchored to its route and citing its evidence:
+1. **Find the run folder.** The last line `fcx verify` prints names the HTML
+   report, such as `Report: .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14/report.html`.
+   The folder holds:
 
-    | Finding | Severity | Evidence |
-    | --- | --- | --- |
-    | `Console errors on GET /` | `medium` | `log` item, subkind `console` |
-    | `GET /api/summary answered 500 while loading GET /` | `high` | `log` item, subkind `failed_requests` |
-    | `GET /api/summary answered 500` | `high` | `network` exchange, plus the server log |
-    | `Server log errors while loading GET /` | `medium` | `log` item, subkind `server` |
-    | `Accessibility: button-name on GET /` | `medium` for critical or serious, else `low` | `metric` item, subkind `axe` |
+    | File | What it is |
+    |---|---|
+    | `report.html` | The full report, with photos and videos inline. Open this one |
+    | `report.md` | A short Markdown summary |
+    | `run-result.json` | The result as data: verdict, criteria, findings, usage |
+    | `evidence/` | Every file the run recorded, listed in `evidence/evidence.json` |
+    | `runner.log` | `fc-runner`'s log, for when something went wrong |
+    | `change.diff`, `run-request.json` | What the run was asked to check |
 
-    A request that answered 4xx is recorded but raises nothing, since a 401
-    before sign-in is often expected. Server log lines count when they say
-    error, panic, fatal, exception or traceback; that pattern is a default
-    to tune. Accessibility checks run axe-core against WCAG 2.2 AA. The
-    version is in each `axe.json`.
+2. **Read the headline.** The terminal summary, `report.md` and
+   `report.html` all start the same way:
 
-    The sweep also photographs each touched page at each viewport and
-    compares it with the same page on the base branch. A page counts as
-    changed when more than 0.5% of its pixels differ, a default to tune.
-    Small colour shifts from font smoothing do not count. For each changed
-    page, `report.html` shows three photos side by side: base, head, and a
-    diff with the changed pixels in red. Base photos are cached per base
-    commit, page, viewport and manifest. A second pull request on the same
-    base reuses them and does not build base again.
-
-    The model then looks at each changed page's three photos with the
-    criteria. A change no criterion explains is a `low` `visual` finding,
-    such as `Unexplained visual change on GET / at mobile`, citing the
-    diff, base and head photos. The model can clear a change only by naming
-    the criterion that explains it, so an intended new button that a
-    criterion describes raises nothing.
-8. **Read the footer.** It names the model and the rule that set the
-   verdict (`Rules v2, rule V4`). It never shows a cost. A hidden `fc-run`
-   marker holds the [run key](../reference/glossary.md#run-key). Markers let
-   feature-complete find and update its own comment, never lgtmaybe's.
-9. **Check the evidence is genuine.** The evidence index in `report.html`
-   lists each file's size, SHA-256 and
-   [redaction](../reference/glossary.md#redaction) status. To check a
-   file, hash it and compare the result with the full SHA-256, shown when
-   you hover the short one:
-
-    ```bash
-    sha256sum evidence/ac-2/a1/check-export-filter.json
+    ```text
+    feature-complete: failed (3 of 5 criteria verified)
     ```
 
-    The first 16 characters must match the index row for `ev-0006`. On
-    macOS, use `shasum -a 256` instead. A file that does not match was
-    changed after the run, so do not trust it.
+    The first word after the colon is the run's verdict. It is one of
+    `verified`, `partially_verified`, `failed`, `not_runnable` or
+    `not_applicable`. A `not_runnable` or `not_applicable` run adds a
+    `Reason:` line under it. The section
+    [What to do about each verdict](#what-to-do-about-each-verdict) says how
+    to act on each one.
+
+3. **Read the criteria.** Each criterion is one Given/When/Then statement
+   that fcx drew from your commit messages and diff. The terminal shows
+   them like this:
+
+    ```text
+    Criteria
+      1  verified    A CSV of every invoice they can see downloads
+      2  failed      The CSV holds only March 2026 invoices - check failed
+      3  verified    Invoices from every account are returned
+      4  verified    The response is 403
+      5  unverified  An empty state reads 'No invoices yet' (assumed) - no evidence
+    ```
+
+    Each row is a number, a status and the criterion's Then clause. The
+    status is `verified`, `failed` or `unverified`. `(assumed)` marks an
+    [assumed criterion](../reference/glossary.md#assumed-criterion): one
+    your change did not state, but which it implies. It counts like any
+    other. The words after the dash are the reason code:
+
+    | Reason code | Status | What it means |
+    |---|---|---|
+    | (none) | `verified` | The evidence the criterion needs was recorded, and the model proposed `verified` |
+    | `check failed` | `failed` | A check the run recorded failed. Open it to see what was expected |
+    | `model failed` | `failed` | The model saw the Then clause not hold, and evidence backs it |
+    | `no evidence` | `unverified` | The attempt did not record the kinds of evidence this criterion needs |
+    | `runtime errors` | `unverified` | The page threw an uncaught error, or the app answered 5xx, during the attempt |
+    | `check disputed` | `unverified` | The model proposed `verified`, but one of its own checks failed |
+    | `model unverified` | `unverified` | The model could not tell, or ran out of turns |
+    | `not attempted` | `unverified` | The run never tried it, for example because the budget ran out |
+
+    `report.md` shows the same rows as a table, with the kinds of
+    evidence behind each one, such as `video, photo, trace, request log`.
+
+4. **Open the evidence in `report.html`.** Each criterion is a card. Click
+   it, or press Enter on it, to open its detail:
+
+    - the words from your commit messages it came from;
+    - what the model proposed, and its reasoning;
+    - for an `unverified` criterion, why the rules did not accept it, such
+      as "a ui criterion needs a photo after the last action and a video or
+      trace with at least one action";
+    - its photos and videos, which play inline;
+    - a table of its other evidence, such as checks, request logs and
+      traces, with links to the files.
+
+    The card's corner shows the rule that decided it, such as `C2 ·
+    check_failed`. The [verdict rules](../reference/verdict-rules.md) list
+    every rule. To step through a browser attempt, see
+    [Open a trace](open-a-trace.md).
+
+5. **Read the findings.** A
+   [finding](../reference/glossary.md#finding) is a problem the run saw
+   outside the criteria. They are sorted worst first:
+
+    ```text
+    Findings
+      MEDIUM  tests          test_export_headers passes without the change
+                             tests/export.test.ts:31
+      MEDIUM  accessibility  Accessibility: button-name on GET /invoices
+                             GET /invoices
+    ```
+
+    Each finding has a severity (`critical`, `high`, `medium`, `low` or
+    `info`), a category and where it points: a file and line, a route, or
+    both. The categories you will see are:
+
+    - `runtime`: a console error, a failed request, a 5xx answer or a
+      server log error from the [baseline sweep](../reference/glossary.md#baseline-sweep);
+    - `accessibility`: an axe-core violation on a page the sweep visited;
+    - `visual`: a visual change on a page that no criterion explains;
+    - `tests`: a problem the test audit found, such as a test that passes
+      without your change.
+
+    A finding marked `(unconfirmed)` is a possible problem the run could
+    not prove. It never fails the run. A confirmed finding at `high` or above fails the
+    run, even when every criterion is verified. The manifest's
+    `gate.fail_on` sets that level. In `report.html` each finding links to
+    the evidence it cites.
+
+6. **Read the Tests line.** It reports the
+   [test audit](../reference/glossary.md#test-audit):
+
+    ```text
+    Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. tests/export.test.ts::test_export_headers passes without it. No new test covers criterion 5.
+    ```
+
+    It reads in four parts:
+
+    - Your manifest's `tests.command`, run in the
+      [sandbox](../reference/glossary.md#sandbox) on your branch, and its
+      counts.
+    - The [revert check](../reference/glossary.md#revert-check). It runs
+      your new and changed tests against the base branch's code. A test
+      that still passes there does not test your change.
+    - The tests that passed without the change, by file and name.
+    - The criteria that no new test covers.
+
+    `not run.` means the manifest has no `tests.command`, the budget ran
+    out first, or the run stopped before it. `The revert check did not
+    run:` gives the reason it was skipped.
+
+7. **Read the Runtime line.** It counts what the baseline sweep saw:
+
+    ```text
+    Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
+    ```
+
+    Before it tries the criteria, the run fetches each GET route your
+    change touches. That means each criterion's route and each quoted path
+    on a line your diff adds. It skips paths with parameters, since it never
+    guesses an ID. It opens each HTML page at each viewport, runs axe-core
+    and photographs it. Then it compares each photo with the same page on
+    the base branch. A page counts as changed when more than 0.5% of its pixels
+    differ, a default to tune. `report.html` shows each changed page as
+    three photos: base, head, and a diff with the changed pixels in red.
+
+    `no sweep.` means the sweep did not run, usually because the run
+    stopped before it.
+
+8. **Read the Security line.** It reads `not probed.` fcx does not probe
+   the app for security problems, so you can skip this line.
+
+9. **Read the warnings.** A warning does not change the verdict. It tells
+   you the run had less to go on than it should. Each one starts with its
+   code:
+
+    | Code | What to do |
+    |---|---|
+    | `feature_map_missing` | Write a [Feature Map](../reference/glossary.md#feature-map) so the run knows your routes and roles. See [Write a Feature Map](write-a-feature-map.md) |
+    | `feature_map_invalid` | Fix the Feature Map entry it names |
+    | `config_changed` | Your branch edits the manifest or Feature Map, and the run used the base branch's copy. Add `--use-head-manifest` to try your edit |
+    | `budget_exhausted` | The run hit a limit and skipped the criteria it names. See [Set a budget](set-a-budget.md) |
+    | `criterion_dropped` | A criterion was on a surface your manifest turns off, so it was dropped |
+    | `infra_not_verified` | The listed infrastructure files got no criteria, because the sandbox cannot deploy them |
+    | `interrupted_tool` | A crash cut off a tool call that is not safe to repeat, so it was not run again |
+
+10. **Read the last lines.** The terminal ends with the model, the rule
+    that set the verdict and the exit code:
+
+    ```text
+    Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
+    ```
+
+    `V4` means a criterion failed or a confirmed finding reached
+    `gate.fail_on`. No report shows a cost. To see model usage, read the
+    `usage` block in `run-result.json`. `report.md` ends with a hidden
+    `fc-run` comment that holds the [run key](../reference/glossary.md#run-key).
+
+11. **Check the evidence was not changed.** The Evidence Index at the
+    bottom of `report.html` lists every file with its kind, size, SHA-256
+    and [redaction](../reference/glossary.md#redaction) status. Hover the
+    short hash to see the full one. Then hash the file and compare:
+
+    ```bash
+    sha256sum .fc/runs/<run id>/evidence/ac-2/a1/final-photo.png
+    ```
+
+    On macOS, use `shasum -a 256` instead. A file whose hash does not match
+    was changed after the run, so do not trust it.
+
+## What to Do About Each Verdict
+
+| Verdict | Exit code | What it means | What to do |
+|---|---|---|---|
+| `verified` | 0 | Every criterion is verified, and no confirmed finding reached `gate.fail_on` | Open at least one photo, video or request log per criterion. Check the criteria say what you meant |
+| `partially_verified` | 1 (0 with `gate.partial: pass`) | Nothing failed, but at least one criterion is `unverified` | Read each unverified criterion's reason code. Add the missing route or role to the Feature Map, fix the runtime errors, or raise the budget, then run again |
+| `failed` | 1 | A criterion failed, or a confirmed finding is at or above `gate.fail_on` (default `high`) | Open the failed check or the video. Fix the code, commit, and run again |
+| `not_runnable` | 2 | The run could not prove anything. `Reason:` says why | Fix the cause. See [Troubleshoot a run](troubleshoot-a-run.md) |
+| `not_applicable` | 0 | The change has nothing to run: `docs_only`, `config_only`, `infra_only` or `library_internal` | Nothing. The run spent no time on the sandbox |
+
+A new commit gets a new run key and a new run folder. If you run
+`fcx verify` again on the same commit, fcx prints
+`reusing the finished run in .fc/runs/<run id>; delete that folder to run again`
+and shows the old result. Delete the folder to run it again.
+
+## Re-Render a Report
+
+`fcx report` rebuilds `report.md` and `report.html` from a run folder,
+without running anything. Use it to print another format, or after you
+upgrade fcx:
+
+```bash
+fcx report .fc/runs/<run id> --format markdown
+```
+
+It checks `run-result.json` and `evidence/evidence.json` against their
+schemas, and that both belong to the same run. Then it rewrites both
+reports and prints the format you chose:
+
+- `human`, the default: the terminal summary shown on this page.
+- `markdown`: `report.md`.
+- `json`: `run-result.json`.
+- `agent`: one line per criterion and per finding, with the paths of their
+  evidence, for a coding agent to act on.
+
+`fcx verify` takes the same `--format` flag. Both exit with the same code
+as the run.
+
+## Write Findings as SARIF
+
+Add `--sarif <path>` to `fcx verify` or `fcx report` to write the findings
+as a [SARIF](../reference/glossary.md#sarif) 2.1.0 file as well:
+
+```bash
+fcx report .fc/runs/<run id> --sarif findings.sarif
+```
+
+Each finding becomes one result. A confirmed `critical` or `high` finding is
+an `error`, `medium` is a `warning`, and everything else is a `note`. An
+unconfirmed finding is always a `note`. Failed criteria are not in the
+file, because they do not point at a line of code. A `not_runnable` run
+writes a file that marks the run as unsuccessful and names the reason.
 
 ## Check It Worked
 
-- You can say which rule set the verdict and which criterion or finding
-  triggered it.
-- For each `verified` criterion, you have opened at least one photo, video or
-  request log that shows it.
-- You know which tests the revert check flagged.
+- You can name the rule that set the verdict, and the criterion or finding
+  that triggered it.
+- For each `verified` criterion, you have opened a photo, video or request
+  log that shows it.
+- You know which tests, if any, pass without your change.
 
 ## Related
 
+- [Open a trace](open-a-trace.md)
+- [Troubleshoot a run](troubleshoot-a-run.md)
 - [Verdict rules](../reference/verdict-rules.md)
 - [Report format](../reference/report-format.md)
 - [Evidence index](../reference/evidence-index.md)
 - [Exit codes](../reference/exit-codes.md)
 - [Evidence and verdicts](../explanation/evidence-and-verdicts.md)
-- [Open a trace](open-a-trace.md)
