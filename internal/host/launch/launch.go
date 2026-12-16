@@ -161,7 +161,9 @@ type CriteriaOutcome struct {
 // criteria` with the same allowlisted environment as a run. It checks every
 // event as Launch does and collects the intent stage's answer from them.
 // Nothing is synthesised: a runner that fails, or ends without finishing
-// the stage, is an error naming the end of its stderr, redacted.
+// the stage, is an error naming the end of its stderr, redacted. A runner
+// fcx could not find or start is an error that matches
+// ErrRunnerUnavailable.
 func Criteria(ctx context.Context, req contract.Request, opts Options) (*CriteriaOutcome, error) {
 	v, err := contract.NewValidator()
 	if err != nil {
@@ -188,7 +190,7 @@ func Criteria(ctx context.Context, req contract.Request, opts Options) (*Criteri
 	ran, err := start(ctx, v, req, opts, "criteria")
 	var unavailable *unavailableError
 	if errors.As(err, &unavailable) {
-		return nil, errors.New(redact.Redact(unavailable.detail, nil))
+		return nil, &unavailableError{detail: redact.Redact(unavailable.detail, nil)}
 	}
 	if err != nil {
 		return nil, err
@@ -216,10 +218,17 @@ type ran struct {
 	tail string
 }
 
+// ErrRunnerUnavailable matches the error Criteria returns when fcx could not
+// find or start fc-runner. A run in that state ends not_runnable with reason
+// sandbox_unavailable, so fcx criteria exits as fcx verify does.
+var ErrRunnerUnavailable = errors.New("fc-runner is unavailable")
+
 // unavailableError is a runner fcx could not find or start.
 type unavailableError struct{ detail string }
 
 func (e *unavailableError) Error() string { return e.detail }
+
+func (e *unavailableError) Is(target error) bool { return target == ErrRunnerUnavailable }
 
 // start writes the request, starts `fc-runner <sub> --request` with the
 // allowlisted environment, checks every event it streams and waits for it.

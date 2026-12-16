@@ -71,8 +71,9 @@ Retrying a code 1 without a change is not.
 
 `fcx verify` does not exit 3 when `fc-runner` is missing, cannot start, or
 stops without writing a result, unless you stopped it. It writes a
-`not_runnable` result with reason `sandbox_unavailable` and exits 2. stderr says what happened and where
-`runner.log` is.
+`not_runnable` result with reason `sandbox_unavailable` and exits 2. stderr
+says what happened and where `runner.log` is. `fcx criteria` also exits 2 when
+`fc-runner` is missing or cannot start, and stderr names `sandbox_unavailable`.
 
 ## Other Commands
 
@@ -80,7 +81,7 @@ stops without writing a result, unless you stopped it. It writes a
 |---|---|
 | `fcx verify` | 0, 1 or 2 from the verdict, as above. 3 when `fcx` itself failed |
 | `fcx report <run folder>` | The code the run's verdict gives. 3 when the folder cannot be read |
-| `fcx criteria` | 0 with the criteria, or when the change has nothing to run. 2 when the change cannot run. 3 when `fcx` or `fc-runner` failed |
+| `fcx criteria` | 0 with the criteria, or when the change has nothing to run. 2 when the change cannot run, or `fc-runner` is missing or cannot start. 3 when `fcx` or `fc-runner` failed |
 | `fcx doctor` | 0 when every check passes. 2 when any check fails. 3 when `fcx` itself failed |
 | `fcx map lint` | 0 when the [Feature Map](glossary.md#feature-map) has no problems. 1 when it has any. 3 when the file cannot be read |
 | `fcx init`, `fcx map init`, `fcx config`, `fcx version` | 0 on success. 3 on any error |

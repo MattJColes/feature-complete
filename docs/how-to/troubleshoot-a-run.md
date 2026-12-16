@@ -91,6 +91,12 @@ feature-complete: not_runnable (0 of 0 criteria verified)
 Reason: sandbox unavailable.
 ```
 
+`fcx criteria` says the same in one line and also exits 2:
+
+```text
+fcx: the change cannot run (sandbox_unavailable), so it has no criteria: fc-runner not found next to fcx or on PATH: exec: "fc-runner": executable file not found in $PATH
+```
+
 fcx looks for `fc-runner` in the folder `fcx` is in, then on your `PATH`.
 Build it next to `fcx`, from a checkout of feature-complete:
 

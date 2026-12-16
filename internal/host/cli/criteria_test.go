@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -124,6 +125,26 @@ func TestCriteriaStartsItsFolderClean(t *testing.T) {
 	}
 	if _, err := os.Stat(stale); err == nil {
 		t.Error("fcx criteria kept a file from an earlier look")
+	}
+}
+
+func TestAMissingRunnerExitsTwoForCriteriaAsForVerify(t *testing.T) {
+	repo(t, manifestYAML, "fake: verified", "")
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("no git")
+	}
+	// PATH holds git and nothing else, so fc-runner cannot be found.
+	bin := t.TempDir()
+	if err := os.Symlink(git, filepath.Join(bin, "git")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	for _, cmd := range []string{"verify", "criteria"} {
+		out := fcx(t, cmd)
+		if out.code != 2 || !strings.Contains(out.stderr, "fc-runner not found") {
+			t.Errorf("fcx %s: exit %d, stderr %q, want 2 naming the missing fc-runner", cmd, out.code, out.stderr)
+		}
 	}
 }
 

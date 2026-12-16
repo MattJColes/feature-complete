@@ -50,7 +50,7 @@ Print the acceptance criteria for a change without running it.
 fcx criteria [flags]
 ```
 
-Criteria runs only the intent stage: fc-runner reads the change's description, its diff and the Feature Map and asks the model for the criteria. It boots nothing and starts no container, so it is a cheap look at what feature-complete thinks a change does before a full run. It writes its request and fc-runner's log under .fc/criteria/&lt;run id&gt;/. It exits 0 with the criteria, 2 when the change cannot run, and 3 when fcx or fc-runner failed.
+Criteria runs only the intent stage: fc-runner reads the change's description, its diff and the Feature Map and asks the model for the criteria. It boots nothing and starts no container, so it is a cheap look at what feature-complete thinks a change does before a full run. It writes its request and fc-runner's log under .fc/criteria/&lt;run id&gt;/. It exits 0 with the criteria, 2 when the change cannot run or fc-runner is missing or will not start, and 3 when fcx or fc-runner failed.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|

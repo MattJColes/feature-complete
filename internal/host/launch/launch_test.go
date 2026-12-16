@@ -546,4 +546,7 @@ func TestCriteriaWithNoRunnerIsAnError(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "nope") {
 		t.Fatalf("err = %v, want one naming the missing runner", err)
 	}
+	if !errors.Is(err, ErrRunnerUnavailable) {
+		t.Errorf("err = %v, want ErrRunnerUnavailable", err)
+	}
 }
