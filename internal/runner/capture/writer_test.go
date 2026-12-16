@@ -678,3 +678,22 @@ func TestAFailedRedactionRemovesTheFile(t *testing.T) {
 		})
 	}
 }
+
+// A drop names what was left out, so a caller can carry on and say so.
+func TestADropNamesWhatWasLeftOut(t *testing.T) {
+	caps := DefaultCaps()
+	caps.Log = 10
+	w, _ := newTestWriter(t, caps)
+	_, err := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte(strings.Repeat("x", 20)), logMeta())
+	var drop *DropError
+	if !errors.As(err, &drop) || !errors.Is(err, ErrDropped) {
+		t.Fatalf("err = %v, want a *DropError wrapping ErrDropped", err)
+	}
+	want := contract.DroppedEvidence{Path: "ac-1/a1/t01-c1-shell.txt", Size: 20, Cap: 10}
+	if drop.Dropped != want {
+		t.Errorf("dropped %+v, want %+v", drop.Dropped, want)
+	}
+	if got := w.Index().Dropped; len(got) != 1 || got[0] != want {
+		t.Errorf("index dropped %+v", got)
+	}
+}

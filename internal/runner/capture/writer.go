@@ -37,6 +37,20 @@ const (
 // removed and listed in the index's dropped list; the run carries on.
 var ErrDropped = errors.New("evidence dropped: over its size cap")
 
+// DropError is the error a file over its size cap returns. It wraps
+// ErrDropped and names the drop, so the caller can carry on and say what
+// was left out.
+type DropError struct {
+	Dropped contract.DroppedEvidence
+}
+
+func (e *DropError) Error() string {
+	return fmt.Sprintf("%s is %d bytes, cap %d: %v", e.Dropped.Path, e.Dropped.Size, e.Dropped.Cap, ErrDropped)
+}
+
+// Unwrap makes errors.Is(err, ErrDropped) hold.
+func (e *DropError) Unwrap() error { return ErrDropped }
+
 const mb = 1 << 20
 
 // Caps are the size caps in bytes, per kind and for the whole bundle. The
@@ -301,11 +315,14 @@ func (w *Writer) create(rel string, r io.Reader) error {
 	return nil
 }
 
-// drop lists a file that was never kept because it was over cap.
-func (w *Writer) drop(rel string, size, limit int64) {
+// drop lists a file that was never kept because it was over cap, and
+// returns the error that says so.
+func (w *Writer) drop(rel string, size, limit int64) *DropError {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.dropped = append(w.dropped, contract.DroppedEvidence{Path: rel, Size: size, Cap: limit})
+	d := contract.DroppedEvidence{Path: rel, Size: size, Cap: limit}
+	w.dropped = append(w.dropped, d)
+	return &DropError{Dropped: d}
 }
 
 // Add indexes a file a tool already wrote under the evidence folder, such
@@ -422,8 +439,9 @@ func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contrac
 		if err := w.root.Remove(rel); err != nil {
 			return contract.EvidenceItem{}, fmt.Errorf("drop evidence %s: %w", rel, err)
 		}
-		w.dropped = append(w.dropped, contract.DroppedEvidence{Path: rel, Size: size, Cap: limit})
-		return contract.EvidenceItem{}, fmt.Errorf("%s is %d bytes, cap %d: %w", rel, size, limit, ErrDropped)
+		d := contract.DroppedEvidence{Path: rel, Size: size, Cap: limit}
+		w.dropped = append(w.dropped, d)
+		return contract.EvidenceItem{}, &DropError{Dropped: d}
 	}
 	w.total += size
 	return w.appendItem(rel, meta, state, hex.EncodeToString(h.Sum(nil)), size), nil
@@ -442,8 +460,7 @@ func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contrac
 func (w *Writer) indexFailed(rel string, meta Meta, data []byte) (contract.EvidenceItem, error) {
 	size := int64(len(data))
 	if limit := w.caps.of(meta.Kind); size > limit {
-		w.drop(rel, size, limit)
-		return contract.EvidenceItem{}, fmt.Errorf("%s is %d bytes, cap %d: %w", rel, size, limit, ErrDropped)
+		return contract.EvidenceItem{}, w.drop(rel, size, limit)
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()

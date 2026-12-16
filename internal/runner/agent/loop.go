@@ -126,6 +126,9 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 	msgs := []model.Message{{Role: model.RoleUser, Text: opening(env, entry.Text)}}
 
 	out := Outcome{FeatureEntries: entry.Entries}
+	// uncounted is set once a check failed but its record was left out for
+	// size: the rules cannot see it, so the attempt may not end verified.
+	uncounted := false
 	for turn := 1; turn <= cfg.MaxTurns; turn++ {
 		stop, err := budgetLeft(ctx, cfg, turn)
 		if err != nil {
@@ -158,7 +161,7 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 			if tc.Name == proposeName {
 				p, problem := proposal(tc.Input)
 				if problem == "" {
-					out.Proposal = p
+					out.Proposal = holdBack(p, uncounted)
 					return out, nil
 				}
 				results = append(results, model.ToolResult{CallID: tc.ID, Content: problem, IsError: true})
@@ -174,6 +177,7 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 			if r.Action {
 				out.Actions++
 			}
+			uncounted = uncounted || r.UncountedFail
 			// The step is recorded, so its evidence is kept even if this
 			// attempt never runs again.
 			if err := env.Evidence.Commit(r.Items); err != nil {
@@ -306,6 +310,17 @@ func proposal(input json.RawMessage) (Proposal, string) {
 	}
 	p.Reason = "proposed"
 	return p, ""
+}
+
+// holdBack turns a verified proposal into unverified when a failed check
+// was left out of the evidence, so the rules never saw it fail.
+func holdBack(p Proposal, uncounted bool) Proposal {
+	if !uncounted || p.Status != contract.StatusVerified {
+		return p
+	}
+	p.Status = contract.StatusUnverified
+	p.Reasoning += "\n\nA check failed but its record was left out of the evidence for size, so the attempt cannot be verified."
+	return p
 }
 
 func toolNames(set map[string]tools.Tool) []string {

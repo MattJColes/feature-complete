@@ -356,3 +356,32 @@ func TestTheOpeningIsRedactedWithTheRunsKnownSecrets(t *testing.T) {
 		}
 	}
 }
+
+// A failed check whose record was left out for size is one the rules never
+// see, so a verified proposal after it stands as unverified.
+func TestAFailedCheckLeftOutKeepsTheAttemptFromVerifying(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, _, _ := setup(t, a.srv.URL,
+		[]model.ToolCall{use("http", `{"url": "/api/invoices/7"}`)},
+		[]model.ToolCall{use("check", `{"evidence_id": "ev-0001", "status": 200}`)},
+		[]model.ToolCall{use("propose", `{"status": "verified", "evidence_ids": ["ev-0001"], "reasoning": "looks fine"}`)},
+	)
+	caps := capture.DefaultCaps()
+	caps.Other = 8
+	w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	env.Evidence = w
+	out, err := agent.Loop(t.Context(), cfg, env, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Proposal.Status != contract.StatusUnverified || !strings.Contains(out.Proposal.Reasoning, "left out") {
+		t.Errorf("proposal = %+v, want unverified", out.Proposal)
+	}
+	if len(w.Index().Dropped) != 1 {
+		t.Errorf("dropped = %+v", w.Index().Dropped)
+	}
+}

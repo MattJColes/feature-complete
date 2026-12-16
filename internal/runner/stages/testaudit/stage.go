@@ -184,7 +184,9 @@ func selectArgs(selected []Selected) []string {
 
 // record keeps a test run as evidence: its whole output as a transcript,
 // and the report on its own when there is one. The run's item is the
-// report, or the transcript without one.
+// report, or the transcript without one. A file over its size cap is left
+// out, and the writer lists it as dropped: the run's item is then the other
+// file, or none. Any other error fails the audit.
 func record(ctx context.Context, w *capture.Writer, name, what string, tr sandbox.TestRun) (Run, error) {
 	exit := tr.Exit
 	if tr.TimedOut {
@@ -201,7 +203,7 @@ func record(ctx context.Context, w *capture.Writer, name, what string, tr sandbo
 		Alt: fmt.Sprintf("Output of %s: %s", what, status),
 	}
 	item, err := w.Write(ctx, "test_audit/"+name+".log", tr.Output, meta)
-	if err != nil {
+	if err != nil && !errors.Is(err, capture.ErrDropped) {
 		return Run{}, fmt.Errorf("test audit: record %s: %w", what, err)
 	}
 	run.Item = item
@@ -214,7 +216,11 @@ func record(ctx context.Context, w *capture.Writer, name, what string, tr sandbo
 	}
 	meta.Kind, meta.Subkind, meta.MediaType = contract.EvidenceTestResult, run.Report.Format, mediaType
 	meta.Alt = fmt.Sprintf("Test report of %s: %d cases, %s", what, len(run.Report.Cases), status)
-	if run.Item, err = w.Write(ctx, "test_audit/"+name+ext, run.Report.Raw, meta); err != nil {
+	report, err := w.Write(ctx, "test_audit/"+name+ext, run.Report.Raw, meta)
+	switch {
+	case err == nil:
+		run.Item = report
+	case !errors.Is(err, capture.ErrDropped):
 		return Run{}, fmt.Errorf("test audit: record %s: %w", what, err)
 	}
 	return run, nil

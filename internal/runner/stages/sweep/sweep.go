@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -375,7 +376,9 @@ func (s *sweeper) serverLog(ctx context.Context, p string, since time.Time, fail
 	}
 	if failed >= 0 {
 		f := &s.out.Findings[failed]
-		f.EvidenceIDs = append(f.EvidenceIDs, item.ID)
+		if item.ID != "" {
+			f.EvidenceIDs = append(f.EvidenceIDs, item.ID)
+		}
 		f.Body += "\n\nThe server logged:\n\n" + s.deps.Evidence.Redact(bullets(errs))
 		return nil
 	}
@@ -401,9 +404,15 @@ func (s *sweeper) write(ctx context.Context, p, name string, kind contract.Evide
 	return s.writeMeta(ctx, p, name, capture.Meta{Kind: kind, Subkind: subkind, MediaType: mediaType, Alt: alt}, data)
 }
 
+// writeMeta records one file of the sweep. A file over its size cap is left
+// out: the writer lists it as dropped, writeMeta returns no item, and the
+// sweep carries on. Any other error fails the sweep.
 func (s *sweeper) writeMeta(ctx context.Context, p, name string, meta capture.Meta, data []byte) (contract.EvidenceItem, error) {
 	meta.Stage, meta.Source, meta.Tool = contract.StageSweep, capture.SourceTool, "sweep"
 	item, err := s.deps.Evidence.Write(ctx, path.Join("sweep", slug(p), name), data, meta)
+	if errors.Is(err, capture.ErrDropped) {
+		return contract.EvidenceItem{}, nil
+	}
 	if err != nil {
 		return contract.EvidenceItem{}, fmt.Errorf("sweep %s: %w", p, err)
 	}
@@ -411,13 +420,25 @@ func (s *sweeper) writeMeta(ctx context.Context, p, name string, meta capture.Me
 	return item, nil
 }
 
-// finding adds a confirmed finding anchored to GET p and returns its index.
+// leftOut is what a finding's body says when its evidence was over the
+// size cap.
+const leftOut = "\n\nIts evidence was over the size cap and was left out, so this finding is not confirmed."
+
+// finding adds a finding anchored to GET p and returns its index. It is
+// confirmed when it cites item; an item left out for size leaves it
+// unconfirmed, since a confirmed finding must cite its evidence.
 func (s *sweeper) finding(p, category string, sev contract.Severity, title, body, rule string, item contract.EvidenceItem) int {
-	s.out.Findings = append(s.out.Findings, contract.Finding{
-		Severity: sev, Category: category, Title: title, Body: s.deps.Evidence.Redact(body), Rule: rule,
+	f := contract.Finding{
+		Severity: sev, Category: category, Title: title, Rule: rule,
 		Route: &contract.FindingRoute{Method: http.MethodGet, Path: p}, Source: string(contract.StageSweep),
 		Confirmed: true, EvidenceIDs: []string{item.ID},
-	})
+	}
+	if item.ID == "" {
+		f.Confirmed, f.EvidenceIDs = false, []string{}
+		body += leftOut
+	}
+	f.Body = s.deps.Evidence.Redact(body)
+	s.out.Findings = append(s.out.Findings, f)
 	return len(s.out.Findings) - 1
 }
 

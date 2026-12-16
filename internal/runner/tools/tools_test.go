@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -499,5 +501,129 @@ func TestSpecsAreValidSchemas(t *testing.T) {
 		if err := json.Unmarshal(tool.Spec().InputSchema, &schema); err != nil || schema["type"] != "object" {
 			t.Errorf("%s: schema %v", name, err)
 		}
+	}
+}
+
+// newEnvCaps is newEnv with its evidence held to caps.
+func newEnvCaps(t *testing.T, baseURL string, caps capture.Caps) *tools.Env {
+	t.Helper()
+	env := newEnv(t, baseURL)
+	w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	env.Evidence = w
+	return env
+}
+
+// Evidence over its size cap is left out, and the call carries on: the
+// model hears what was not recorded, and the index lists the drop. A
+// transcript the model reads is cut, so a huge output cannot flood it.
+func TestEvidenceOverItsCapIsLeftOutAndTheCallCarriesOn(t *testing.T) {
+	a := newApp(t)
+	tiny := func(set func(*capture.Caps)) capture.Caps {
+		c := capture.DefaultCaps()
+		set(&c)
+		return c
+	}
+	for name, tc := range map[string]struct {
+		caps    capture.Caps
+		tool    tools.Tool
+		input   string
+		path    string
+		isError bool
+		shows   string
+	}{
+		"shell transcript": {
+			tiny(func(c *capture.Caps) { c.Log = 8 }), tools.Shell{}, `{"service": "app", "command": ["ledgerly", "export"]}`,
+			"ac-2/a1/t01-c1-shell.txt", false, "7,2026-03",
+		},
+		"http exchange": {
+			tiny(func(c *capture.Caps) { c.Network = 8 }), tools.HTTP{}, `{"url": "/api/invoices"}`,
+			"ac-2/a1/t01-c1-http.json", false, "HTTP 200",
+		},
+		"page snapshot": {
+			tiny(func(c *capture.Caps) { c.Log = 8 }), tools.Browser{}, `{"action": "snapshot"}`,
+			"ac-2/a1/t01-c1-snapshot.txt", false, "Export CSV",
+		},
+		"photo": {
+			tiny(func(c *capture.Caps) { c.Photo = 4 }), tools.Browser{}, `{"action": "screenshot"}`,
+			"ac-2/a1/t01-c1-photo.png", true, "",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := withShell(newEnvCaps(t, a.srv.URL, tc.caps))
+			env.Page = &fakePage{url: a.srv.URL + "/invoices"}
+			r, err := tc.tool.Call(t.Context(), env, tools.Call{Key: "t01-c1", Input: json.RawMessage(tc.input)})
+			if err != nil {
+				t.Fatalf("a drop ended the call: %v", err)
+			}
+			if len(r.Items) != 0 || r.IsError != tc.isError {
+				t.Errorf("result = %+v", r)
+			}
+			if !strings.Contains(r.Content, "Not recorded") || !strings.Contains(r.Content, "size cap") {
+				t.Errorf("the model is not told the evidence was left out for size:\n%s", r.Content)
+			}
+			if !strings.Contains(r.Content, tc.shows) {
+				t.Errorf("the model no longer sees %q:\n%s", tc.shows, r.Content)
+			}
+			if d := env.Evidence.Index().Dropped; len(d) != 1 || d[0].Path != tc.path {
+				t.Errorf("dropped %+v, want %s", d, tc.path)
+			}
+		})
+	}
+}
+
+func TestAHugeDroppedTranscriptReachesTheModelCut(t *testing.T) {
+	caps := capture.DefaultCaps()
+	caps.Log = 1 << 10
+	env := newEnvCaps(t, "http://app:3000", caps)
+	env.Shell = bigShell{}
+	env.Services = []string{"app"}
+	r := call(t, tools.Shell{}, env, "t01-c1", `{"service": "app", "command": ["dump"]}`)
+	if len(r.Content) > 70<<10 || !strings.Contains(r.Content, "cut at") {
+		t.Errorf("the model got %d bytes of a dropped transcript", len(r.Content))
+	}
+}
+
+type bigShell struct{}
+
+func (bigShell) Exec(context.Context, string, ...string) (string, int, error) {
+	return strings.Repeat("row\n", 1<<20), 0, nil
+}
+
+// A check whose record is left out does not count, so the model hears it
+// as a failed call, with the outcome it saw.
+func TestADroppedCheckDoesNotCount(t *testing.T) {
+	a := newApp(t)
+	caps := capture.DefaultCaps()
+	caps.Other = 8
+	env := newEnvCaps(t, a.srv.URL, caps)
+	ex := call(t, tools.HTTP{}, env, "t01-c1", `{"url": "/api/invoices"}`)
+	for input, uncounted := range map[string]bool{
+		`{"evidence_id": "` + ex.Items[0].ID + `", "status": 200}`: false,
+		`{"evidence_id": "` + ex.Items[0].ID + `", "status": 500}`: true,
+	} {
+		r := call(t, tools.Check{}, env, "t02-c1", input)
+		if !r.IsError || len(r.Items) != 0 || !strings.Contains(r.Content, "does not count") {
+			t.Errorf("%s: result = %+v", input, r)
+		}
+		if r.UncountedFail != uncounted {
+			t.Errorf("%s: uncounted fail %v, want %v", input, r.UncountedFail, uncounted)
+		}
+	}
+}
+
+// Only a drop carries on. Any other failure to record ends the attempt.
+func TestAWriteErrorThatIsNotADropEndsTheCall(t *testing.T) {
+	dir := t.TempDir()
+	env := withShell(newEnvIn(t, "http://app:3000", dir))
+	if err := os.MkdirAll(filepath.Join(dir, "ac-2", "a1", "t01-c1-shell.txt"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	_, err := tools.Shell{}.Call(t.Context(), env, tools.Call{Key: "t01-c1", Input: json.RawMessage(`{"service": "app", "command": ["ls"]}`)})
+	if err == nil {
+		t.Error("a transcript that could not be written did not end the call")
 	}
 }

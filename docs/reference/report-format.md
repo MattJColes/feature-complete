@@ -202,7 +202,9 @@ Each finding has an `id` (`f-1` and up), a `severity` (`info`, `low`,
 `source` stage that found it. It points at a file and `line`, or at a
 `route`. `confirmed` is true when a tool recorded evidence of the problem,
 listed in `evidence_ids`. Only a confirmed finding can fail the run, and
-only at or above `gate.fail_on`.
+only at or above `gate.fail_on`. When the evidence was over its
+[size cap](#size-caps), the finding stays but is unconfirmed, and its body
+says the evidence was left out.
 
 | Source | Category | Rule | Severity |
 |---|---|---|---|
@@ -272,3 +274,13 @@ cap it broke. A preview is tried as a GIF first, then as a WebP. If both are
 over 5 MB, the preview is dropped and the video stays. A run never fails
 because of a cap, and the [verdict rules](verdict-rules.md) work from what
 is left.
+
+- A tool call whose file is left out carries on. The agent is told the
+  file was not recorded and cannot be cited. It sees at most 64 KB of the
+  output, a default to tune.
+- A check whose record is left out does not count. If that check failed,
+  the attempt cannot end `verified`.
+- The baseline sweep and the test audit carry on too. A finding whose
+  evidence was left out stays, but unconfirmed, so it cannot fail the run.
+- A visual change whose photos were left out is not shown to the model. It
+  is an unconfirmed `low` finding instead.

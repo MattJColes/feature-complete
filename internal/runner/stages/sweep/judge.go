@@ -69,6 +69,10 @@ func Judge(ctx context.Context, deps JudgeDeps, changes []Change) ([]contract.Fi
 	var usage model.Usage
 	for _, ch := range changes {
 		where := fmt.Sprintf("GET %s at %s", ch.Path, ch.Viewport.Name)
+		if f, ok := unjudged(ch, where); ok {
+			findings = append(findings, f)
+			continue
+		}
 		images := make([]model.Image, 0, 3)
 		for _, it := range []contract.EvidenceItem{ch.Base, ch.Head, ch.Diff} {
 			_, data, err := deps.Evidence.Read(it.ID)
@@ -113,6 +117,28 @@ func Judge(ctx context.Context, deps JudgeDeps, changes []Change) ([]contract.Fi
 		})
 	}
 	return findings, usage, nil
+}
+
+// unjudged is the finding for a change with a photo left out for size: the
+// model cannot see it, so the change is not judged. With nothing to cite in
+// full it is unconfirmed, and it cites the photos that were kept.
+func unjudged(ch Change, where string) (contract.Finding, bool) {
+	var kept []string
+	for _, it := range []contract.EvidenceItem{ch.Diff, ch.Base, ch.Head} {
+		if it.ID != "" {
+			kept = append(kept, it.ID)
+		}
+	}
+	if len(kept) == 3 {
+		return contract.Finding{}, false
+	}
+	return contract.Finding{
+		Severity: contract.SeverityLow, Category: "visual", Title: "Visual change on " + where + " not judged",
+		Body: fmt.Sprintf("%.1f%% of the pixels of %s changed. Its photos were over the size cap and were left out, "+
+			"so the model could not judge the change and this finding is not confirmed.", ch.Ratio*100, where),
+		Rule: "visual", Route: &contract.FindingRoute{Method: http.MethodGet, Path: ch.Path},
+		Source: string(contract.StageSweep), EvidenceIDs: append([]string{}, kept...),
+	}, true
 }
 
 // Renumber gives findings the IDs f-1, f-2 and on, in order.

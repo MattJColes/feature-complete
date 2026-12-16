@@ -6,9 +6,11 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"path"
+	"unicode/utf8"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
@@ -50,6 +52,10 @@ type Result struct {
 	// Action is true for a browser call that acted on the page, so the
 	// attempt can count actions.
 	Action bool `json:"action,omitempty"`
+	// UncountedFail is true for a check that failed but whose record was
+	// left out for size. The rules cannot see it, so the attempt may not
+	// end verified.
+	UncountedFail bool `json:"uncounted_fail,omitempty"`
 }
 
 // Env is what the calls of one attempt can reach.
@@ -98,6 +104,63 @@ func (e *Env) meta(kind contract.EvidenceKind, subkind, mediaType, tool, alt str
 // replaced. An env with no evidence writer still gets the pattern rules.
 func (e *Env) redact(text string) string {
 	return e.Evidence.Redact(text)
+}
+
+// droppedShown caps the output the model reads when its evidence was left
+// out for size, as the whole of it could flood the model. A default to
+// tune.
+const droppedShown = 64 << 10
+
+// record writes one evidence file of the call. A file over its size cap is
+// left out, and the writer lists it as dropped: record returns no item, a
+// note that tells the model so, and the call carries on. Any other error
+// ends the attempt. what names the file for the model, such as "the
+// transcript".
+func (e *Env) record(ctx context.Context, rel string, data []byte, meta capture.Meta, what string) (contract.EvidenceItem, string, error) {
+	item, err := e.Evidence.Write(ctx, rel, data, meta)
+	var drop *capture.DropError
+	switch {
+	case errors.As(err, &drop):
+		return contract.EvidenceItem{}, fmt.Sprintf("Not recorded: %s is %d bytes, over its size cap of %d bytes, "+
+			"so it was left out of the evidence and cannot be cited.", what, drop.Dropped.Size, drop.Dropped.Cap), nil
+	case err != nil:
+		return contract.EvidenceItem{}, "", err //nolint:wrapcheck // the caller names the tool
+	}
+	return item, fmt.Sprintf("Recorded as %s.", item.ID), nil
+}
+
+// kept is the call's items: item, or none when it was left out.
+func kept(item contract.EvidenceItem) []contract.EvidenceItem {
+	if item.ID == "" {
+		return nil
+	}
+	return []contract.EvidenceItem{item}
+}
+
+// clip cuts text the model reads to droppedShown bytes, on a rune
+// boundary, and says whether it cut.
+func clip(text string) (string, bool) {
+	if len(text) <= droppedShown {
+		return text, false
+	}
+	n := droppedShown
+	for n > 0 && !utf8.RuneStart(text[n]) {
+		n--
+	}
+	return text[:n], true
+}
+
+// shownOf is text as the model reads it: whole when its item was recorded,
+// else cut to droppedShown bytes with a line that says so after the block.
+func shownOf(item contract.EvidenceItem, text string) (string, string) {
+	if item.ID != "" {
+		return text, ""
+	}
+	text, cut := clip(text)
+	if !cut {
+		return text, ""
+	}
+	return text, fmt.Sprintf("\nIt was cut at %d bytes.", droppedShown)
 }
 
 // failed is a Result the agent reads as a failed call.

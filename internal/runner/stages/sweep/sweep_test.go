@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -367,5 +369,66 @@ func TestEachPageIsShotAtEachViewport(t *testing.T) {
 	}
 	if !reflect.DeepEqual(out.Shots, want) {
 		t.Errorf("shots = %+v, want %+v", out.Shots, want)
+	}
+}
+
+// Evidence over its size cap is left out and the sweep carries on. A
+// finding still stands, but one with nothing left to cite cannot be
+// confirmed, and its body says why.
+func TestEvidenceOverItsCapIsLeftOutAndTheSweepCarriesOn(t *testing.T) {
+	deps, _, _ := newSweep(t)
+	caps := capture.DefaultCaps()
+	caps.Log = 8
+	w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	deps.Evidence = w
+	out, err := sweep.Run(t.Context(), deps, []string{"/", "/api/summary"})
+	if err != nil {
+		t.Fatalf("a drop failed the sweep: %v", err)
+	}
+	found := byTitle(out)
+	console, ok := found["Console errors on GET /"]
+	if !ok || console.Confirmed || len(console.EvidenceIDs) != 0 || !strings.Contains(console.Body, "left out") {
+		t.Errorf("console finding = %+v, want it unconfirmed with no evidence", console)
+	}
+	if axe := found["Accessibility: button-name on GET /"]; !axe.Confirmed || len(axe.EvidenceIDs) != 1 {
+		t.Errorf("a finding whose evidence fits is still confirmed: %+v", axe)
+	}
+	failed := found["GET /api/summary answered 500"]
+	if !failed.Confirmed || len(failed.EvidenceIDs) != 1 || !strings.Contains(failed.Body, "division by zero") {
+		t.Errorf("5xx finding = %+v, want the exchange cited and the log quoted", failed)
+	}
+	var dropped []string
+	for _, d := range w.Index().Dropped {
+		dropped = append(dropped, d.Path)
+	}
+	if want := []string{"sweep/root/console.txt", "sweep/api-summary/server.log"}; !slices.Equal(dropped, want) {
+		t.Errorf("dropped %v, want %v", dropped, want)
+	}
+	for _, it := range out.Items {
+		if it.ID == "" {
+			t.Errorf("a dropped item is listed as kept: %+v", it)
+		}
+	}
+}
+
+// Only a drop carries on. Any other failure to record fails the sweep.
+func TestAWriteErrorThatIsNotADropFailsTheSweep(t *testing.T) {
+	deps, _, _ := newSweep(t)
+	dir := t.TempDir()
+	w, err := capture.NewWriter(dir, "fc/1/local/repo/abc/def", nil, capture.DefaultCaps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	deps.Evidence = w
+	if err := os.MkdirAll(filepath.Join(dir, "sweep", "root", "console.txt"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sweep.Run(t.Context(), deps, []string{"/"}); err == nil {
+		t.Error("a console log that could not be written did not fail the sweep")
 	}
 }

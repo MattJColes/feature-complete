@@ -123,7 +123,9 @@ The examples on this page come from a sample run with made-up data.
       without your change.
 
     A finding marked `(unconfirmed)` is a possible problem the run could
-    not prove. It never fails the run. A confirmed finding at `high` or above fails the
+    not prove. It never fails the run. A finding whose evidence was over its
+    [size cap](../reference/report-format.md#size-caps) is unconfirmed too,
+    and its text says the evidence was left out. A confirmed finding at `high` or above fails the
     run, even when every criterion is verified. The manifest's
     `gate.fail_on` sets that level. In `report.html` each finding links to
     the evidence it cites.

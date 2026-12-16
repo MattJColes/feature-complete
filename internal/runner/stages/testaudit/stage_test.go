@@ -465,3 +465,75 @@ func TestATestInAnotherLanguageThatPassesWithoutTheChangeIsAValidFinding(t *test
 		})
 	}
 }
+
+// A test log or report over its size cap is left out and the audit carries
+// on. Its findings still stand; one with nothing left to cite cannot be
+// confirmed, and its body says why.
+func TestEvidenceOverItsCapIsLeftOutAndTheAuditCarriesOn(t *testing.T) {
+	failing := strings.Replace(headOut, `"pass","Package":"m","Test":"TestOld"`, `"fail","Package":"m","Test":"TestOld"`, 1)
+	for name, tc := range map[string]struct {
+		set       func(*capture.Caps)
+		confirmed bool
+		dropped   []string
+	}{
+		"the logs": {func(c *capture.Caps) { c.Log = 8 }, true,
+			[]string{"test_audit/suite.log", "test_audit/revert-check.log"}},
+		"the logs and the reports": {func(c *capture.Caps) { c.Log, c.Other = 8, 8 }, false,
+			[]string{"test_audit/suite.log", "test_audit/suite.ndjson", "test_audit/revert-check.log", "test_audit/revert-check.ndjson"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newStage(t)
+			s.head.runs[0] = sandbox.TestRun{Output: []byte(failing), Exit: 1}
+			caps := capture.DefaultCaps()
+			tc.set(&caps)
+			w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, caps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = w.Close() })
+			s.deps.Evidence, s.writer = w, w
+			out, err := testaudit.Audit(t.Context(), s.deps)
+			if err != nil {
+				t.Fatalf("a drop failed the audit: %v", err)
+			}
+			rules := map[string]contract.Finding{}
+			for _, f := range out.Findings {
+				rules[f.Rule] = f
+			}
+			for _, rule := range []string{"suite-failed", "revert-check-pass"} {
+				f, ok := rules[rule]
+				if !ok || f.Confirmed != tc.confirmed || (len(f.EvidenceIDs) == 1) != tc.confirmed {
+					t.Errorf("%s finding = %+v, want confirmed %v", rule, f, tc.confirmed)
+				}
+				if !tc.confirmed && !strings.Contains(f.Body, "left out") {
+					t.Errorf("%s finding does not say its evidence was left out: %q", rule, f.Body)
+				}
+			}
+			var dropped []string
+			for _, d := range w.Index().Dropped {
+				dropped = append(dropped, d.Path)
+			}
+			if !slices.Equal(dropped, tc.dropped) {
+				t.Errorf("dropped %v, want %v", dropped, tc.dropped)
+			}
+		})
+	}
+}
+
+// Only a drop carries on. Any other failure to record fails the audit.
+func TestAWriteErrorThatIsNotADropFailsTheAudit(t *testing.T) {
+	s := newStage(t)
+	dir := t.TempDir()
+	w, err := capture.NewWriter(dir, "fc/1/local/repo/abc/def", nil, capture.DefaultCaps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	s.deps.Evidence = w
+	if err := os.MkdirAll(filepath.Join(dir, "test_audit", "suite.log"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testaudit.Audit(t.Context(), s.deps); err == nil {
+		t.Error("a suite log that could not be written did not fail the audit")
+	}
+}
