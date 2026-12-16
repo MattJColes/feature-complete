@@ -171,16 +171,13 @@ func TestAnInvalidManifestNamesTheProblem(t *testing.T) {
 	}
 }
 
-func TestAConfiguredEvidenceStoreIsReported(t *testing.T) {
+func TestDoctorReportsNoEvidenceStoreCheck(t *testing.T) {
+	// Evidence stores are not built yet, so there is nothing to check: a
+	// configured store adds no line to what doctor prints.
 	m := validManifest + "evidence:\n  store:\n    kind: artifact\n"
-	checks := Run(t.Context(), (&fakes{}).options(repo(t, m)))
-	if c := byName(t, checks, CheckEvidenceStore); c.Status != Skip {
-		t.Errorf("evidence store %+v", c)
-	}
-	none := Run(t.Context(), (&fakes{}).options(repo(t, validManifest)))
-	for _, c := range none {
-		if c.Name == CheckEvidenceStore {
-			t.Errorf("an evidence store check ran with none configured: %+v", c)
+	for _, c := range Run(t.Context(), (&fakes{}).options(repo(t, m))) {
+		if strings.Contains(c.Name, "evidence") || strings.Contains(c.Detail, "lifecycle") {
+			t.Errorf("doctor reported an evidence store check: %+v", c)
 		}
 	}
 }

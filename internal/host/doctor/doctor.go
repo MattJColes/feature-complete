@@ -32,13 +32,12 @@ const (
 
 // The check names, in the order they run.
 const (
-	CheckManifest      = "manifest"
-	CheckRunner        = "fc-runner"
-	CheckRuntime       = "container runtime"
-	CheckFFmpeg        = "ffmpeg"
-	CheckBrowserImage  = "browser image"
-	CheckBoot          = "boot and login"
-	CheckEvidenceStore = "evidence store"
+	CheckManifest     = "manifest"
+	CheckRunner       = "fc-runner"
+	CheckRuntime      = "container runtime"
+	CheckFFmpeg       = "ffmpeg"
+	CheckBrowserImage = "browser image"
+	CheckBoot         = "boot and login"
 )
 
 // dockerTimeout bounds each docker call. A default to tune.
@@ -111,13 +110,6 @@ func Run(ctx context.Context, o Options) []Check {
 		"the container runtime": runtime.Status == Pass,
 		"the browser image":     image.Status == Pass,
 	})...)
-	if m != nil && m.Evidence != nil && m.Evidence.Store != nil {
-		// TODO(phase-2): check the store's lifecycle rule once stores exist.
-		checks = append(checks, Check{
-			Name: CheckEvidenceStore, Status: Skip,
-			Detail: fmt.Sprintf("%s is configured; its lifecycle rule is not checked yet", m.Evidence.Store.Kind),
-		})
-	}
 	return checks
 }
 
