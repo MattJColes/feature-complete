@@ -53,7 +53,7 @@ func Tool(ctx context.Context, req contract.Request, opts ToolOptions) error {
 	cmd := exec.CommandContext(ctx, runner, args...) //nolint:gosec // our own runner binary, arguments fcx built
 	cmd.Env = BaseEnviron(environ)
 	cmd.Dir = req.Workspace.Dir
-	cmd.WaitDelay = waitDelay
+	stopGently(cmd)
 	cmd.Stdout = opts.Stdout
 	tail := &tailBuffer{max: stderrTail}
 	cmd.Stderr = tail

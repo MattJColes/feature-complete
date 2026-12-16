@@ -1,6 +1,7 @@
 package launch
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 )
@@ -225,6 +227,45 @@ func TestStreamChecks(t *testing.T) {
 				t.Fatalf("err = %v, want one naming %q", err, want)
 			}
 		})
+	}
+}
+
+// A runner fcx stops is asked, not killed, so it removes its sandbox first.
+// A kill left the sandbox running until a later boot reaped it.
+func TestARejectedStreamLetsTheRunnerCleanUp(t *testing.T) {
+	req, dir := setup(t, "bad-line-then-clean-up", "anthropic")
+	_, _, err := run(t, req)
+	if err == nil || !strings.Contains(err.Error(), "not a valid event") {
+		t.Fatalf("err = %v, want the rejected line", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cleaned")); err != nil {
+		t.Errorf("the runner was stopped without the chance to clean up: %v", err)
+	}
+}
+
+func TestACancelledToolCleansUp(t *testing.T) {
+	req, dir := setup(t, "wait-then-clean-up", "anthropic")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		for {
+			if _, err := os.Stat(filepath.Join(dir, "started")); err == nil {
+				cancel()
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	}()
+	err := Tool(ctx, req, ToolOptions{Runner: fakeRunner(t), Environ: environ(), Args: []string{"map", "init"}})
+	if err == nil {
+		t.Fatal("a cancelled tool reported success")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cleaned")); err != nil {
+		t.Errorf("the tool was stopped without the chance to clean up: %v", err)
 	}
 }
 
