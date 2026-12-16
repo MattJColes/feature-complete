@@ -1,6 +1,8 @@
 package budget
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -49,6 +51,46 @@ func (b Budget) Check(minutes float64, spent runtime.Usage) (contract.BudgetUsed
 		used.Exhausted = &exhausted
 	}
 	return used, stop
+}
+
+// Limit is a budget with what a check needs to read it: when the run
+// started, as the run recorded it, and the clock.
+type Limit struct {
+	Budget
+	Started time.Time
+	// Now is the clock; nil means time.Now.
+	Now func() time.Time
+}
+
+// Reading is what one budget check saw: the time and the spend so far.
+type Reading struct {
+	At    time.Time     `json:"at"`
+	Spent runtime.Usage `json:"spent"`
+}
+
+// Reached records the time and rt's spend so far as the step named step,
+// then checks them against the budget. A resumed run replays the reading
+// it first took, so it stops where it stopped before, whatever the clock
+// says now. It returns the budget event and, once either limit is
+// reached, why work must stop.
+func (l Limit) Reached(ctx context.Context, rt runtime.Runtime, step string) (contract.BudgetUsed, string, error) {
+	now := l.Now
+	if now == nil {
+		now = time.Now
+	}
+	raw, err := rt.Step(ctx, step, runtime.Safe, func(context.Context) ([]byte, runtime.Usage, error) {
+		b, err := json.Marshal(Reading{At: now().UTC(), Spent: rt.Usage()})
+		return b, runtime.Usage{}, err
+	})
+	if err != nil {
+		return contract.BudgetUsed{}, "", fmt.Errorf("budget: %w", err)
+	}
+	var r Reading
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return contract.BudgetUsed{}, "", fmt.Errorf("budget: read %s: %w", step, err)
+	}
+	used, stop := l.Check(r.At.Sub(l.Started).Minutes(), r.Spent)
+	return used, stop, nil
 }
 
 // UnpricedWarning is what the operator is told when a model call had no

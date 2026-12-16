@@ -125,7 +125,9 @@ func (s *session) bootBase(ctx context.Context) (sweep.BaseSession, error) {
 
 // Attempt runs one attempt of c as the body of its child workflow: in the
 // browser for a ui criterion, else with the HTTP and shell tools.
-func (s *session) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string) (agent.AttemptResult, error) {
+func (s *session) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string,
+	limit budget.Limit,
+) (agent.AttemptResult, error) {
 	req := s.st.o.Request
 	featureMap := ""
 	if req.FeatureMapPath != "" {
@@ -148,6 +150,7 @@ func (s *session) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Cr
 	}
 	cfg := agent.Config{
 		Runtime: rt, Model: s.st.o.Model, ModelName: s.st.mainModel(), Tools: tools.Set(set...), MaxTurns: s.st.maxTurns(),
+		Limit: limit,
 	}
 	if c.Surface != contract.SurfaceUI {
 		res, err := agent.Attempt(ctx, cfg, env, featureMap, epoch)

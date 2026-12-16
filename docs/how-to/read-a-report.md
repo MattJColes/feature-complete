@@ -76,7 +76,7 @@ The examples on this page come from a sample run with made-up data.
     | `no evidence` | `unverified` | The attempt did not record the kinds of evidence this criterion needs |
     | `runtime errors` | `unverified` | The page threw an uncaught error, or the app answered 5xx, during the attempt |
     | `check disputed` | `unverified` | The model proposed `verified`, but one of its own checks failed |
-    | `model unverified` | `unverified` | The model could not tell, or ran out of turns |
+    | `model unverified` | `unverified` | The model could not tell, or the attempt ran out of turns, time or money |
     | `not attempted` | `unverified` | The run never tried it, for example because the budget ran out |
 
     `report.md` shows the same rows as a table, with the kinds of

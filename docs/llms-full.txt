@@ -2083,7 +2083,7 @@ The examples on this page come from a sample run with made-up data.
     | `no evidence` | `unverified` | The attempt did not record the kinds of evidence this criterion needs |
     | `runtime errors` | `unverified` | The page threw an uncaught error, or the app answered 5xx, during the attempt |
     | `check disputed` | `unverified` | The model proposed `verified`, but one of its own checks failed |
-    | `model unverified` | `unverified` | The model could not tell, or ran out of turns |
+    | `model unverified` | `unverified` | The model could not tell, or the attempt ran out of turns, time or money |
     | `not attempted` | `unverified` | The run never tried it, for example because the budget ran out |
 
     `report.md` shows the same rows as a table, with the kinds of
@@ -2490,10 +2490,17 @@ your model provider.
     the manifest's value.
 
 3. **Know what happens when time or money runs out.** The run checks
-   `max_minutes` and `max_usd` before it starts each criterion, and once
-   after the last one. Once either limit is reached, the run stops
-   starting new work:
+   `max_minutes` and `max_usd` before it starts each criterion, before
+   each model turn of the criterion it is on, and once after the last
+   criterion. Once either limit is reached, the run stops starting new
+   work:
 
+    - The criterion it is on stops before its next model turn. It ends
+      `unverified` with reason `model unverified`, or `failed` if a check
+      it already recorded failed. It never ends `verified`. Its card in
+      `report.html` names the limit, such as
+      `The attempt stopped before turn 7: the run reached its time limit of 25 minutes (budget.max_minutes).`
+      The evidence it recorded is kept.
     - Criteria it has not started end `unverified`, with reason
       `not attempted`.
     - The test audit is skipped, so the Tests line reads `not run.`
@@ -2516,10 +2523,16 @@ your model provider.
     A time limit reads
     `the run reached its time limit of 25 minutes (budget.max_minutes)`.
 
-    Both limits are checked between criteria, not during one. Reading the
-    change, booting the app and the [baseline sweep](../reference/glossary.md#baseline-sweep)
-    run before the first check. A criterion already running finishes. So a
-    run can go past either limit. Leave room for one criterion.
+    A run can still go a little past either limit. Reading the change,
+    booting the app and the [baseline sweep](../reference/glossary.md#baseline-sweep)
+    run before the first check. A model turn or a tool call already
+    running is never cut short, because stopping a tool call half way
+    could leave the app in an unknown state. Leave room for one model turn
+    and the tool calls it makes.
+
+    Each check records the time and the spend it saw. A run that resumes
+    after a crash reads those records again, so it stops at the same turn
+    it would have stopped at.
 
 4. **Know what happens when turns run out.** `max_turns` applies to each
    attempt on its own. An attempt that reaches it stops without an answer.
@@ -3943,8 +3956,10 @@ for, it does not make one up. It counts the tokens, warns once that
 `max_minutes` and `max_turns` still cap that run.
 
 When time or money runs out, the runner stops starting new criteria and skips
-the test audit. It finishes the verdict with the evidence it has. Criteria it
-never started end `unverified`, and the result warns `budget_exhausted`. An
+the test audit. The criterion it is on stops before its next model turn and
+ends `unverified`, or `failed` by a check it already recorded. It finishes the
+verdict with the evidence it has. Criteria it never started end `unverified`,
+and the result warns `budget_exhausted`. An
 attempt that hits `max_turns` without a proposal is `unverified`, and its
 evidence is kept. A run that hits a budget never claims more than it proved.
 [Set a budget](../how-to/set-a-budget.md) covers the settings.

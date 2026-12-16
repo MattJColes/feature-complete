@@ -17,6 +17,7 @@ import (
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/agent"
+	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/run"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
@@ -48,6 +49,11 @@ type fake struct {
 	costPerAttempt float64
 	// unpriced makes each attempt's model call one with no known price.
 	unpriced bool
+	// budgetStops names the criterion whose attempt the budget stops
+	// before it can propose.
+	budgetStops string
+
+	limits []budget.Limit
 
 	mu       sync.Mutex
 	booted   bool
@@ -119,9 +125,12 @@ func (f *fake) stageEvidence(ctx context.Context, rel string, stage contract.Sta
 	return it
 }
 
-func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string) (agent.AttemptResult, error) {
+func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string,
+	limit budget.Limit,
+) (agent.AttemptResult, error) {
 	f.mu.Lock()
 	f.attempts = append(f.attempts, fmt.Sprintf("%s/%d@%s", c.ID, attempt, epoch))
+	f.limits = append(f.limits, limit)
 	f.mu.Unlock()
 	if f.attemptErr != nil {
 		return agent.AttemptResult{}, f.attemptErr
@@ -152,6 +161,14 @@ func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Crite
 	}
 	if err := f.w.Commit([]contract.EvidenceItem{it}); err != nil {
 		return agent.AttemptResult{}, err
+	}
+	if c.ID == f.budgetStops {
+		stop := "the run reached its estimated model spend limit of $1.00 (budget.max_usd)"
+		return agent.AttemptResult{Attempt: attempt, Outcome: &agent.Outcome{
+			Proposal: agent.Proposal{Status: contract.StatusUnverified, Reason: "budget_exhausted",
+				Reasoning: "The attempt stopped before turn 2: " + stop + "."},
+			Turns: 1, Items: []contract.EvidenceItem{it}, Stopped: stop,
+		}}, nil
 	}
 	return agent.AttemptResult{Attempt: attempt, Outcome: &agent.Outcome{
 		Proposal: agent.Proposal{Status: contract.StatusVerified, EvidenceIDs: []string{it.ID}, Reasoning: "It answered.", Reason: "proposed"},
@@ -245,6 +262,12 @@ func (wd *world) run(f *fake) (contract.Result, error) {
 // runWith runs with a reason decided before the run, and no stages when
 // f is nil.
 func (wd *world) runWith(f *fake, reason string) (contract.Result, error) {
+	return wd.runOn(f, reason, nil)
+}
+
+// runOn runs on the runtime wrap makes from a memory runtime, or on the
+// memory runtime itself when wrap is nil.
+func (wd *world) runOn(f *fake, reason string, wrap func(runtime.Runtime) runtime.Runtime) (contract.Result, error) {
 	var stages run.Stages
 	if f != nil {
 		f.t, f.w = wd.t, wd.w
@@ -254,7 +277,10 @@ func (wd *world) runWith(f *fake, reason string) (contract.Result, error) {
 		Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w,
 		RunnerVersion: "0.1.0-test", Now: wd.clock.Now, MaxAttempts: 3, Reason: reason, Log: &wd.log,
 	})
-	rt := runtime.NewMemory(r.Workflows())
+	var rt runtime.Runtime = runtime.NewMemory(r.Workflows())
+	if wrap != nil {
+		rt = wrap(rt)
+	}
 	return r.Run(wd.t.Context(), rt)
 }
 
@@ -534,6 +560,110 @@ func TestTheTimeBudgetStopsNewWorkToo(t *testing.T) {
 	i := slices.IndexFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "budget_exhausted" })
 	if i < 0 || !strings.Contains(res.Warnings[i].Message, "max_minutes") {
 		t.Errorf("warnings %+v", res.Warnings)
+	}
+}
+
+// An attempt the budget stopped mid-way ends its criterion unverified and
+// stops the run: no later criterion starts and the test audit is skipped.
+func TestAnAttemptTheBudgetStoppedStopsTheRun(t *testing.T) {
+	wd := newWorld(t)
+	wd.req.Budget.MaxUSD = 100 // the run's own checks never stop it
+	f := &fake{criteria: 4, costPerAttempt: 0.01, budgetStops: "ac-2"}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := statuses(res); got != "ac-1:verified/C7 ac-2:unverified/C8 ac-3:unverified/C1 ac-4:unverified/C1" {
+		t.Errorf("criteria %s", got)
+	}
+	if r := res.Criteria[1].Reasoning; !strings.Contains(r, "budget.max_usd") {
+		t.Errorf("ac-2 reasoning %q, want the budget named", r)
+	}
+	i := slices.IndexFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "budget_exhausted" })
+	if i < 0 || !strings.Contains(res.Warnings[i].Message, "max_usd") || !strings.Contains(res.Warnings[i].Message, "ac-3 and ac-4") {
+		t.Errorf("warnings %+v", res.Warnings)
+	}
+	if strings.Join(f.attempts, " ") != "ac-1/1@box-1 ac-2/1@box-1" || f.tests {
+		t.Errorf("attempts %v, tests %v", f.attempts, f.tests)
+	}
+	var last *contract.BudgetUsed
+	for _, e := range wd.eventList() {
+		if b, ok := e.Data.(*contract.BudgetUsed); ok {
+			last = b
+		}
+	}
+	if last == nil || last.Exhausted == nil || !*last.Exhausted {
+		t.Errorf("last budget event %+v, want it exhausted", last)
+	}
+}
+
+// Each attempt gets the run's budget and the start the run recorded, so
+// it can stop itself between model turns.
+func TestEachAttemptGetsTheRunsBudget(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{criteria: 2, costPerAttempt: 0.01}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.limits) != 2 {
+		t.Fatalf("limits %+v", f.limits)
+	}
+	for _, l := range f.limits {
+		if l.Budget != (budget.Budget{MaxMinutes: 25, MaxUSD: 1}) || !l.Started.Equal(res.StartedAt) || l.Now == nil {
+			t.Errorf("limit %+v, want the request's budget from %v", l, res.StartedAt)
+		}
+	}
+}
+
+// replaying hands back recorded output for the steps it holds, as a
+// resumed run would, and runs the rest.
+type replaying struct {
+	runtime.Runtime
+	recorded map[string]string
+	names    []string
+}
+
+func (r *replaying) Step(ctx context.Context, name string, class runtime.Class, fn runtime.StepFunc) ([]byte, error) {
+	r.names = append(r.names, name)
+	if out, ok := r.recorded[name]; ok {
+		return []byte(out), nil
+	}
+	return r.Runtime.Step(ctx, name, class, fn)
+}
+
+// The run's own checks are recorded readings too. A resumed run whose
+// recorded check before ac-2 was past max_minutes stops there again,
+// whatever the clock reads now.
+func TestTheRunsBudgetChecksReplayTheirReadings(t *testing.T) {
+	wd := newWorld(t)
+	start := time.Now().UTC()
+	at, err := start.Add(30 * time.Minute).MarshalText()
+	if err != nil {
+		t.Fatal(err)
+	}
+	began, err := start.MarshalText()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := &replaying{recorded: map[string]string{
+		"started":    string(began),
+		"budget/c/2": fmt.Sprintf(`{"at": %q, "spent": {}}`, at),
+	}}
+	f := &fake{criteria: 3, costPerAttempt: 0.01}
+	res, err := wd.runOn(f, "", func(m runtime.Runtime) runtime.Runtime { rt.Runtime = m; return rt })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := statuses(res); got != "ac-1:verified/C7 ac-2:unverified/C1 ac-3:unverified/C1" {
+		t.Errorf("criteria %s", got)
+	}
+	i := slices.IndexFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "budget_exhausted" })
+	if i < 0 || !strings.Contains(res.Warnings[i].Message, "max_minutes") {
+		t.Errorf("warnings %+v", res.Warnings)
+	}
+	if !slices.Contains(rt.names, "budget/c/1") {
+		t.Errorf("steps %v, want a recorded check before ac-1", rt.names)
 	}
 }
 
