@@ -192,15 +192,17 @@ an `fc` builtin that runs before anything on your `PATH`.
     it.
 
 4. **Pull the browser image.** `fc-runner` drives a browser that runs in a
-   Playwright server container. It does not pull the image for you:
+   Playwright server container. The first run pulls the image if it is
+   missing, which needs network access to `mcr.microsoft.com` and makes that
+   run slow. To pull it now instead:
 
     ```bash
     docker pull mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
     ```
 
     The image is pinned by digest in the source, so a newer build may pin a
-    different one. `fcx doctor` prints the exact `docker pull` command for
-    your build if the image is missing.
+    different one. If the image is missing, `fcx doctor` warns and prints
+    the exact `docker pull` command for your build.
 
 5. **Run the tool checks.** From any folder, run:
 
@@ -249,7 +251,8 @@ On a machine with no internet access, copy a driver folder over and set
 - `fcx version` and `fc-runner version` print the same version and the same
   contract version.
 - `fcx doctor --no-boot` passes the `fc-runner`, `container runtime`,
-  `ffmpeg` and `browser image` checks.
+  `ffmpeg` and `browser image` checks. A `warn` on `browser image` only
+  means the first run will pull it.
 
 ## Related
 
@@ -1109,11 +1112,15 @@ nothing from your repository.
 | `fc-runner` | `fc-runner` is next to `fcx` or on `PATH` | Install `fc-runner` beside `fcx`. |
 | `container runtime` | `docker version` answers | `install Docker` when there is no `docker` command. `start Docker` when the daemon does not answer. |
 | `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, a run still goes on, but browser recordings do not become videos. |
-| `browser image` | The Playwright server image is on your machine | Run the `docker pull` command the fix line gives. |
+| `browser image` | The Playwright server image is in Docker's image list or its build cache | It never fails. It warns `not pulled yet` when the image is in neither. The first run pulls it, which needs network access to `mcr.microsoft.com`. To pull it now, run the `docker pull` command the fix line gives. |
+
+A `warn` line does not fail `fcx doctor`. The last line counts warnings
+only when there are some, such as `1 warned`.
 
 Then come the boot checks. They run in the sandbox, in the same order as a
-real run. They wait until the `manifest`, `fc-runner`, `container runtime`
-and `browser image` checks pass.
+real run. They wait until the `manifest`, `fc-runner` and
+`container runtime` checks pass. They do not wait for the browser image,
+since the boot pulls it if it is missing.
 
 | Check | What it runs | When it fails |
 |---|---|---|
@@ -1138,7 +1145,7 @@ fail  container runtime  Cannot connect to the Docker daemon at unix:///var/run/
       fix: start Docker
 pass  ffmpeg             /usr/bin/ffmpeg
 skip  browser image      needs the container runtime
-skip  boot and login     needs the container runtime, the browser image
+skip  boot and login     needs the container runtime
 ```
 
 Start Docker and run `fcx doctor` again.
@@ -2862,8 +2869,12 @@ The run ends `sandbox_unavailable`, and the `boot failed` progress line
 says `install the browser driver`, `start the browser` or
 `connect to the browser`. Check two things:
 
-- **The browser image is on your machine.** `fcx doctor` checks it, and
-  its fix is the exact `docker pull` command for the pinned image.
+- **The browser image could be pulled.** A run pulls the pinned image the
+  first time, which needs network access to `mcr.microsoft.com`. `fcx
+  doctor` warns `not pulled yet` when it is not on your machine, and its fix
+  is the exact `docker pull` command. Run that command to see the pull's own
+  error. Docker keeps an image a run pulled in its build cache, and
+  `fcx doctor` looks there too.
 - **The Playwright driver could download.** The first run downloads
   Playwright's driver into your user cache folder. On a machine with no
   internet access, install the driver yourself and set
@@ -4073,7 +4084,7 @@ Check this repo and machine are ready to verify a change.
 fcx doctor [flags]
 ```
 
-Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass or fail for each with a fix, and exits 2 when a check fails. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, for a machine that cannot boot the app, such as a Mac (it needs no git repo).
+Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass, warn or fail for each with a fix, and exits 2 when a check fails. A browser image not pulled yet is a warning, since the first run pulls it. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, for a machine that cannot boot the app, such as a Mac (it needs no git repo).
 
 | Flag | Type | Default | Description |
 |---|---|---|---|

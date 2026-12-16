@@ -74,15 +74,17 @@ an `fc` builtin that runs before anything on your `PATH`.
     it.
 
 4. **Pull the browser image.** `fc-runner` drives a browser that runs in a
-   Playwright server container. It does not pull the image for you:
+   Playwright server container. The first run pulls the image if it is
+   missing, which needs network access to `mcr.microsoft.com` and makes that
+   run slow. To pull it now instead:
 
     ```bash
     docker pull mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
     ```
 
     The image is pinned by digest in the source, so a newer build may pin a
-    different one. `fcx doctor` prints the exact `docker pull` command for
-    your build if the image is missing.
+    different one. If the image is missing, `fcx doctor` warns and prints
+    the exact `docker pull` command for your build.
 
 5. **Run the tool checks.** From any folder, run:
 
@@ -131,7 +133,8 @@ On a machine with no internet access, copy a driver folder over and set
 - `fcx version` and `fc-runner version` print the same version and the same
   contract version.
 - `fcx doctor --no-boot` passes the `fc-runner`, `container runtime`,
-  `ffmpeg` and `browser image` checks.
+  `ffmpeg` and `browser image` checks. A `warn` on `browser image` only
+  means the first run will pull it.
 
 ## Related
 

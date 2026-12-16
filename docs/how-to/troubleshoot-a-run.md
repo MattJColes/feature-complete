@@ -264,8 +264,12 @@ The run ends `sandbox_unavailable`, and the `boot failed` progress line
 says `install the browser driver`, `start the browser` or
 `connect to the browser`. Check two things:
 
-- **The browser image is on your machine.** `fcx doctor` checks it, and
-  its fix is the exact `docker pull` command for the pinned image.
+- **The browser image could be pulled.** A run pulls the pinned image the
+  first time, which needs network access to `mcr.microsoft.com`. `fcx
+  doctor` warns `not pulled yet` when it is not on your machine, and its fix
+  is the exact `docker pull` command. Run that command to see the pull's own
+  error. Docker keeps an image a run pulled in its build cache, and
+  `fcx doctor` looks there too.
 - **The Playwright driver could download.** The first run downloads
   Playwright's driver into your user cache folder. On a machine with no
   internet access, install the driver yourself and set

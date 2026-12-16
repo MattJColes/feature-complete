@@ -26,7 +26,9 @@ type fakes struct {
 	missing  map[string]bool // binaries not on PATH
 	noRunner bool
 	docker   map[string]error // by first argument
-	calls    []string
+	// cache is what docker buildx du prints: the build cache's records.
+	cache string
+	calls []string
 }
 
 func (f *fakes) options(dir string) Options {
@@ -51,6 +53,9 @@ func (f *fakes) options(dir string) Options {
 			}
 			if args[0] == "version" {
 				return []byte("27.3.1\n"), nil
+			}
+			if args[0] == "buildx" {
+				return []byte(f.cache), nil
 			}
 			return []byte("sha256:abc\n"), nil
 		},
@@ -141,7 +146,6 @@ func TestEachMissingPieceFailsWithItsFix(t *testing.T) {
 		{"invalid manifest", CheckManifest, "fix the fields named, then run fcx doctor again", &fakes{}, "version: 1\napp: {}\n"},
 		{"no runner", CheckRunner, "install fc-runner next to fcx or on PATH", &fakes{noRunner: true}, validManifest},
 		{"no ffmpeg", CheckFFmpeg, "install ffmpeg", &fakes{missing: map[string]bool{"ffmpeg": true}}, validManifest},
-		{"no browser image", CheckBrowserImage, "docker pull " + buildinfo.BrowserImage, &fakes{docker: map[string]error{"image": errors.New("No such image")}}, validManifest},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			checks := Run(t.Context(), c.f.options(repo(t, c.manifest)))
@@ -179,6 +183,70 @@ func TestDoctorReportsNoEvidenceStoreCheck(t *testing.T) {
 		if strings.Contains(c.Name, "evidence") || strings.Contains(c.Detail, "lifecycle") {
 			t.Errorf("doctor reported an evidence store check: %+v", c)
 		}
+	}
+}
+
+func TestTheBrowserImageCheck(t *testing.T) {
+	noImage := map[string]error{"image": errors.New("Error response from daemon: No such image: " + buildinfo.BrowserImage)}
+	record := func(desc string) string {
+		return `{"Description":"local source for context","ID":"a"}` + "\n" + `{"Description":"` + desc + `","ID":"b"}` + "\n"
+	}
+	other := strings.Replace(buildinfo.BrowserImage, "v1.", "v0.", 1)
+	pull := "the first run pulls it, which needs network access to mcr.microsoft.com"
+	for _, c := range []struct {
+		name   string
+		f      *fakes
+		status Status
+		detail string
+	}{
+		{"in the image list", &fakes{}, Pass, buildinfo.BrowserImage},
+		{"in the build cache", &fakes{docker: noImage, cache: record("pulled from " + buildinfo.BrowserImage)}, Pass, "in the build cache"},
+		{"absent", &fakes{docker: noImage}, Warn, pull},
+		{"another version cached", &fakes{docker: noImage, cache: record("pulled from " + other)}, Warn, pull},
+		{"the cache cannot be read", &fakes{docker: map[string]error{"image": noImage["image"], "buildx": errors.New("unknown flag: --format")}}, Warn, pull},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			checks := Run(t.Context(), c.f.options(repo(t, validManifest)))
+			got := byName(t, checks, CheckBrowserImage)
+			if got.Status != c.status || !strings.Contains(got.Detail, c.detail) {
+				t.Errorf("%+v, want %s with %q", got, c.status, c.detail)
+			}
+			if c.status == Warn && got.Fix != "to pull it now: docker pull "+buildinfo.BrowserImage {
+				t.Errorf("fix %q", got.Fix)
+			}
+			if Failed(checks) {
+				t.Errorf("a missing browser image fails doctor: %+v", checks)
+			}
+		})
+	}
+}
+
+func TestBootRunsWithoutTheBrowserImage(t *testing.T) {
+	f := &fakes{docker: map[string]error{"image": errors.New("No such image")}}
+	o := f.options(repo(t, validManifest))
+	ran := false
+	o.Boot = func(context.Context, *contract.Manifest) ([]Check, error) {
+		ran = true
+		return []Check{{Name: "build", Status: Pass}}, nil
+	}
+	Run(t.Context(), o)
+	if !ran {
+		t.Error("the boot pulls the browser image itself, so it must not wait for it")
+	}
+}
+
+func TestPrintShowsAWarningWithItsFix(t *testing.T) {
+	var b bytes.Buffer
+	Print(&b, []Check{
+		{Name: CheckManifest, Status: Pass, Detail: "valid"},
+		{Name: CheckBrowserImage, Status: Warn, Detail: "not pulled yet", Fix: "to pull it now: docker pull x"},
+	})
+	want := "pass  manifest           valid\n" +
+		"warn  browser image      not pulled yet\n" +
+		"      fix: to pull it now: docker pull x\n" +
+		"fcx doctor: 1 passed, 0 failed, 0 skipped, 1 warned\n"
+	if b.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
 	}
 }
 
@@ -245,10 +313,9 @@ func TestBootWaitsForWhatItNeeds(t *testing.T) {
 		manifest string
 		needs    string
 	}{
-		"no manifest":      {&fakes{}, "", "a valid manifest"},
-		"no runner":        {&fakes{noRunner: true}, validManifest, "fc-runner"},
-		"Docker down":      {&fakes{docker: map[string]error{"version": errors.New("down")}}, validManifest, "the container runtime"},
-		"no browser image": {&fakes{docker: map[string]error{"image": errors.New("No such image")}}, validManifest, "the browser image"},
+		"no manifest": {&fakes{}, "", "a valid manifest"},
+		"no runner":   {&fakes{noRunner: true}, validManifest, "fc-runner"},
+		"Docker down": {&fakes{docker: map[string]error{"version": errors.New("down")}}, validManifest, "the container runtime"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := c.f.options(repo(t, c.manifest))

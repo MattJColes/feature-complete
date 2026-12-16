@@ -113,8 +113,8 @@ overwrite an existing manifest without `--force`.
 `fcx doctor` SHALL validate the manifest, boot the app in the sandbox, hit the
 health check, log in as every role and take one photo per role of
 `app.base_url`, then stop. It SHALL also check the container runtime,
-ffmpeg and the browser image. Each check SHALL print pass or fail with a
-fix. With
+ffmpeg and the browser image. Each check SHALL print pass, warn or fail
+with a fix. With
 `--no-boot` it SHALL run only the checks that need no boot, report the boot
 as skipped, and exit 0 when every check it ran passed.
 
@@ -123,6 +123,10 @@ as skipped, and exit 0 when every check it ran passed.
 #### Scenario: Docker is not running
 - **WHEN** `fcx doctor` runs and the Docker socket is unreachable
 - **THEN** the container runtime check fails with the fix "start Docker" and the command exits 2
+
+#### Scenario: the browser image is not pulled yet
+- **WHEN** `fcx doctor` runs and the Playwright image is in neither the image list nor the build cache
+- **THEN** the browser image check warns that the first run pulls it from `mcr.microsoft.com`, the boot still runs, and the warning alone does not make it exit 2
 
 #### Scenario: checking the tools without a boot
 - **WHEN** `fcx doctor --no-boot` runs where every tool check passes
