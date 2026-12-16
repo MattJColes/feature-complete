@@ -4,7 +4,14 @@ module.exports = {
   // rebase), and git's own "Merge branch ..." wording is often edited to say
   // what the merge kept. commitlint's default ignores cover only git's wording,
   // so skip any merge commit subject. release-please ignores merges anyway.
-  ignores: [(message) => /^Merge /.test(message)],
+  //
+  // Dependabot writes its own subjects ("deps: Bump x from 1 to 2") with a
+  // capital B, which subject-case rejects, and it has no setting to lower it.
+  // Its subjects are generated, not written, so skip them by shape.
+  ignores: [
+    (message) => /^Merge /.test(message),
+    (message) => /^(deps|ci)(\([^)]+\))?: Bump /.test(message),
+  ],
   rules: {
     // Dependabot bodies and pasted changelog or compare URLs routinely pass 100
     // characters a line. release-please reads only the subject and footers, so
