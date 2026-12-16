@@ -2,11 +2,11 @@
   <img src="docs/assets/readme-header.png" alt="feature-complete. Proves a pull request works by running it." width="100%">
 </h1>
 
-feature-complete reads what a pull request says it does, boots the app in an
+feature-complete reads what a change says it does, boots the app in an
 isolated sandbox, and drives the UI and API until it can show each promise
-holds. It checks that the PR's tests actually cover the change, runs a scoped
-security probe against what changed, and posts a [verdict](docs/reference/glossary.md#verdict) with photos, videos
-and data as proof to GitHub, GitLab or your terminal.
+holds. It checks that the change's tests actually cover it, and gives a
+[verdict](docs/reference/glossary.md#verdict) with photos, videos and data as
+proof, in your terminal and an HTML report.
 
 Its sister product is [lgtmaybe](https://lgtmaybe.coles.codes/)
 ([repo](https://github.com/MattJColes/lgtmaybe)), and the two complement each
@@ -15,8 +15,9 @@ feature-complete runs it and shows you whether the feature works.
 
 📖 **Docs:** <https://feature-complete.coles.codes/>
 
-> **Status: specification.** Nothing here runs yet. The design, specs and MVP
-> plan are being written now. See [`plan/`](plan/) for where things stand.
+> **Status: early.** There is no packaged release yet. Build `fcx` from source
+> and run it on your own machine against a branch in a git repository:
+> [Install fcx](https://feature-complete.coles.codes/how-to/install-the-cli/).
 
 ## Why
 
@@ -32,9 +33,9 @@ the expensive layers.
 
 ## How a Run Works
 
-1. **Intent.** Restate the PR as numbered acceptance [criteria](docs/reference/glossary.md#criterion), posted first so
-   the author can correct them.
-2. **Boot.** Build the PR head from a repo manifest (`.feature-complete.yml`)
+1. **Intent.** Restate the change as numbered acceptance [criteria](docs/reference/glossary.md#criterion), from its
+   commits and diff.
+2. **Boot.** Build your branch from a repo manifest (`.feature-complete.yml`)
    and start it with its services in a sandbox with no secrets and no way out.
 3. **Exercise.** Drive each criterion through a real browser, HTTP and the
    shell, and sweep touched pages for console errors, failed requests,
@@ -42,9 +43,7 @@ the expensive layers.
 4. **Test audit.** Run the suite, then revert the source change and keep the
    new tests. A new test that still passes on the old code is not testing the
    change.
-5. **Security probe.** Check new and changed routes for missing auth,
-   cross-user access, injection and unsafe headers, only against the sandbox.
-6. **Verdict.** `verified`, `partially verified`, `failed` or `not runnable`,
+5. **Verdict.** `verified`, `partially verified`, `failed` or `not runnable`,
    decided by rules over the recorded evidence, not by the model's say-so. A
    docs-only change is `not applicable` and skips the run.
 
@@ -52,28 +51,30 @@ the expensive layers.
 
 Every result links to proof you can open:
 
-- **Videos** of the agent driving each criterion, with GIF previews in the PR
+- **Videos** of the agent driving each criterion, with GIF previews
 - **Photos** of touched pages at desktop and mobile widths, base vs head
 - **Traces** you can step through in the Playwright trace viewer
 - **Data:** HAR files, logs, test results, timings and accessibility counts
 - **`report.html`:** one offline evidence viewer for the whole run
 
-## Planned Shape
+## Getting Started
 
-- One Go module, two binaries, split along the trust boundary.
-- `fcx`: the CLI and CI entrypoint. It reads the pull request, holds the code
-  host tokens and posts results. It never runs pull request code.
-- `fc-runner`: the runner. It boots the app in containers, drives it with
-  Playwright, HTTP and a shell, and records evidence. It survives a CI runner
-  dying mid-run (DBOS on SQLite) and holds no code host tokens.
-- Posts to GitHub, GitLab, Gitea and Azure DevOps, or prints locally.
-- Any model provider, with keyless cloud auth for Bedrock, Vertex and Azure.
-- Ships as release binaries, a container image, a Homebrew formula, a GitHub
-  Action and a GitLab CI template.
+You need Linux or macOS, Docker, Go 1.26 or later, an app that starts with
+`docker compose`, and a key for a model provider or a local model. The
+[docs](https://feature-complete.coles.codes/) walk you through installing
+`fcx`, writing a manifest and verifying your first change.
 
-The design lives in [`ARCHITECTURE.md`](ARCHITECTURE.md) and the decision
-records in [`docs/decisions/`](docs/decisions/). Agents should start with
-[`AGENTS.md`](AGENTS.md).
+## Contributing
+
+One Go module builds two binaries, split along the trust boundary. `fcx` is
+the CLI: it reads your change and writes the report, and never runs your
+code. `fc-runner` boots the app in containers, drives it with Playwright,
+HTTP and a shell, and records evidence. It survives being stopped mid-run
+(DBOS on SQLite) and holds only the model credential.
+
+The design lives in [`ARCHITECTURE.md`](ARCHITECTURE.md), the decision
+records in [`docs/decisions/`](docs/decisions/) and the plan in
+[`plan/`](plan/). Agents should start with [`AGENTS.md`](AGENTS.md).
 
 ## Licence
 

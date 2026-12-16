@@ -49,6 +49,7 @@ func newCriteriaCmd(configPath *string, quiet *bool) *cobra.Command {
 	f.StringVar(&o.model, "model", "", "override model.model, to compare models on the same change")
 	annotate(f, "base", "ref", "")
 	annotate(f, "pr", "url or number", "")
+	hide(f, "pr")
 	return cmd
 }
 

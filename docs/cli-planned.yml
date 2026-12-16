@@ -1,6 +1,6 @@
-# The fcx commands that are planned but not built yet. docs/generate_reference.py
-# renders them into docs/reference/cli.md after the built commands, which come
-# from docs/cli-tree.json, a dump of the Cobra tree. When a command is built,
+# The fcx commands that are planned but not built yet, for contributors. The
+# docs site documents only built commands: docs/reference/cli.md comes from
+# docs/cli-tree.json, a dump of the Cobra tree. When a command is built,
 # delete its entry here: internal/host/cli/surface_test.go fails while a
 # command is in both.
 #

@@ -67,6 +67,7 @@ func newVerifyCmd(configPath *string, quiet, noColour *bool) *cobra.Command {
 	annotate(f, "output", "path", "")
 	annotate(f, "sarif", "path", "")
 	annotate(f, "leads", "path", "")
+	hide(f, "pr", "post", "leads")
 	return cmd
 }
 

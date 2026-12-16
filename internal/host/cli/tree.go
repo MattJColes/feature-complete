@@ -31,6 +31,16 @@ func annotate(fs *pflag.FlagSet, name, typ, def string) {
 	}
 }
 
+// hide keeps flags for features that are not built yet out of --help and
+// the reference. They still parse, so using one says why it cannot run.
+func hide(fs *pflag.FlagSet, names ...string) {
+	for _, name := range names {
+		if err := fs.MarkHidden(name); err != nil {
+			panic(fmt.Sprintf("hide --%s: %v", name, err))
+		}
+	}
+}
+
 // treeDoc is docs/cli-tree.json: every command a user can run, read from
 // the Cobra tree so the reference cannot drift from the binary.
 type treeDoc struct {
@@ -90,7 +100,7 @@ func cliTree(root *cobra.Command) ([]byte, error) {
 func flagsOf(fs *pflag.FlagSet) []treeFlag {
 	out := []treeFlag{}
 	fs.VisitAll(func(f *pflag.Flag) {
-		if f.Name == "help" {
+		if f.Name == "help" || f.Hidden {
 			return
 		}
 		tf := treeFlag{Name: "--" + f.Name, Type: f.Value.Type(), Default: f.DefValue, Description: f.Usage}

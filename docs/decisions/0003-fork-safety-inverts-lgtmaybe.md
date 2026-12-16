@@ -62,9 +62,9 @@ and no OIDC token. A model call needs one or the other, so a fork run ends
 `not_runnable` with the reason `no_model_credentials` by default. A
 maintainer can opt a fork pull request in with `/fc verify`. That dispatches
 a verify run on `workflow_dispatch` with a read-only token and a model
-credential, but no code host token. The how-to for public repos
-([Harden runners for public repos](../how-to/harden-runners-for-public-repos.md))
-makes gVisor or an ephemeral VM runner a requirement for that path.
+credential, but no code host token. The guide for public repos, written
+when this path is built, makes gVisor or an ephemeral VM runner a
+requirement for it.
 
 ## Consequences
 
