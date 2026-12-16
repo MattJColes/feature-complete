@@ -73,15 +73,19 @@ Each file SHALL be checked against its kind's cap (defaults to tune: MP4 50
 MB, preview 5 MB, PNG 5 MB, trace 50 MB, HAR 25 MB, log 5 MB) and the whole
 bundle against 500 MB. An item over its cap SHALL be listed in `dropped`,
 raise an `evidence_dropped` warning that names it, be left out of comments,
-and the run SHALL carry on. A tool call, the baseline
-sweep and the test audit carry on past a dropped item; a finding left with
-no evidence to cite is unconfirmed.
+and the run SHALL carry on. A tool call, a `ui` attempt's recording, the
+baseline sweep and the test audit carry on past a dropped item; a finding
+left with no evidence to cite is unconfirmed.
 
 <!-- anchor: evidence-delivery.caps -->
 
 #### Scenario: a huge trace
 - **WHEN** a trace is 80 MB
 - **THEN** it is dropped, listed with its size and cap, the result warns `evidence_dropped` naming it, and the verdict is computed without it
+
+#### Scenario: a huge photo after the last action
+- **WHEN** a `ui` attempt's photo after the last action is 6 MB
+- **THEN** it is dropped and listed, the attempt keeps the rest of its recording, and the criterion cannot be verified
 
 #### Scenario: a huge test log
 - **WHEN** the test suite prints 6 MB and produces no report

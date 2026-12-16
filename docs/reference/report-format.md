@@ -284,6 +284,9 @@ is left.
 - A tool call whose file is left out carries on. The agent is told the
   file was not recorded and cannot be cited. It sees at most 64 KB of the
   output, a default to tune.
+- A `ui` attempt whose photo after the last action is left out carries
+  on. The rest of its recording is kept, but the criterion cannot end
+  `verified`.
 - A check whose record is left out does not count. If that check failed,
   the attempt cannot end `verified`.
 - The baseline sweep and the test audit carry on too. A finding whose

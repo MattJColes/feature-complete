@@ -4402,9 +4402,11 @@ its [surface](glossary.md#surface) needs.
 
 A `ui` attempt records the photo, video, trace and request log itself. A
 video over its [size cap](report-format.md#size-caps) is dropped, and the
-trace still counts. Without ffmpeg there is no video at all. The trace
-still counts then too, and the result warns `evidence_dropped`. The rules
-do not change: a photo and a trace with an action are still enough.
+trace still counts. A photo over its cap is dropped too. The attempt
+carries on, but without that photo the criterion cannot end `verified`.
+Without ffmpeg there is no video at all. The trace still counts then too,
+and the result warns `evidence_dropped`. The rules do not change: a photo
+and a trace with an action are still enough.
 
 ## Criterion Rules
 
@@ -4925,6 +4927,9 @@ is left.
 - A tool call whose file is left out carries on. The agent is told the
   file was not recorded and cannot be cited. It sees at most 64 KB of the
   output, a default to tune.
+- A `ui` attempt whose photo after the last action is left out carries
+  on. The rest of its recording is kept, but the criterion cannot end
+  `verified`.
 - A check whose record is left out does not count. If that check failed,
   the attempt cannot end `verified`.
 - The baseline sweep and the test audit carry on too. A finding whose
