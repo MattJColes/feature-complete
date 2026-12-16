@@ -113,8 +113,7 @@ its input, so a hostile log cannot stall a run.
 
 | Folder | Holds | Kept |
 |---|---|---|
-| `.fc/runs/<run id>/` | `run-result.json`, the reports and `evidence/` | until you delete it |
-| `.fc/state/` | the run's resume state | until you delete it |
+| `.fc/runs/<run id>/` | `run-result.json`, the reports, `evidence/`, `runner.log` and the run's resume state | until you delete it |
 | `.fc/criteria/<run id>/` | `fcx criteria` requests and logs | until you delete it |
 | `.fc/doctor/` | `fcx doctor` logs and photos | until you delete it |
 

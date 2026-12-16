@@ -7,8 +7,10 @@ reasons behind each choice, read the ADRs in
 [`AGENTS.md`](AGENTS.md). Per-capability behaviour lives in
 [`openspec/specs/`](openspec/specs/).
 
-Nothing here is implemented yet. This is the target layout the MVP tasks
-build towards.
+The MVP is built: `fcx verify` runs locally end to end. Posting to forges,
+CI, evidence stores and the security probe are later phases. The layout
+below still lists their packages, so the trust boundaries stay clear before
+they are built.
 
 ## Design in One Breath
 
@@ -130,7 +132,7 @@ never pass by testing nothing.
    Feature Map from the base branch. No manifest means `not_runnable`.
 2. **Triage.** Docs-only, config-only, infrastructure-only or
    library-internal changes end as `not_applicable` without booting anything.
-3. **Request.** `fc` writes `run-request.json` (criteria seed, manifest,
+3. **Request.** `fcx` writes `run-request.json` (criteria seed, manifest,
    budgets, model choice, the [run key](docs/reference/glossary.md#run-key))
    and starts `fc-runner` with an allowlisted environment.
 4. **Intent.** The runner turns the pull request into numbered criteria,

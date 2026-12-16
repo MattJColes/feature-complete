@@ -180,8 +180,8 @@ sandbox makes is labelled with when it was made and how long it may live. The
 next boot removes any that are past that age, and never touches a resource
 without the label.
 
-Run state lives in `.fc/state/`. Run the same `fcx verify` again on the same
-commit, and the run picks up where it stopped:
+Each run keeps its resume state inside its run folder. Run the same
+`fcx verify` again on the same commit, and the run picks up where it stopped:
 
 - Finished stages and model calls return their recorded output, so you do not
   pay for them twice.
@@ -194,7 +194,8 @@ commit, and the run picks up where it stopped:
   reason `sandbox_unavailable` instead of trying again.
 
 A run that already finished returns its recorded result. A new commit, or an
-edit with `--working`, is a new run.
+edit with `--working`, is a new run. To run the same commit again from
+scratch, delete its run folder.
 
 ## Next
 

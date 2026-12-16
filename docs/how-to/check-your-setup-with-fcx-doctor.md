@@ -1,49 +1,47 @@
 ---
-description: Run fcx doctor to prove your manifest boots the app and logs in as every role, and fix each check that fails.
+description: Run fcx doctor to check your tools, boot your app in the sandbox and log in as each test user, and fix each check that fails.
 ---
 
 # Check Your Setup with fcx doctor
 
-!!! note "Outline"
-    This page is an outline. Each step marked TODO is written by the task it names, once the feature exists. Until then, nothing here runs.
+**Goal.** `fcx doctor` checks your machine and your
+[manifest](../reference/glossary.md#manifest), then boots your app in the
+[sandbox](../reference/glossary.md#sandbox) and logs in as each test user.
+It verifies nothing and needs no model. When every check passes, a later
+`fcx verify` fails only because of the change under test, not your setup.
 
-**Goal.** This page is for anyone setting up feature-complete on a repo or a
-machine. `fcx doctor` checks the repo's manifest and the tools a run needs,
-then boots the app in the [sandbox](../reference/glossary.md#sandbox) and
-logs in as each test user. It verifies nothing. At the end every check
-passes, so a real run fails only because of the change under test, not the
-setup. Nothing from the repo runs outside the sandbox.
+Run it after you write or change the manifest, the compose file or your seed
+scripts.
 
 ## Before You Start
 
 - `fcx` and `fc-runner` installed. See [Install the CLI](install-the-cli.md).
-- A [manifest](../reference/glossary.md#manifest) in the repo. See
-  [Write a manifest](write-a-manifest.md).
 - Docker running.
+- A git repository with at least one commit and a `.feature-complete.yml`
+  at its root. See [Write a manifest](write-a-manifest.md).
 
 ## Steps
 
-1. **Run it from the repo root.**
+1. **Run it from the repository root.**
 
     ```bash
     fcx doctor
     ```
 
-    It boots the repo as it is on disk, so uncommitted edits to the manifest
-    or the compose file count. The output also goes to `doctor.log` in
-    `.fc/doctor/`, or in the folder you pass with `--output`. The same
-    folder holds `runner.log`, the full boot log, and the photos.
+    It boots the repository as it is on disk, so uncommitted edits to the
+    manifest or the compose file count. Your app runs only inside the
+    sandbox, never on your machine.
 
-2. **Read the checks in order.** Each check prints `pass`, `fail` or
-   `skip`. A failed check prints a fix under it. A passing run looks like
-   this:
+2. **Read the result.** Each check prints `pass`, `fail` or `skip`. A
+   failed check prints a `fix:` line under it. This is the sample invoices
+   app passing, in about 30 seconds once its images are cached:
 
     ```text
     pass  manifest           .feature-complete.yml is valid
-    pass  fc-runner          /usr/local/bin/fc-runner
+    pass  fc-runner          /home/you/.local/bin/fc-runner
     pass  container runtime  Docker 29.9.3
     pass  ffmpeg             /usr/bin/ffmpeg
-    pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05...
+    pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
     pass  build              docker compose -f compose.fc.yml build
     pass  start              docker compose -f compose.fc.yml up -d app
     pass  health             http://app:8080/health answered
@@ -55,101 +53,142 @@ setup. Nothing from the repo runs outside the sandbox.
     fcx doctor: 13 passed, 0 failed, 0 skipped
     ```
 
-    The checks are:
+    It exits 0 when nothing failed and 2 when any check failed.
 
-    - the [manifest](../reference/glossary.md#manifest) validates against
-      the schema;
-    - `fc-runner` is next to `fcx` or on `PATH`;
-    - the container runtime answers;
-    - ffmpeg is on `PATH`, to record videos;
-    - the browser image fc-runner builds on is present;
-    - the [evidence store](../reference/glossary.md#evidence-store), when
-      one is configured. TODO(phase-2): check its lifecycle rule.
+3. **Look at the photos.** `fcx doctor` writes its output to `.fc/doctor/`,
+   or to the folder you pass with `--output`. The `.fc` folder has its own
+   `.gitignore`, so git ignores it. The folder holds:
 
-    Then the boot, in the sandbox, as a run boots:
+    - `doctor.log`: the same lines it printed.
+    - `runner.log`: the full output of every boot step.
+    - `photos/`: one photo of `app.base_url` per role, such as
+      `photos/admin.png`. With no test users it takes one logged-out photo,
+      `photos/logged-out.png`.
 
-    - `app.build`, `app.start`, `app.health` and each `setup` command pass,
-      in that order;
-    - each role in `auth.users` logs in;
-    - one photo of `app.base_url` is taken per role, or one logged out when
-      there are no test users.
+    Open each photo. It should show your app's start page as that user sees
+    it.
 
-    The boot waits for the manifest, `fc-runner`, the container runtime
-    and the browser image. While one of them fails, it is skipped and says
-    what it needs.
+4. **Fix anything that failed.** Work from the top. A later check waits for
+   the ones it needs, and is skipped while they fail. The next section
+   lists each check and its fix.
 
-3. **Fix a container runtime failure.** If the Docker socket is unreachable,
-   the check fails with the fix "start Docker" and the command exits 2:
+5. **Run it again** until the last line reads `0 failed`.
 
-    ```text
-    fail  container runtime  Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?
-          fix: start Docker
-    skip  browser image      needs the container runtime
-    skip  boot and login     needs the container runtime, the browser image
-    fcx doctor: 3 passed, 1 failed, 2 skipped
-    ```
+## What Each Check Means
 
-    Start Docker and run `fcx doctor` again. With no `docker` command at all
-    the fix is "install Docker". A missing browser image gives the
-    `docker pull` command to run. A missing manifest gives "run fcx init".
+The first five checks look at your machine and the manifest. They run
+nothing from your repository.
 
-4. **Fix a boot failure.** The output names the failing step, such as
-   `setup[1]`, with its exit code and the last line of its output. The
-   steps before it passed and the steps after it are skipped.
-   `runner.log` in the output folder holds the whole output. A build that
-   tries to reach a host not in `egress.build` is refused, and the fix
-   names the refused host. Here the test app's Dockerfile fetches
-   `http://example.com/`:
+| Check | Passes when | When it fails |
+|---|---|---|
+| `manifest` | `.feature-complete.yml` exists and matches the schema | With no file, run `fcx init`. Otherwise the detail lists each problem with its place in the file, such as `at /app: missing property 'health'`. Fix those fields. |
+| `fc-runner` | `fc-runner` is next to `fcx` or on `PATH` | Install `fc-runner` beside `fcx`. |
+| `container runtime` | `docker version` answers | `install Docker` when there is no `docker` command. `start Docker` when the daemon does not answer. |
+| `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, browser recordings cannot become videos. |
+| `browser image` | The Playwright server image is on your machine | Run the `docker pull` command the fix line gives. |
 
-    ```text
-    fail  build              exit code 1: failed to solve: process "/bin/sh -c wget -T 5 -O /dev/null http://example.com/" did not complete successfully: exit code: 1
-          fix: the build reached example.com, which egress.build does not allow: add it there, or stub the call inside the sandbox
-    skip  start              not reached
-    skip  health             not reached
-    skip  login              not reached
-    ```
+Then come the boot checks. They run in the sandbox, in the same order as a
+real run. They wait until the `manifest`, `fc-runner`, `container runtime`
+and `browser image` checks pass.
 
-    Add the host to `egress.build`, or stub the call inside the sandbox.
+| Check | What it runs | When it fails |
+|---|---|---|
+| `sandbox` | Only shown when the sandbox could not start | See [The sandbox did not start](#the-sandbox-did-not-start). |
+| `build` | `app.build` | See [A build reached a host it may not](#a-build-reached-a-host-it-may-not). Otherwise fix `app.build` or the Dockerfile. |
+| `start` | `app.start` | Fix `app.start` or the compose file. |
+| `health` | Polls `app.health` | Check `app.health` answers 2xx once the app is up, and that `app.boot_timeout` is long enough. |
+| `setup[0]`, `setup[1]`, ... | Each `setup` command, numbered from 0 | Fix that command, or the script it runs. |
+| `login` | Logs in as each role in `auth.users` | Check `password_env` names a variable set inside the app container, and that `setup` seeds that user. |
+| `photo <role>` | Opens `app.base_url` as that role | Check `app.base_url` opens in a browser for that role. |
 
-5. **Fix a login failure.** The output names the role that could not log in.
-   It never prints the password. Check that `password_env` names a variable
-   set inside the app container, and that `setup` seeds that user.
+When a boot step fails, the steps before it show `pass`, the failed one
+shows its exit code and the last line of its output, and the steps after it
+show `skip` with `not reached`. `runner.log` holds the full output.
 
-6. **Look at the photos.** Open the photo for each role in `photos/` in the
-   output folder, such as `photos/admin.png`. Each should show the app's
-   start page as that user sees it.
+## Common Failures
 
-7. **Run it again after setup changes.** Run it whenever you change the
-   manifest, the compose file or the seed scripts. You do not need it in
-   CI. A run there that cannot boot ends `not_runnable` and names the
-   failing step, which tells you the same thing.
+### Docker Is Not Running
 
-8. **Check only the tools with `--no-boot`.** Where the app cannot boot,
-   `fcx doctor --no-boot` runs the manifest, `fc-runner`, runtime, ffmpeg
-   and browser image checks and skips the rest. It does not start
-   `fc-runner` and does not need a git repo. It exits 0 when every check
-   it ran passed:
+```text
+fail  container runtime  Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?
+      fix: start Docker
+pass  ffmpeg             /usr/bin/ffmpeg
+skip  browser image      needs the container runtime
+skip  boot and login     needs the container runtime, the browser image
+```
 
-    ```text
-    pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05...
-    skip  boot and login     --no-boot
-    fcx doctor: 5 passed, 0 failed, 1 skipped
-    ```
+Start Docker and run `fcx doctor` again.
 
-    The release image is one such place. Its `fc-runner` would have to join
-    the sandbox's run network to reach the app, and that is not built yet
-    ([open question 10](../decisions/open-questions.md)). Run the full
-    `fcx doctor` on the host to prove the boot.
+### The Sandbox Did Not Start
+
+```text
+fail  sandbox            sandbox unavailable: the helper binary is dynamically linked; build fc-runner with CGO_ENABLED=0
+      fix: check Docker is running and that fc-runner can reach it; the full log is in runner.log
+skip  build              the sandbox did not start
+```
+
+This one means `fc-runner` was built without `CGO_ENABLED=0`. Rebuild it as
+[Install the CLI](install-the-cli.md) shows. For any other detail, read
+`runner.log`.
+
+### A Build Reached a Host It May Not
+
+The build can reach only the hosts listed under `egress.build` in the
+manifest. Here the Dockerfile fetches `http://example.com/`:
+
+```text
+fail  build              exit code 1: failed to solve: process "/bin/sh -c wget -T 5 -O /dev/null http://example.com/" did not complete successfully: exit code: 1
+      fix: the build reached example.com, which egress.build does not allow: add it there, or stub the call inside the sandbox
+skip  start              not reached
+```
+
+Add the host to `egress.build`, or change the build so it does not need it.
+
+### A TLS Error While Pulling Base Images
+
+Behind a network proxy that re-signs TLS, the build fails with
+`tls: failed to verify certificate: x509: certificate signed by unknown
+authority` while it pulls an image. Point `FC_REGISTRY_CA` at your proxy's
+CA bundle, a PEM file, and run again:
+
+```bash
+FC_REGISTRY_CA=/etc/ssl/certs/corporate-ca.pem fcx doctor
+```
+
+The build trusts that bundle for Docker Hub and any registry mirror. To
+try mirrors before Docker Hub, set `FC_REGISTRY_MIRRORS` to a
+comma-separated list of mirror hosts. The build may always reach them.
+
+### Not a Git Repository
+
+The boot copies your repository, so `fcx doctor` must run inside a git
+repository that has at least one commit. Otherwise `boot and login` fails
+with `not a git repository (run fcx from inside one)`. Run `git init` and
+make a first commit, or move to the repository root.
+
+## Check Only the Tools
+
+`--no-boot` runs the first five checks and skips the boot. It needs no git
+repository, so it suits a fresh install or a macOS machine, where the boot
+cannot run:
+
+```bash
+fcx doctor --no-boot
+```
+
+```text
+skip  boot and login     --no-boot
+fcx doctor: 5 passed, 0 failed, 1 skipped
+```
 
 ## Check It Worked
 
-- No check prints `fail`, and `fcx doctor` exits 0. The last line reads
-  `0 failed`.
-- The output folder's `photos/` holds one photo per role.
+- The last line reads `0 failed`, and `fcx doctor` exits 0.
+- `.fc/doctor/photos/` holds one photo per role, each showing your app.
 
 ## Related
 
 - [Write a manifest](write-a-manifest.md)
+- [Verify your first change](../tutorial/verify-your-first-change.md)
+- [Troubleshoot a run](troubleshoot-a-run.md)
 - [Manifest reference](../reference/manifest.md)
-- [Exit codes](../reference/exit-codes.md)
-- [Security model](../explanation/security-model.md)
