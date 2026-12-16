@@ -100,8 +100,9 @@ through as they are.
 
 Each evidence item records its redaction result: `applied`, `not_needed` or
 `failed`. A `failed` item cannot verify a criterion, so a pass never rests on
-it. The file stays in the evidence folder as it was, so check it before you
-share the evidence.
+it. Its file is removed from the evidence folder, as it may still hold a
+secret, and the result carries a `redaction_failed` warning. The item stays
+in the index so the gap is visible.
 
 Redaction matches known secret shapes. It cannot know that a field in your
 app is sensitive. Keep seeded data fake, and the question does not arise.

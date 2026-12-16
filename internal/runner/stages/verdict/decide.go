@@ -106,6 +106,9 @@ func Decide(in Input) (contract.Result, error) {
 				cr.Criterion.ID, andList(cr.Attempt.Interrupted))})
 		}
 	}
+	if w, ok := redactionWarning(in.Index.Items); ok {
+		warnings = append(warnings, w)
+	}
 	if in.BudgetExhausted != "" {
 		msg := sentence(in.BudgetExhausted) + "."
 		switch len(notAttempted) {
@@ -206,6 +209,27 @@ func andList(names []string) string {
 		return strings.Join(names, "")
 	}
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+}
+
+// redactionWarning names the items whose redaction failed. Their files were
+// removed, and the rules never count them.
+func redactionWarning(items []contract.EvidenceItem) (contract.Warning, bool) {
+	var failed []string
+	for _, it := range items {
+		if it.Redaction == contract.RedactionFailed {
+			failed = append(failed, it.ID+" ("+it.Path+")")
+		}
+	}
+	switch len(failed) {
+	case 0:
+		return contract.Warning{}, false
+	case 1:
+		return contract.Warning{Code: "redaction_failed", Message: "Redaction failed for " + failed[0] +
+			", so its file was removed and it counts for nothing."}, true
+	default:
+		return contract.Warning{Code: "redaction_failed", Message: "Redaction failed for " + andList(failed) +
+			", so their files were removed and they count for nothing."}, true
+	}
 }
 
 // sentence capitalises the first letter of s.

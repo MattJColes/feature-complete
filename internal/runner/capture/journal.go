@@ -89,7 +89,7 @@ func (w *Writer) Commit(items []contract.EvidenceItem) error {
 }
 
 // adopt indexes an item recorded by another process, after checking its
-// file.
+// file. An item whose redaction failed has no file to check.
 func (w *Writer) adopt(item contract.EvidenceItem) error {
 	n, err := idNumber(item.ID)
 	if err != nil {
@@ -97,6 +97,9 @@ func (w *Writer) adopt(item contract.EvidenceItem) error {
 	}
 	if err := checkRel(item.Path); err != nil {
 		return fmt.Errorf("adopt %s: %w", item.ID, err)
+	}
+	if item.Redaction == contract.RedactionFailed {
+		return w.adoptChecked(item, n, 0)
 	}
 	f, err := w.root.Open(item.Path)
 	if err != nil {
@@ -111,6 +114,12 @@ func (w *Writer) adopt(item contract.EvidenceItem) error {
 	if hex.EncodeToString(h.Sum(nil)) != item.SHA256 || size != item.Size {
 		return fmt.Errorf("adopt %s: %s changed after it was recorded", item.ID, item.Path)
 	}
+	return w.adoptChecked(item, n, size)
+}
+
+// adoptChecked indexes an adopted item whose file, if it has one, was
+// checked. size is what it adds to the bundle.
+func (w *Writer) adoptChecked(item contract.EvidenceItem, n int, size int64) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if slices.ContainsFunc(w.items, func(it contract.EvidenceItem) bool { return it.ID == item.ID }) {

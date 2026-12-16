@@ -217,16 +217,28 @@ func textKind(k contract.EvidenceKind) bool {
 
 // Write redacts data if its kind can hold text, writes it to rel once, and
 // indexes it. Over its cap it is not written, and ErrDropped is returned.
-func (w *Writer) Write(_ context.Context, rel string, data []byte, meta Meta) (contract.EvidenceItem, error) {
+// Data whose redaction failed is never written: its item is indexed as
+// failed (see indexFailed).
+func (w *Writer) Write(ctx context.Context, rel string, data []byte, meta Meta) (contract.EvidenceItem, error) {
 	if err := checkRel(rel); err != nil {
 		return contract.EvidenceItem{}, err
 	}
 	if err := checkMeta(meta); err != nil {
 		return contract.EvidenceItem{}, err
 	}
+	return w.write(ctx, rel, data, meta)
+}
+
+func (w *Writer) write(_ context.Context, rel string, data []byte, meta Meta) (contract.EvidenceItem, error) {
 	state := contract.RedactionNotNeeded
 	if textKind(meta.Kind) {
 		data, state = w.redactBytes(data, meta.MediaType)
+	}
+	if state == contract.RedactionFailed {
+		if _, err := w.root.Lstat(rel); !errors.Is(err, fs.ErrNotExist) {
+			return contract.EvidenceItem{}, fmt.Errorf("write evidence %s: the path is taken", rel)
+		}
+		return w.indexFailed(rel, meta, data)
 	}
 	if err := w.create(rel, bytes.NewReader(data)); err != nil {
 		return contract.EvidenceItem{}, err
@@ -237,12 +249,21 @@ func (w *Writer) Write(_ context.Context, rel string, data []byte, meta Meta) (c
 // Import copies a file a tool wrote outside the evidence folder, such as
 // ffmpeg's output, to rel and indexes it like Add. The copy is created
 // through the folder's root, so a symlink planted at rel cannot redirect it.
-func (w *Writer) Import(_ context.Context, rel, src string, meta Meta) (contract.EvidenceItem, error) {
+// A text kind is read and redacted before it is written, so an unredacted
+// copy never lands in the folder.
+func (w *Writer) Import(ctx context.Context, rel, src string, meta Meta) (contract.EvidenceItem, error) {
 	if err := checkRel(rel); err != nil {
 		return contract.EvidenceItem{}, err
 	}
 	if err := checkMeta(meta); err != nil {
 		return contract.EvidenceItem{}, err
+	}
+	if textKind(meta.Kind) {
+		data, err := os.ReadFile(src) //nolint:gosec // a file the runner's own tool wrote
+		if err != nil {
+			return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
+		}
+		return w.write(ctx, rel, data, meta)
 	}
 	f, err := os.Open(src) //nolint:gosec // a file the runner's own tool wrote
 	if err != nil {
@@ -252,11 +273,7 @@ func (w *Writer) Import(_ context.Context, rel, src string, meta Meta) (contract
 	if err := w.create(rel, f); err != nil {
 		return contract.EvidenceItem{}, err
 	}
-	state := contract.RedactionNotNeeded
-	if textKind(meta.Kind) {
-		state = w.redactFile(rel, meta.MediaType)
-	}
-	return w.index(rel, meta, state)
+	return w.index(rel, meta, contract.RedactionNotNeeded)
 }
 
 // create writes r to a new file at rel, refusing one that exists.
@@ -304,9 +321,22 @@ func (w *Writer) Add(_ context.Context, rel string, meta Meta) (contract.Evidenc
 	if !st.Mode().IsRegular() {
 		return contract.EvidenceItem{}, fmt.Errorf("evidence %s is not a regular file", rel)
 	}
-	state := contract.RedactionNotNeeded
-	if textKind(meta.Kind) {
-		state = w.redactFile(rel, meta.MediaType)
+	if !textKind(meta.Kind) {
+		return w.index(rel, meta, contract.RedactionNotNeeded)
+	}
+	data, err := w.root.ReadFile(rel)
+	if err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("evidence %s: %w", rel, err)
+	}
+	out, state := w.redactBytes(data, meta.MediaType)
+	if state == contract.RedactionFailed {
+		if err := w.root.Remove(rel); err != nil {
+			return contract.EvidenceItem{}, fmt.Errorf("remove unredacted evidence %s: %w", rel, err)
+		}
+		return w.indexFailed(rel, meta, data)
+	}
+	if err := w.root.WriteFile(rel, out, 0o600); err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("write redacted evidence %s: %w", rel, err)
 	}
 	return w.index(rel, meta, state)
 }
@@ -323,21 +353,6 @@ func (w *Writer) redactBytes(data []byte, mediaType string) ([]byte, contract.Re
 		return data, contract.RedactionFailed
 	}
 	return []byte(redact.Redact(string(data), w.secretList())), contract.RedactionApplied
-}
-
-func (w *Writer) redactFile(rel, mediaType string) contract.Redaction {
-	data, err := w.root.ReadFile(rel)
-	if err != nil {
-		return contract.RedactionFailed
-	}
-	out, state := w.redactBytes(data, mediaType)
-	if state != contract.RedactionApplied {
-		return state
-	}
-	if err := w.root.WriteFile(rel, out, 0o600); err != nil {
-		return contract.RedactionFailed
-	}
-	return state
 }
 
 // redactZip rewrites a zip with every UTF-8 text entry redacted.
@@ -406,13 +421,36 @@ func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contrac
 		w.dropped = append(w.dropped, contract.DroppedEvidence{Path: rel, Size: size, Cap: limit})
 		return contract.EvidenceItem{}, fmt.Errorf("%s is %d bytes, cap %d: %w", rel, size, limit, ErrDropped)
 	}
+	w.total += size
+	return w.appendItem(rel, meta, state, hex.EncodeToString(h.Sum(nil)), size), nil
+}
+
+// indexFailed indexes data whose redaction failed. It may still hold a
+// secret, so it is not in the evidence folder: the caller never wrote it or
+// removed it. The item names what was captured, is marked failed, and so
+// never verifies anything. Over its kind's cap it is dropped, as a kept file
+// would be; it takes nothing from the bundle cap.
+func (w *Writer) indexFailed(rel string, meta Meta, data []byte) (contract.EvidenceItem, error) {
+	size := int64(len(data))
+	if limit := w.caps.of(meta.Kind); size > limit {
+		w.drop(rel, size, limit)
+		return contract.EvidenceItem{}, fmt.Errorf("%s is %d bytes, cap %d: %w", rel, size, limit, ErrDropped)
+	}
+	sum := sha256.Sum256(data)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.appendItem(rel, meta, contract.RedactionFailed, hex.EncodeToString(sum[:]), size), nil
+}
+
+// appendItem numbers and appends an item. The caller holds mu.
+func (w *Writer) appendItem(rel string, meta Meta, state contract.Redaction, sum string, size int64) contract.EvidenceItem {
 	item := contract.EvidenceItem{
 		ID:                fmt.Sprintf("ev-%04d", w.next),
 		Kind:              meta.Kind,
 		Subkind:           meta.Subkind,
 		Path:              rel,
 		MediaType:         meta.MediaType,
-		SHA256:            hex.EncodeToString(h.Sum(nil)),
+		SHA256:            sum,
 		Size:              size,
 		CriterionID:       meta.CriterionID,
 		Attempt:           meta.Attempt,
@@ -432,9 +470,8 @@ func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contrac
 		DurationMS:        meta.DurationMS,
 	}
 	w.next++
-	w.total += size
 	w.items = append(w.items, item)
-	return item, nil
+	return item
 }
 
 // Index returns a copy of the index so far.

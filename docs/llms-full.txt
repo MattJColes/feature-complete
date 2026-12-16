@@ -3673,8 +3673,9 @@ this verified" can at worst cost a pass.
 Everything sent to a model, and every text evidence file, is
 [redacted](../reference/glossary.md#redaction) first. In evidence files
 and in the tool results the agent reads, test users' passwords are treated
-as secrets too. An evidence item whose redaction failed cannot
-verify a [criterion](../reference/glossary.md#criterion).
+as secrets too. An evidence item whose redaction failed has its file
+removed, raises a `redaction_failed` warning, and cannot verify a
+[criterion](../reference/glossary.md#criterion).
 [Data and privacy](data-and-privacy.md) covers what is caught and what leaves
 your machine.
 
@@ -3801,8 +3802,9 @@ through as they are.
 
 Each evidence item records its redaction result: `applied`, `not_needed` or
 `failed`. A `failed` item cannot verify a criterion, so a pass never rests on
-it. The file stays in the evidence folder as it was, so check it before you
-share the evidence.
+it. Its file is removed from the evidence folder, as it may still hold a
+secret, and the result carries a `redaction_failed` warning. The item stays
+in the index so the gap is visible.
 
 Redaction matches known secret shapes. It cannot know that a field in your
 app is sensitive. Keep seeded data fake, and the question does not arise.
@@ -4900,7 +4902,7 @@ passwords.
 |---|---|
 | `applied` | The file was scanned and any secrets replaced |
 | `not_needed` | A video, preview or photo. These are not scanned |
-| `failed` | The file could not be scanned, for example text that is not UTF-8. It stays in the index so the gap is visible, but it can never verify a criterion |
+| `failed` | The file could not be scanned, for example text that is not UTF-8. It may still hold a secret, so the file is removed from `evidence/` and the result carries a `redaction_failed` warning. The item stays in the index so the gap is visible, but it can never verify a criterion |
 
 Photos and videos show the screen as it was. Seed your app with test data,
 not real data, so a photo holds nothing you would not share.

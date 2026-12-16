@@ -85,13 +85,18 @@ left out of comments, and the run SHALL carry on.
 `fc-runner` SHALL redact HAR files, exchanges, logs and transcripts with the
 ported redaction patterns and the test users' passwords before indexing.
 The post job SHALL run redaction again before upload. An item whose
-redaction failed SHALL be marked `failed` and never uploaded.
+redaction failed SHALL be marked `failed`, have its file removed from the
+evidence folder, raise a `redaction_failed` warning, and never be uploaded.
 
 <!-- anchor: evidence-delivery.redaction -->
 
 #### Scenario: a key in a response body
 - **WHEN** a response body holds `AKIA` followed by 16 characters
 - **THEN** the stored HAR shows `[REDACTED]` in its place
+
+#### Scenario: a transcript that is not UTF-8
+- **WHEN** a shell transcript holds bytes that are not UTF-8
+- **THEN** its item is indexed as `failed`, no file is kept at its path, and the result warns `redaction_failed`
 
 ### Requirement: Evidence expires
 

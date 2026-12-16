@@ -155,7 +155,7 @@ passwords.
 |---|---|
 | `applied` | The file was scanned and any secrets replaced |
 | `not_needed` | A video, preview or photo. These are not scanned |
-| `failed` | The file could not be scanned, for example text that is not UTF-8. It stays in the index so the gap is visible, but it can never verify a criterion |
+| `failed` | The file could not be scanned, for example text that is not UTF-8. It may still hold a secret, so the file is removed from `evidence/` and the result carries a `redaction_failed` warning. The item stays in the index so the gap is visible, but it can never verify a criterion |
 
 Photos and videos show the screen as it was. Seed your app with test data,
 not real data, so a photo holds nothing you would not share.

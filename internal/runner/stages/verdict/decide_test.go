@@ -570,3 +570,27 @@ func TestEvidenceOutsideTheFolderIsAnError(t *testing.T) {
 		t.Error("an item outside the evidence folder is an error")
 	}
 }
+
+// An item whose redaction failed has had its file removed. It counts for
+// nothing, and the result says so with a redaction_failed warning.
+func TestAFailedRedactionIsWarned(t *testing.T) {
+	r := newRun(t)
+	start := time.Now().UTC()
+	c := criterion(1, contract.SurfaceAPI)
+	ok := r.exchange(c, 1, 200)
+	bad := r.write(c, 1, "shell.txt", []byte{0xff, 0xfe, 'p', 'w'}, capture.Meta{
+		Kind: contract.EvidenceLog, Subkind: "transcript", MediaType: "text/plain", Tool: "shell",
+	})
+	if bad.Redaction != contract.RedactionFailed {
+		t.Fatalf("redaction %q, want failed", bad.Redaction)
+	}
+	res := decide(t, r.input(attempted(c, start, contract.StatusVerified)))
+	if !slices.Equal(res.Criteria[0].EvidenceIDs, []string{ok.ID}) {
+		t.Errorf("evidence %v, want only %s", res.Criteria[0].EvidenceIDs, ok.ID)
+	}
+	want := []contract.Warning{{Code: "redaction_failed", Message: "Redaction failed for " + bad.ID + " (" + bad.Path +
+		"), so its file was removed and it counts for nothing."}}
+	if !slices.Equal(res.Warnings, want) {
+		t.Errorf("warnings %+v, want %+v", res.Warnings, want)
+	}
+}
