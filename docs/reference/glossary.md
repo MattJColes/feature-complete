@@ -1,11 +1,12 @@
 ---
-description: Plain definitions of the terms feature-complete uses, from acceptance criterion to verdict, with links to where each is explained in full.
+description: Plain definitions of the terms feature-complete uses in its output, reports and docs, from acceptance criterion to verdict.
 ---
 
 # Glossary
 
-The words these docs use with a specific meaning. Other pages link here the
-first time they use one. Acronyms also show a tooltip when you hover over them.
+The words these docs, `fcx`'s output and its reports use with a specific
+meaning. Other pages link here the first time they use one. Acronyms also
+show a tooltip when you hover over them.
 
 ## Acceptance Criterion
 
@@ -13,127 +14,188 @@ See [criterion](#criterion).
 
 ## ADR
 
-Architecture decision record. A short page that records one settled design
-choice, the options weighed and the consequences. They live in
-[Decisions](../decisions/open-questions.md) and are not reopened without a new
-ADR.
+Architecture decision record. A short page that records one design choice
+and why it was made. feature-complete's are in
+[Decisions](../decisions/open-questions.md), for readers curious about the
+design. You do not need them to use `fcx`.
 
 ## Assumed Criterion
 
-A [criterion](#criterion) the model inferred because the pull request did not
-state it. It is marked `assumed` in the criteria comment so the author can
-correct or remove it. By default an assumed criterion counts toward the
-verdict like a stated one.
+A [criterion](#criterion) the model inferred from the diff, because your
+change's description did not state it. Reports mark it `(assumed)`. It counts
+towards the [verdict](#verdict) like a stated one. If it is wrong, say what
+the change does in your commit message and run again.
+
+## Attempt
+
+One try at a [criterion](#criterion). Its evidence sits under
+`evidence/ac-<n>/a<m>/`, such as `ac-2/a1/`. Only the evidence from a
+criterion's last attempt counts towards its status.
+
+## Axe
+
+axe-core, the accessibility checker the [baseline sweep](#baseline-sweep)
+runs on each page. Each rule it finds broken is an "axe violation" in the
+report's runtime line, and an `accessibility` [finding](#finding).
+
+## Base and Head
+
+The two sides of your change. The head is your branch's latest commit, or
+your working tree with `--working`. The base is what it is compared with:
+`--base`, or by default `origin/HEAD`, then `origin/main`, `origin/master`,
+`main` or `master`, whichever exists first.
 
 ## Baseline Sweep
 
-Checks that run on every page and request during a run, whatever the
-criteria say. It collects console errors, 4xx and 5xx responses, server log
-errors, accessibility violations from axe, and a visual comparison of base and
-head. A sweep result is a [finding](#finding), not a criterion.
+Checks a run makes on every page your change touches, whatever the criteria
+say. It collects console errors, failed requests, server log errors and
+[axe](#axe) violations. It also compares photos of each page on the base and
+the head. Each problem it finds is a [finding](#finding), not a criterion.
+
+## Budget
+
+The limits on one run, set under `budget` in the [manifest](#manifest):
+`max_minutes`, `max_usd` and `max_turns`. When one runs out, the run starts
+no new work and warns `budget_exhausted`. The defaults are defaults to tune.
+See [Set a budget](../how-to/set-a-budget.md).
 
 ## Capability URL
 
-A link to [evidence](#evidence) that works because its path is long and
-random. It is not signed and does not expire on its own. Anyone with the link
-can open it, so it is used only where the [evidence store](#evidence-store)
-settings allow. See [ADR 0008](../decisions/0008-evidence-stores.md).
+A link that works because its path is long and random, not because it is
+signed. Anyone with the link can open it. `fcx` does not make capability
+URLs: a run's [evidence](#evidence) stays in its [run folder](#run-folder).
+
+## Check
+
+An [evidence](#evidence) item that records a pass or fail assertion over
+another item, such as "the response status is 403". The agent writes checks
+as it works. A failed check decides a criterion under rule C2 of the
+[verdict rules](verdict-rules.md).
 
 ## Contract Version
 
-The `MAJOR.MINOR` version carried by every file `fcx` and `fc-runner` swap. A
-new optional field bumps the minor version. Any other change bumps the major
-version, and `fcx` refuses a result from a different major. See the
-[run contract](run-contract.md).
+The `MAJOR.MINOR` version of the files `fcx` and `fc-runner` pass to each
+other. `fcx version` prints it. `fcx` refuses a result from an `fc-runner`
+with a different major version, so build both from the same source.
 
 ## Criterion
 
-One thing the pull request claims to do, restated as a numbered Given, When,
-Then check with an ID such as `ac-2`. Each criterion names a
-[surface](#surface) and a risk level. The plural is criteria.
+One thing your change claims to do, restated as a numbered Given, When, Then
+check with an ID such as `ac-2`. Each criterion names a [surface](#surface)
+and a risk level, and ends `verified`, `failed` or `unverified`. The plural
+is criteria.
 
 ## DBOS
 
-DBOS Transact, the durable workflow library `fc-runner` keeps its run state
-in. It stores each finished step in SQLite, so an interrupted run resumes
-where it stopped. See [ADR 0007](../decisions/0007-durability.md).
+DBOS Transact, the library `fc-runner` keeps a run's progress in. It stores
+each finished step in SQLite, under `.fc/state/` in the
+[run folder](#run-folder). If a run is interrupted, running `fcx verify`
+again on the same commit resumes it where it stopped.
 
 ## Evidence
 
-A file recorded during a run that shows what happened. It can be a video, a
-preview loop, a photo or a Playwright trace. It can also be a network record,
-a log, a test result, a metric or a tool's check. Every item has
-an ID, a kind, a SHA-256 hash and a size in the
-[evidence index](evidence-index.md). A criterion needs valid evidence of the
-right kinds before it can be `verified`.
+A file a run records to show what happened. It can be a video, a preview
+loop, a photo or a Playwright [trace](#trace). It can also be a request log,
+a log, a test result, a metric or a [check](#check). A criterion needs valid
+evidence of the right kinds before it can be `verified`.
+
+## Evidence Index
+
+`evidence/evidence.json` in the [run folder](#run-folder). It lists every
+[evidence](#evidence) file with its ID, kind, SHA-256 hash and size. Only
+files it lists can count towards a [verdict](#verdict). See the
+[evidence index reference](evidence-index.md).
 
 ## Evidence Store
 
-Where the posted report's evidence lives so reviewers can open it. Options are
-the CI artifact, a branch, GitLab uploads, S3, R2, GCS or Azure Blob. See
-[ADR 0008](../decisions/0008-evidence-stores.md).
+Where a run's [evidence](#evidence) is kept. `fcx` keeps it in the
+`evidence/` folder of the [run folder](#run-folder) on your machine, and
+uploads it nowhere.
+
+## Exercise
+
+The [stage](#stage) that checks each [criterion](#criterion). The agent
+drives the app in the [sandbox](#sandbox) through a browser, HTTP or a
+shell, as the criterion's [surface](#surface) needs, and records evidence as
+it goes.
 
 ## Feature Map
 
-A Markdown file in the repo, `.feature-complete/feature-map.md` by default,
-that tells the agent where features live: routes, roles, seeded data and
-flows that are slow or fragile. It is read from the base branch and treated as
-untrusted text. See [Write a Feature Map](../how-to/write-a-feature-map.md).
+A Markdown file in your repo, `.feature-complete/feature-map.md` by default.
+It tells the agent where features live: routes, [roles](#role), seeded data
+and flows that are slow or fragile. It is read from the base branch and
+treated as untrusted text. See
+[Write a Feature Map](../how-to/write-a-feature-map.md).
 
 ## Finding
 
-A problem found outside the criteria, such as a console error, a failed
-revert check or a security probe hit. Findings use the same shape as
-lgtmaybe's, with a severity from `info` to `critical`. A finding counts
-against the gate only when it is confirmed by evidence.
+A problem found outside the criteria, such as a console error, a page that
+answered 5xx, or a new test that passes without your change. Each has a
+severity from `info` to `critical`. A finding is confirmed when a tool
+recorded evidence of it. Only a confirmed finding at or above
+`gate.fail_on` can fail a run.
 
 ## Forge
 
-The code host a pull request lives on: GitHub, GitLab, Gitea or Azure DevOps,
-or the local forge for a worktree. These docs never call a forge a provider.
-A model has a provider; a code host is a forge.
+The code host a pull request lives on, such as GitHub. `fcx` reads your
+change from your local git repository, not from a forge. These docs never
+call a code host a provider: a model has a provider.
 
 ## Gate
 
-The rule that turns a [verdict](#verdict) and its findings into a pass or
-fail exit code. `gate.partial` says whether `partially_verified` fails, and
-`gate.fail_on` sets the lowest confirmed finding severity that fails. See
-[Exit codes](exit-codes.md).
+How a [verdict](#verdict) and its findings become an exit code.
+`gate.partial` in the [manifest](#manifest) says whether
+`partially_verified` fails. `gate.fail_on` sets the lowest confirmed finding
+severity that fails. See [Exit codes](exit-codes.md).
 
 ## HAR
 
 HTTP Archive. A JSON recording of every request and response the browser made
-during an attempt. feature-complete saves it zipped.
+during an attempt. feature-complete saves it zipped, as `network.har.zip`.
 
 ## IAM
 
-Identity and Access Management, a cloud account's permission system. Keyless
-model access and bucket stores need an IAM role or policy.
+Identity and Access Management, a cloud account's permission system. To use
+a model through Bedrock, Vertex or Azure without an API key, your cloud
+identity needs a role or policy that lets it call the model.
+
+## Intake
+
+The first look at your change. Path rules, and the [triage model](#triage-model)
+when code changed, decide whether the change has anything to run. A
+docs-only, config-only, infrastructure-only or library-internal change ends
+`not_applicable` without booting the app.
+
+## Intent
+
+The [stage](#stage) that reads your change's commit messages, its diff and
+the [Feature Map](#feature-map), then asks the model for the criteria.
+`fcx criteria` runs this stage alone.
 
 ## Lead
 
-An lgtmaybe finding passed to a run as a hint, such as "this endpoint may
-skip an auth check". The intent stage may turn a lead about runtime behaviour
-into an [assumed criterion](#assumed-criterion). A lead is untrusted text,
-never an instruction.
+A finding from lgtmaybe, the companion code reviewer, used as a hint for a
+run. `fcx` does not take leads.
 
 ## Manifest
 
 The `.feature-complete.yml` file that tells feature-complete how to build,
-start, health-check and log in to the app. In CI it is always read from the
-base branch. See the [manifest reference](manifest.md).
+start, health-check and log in to your app. It is read from the base branch,
+so a change cannot alter how it is booted. `--use-head-manifest` reads yours
+instead. See the [manifest reference](manifest.md).
 
 ## Marker Family
 
 A pair of start and end markers, such as `===DIFF_START===` and
 `===DIFF_END===`, that wrap one kind of untrusted text before it reaches a
 model. Text that forges any family's marker is neutralised in every block, so
-a pull request cannot close a block early and smuggle in instructions.
+a change cannot close a block early and smuggle in instructions.
 
 ## MCP
 
-Model Context Protocol. The way coding agents call tools. `fcx mcp` serves one
-tool, `verify_changes`, over MCP stdio.
+Model Context Protocol, a way for coding agents to call tools. `fcx` does
+not serve MCP. A coding agent can run `fcx verify --format agent` and read
+its output instead.
 
 ## NDJSON
 
@@ -142,93 +204,143 @@ progress events to `fcx` as NDJSON.
 
 ## OIDC
 
-OpenID Connect. A CI job proves which workflow is running with a short-lived
-token, then trades it for cloud credentials. This is how Bedrock and bucket
-stores work without a stored key.
+OpenID Connect. A standard for short-lived identity tokens. Cloud providers
+use it to hand out credentials without a stored key.
+
+## Reason Code
+
+The short code that says why a [criterion](#criterion) ended where it did,
+such as `ok`, `check_failed` or `no_evidence`. Reports show it after the
+status. Each one is explained on [Verdict rules](verdict-rules.md).
 
 ## Redaction
 
-Removing secrets and personal data from text before it leaves the machine.
-Everything sent to a model and every evidence file is redacted first. An
-evidence item whose redaction failed cannot verify a criterion.
+Removing secrets from text before it leaves `fc-runner`. Everything sent to a
+model and every text evidence file is redacted first. An evidence item whose
+redaction failed cannot verify a criterion.
 
 ## Replay-Safe
 
 A tool call that does the same thing however many times it runs, such as
-reading a page. A durable run may repeat it after a crash. A call that is not
-replay-safe, such as submitting a form, is never repeated blind. If a crash
-interrupted it, the call returns `interrupted` to the agent with a warning,
-and the agent decides what to check next.
+reading a page. A resumed run may repeat it. A call that is not replay-safe,
+such as submitting a form, is never repeated blind. If a crash interrupted
+it, the run warns `interrupted_tool`, and the agent decides what to check
+next.
 
 ## Revert Check
 
-A test audit step. feature-complete keeps the pull request's new tests,
-reverts its source changes, and runs the tests again in the sandbox. A test
-that still passes does not test the change, and becomes a finding.
+A [test audit](#test-audit) step. feature-complete keeps your change's new
+tests, puts back the base branch's source, and runs the tests again in the
+[sandbox](#sandbox). A test that still passes does not test the change, and
+becomes a finding.
+
+## Role
+
+The name of a seeded test user in the [manifest](#manifest), such as `admin`
+or `member`. A criterion can name the role the agent acts as.
+
+## Rule
+
+One line of the [verdict rules](verdict-rules.md). C1 to C8 decide each
+criterion's status, and V1 to V6 decide the run's [verdict](#verdict).
+Reports name the rule that decided, such as `rule V4`.
+
+## Run Folder
+
+The folder one run writes to: `.fc/runs/<run id>/` in your repo, or the
+folder you pass with `--output`. It holds `run-result.json`, `report.md`,
+`report.html`, `runner.log` and `evidence/`. See
+[Report format](report-format.md#the-run-folder).
 
 ## Run Key
 
-The ID that names one run. For a pull request it is built from the forge, the
-host, the repo, the pull request number and the head commit, such as
-`fc/1/github/github.com/acme/shop/482/<head sha>`. For a local worktree it
-uses a repo ID, the head commit and a digest of uncommitted files. The same
-key resumes the same run, so a retry never repeats finished work. If a new
-runner version meets an unfinished run, it starts a fresh one with `/r/1`,
-`/r/2` and so on appended, and the report notes the restart.
+The ID that names one run. On your machine it is
+`fc/1/local/<repo id>/<head commit>/<worktree digest>`. The repo ID is the
+same in every clone of the repo. The worktree digest covers the uncommitted
+files `--working` adds. The same key resumes the same run, so a retry never
+repeats finished work. If `fc-runner` changed version since an unfinished
+run, it starts afresh with `/r/1`, `/r/2` and so on after the key.
 
 ## Sandbox
 
-The containers a run boots the app in. They hold no secrets, run as non-root
-with every capability dropped, and have no route out during the run phase. See
-[Security model](../explanation/security-model.md).
+The containers a run boots your app in. They hold no secrets, run as
+non-root with every capability dropped, and have no route out while the app
+runs. See [Security model](../explanation/security-model.md).
 
 ## SARIF
 
-Static Analysis Results Interchange Format, the file format GitHub code
-scanning reads. `fcx verify --sarif` writes findings in it.
+Static Analysis Results Interchange Format, a file format that code scanning
+tools and some editors read. `fcx verify --sarif <path>` writes findings in
+it.
 
 ## Security Probe
 
-A scoped scan of the routes the pull request touched, run against the sandbox
-only. The `baseline` level uses native checks. The `standard` level adds ZAP
-and nuclei. A probe hit stays at `info` severity until evidence confirms it.
+A scan of an app for security problems. This version of `fcx` does not run
+one, so reports read "not probed".
 
 ## SHA
 
-Short for a git commit ID, which is a SHA hash. In the evidence index it means
-the SHA-256 hash of a file, which the post job checks before it trusts the
-file.
+Short for a git commit ID, which is a SHA hash. In the
+[evidence index](#evidence-index) it means the SHA-256 hash of a file, which
+the verdict rules check before they trust the file.
+
+## Stage
+
+One step of a run. `fcx` prints each as it starts and finishes: `intent`,
+`boot`, `sweep`, `exercise`, `test_audit` and `verdict`. A stage can finish
+`skipped`, with a reason.
 
 ## Surface
 
 How a criterion reaches the app: `ui` through a browser, `api` over HTTP, or
-`cli` through the app's own command line. The manifest says which surfaces a
-repo allows.
+`cli` through the app's own command line. The [manifest](#manifest) says
+which surfaces a repo allows. The surface decides what evidence a criterion
+needs.
 
 ## Target Lock
 
-The rule that the browser, the HTTP client and the probe tools may reach only
-the sandbox app's origin. It is enforced in code, so a page cannot send the
-agent elsewhere.
+The rule that the browser and the HTTP client may reach only the sandbox
+app's origin. It is enforced in code, so a page cannot send the agent
+elsewhere.
 
 ## Test Audit
 
-The stage that checks the pull request's tests. It runs them in the sandbox,
-maps them to criteria, and runs the [revert check](#revert-check).
+The [stage](#stage) that checks your change's tests. It runs them in the
+[sandbox](#sandbox), maps them to criteria, and runs the
+[revert check](#revert-check).
+
+## Trace
+
+A Playwright `trace.zip` of one `ui` attempt: every browser action, a
+snapshot of the page at each step, and every request. See
+[Open a trace](../how-to/open-a-trace.md).
+
+## Triage Model
+
+The model set by `model.triage_model` in the [manifest](#manifest), used for
+[intake](#intake) and to judge visual changes. It can be smaller and cheaper
+than the main model. It defaults to `model.model`.
 
 ## Verdict
 
-The result of a run or of one criterion. It is one of `verified`,
-`partially_verified`, `failed`, `not_runnable` or `not_applicable`. Rules over
-recorded evidence decide it; the model can propose but cannot verify on its
-own. See [Verdict rules](verdict-rules.md).
+The result of a run. It is one of `verified`, `partially_verified`,
+`failed`, `not_runnable` or `not_applicable`. Rules over recorded evidence
+decide it. The model can propose but cannot verify on its own. See
+[Verdict rules](verdict-rules.md).
+
+## Warning
+
+A note in the result about something a run could not do, or did
+differently, such as `feature_map_missing`. A warning never changes the
+[verdict](#verdict). Each code is listed in
+[Report format](report-format.md#warnings).
 
 ## WIF
 
-Workload Identity Federation. Google Cloud's way to let a CI job use Vertex AI
-or GCS without a key file.
+Workload Identity Federation. Google Cloud's way to let a workload use Vertex
+AI without a key file. On your own machine, `gcloud auth application-default
+login` does the same job.
 
 ## ZAP
 
-An open-source web app scanner. The `standard` security probe runs it in its
-own container against the sandbox only.
+An open-source web app scanner. `fcx` does not run it.

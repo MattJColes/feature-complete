@@ -34,7 +34,7 @@ scripts.
 
 2. **Read the result.** Each check prints `pass`, `fail` or `skip`. A
    failed check prints a `fix:` line under it. This is the sample invoices
-   app passing, in about 30 seconds once its images are cached:
+   app passing:
 
     ```text
     pass  manifest           .feature-complete.yml is valid

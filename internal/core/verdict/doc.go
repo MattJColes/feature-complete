@@ -1,4 +1,4 @@
-// Package verdict applies verdict rules version 1 (ADR 0009): which evidence
+// Package verdict applies verdict rules version 2 (ADR 0009): which evidence
 // is valid, whether it is enough for a criterion's surface, the criterion
 // rules C1 to C8, the run rules V1 to V6 and the gate.
 //

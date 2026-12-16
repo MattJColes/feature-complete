@@ -1,0 +1,161 @@
+---
+description: Cap the minutes, model spend and agent turns of each run, know what happens when a limit is reached, and see how spend is counted for each model provider.
+---
+
+# Set a Budget
+
+**Goal.** You want every `fcx verify` run to stop before it costs too much
+time or money. At the end your [manifest](../reference/glossary.md#manifest)
+caps each run's minutes, estimated model spend and agent turns. You will
+know what a run does when it reaches a limit, and how it counts spend for
+your model provider.
+
+## Before You Start
+
+- A working manifest, `.feature-complete.yml`. See
+  [Write a manifest](write-a-manifest.md).
+- A model provider set up. See [Connect a model](connect-a-model.md).
+
+## Steps
+
+1. **Add a `budget` block to the manifest.**
+
+    ```yaml
+    budget:
+      max_minutes: 25
+      max_usd: 5
+      max_turns: 40
+    ```
+
+    These are the defaults, which apply when you leave a field out. They
+    are defaults to tune, not measured figures.
+
+    | Field | Limits | Default |
+    |---|---|---|
+    | `max_minutes` | Wall-clock minutes for the whole run, a whole number of 1 or more | `25` |
+    | `max_usd` | Estimated model spend for the whole run, in US dollars, more than 0 | `5` |
+    | `max_turns` | Model turns in one attempt at one [criterion](../reference/glossary.md#criterion), a whole number of 1 or more | `40` |
+
+    `fcx verify` reads the manifest from your base branch, not your
+    branch. Commit the change to the base branch, or try it first with
+    `fcx verify --use-head-manifest`.
+
+2. **Or set your own default.** To change a limit for every repository you
+   verify, put it in your user config file:
+
+    ```bash
+    fcx config set budget.max_usd 10
+    fcx config get budget.max_usd
+    ```
+
+    ```text
+    10	(user file)
+    ```
+
+    The manifest wins over your config file. If the manifest sets
+    `budget.max_usd`, your value is ignored, and `fcx config get` names the
+    source as `(manifest)`. Run it in your repository's top folder to see
+    the manifest's value.
+
+3. **Know what happens when time or money runs out.** The run checks
+   `max_minutes` and `max_usd` before it starts each criterion, and once
+   after the last one. Once either limit is reached, the run stops
+   starting new work:
+
+    - Criteria it has not started end `unverified`, with reason
+      `not attempted`.
+    - The test audit is skipped, so the Tests line reads `not run.`
+    - The [verdict](../reference/glossary.md#verdict) comes from the
+      criteria it did try. If it tried none, the run ends `not_runnable`
+      with reason `no_criteria_attempted`.
+
+    While the run goes, `fcx` prints the warning as it happens:
+
+    ```text
+    fcx: warning budget_exhausted: the run reached its estimated model spend limit of $5.00 (budget.max_usd)
+    ```
+
+    The report repeats it and names the criteria it skipped:
+
+    ```text
+    Warning (budget_exhausted): The run reached its estimated model spend limit of $5.00 (budget.max_usd). Criteria ac-4 and ac-5 were not attempted.
+    ```
+
+    A time limit reads
+    `the run reached its time limit of 25 minutes (budget.max_minutes)`.
+
+    Both limits are checked between criteria, not during one. Reading the
+    change, booting the app and the [baseline sweep](../reference/glossary.md#baseline-sweep)
+    run before the first check. A criterion already running finishes. So a
+    run can go past either limit. Leave room for one criterion.
+
+4. **Know what happens when turns run out.** `max_turns` applies to each
+   attempt on its own. An attempt that reaches it stops without an answer.
+   The criterion ends `unverified` with reason `model unverified`, and its
+   card in `report.html` says
+   `The attempt reached max_turns (40) without a proposal.` The run then
+   carries on with the next criterion. Raise `max_turns` if long flows
+   keep stopping here, or give the agent a shorter path with a
+   [Feature Map](../reference/glossary.md#feature-map).
+
+5. **Know how spend is counted.** The runner adds up the cost of every
+   model call. How it prices a call depends on the provider:
+
+    | Provider | How a call is priced |
+    |---|---|
+    | `openrouter` | The cost OpenRouter reports for the call. A call with no reported cost is priced as one of the rows below |
+    | `anthropic`, `bedrock`, `vertex` | Tokens times Anthropic's published list price for that Claude model, which is built into `fc-runner` |
+    | `openai`, `azure`, `zai`, `ollama`, `openai-compatible` | Tokens times US$15 per million input tokens and US$75 per million output tokens |
+
+    The built-in prices are defaults to tune. Bedrock and Vertex bill
+    Claude separately, and your contract may differ. Cache reads count at a
+    tenth of the input price, and cache writes at 1.25 times it. That is an
+    estimate too.
+
+    Any model `fc-runner` has no price for gets the US$15 and US$75 rate,
+    the highest it knows. A run on such a model stops early rather than
+    late. On a local ollama model that spend is not real money, so raise
+    `max_usd` to suit.
+
+    A Claude model gets its list price under any of its names. That
+    includes a Bedrock name such as `us.anthropic.claude-sonnet-5-5`, a
+    date suffix such as `-20261101`, and the OpenRouter form
+    `anthropic/claude-sonnet-5.5`. The triage model is priced as itself.
+
+6. **See what a run spent.** No report shows a cost. They name the model
+   only. The spend is in the `usage` block of `run-result.json`:
+
+    ```bash
+    jq .usage .fc/runs/<run id>/run-result.json
+    ```
+
+    ```json
+    {
+      "minutes": 12.7,
+      "model_calls": 38,
+      "input_tokens": 412000,
+      "output_tokens": 18300,
+      "estimated_usd": 2.31
+    }
+    ```
+
+    `estimated_usd` is the figure the budget counts. It is not a bill.
+    `input_tokens` includes cached tokens. A run that resumed after a crash
+    still counts what it spent before the crash.
+
+## Check It Worked
+
+- `fcx config get budget.max_usd`, run in your repository, prints the
+  value you set and where it came from.
+- After a run, `run-result.json` has a `usage` block, and
+  `estimated_usd` is below `max_usd` or close to it.
+- A run that reaches a limit still writes a full report, with a
+  `budget_exhausted` warning.
+
+## Related
+
+- [Manifest reference](../reference/manifest.md)
+- [Connect a model](connect-a-model.md)
+- [Read a report](read-a-report.md)
+- [Trust and cost](../explanation/trust-and-cost.md)
+- [Verdict rules](../reference/verdict-rules.md)

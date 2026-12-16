@@ -1,229 +1,321 @@
 ---
-description: Run fcx verify on a small sample app, from install to report, and learn to read the verdict and the evidence behind it.
+description: Verify a change to a small sample app from start to finish, read the failed verdict and its evidence, then fix the bug and verify again.
 ---
 
 # Verify Your First Change
 
-**Goal.** This tutorial is for an engineer who has never used
-feature-complete. You run `fcx verify` on a small invoices app. Its branch
-adds a CSV export, but the export ignores the date filter. At the end you
-have a report with a [verdict](../reference/glossary.md#verdict) of
-`failed`, one failed [criterion](../reference/glossary.md#criterion), and
-the recorded HTTP exchange and check that show why. You then fix the bug
-and run it again.
+**Goal.** In this tutorial you run feature-complete on a small invoices app.
+A branch adds a CSV export, and its commit message promises a date filter
+that the code ignores. You run `fcx verify` and get a
+[verdict](../reference/glossary.md#verdict) of `failed`, with the HTTP
+exchange and the check that prove why. Then you fix the bug and verify
+again.
+
+You use three commands: `fcx doctor`, `fcx verify` and `fcx report`.
 
 ## Before You Start
 
-- A Linux or macOS machine with Docker running. The app always runs in
-  containers, never on your machine. On macOS, `fcx` runs `fc-runner` inside
-  the release image ([open question 10](../decisions/open-questions.md)).
-- `fcx` and `fc-runner` installed. See [Install the CLI](../how-to/install-the-cli.md).
-- git, and a clone you can switch branches in.
-- A model API key. This tutorial uses Anthropic. Other models are in
-  [Choose a model](../how-to/choose-a-model.md).
+- A Linux machine with Docker running.
+- `fcx` and `fc-runner` installed, and the browser image pulled. Follow
+  [Install the CLI](../how-to/install-the-cli.md). Keep the
+  `feature-complete` clone it makes: the sample app is inside it.
+- git.
+- An Anthropic API key. feature-complete sends the change and what it sees
+  in the app to a model, which writes the checks and drives the app. This
+  tutorial uses Anthropic. For OpenAI, Bedrock, Vertex, Azure, ollama and
+  others, see [Connect a model](../how-to/connect-a-model.md).
 
 ## Steps
 
-1. **Get the sample app.** The sample is the invoices app the MVP tests
-   use: a small web app with a form, a JSON API, seeded users and a
-   compose file. It lives in the feature-complete repo. Copy it into a
-   folder of its own and make that a git repo:
+### 1. Set Up the Sample App
 
-    ```bash
-    git clone https://github.com/MattJColes/feature-complete.git
-    cp -R feature-complete/testdata/apps/invoices invoices
-    cd invoices
-    git init -b main
-    ```
+The invoices app is a small Go web app with a login form, a JSON API and
+seeded test users. Copy it out of the clone into a repository of its own.
+Run this from the folder that holds your `feature-complete` clone:
 
-2. **Look at the manifest.** The
-   [manifest](../reference/glossary.md#manifest), `.feature-complete.yml`,
-   tells feature-complete how to build, start, health-check and log in to
-   the app. Open it. These are its main parts:
+```bash
+cp -R feature-complete/testdata/apps/invoices invoices
+cd invoices
+git init -b main
+```
 
-    ```yaml
-    version: 1
-    app:
-      build: docker compose -f compose.fc.yml build
-      start: docker compose -f compose.fc.yml up -d app
-      health: http://app:8080/health
-      base_url: http://app:8080
-    setup:
-      - docker compose -f compose.fc.yml exec -T app /invoices migrate
-      - docker compose -f compose.fc.yml exec -T app /invoices seed
-    auth:
-      login: ui
-      login_path: /login
-      users:
-        - role: member
-          email: member@fc.test
-          password_env: FC_MEMBER_PW
-    tests:
-      command: docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./...
-    ```
+### 2. Read the Manifest
 
-    Note two things. The password is not in the file: `password_env` names
-    a variable that exists only inside the app container. And the manifest
-    is read from the base branch, so the branch under test cannot change it.
+Open `.feature-complete.yml`. It is the app's
+[manifest](../reference/glossary.md#manifest): it tells feature-complete how
+to build, start, seed and log in to the app. These are its main parts:
 
-3. **Name a model and commit the base.** The sample's manifest names no
-   model. Add one, then commit everything as the `main` branch:
+```yaml
+version: 1
+app:
+  build: docker compose -f compose.fc.yml build
+  start: docker compose -f compose.fc.yml up -d app
+  health: http://app:8080/health
+  base_url: http://app:8080
+setup:
+  - docker compose -f compose.fc.yml exec -T app /invoices migrate
+  - docker compose -f compose.fc.yml exec -T app /invoices seed
+auth:
+  login: ui
+  login_path: /login
+  users:
+    - role: admin
+      email: admin@fc.test
+      password_env: FC_ADMIN_PW
+    - role: member
+      email: member@fc.test
+      password_env: FC_MEMBER_PW
+tests:
+  command: docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./...
+```
 
-    ```bash
-    cat >> .feature-complete.yml <<'EOF'
-    model:
-      provider: anthropic
-      model: claude-sonnet-5-5
-      triage_model: claude-haiku-5-5
-    EOF
-    git add -A
-    git commit -m "The invoices app"
-    ```
+Every command is a `docker compose` call. The app runs only in the
+[sandbox](../reference/glossary.md#sandbox): containers with no secrets and,
+once built, no route to the internet. The passwords are not in the file.
+`password_env` names a variable that `compose.fc.yml` sets inside the app's
+container.
 
-4. **Set your model key.** Export it in the shell you will run `fcx` from.
-   `fcx` passes model credentials to `fc-runner` and nothing else. The app's
-   containers get no credentials at all.
+### 3. Name a Model and Commit
 
-    ```bash
-    export ANTHROPIC_API_KEY=...
-    ```
+The manifest names no model yet. Add one, then commit everything as the
+`main` branch:
 
-5. **Check the setup.** If your `fcx` has `fcx doctor`, run it on `main`.
-   It boots the app, logs in as each test user and takes one photo per
-   role, without verifying anything. Every check prints pass or fail with a
-   fix. See
-   [Check your setup with fcx doctor](../how-to/check-your-setup-with-fcx-doctor.md).
-   You can skip this step.
+```bash
+cat >> .feature-complete.yml <<'EOF'
+model:
+  provider: anthropic
+  model: claude-sonnet-5-5
+EOF
+git add -A
+git commit -m "The invoices app"
+```
 
-6. **Make the change.** Create the branch and apply the change that adds
-   the CSV export. The commit message is the change's description, which
-   feature-complete reads for its intent:
+Commit the model before you branch. `fcx verify` reads the manifest from the
+base branch, not from the change, so a change cannot alter how it is
+checked.
 
-    ```bash
-    git switch -c export-csv
-    git apply ../feature-complete/testdata/apps/invoices-changes/export/change.diff
-    git add -A
-    git commit -m "Export invoices as CSV" -m "Members can export their invoices as CSV from GET /api/invoices/export. Pass from and to, as YYYY-MM-DD, to export only the invoices dated in that range."
-    ```
+### 4. Set Your Model Key
 
-7. **Run the verification.** Compare the branch with `main`:
+Export the key in the shell you run `fcx` from:
 
-    ```bash
-    fcx verify --base main
-    ```
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...
+```
 
-    Progress goes to stderr. `fcx` first prints what it compares and the
-    [run key](../reference/glossary.md#run-key). Then each stage prints a
-    line as it starts and ends. The intent stage lists the criteria the
-    model wrote, so your wording will differ:
+`fcx` hands model credentials to `fc-runner` and nothing else. The app's
+containers get no credentials at all.
 
-    ```text
-    fcx: base main at 0745ce28e620
-    fcx: head export-csv at 2e5a5b61d236, 2 files changed
-    fcx: run key fc/1/local/e52c1011d531bec5/2e5a5b61d236f988f019c056ff8a63f5118c8b46/e3b0c44298fc1c14
-    fcx: fc-runner 0.1.0, model claude-sonnet-5-5
-    fcx: intent...
-    fcx: 2 criteria
-    fcx:   1. the reply is CSV with a row for the invoice
-    fcx:   2. the CSV lists only the March invoice
-    fcx: intent ok
-    fcx: boot...
-    fcx: boot ok
-    fcx: sweep...
-    fcx: sweep ok
-    fcx: exercise...
-    fcx: criterion ac-1, attempt 1
-    fcx: criterion ac-1: the model proposed verified
-    fcx: criterion ac-2, attempt 1
-    fcx: criterion ac-2: the model proposed failed
-    fcx: exercise ok
-    fcx: test_audit...
-    fcx: test_audit ok
-    fcx: verdict...
-    fcx: verdict ok
-    fcx: failed
-    ```
+### 5. Check the Setup
 
-    The first run also builds the app's images, so it is the slowest.
+Run `fcx doctor` on `main`. It builds and boots the app in the sandbox,
+logs in as each test user and takes a photo for each. It verifies nothing
+and needs no model.
 
-8. **Read the terminal summary.** The summary on stdout lists the numbered
-   criteria and the result of each, with the rule that decided it:
+```bash
+fcx doctor
+```
 
-    ```text
-    feature-complete: failed (1 of 2 criteria verified)
-      1. verified   the reply is CSV with a row for the invoice [C7 ok]
-      2. failed     the CSV lists only the March invoice [C2 check_failed]
-    Findings: none
-    Model: claude-sonnet-5-5. Rules v2, rule V4.
-    Report: .fc/runs/2e5a5b61d236-e3b0c44298fc1c14/report.html
-    ```
+The first run downloads the base images, so it is the slowest. It ends:
 
-    Check the exit code:
+```text
+pass  login              admin, member logged in
+pass  photo admin        http://app:8080/ answered 200, photos/admin.png
+pass  photo member       http://app:8080/ answered 200, photos/member.png
+fcx doctor: 13 passed, 0 failed, 0 skipped
+```
 
-    ```bash
-    echo $?
-    ```
+Open `.fc/doctor/photos/member.png` to see the app as the member sees it.
+If a check fails, its `fix:` line says what to do. See
+[Check your setup with fcx doctor](../how-to/check-your-setup-with-fcx-doctor.md).
 
-    It prints `1`. Exit code 1 means the change failed, 2 means it could not
-    run, and 3 means the tool itself broke. See
-    [Exit codes](../reference/exit-codes.md).
+### 6. Make the Change
 
-9. **Open the report.** `fcx verify` writes `run-result.json`, `report.md`,
-   `report.html` and `evidence/` under `.fc/runs/<run id>/`. The `.fc`
-   folder ignores itself, so git does not see it. Open `report.html` in a
-   browser. It is one offline file and loads nothing from the network.
+Create a branch, apply the change that adds the export, and commit it. The
+commit message is the change's description. feature-complete reads it to
+learn what the change claims to do:
 
-10. **Find out why criterion 2 failed.** Criterion 2 says the CSV holds
-    only the invoices in the date range. Its result is `failed`, decided by
-    rule C2: a tool check failed, so no model claim could pass it. It is an
-    `api` criterion, so its evidence is HTTP exchanges, not a video. Open
-    the last exchange: the March export still holds the January row. Open
-    the check below it: it asserted the January date was absent, and it was
-    not. See [Read a report](../how-to/read-a-report.md).
+```bash
+git switch -c export-csv
+git apply ../feature-complete/testdata/apps/invoices-changes/export/change.diff
+git add -A
+git commit -m "Export invoices as CSV" -m "Members can export their invoices as CSV from GET /api/invoices/export. Pass from and to, as YYYY-MM-DD, to export only the invoices dated in that range."
+```
 
-11. **Look past the criteria.** Below the criteria the report has three
-    lines. **Tests** is the test audit. It ran the suite on your change and
-    it passed. Its [revert check](../reference/glossary.md#revert-check) ran
-    the new test without the change, where it cannot compile, so the check
-    could not judge it. **Security** says
-    `not probed`, because the security probe is not built yet. **Runtime**
-    is the sweep: the pages it visited and any console errors, failed
-    requests or server errors it saw. This run found none.
+The change adds `GET /api/invoices/export` and one test. Look at
+`exportCSV` in `export.go`: it takes `from` and `to`, but never uses them.
 
-12. **Fix the bug and run again.** In `exportCSV` in `export.go`, skip the
-    invoices outside the range. Add these lines as the first thing in the
-    `for` loop:
+### 7. Verify the Change
 
-    ```go
-    if (from != "" && inv.Date < from) || (to != "" && inv.Date > to) {
-        continue
-    }
-    ```
+```bash
+fcx verify --base main
+```
 
-    Then commit and verify again:
+`fcx` prints its progress on stderr. Your commit hashes and run key will
+differ, and so will the criteria's wording, because a model writes them:
 
-    ```bash
-    git commit -am "Apply the export's date filter"
-    fcx verify --base main
-    ```
+```text
+fcx: base main at eb7087794bff
+fcx: head export-csv at 338884913aa9, 4 files changed
+fcx: run key fc/1/local/7e5e275c0e65a03e/338884913aa98e49c08a07cccc411d6dd754713b/e3b0c44298fc1c14
+fcx: fc-runner 0.0.0-20261216002301-59283d7896e4, model claude-sonnet-5-5
+fcx: intent...
+fcx: 2 criteria
+fcx:   1. the reply is CSV with a row for the invoice
+fcx:   2. the CSV lists only the March invoice
+fcx: intent ok
+fcx: boot...
+fcx: boot ok
+fcx: sweep...
+fcx: sweep ok
+fcx: exercise...
+fcx: criterion ac-1, attempt 1
+fcx: criterion ac-1: the model proposed verified
+fcx: criterion ac-2, attempt 1
+fcx: criterion ac-2: the model proposed failed
+fcx: exercise ok
+fcx: test_audit...
+fcx: test_audit ok
+fcx: verdict...
+fcx: verdict ok
+fcx: failed
+```
 
-    The new commit gives a new run key, so this is a fresh run. Running
-    again without a new commit returns the finished run instead.
+Each line is a stage of the run:
+
+- **intent** reads the commit message and the diff, and writes numbered
+  Given/When/Then [criteria](../reference/glossary.md#criterion). Each one
+  is a claim the change makes.
+- **boot** builds and starts the app in the sandbox, as `fcx doctor` did.
+- **sweep** visits the pages the change touches and records console
+  errors, failed requests, server errors and accessibility problems.
+- **exercise** gives each criterion to an agent, which drives the app
+  through a browser or HTTP and records evidence.
+- **test_audit** runs the app's tests on the change.
+- **verdict** applies fixed rules to the evidence. The model proposes a
+  result for each criterion, and the rules decide.
+
+### 8. Read the Summary
+
+The summary on stdout gives the verdict, each criterion's result and the
+report's path:
+
+```text
+feature-complete: failed (1 of 2 criteria verified)
+Warning (feature_map_missing): There is no Feature Map at .feature-complete/feature-map.md, so the run had no routes, roles or gotchas to go on. Draft one with fcx map init.
+
+Criteria
+  1  verified    The reply is CSV with a row for the invoice
+  2  failed      The CSV lists only the March invoice - check failed
+
+Tests     docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./... passed: 2 passed, 0 failed, 0 skipped. The revert check did not run: the tree without the change does not build: invoices.
+Security  not probed.
+Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 0 axe violations.
+
+Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
+Report: .fc/runs/338884913aa9-e3b0c44298fc1c14/report.html
+```
+
+Check the exit code:
+
+```bash
+echo $?
+```
+
+It prints `1`, because the change failed. 0 means verified, 2 means the
+change could not be run, and 3 means `fcx` itself broke. See
+[Exit codes](../reference/exit-codes.md).
+
+The warning is safe to ignore here. A
+[Feature Map](../reference/glossary.md#feature-map) is an optional guide to
+your app for the agent. See [Write a Feature Map](../how-to/write-a-feature-map.md).
+
+### 9. Find Out Why Criterion 2 Failed
+
+Open the report in a browser:
+
+```bash
+xdg-open .fc/runs/*/report.html
+```
+
+It is one file that loads nothing from the network. Find criterion 2. Its
+result is `failed`, decided by rule C2: a check the agent ran failed, and no
+model claim can overrule a failed check.
+
+Criterion 2 is an API criterion, so its evidence is HTTP exchanges, not a
+video. The agent's exact steps vary between runs. Typically it creates a
+January invoice and a March invoice, then exports with
+`from=2026-03-01&to=2026-03-31`. Open the last exchange: the CSV still
+holds the January row. Open the check below it. It asserted that the
+January date was absent, and it was not.
+
+Each evidence file is also in the run folder, under `evidence/ac-2/`. Files
+ending `-http.json` hold a request and its response, and files ending
+`-check.json` hold a check and its outcome. See
+[Read a report](../how-to/read-a-report.md).
+
+### 10. Look Past the Criteria
+
+The three lines below the criteria cover more than the change's claims:
+
+- **Tests** is the [test audit](../reference/glossary.md#test-audit). The
+  suite passed on the change. The
+  [revert check](../reference/glossary.md#revert-check) then tries the
+  change's new tests without the change, to see whether they would catch
+  its removal. Here the new test cannot compile without the change, so the
+  check could not judge it.
+- **Security** reads `not probed.`: `fcx` runs no security checks.
+- **Runtime** is the [baseline sweep](../reference/glossary.md#baseline-sweep).
+  It found no errors.
+
+### 11. Fix the Bug and Verify Again
+
+In `export.go`, make `exportCSV` skip invoices outside the range. Add these
+lines as the first thing inside its `for` loop:
+
+```go
+if (from != "" && inv.Date < from) || (to != "" && inv.Date > to) {
+    continue
+}
+```
+
+Commit and verify again:
+
+```bash
+git commit -am "Apply the export's date filter"
+fcx verify --base main
+```
+
+The new commit gives a new [run key](../reference/glossary.md#run-key), so
+this is a fresh run. This time the run should end `verified` and exit 0.
+The criteria come from a model, so if one is not verified, read what it
+says and what its evidence shows.
+
+Running `fcx verify` again without a new commit does not start over. It
+prints the finished run's result and the folder to delete to run again.
+`fcx report .fc/runs/<run id>` prints a finished run's summary at any time.
 
 ## Check It Worked
 
-- The first run exits 1 with the verdict `failed`.
-- `report.html` opens from disk and its evidence links open with no
-  network.
-- Criterion 2 shows `failed`, reason `check_failed`, rule C2.
-- The report names the model and shows no cost.
-- The second run, after the fix, should end `verified` and exit 0. The
-  criteria come from a model, so check what each one says if it does not.
+- The first run exits 1 with the verdict `failed`, and criterion 2 shows
+  `check failed`.
+- `report.html` opens from disk, and criterion 2's evidence shows the
+  January row in the March export.
+- The run after the fix ends `verified` and exits 0.
 
-## Related
+## If Something Goes Wrong
 
-- [How a run works](../explanation/how-a-run-works.md)
-- [Evidence and verdicts](../explanation/evidence-and-verdicts.md)
-- [Verdict rules](../reference/verdict-rules.md)
-- [Write a manifest](../how-to/write-a-manifest.md)
-- [Verify before you push](../how-to/verify-before-you-push.md)
+- **`not_runnable` with `Reason: no model credentials.`** The key was not
+  set when the run started. Set it, delete the run folder named in the
+  summary, and run again. `fcx` reuses a finished run, even a failed one,
+  until you delete its folder.
+- **`Reason: no manifest.`** The manifest is not committed on `main`. Go
+  back to step 3.
+- Anything else: see [Troubleshoot a run](../how-to/troubleshoot-a-run.md).
+
+## Next Steps
+
+- [Write a manifest](../how-to/write-a-manifest.md) for your own app.
+- [Verify before you push](../how-to/verify-before-you-push.md): the
+  everyday loop.
+- [How a run works](../explanation/how-a-run-works.md) and
+  [Evidence and verdicts](../explanation/evidence-and-verdicts.md).

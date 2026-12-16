@@ -174,7 +174,7 @@ The fields a run fills in are:
 |---|---|
 | `contract_version`, `rules_version` | The versions of the result format and the [verdict rules](verdict-rules.md) |
 | `run_key` | The [run key](glossary.md#run-key) |
-| `runner_version` | The `fc-runner` that ran it. `unknown` when `fcx` wrote the result because `fc-runner` did not |
+| `runner_version` | The `fc-runner` that ran it. `fcx` and its version when `fcx` stopped the run before `fc-runner` started. `unknown` when `fc-runner` failed without a result |
 | `started_at`, `finished_at` | When the run started and finished |
 | `resumed` | How many times the run was resumed after a crash |
 | `verdict`, `verdict_rule` | The verdict and the run rule, V1 to V6, that decided it |
