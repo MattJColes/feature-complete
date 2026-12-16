@@ -10,7 +10,6 @@ import (
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/injection"
-	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/schemas"
@@ -64,7 +63,7 @@ func Judge(ctx context.Context, deps JudgeDeps, changes []Change) ([]contract.Fi
 		known = append(known, c.ID)
 		fmt.Fprintf(&criteria, "%s: Given %s, when %s, then %s\n", c.ID, c.Given, c.When, c.Then)
 	}
-	block := injection.Wrap(injection.Intent, strings.TrimRight(criteria.String(), "\n"))
+	block := injection.Wrap(injection.Intent, deps.Evidence.Redact(strings.TrimRight(criteria.String(), "\n")))
 
 	var findings []contract.Finding
 	var usage model.Usage
@@ -107,7 +106,7 @@ func Judge(ctx context.Context, deps JudgeDeps, changes []Change) ([]contract.Fi
 		}
 		findings = append(findings, contract.Finding{
 			Severity: contract.SeverityLow, Category: "visual", Title: "Unexplained visual change on " + where,
-			Body: redact.Redact(body, nil), Rule: "visual",
+			Body: deps.Evidence.Redact(body), Rule: "visual",
 			Route:  &contract.FindingRoute{Method: http.MethodGet, Path: ch.Path},
 			Source: string(contract.StageSweep), Confirmed: true,
 			EvidenceIDs: []string{ch.Diff.ID, ch.Base.ID, ch.Head.ID},

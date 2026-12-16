@@ -15,7 +15,6 @@ import (
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/featuremap"
 	"github.com/MattJColes/feature-complete/internal/core/injection"
-	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
@@ -177,9 +176,9 @@ func opening(env *tools.Env, featureMap string) string {
 	if c.Route != "" {
 		crit += "Start at: " + c.Route + "\n"
 	}
-	b.WriteString("\n" + injection.Wrap(injection.Intent, redact.Redact(crit, nil)))
+	b.WriteString("\n" + injection.Wrap(injection.Intent, env.Evidence.Redact(crit)))
 	if featureMap != "" {
-		b.WriteString("\n\n" + injection.Wrap(injection.FeatureMap, redact.Redact(featureMap, nil)))
+		b.WriteString("\n\n" + injection.Wrap(injection.FeatureMap, env.Evidence.Redact(featureMap)))
 	}
 	return b.String()
 }

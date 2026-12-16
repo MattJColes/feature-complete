@@ -594,3 +594,20 @@ func TestAFailedRedactionIsWarned(t *testing.T) {
 		t.Errorf("warnings %+v, want %+v", res.Warnings, want)
 	}
 }
+
+func TestReasoningIsRedactedWithTheRunsKnownSecrets(t *testing.T) {
+	const seeded = "violet-otter-quartz-91"
+	r := newRun(t)
+	r.w.AddSecrets(seeded)
+	start := time.Now().UTC()
+	c := criterion(1, contract.SurfaceAPI)
+	r.exchange(c, 1, 200)
+	run := attempted(c, start, contract.StatusVerified)
+	run.Attempt.Reasoning = "It logged in with " + seeded + "."
+	in := r.input(run)
+	in.Redact = r.w.Redact
+	res := decide(t, in)
+	if got := res.Criteria[0].Reasoning; got != "It logged in with [REDACTED]." {
+		t.Errorf("reasoning %q", got)
+	}
+}

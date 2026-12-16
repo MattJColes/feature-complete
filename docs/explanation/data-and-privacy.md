@@ -88,10 +88,13 @@ shapes:
   `password`, quoted or bare, and `Authorization: Bearer` headers;
 - the password in a connection URL, such as `postgres://app:secret@db`.
 
-Each test user's password is added as an extra secret for the run. It is
-replaced wherever it appears in an evidence file, and in every tool result
-the agent's model reads: page text, HTTP responses, command output and
-error messages.
+Each test user's password is added as an extra secret for the run once the
+app has booted and the runner has read it. From then on it is replaced
+wherever it appears. That covers evidence files and everything sent to the
+model: tool results, the criterion, the Feature Map and test source. It
+also covers findings, with their server log lines and test names, the
+model's reasoning, and the runner's own log and events. The intent stage runs before the app
+boots, so its prompt gets the pattern rules only.
 
 Redaction runs before text goes to the model, and before each text evidence
 file is indexed. That covers HTTP exchanges, logs, transcripts and the text

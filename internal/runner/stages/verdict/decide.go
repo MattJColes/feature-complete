@@ -63,6 +63,10 @@ type Input struct {
 	// Index is the evidence index, and EvidenceDir the folder it indexes.
 	Index       contract.EvidenceIndex
 	EvidenceDir string
+	// Redact redacts the model's reasoning with the run's known secrets,
+	// such as the evidence writer's Redact. Nil applies the pattern rules
+	// only.
+	Redact func(string) string
 }
 
 // Decide measures the evidence, applies the criterion rules to each
@@ -92,7 +96,7 @@ func Decide(in Input) (contract.Result, error) {
 	warnings := slices.Clone(in.Warnings)
 	var notAttempted []string
 	for _, cr := range runs {
-		res, err := decideCriterion(root, lock, idx, cr)
+		res, err := decideCriterion(root, lock, idx, cr, in.Redact)
 		if err != nil {
 			return contract.Result{}, err
 		}
@@ -161,7 +165,7 @@ func Decide(in Input) (contract.Result, error) {
 }
 
 // decideCriterion gathers one criterion's facts and applies C1 to C8.
-func decideCriterion(root *os.Root, lock *browser.Lock, idx rules.Index, cr CriterionRun) (contract.CriterionResult, error) {
+func decideCriterion(root *os.Root, lock *browser.Lock, idx rules.Index, cr CriterionRun, redactFn func(string) string) (contract.CriterionResult, error) {
 	c := cr.Criterion
 	res := contract.CriterionResult{Criterion: c, EvidenceIDs: []string{}}
 	var attempts []rules.Attempt
@@ -179,7 +183,7 @@ func decideCriterion(root *os.Root, lock *browser.Lock, idx rules.Index, cr Crit
 		}
 		attempts = []rules.Attempt{{Number: a.Number, Start: a.Start, End: a.End, RuntimeErrors: len(errs) > 0}}
 		res.ProposedStatus = a.Proposed
-		res.Reasoning = redact.Redact(a.Reasoning, nil)
+		res.Reasoning = redactWith(redactFn, a.Reasoning)
 		res.Attempts = max(a.Count, 1)
 	}
 	out := rules.CriterionRule(rules.CriterionInput{Criterion: c, Proposed: res.ProposedStatus, Attempts: attempts}, idx)
@@ -230,6 +234,15 @@ func redactionWarning(items []contract.EvidenceItem) (contract.Warning, bool) {
 		return contract.Warning{Code: "redaction_failed", Message: "Redaction failed for " + andList(failed) +
 			", so their files were removed and they count for nothing."}, true
 	}
+}
+
+// redactWith redacts s with fn, or with the pattern rules alone when fn is
+// nil.
+func redactWith(fn func(string) string, s string) string {
+	if fn == nil {
+		return redact.Redact(s, nil)
+	}
+	return fn(s)
 }
 
 // sentence capitalises the first letter of s.

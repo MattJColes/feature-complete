@@ -87,7 +87,9 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 	findings = append(findings, revertFindings...)
 
 	refs := Refs(news, selected)
-	mapping, weak, usage, err := Map(ctx, MapDeps{Model: deps.Model, ModelName: deps.ModelName, Criteria: deps.Criteria, HeadDir: deps.HeadDir}, refs)
+	mapping, weak, usage, err := Map(ctx, MapDeps{
+		Model: deps.Model, ModelName: deps.ModelName, Criteria: deps.Criteria, HeadDir: deps.HeadDir, Evidence: deps.Evidence,
+	}, refs)
 	calls := 0
 	if len(refs) > 0 {
 		calls = 1 // Map asks the model only when there are tests to map
@@ -98,8 +100,17 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 	}
 	tests.UntestedCriteria = mapping.Untested
 	findings = append(findings, weak...)
+	// Suite and Revert know only the pattern rules. What they quote from the
+	// test output, such as a failing test's name, leaves redacted with the
+	// run's known secrets too.
 	for i := range findings {
 		findings[i].ID = fmt.Sprintf("f-%d", i+1)
+		findings[i].Title = deps.Evidence.Redact(findings[i].Title)
+		findings[i].Body = deps.Evidence.Redact(findings[i].Body)
+	}
+	check.SkippedReason = deps.Evidence.Redact(check.SkippedReason)
+	for i, id := range check.PassWithoutChange {
+		check.PassWithoutChange[i] = deps.Evidence.Redact(id)
 	}
 	return Result{Tests: tests, Findings: findings, Mapping: mapping, Usage: usage, Spend: spend}, nil
 }

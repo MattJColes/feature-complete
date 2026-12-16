@@ -334,3 +334,25 @@ func TestTheAgentGetsTheMatchingFeatureEntry(t *testing.T) {
 		t.Errorf("feature entries = %v", out.FeatureEntries)
 	}
 }
+
+// The criterion and the Feature Map reach the model redacted with the run's
+// known secrets, such as a test user's password.
+func TestTheOpeningIsRedactedWithTheRunsKnownSecrets(t *testing.T) {
+	const seeded = "violet-otter-quartz-91"
+	a := newVoidApp(t)
+	cfg, env, m, _ := setup(t, a.srv.URL,
+		[]model.ToolCall{use("propose", `{"status": "unverified", "evidence_ids": [], "reasoning": "nothing tried"}`)},
+	)
+	env.Evidence.AddSecrets(seeded)
+	env.Criterion.Given = "a member signed in with " + seeded
+	if _, err := agent.Loop(t.Context(), cfg, env, "# Map\nThe admin's password is "+seeded+"."); err != nil {
+		t.Fatal(err)
+	}
+	for _, req := range m.sent {
+		for _, msg := range req.Messages {
+			if strings.Contains(msg.Text, seeded) {
+				t.Errorf("the seeded password reached the model:\n%s", msg.Text)
+			}
+		}
+	}
+}

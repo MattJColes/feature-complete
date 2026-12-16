@@ -8,7 +8,6 @@ import (
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/injection"
-	"github.com/MattJColes/feature-complete/internal/core/redact"
 )
 
 // Size caps on what reaches the model. All are defaults to tune.
@@ -30,31 +29,31 @@ type inputs struct {
 	leads      string
 }
 
-// gather reads and redacts everything the prompts need. Redaction comes
+// gather reads and redacts, with redact, everything the prompts need. Redaction comes
 // first, so a cap can never cut a secret in two and let half of it through.
-func gather(req contract.Request, infra []string) (inputs, error) {
+func gather(req contract.Request, infra []string, redact func(string) string) (inputs, error) {
 	diff, err := readWorkspace(req.Workspace.Dir, req.Change.DiffPath)
 	if err != nil {
 		return inputs{}, fmt.Errorf("intent: %w", err)
 	}
 	in := inputs{
-		intent: redact.Redact(intentText(req.Change), nil),
-		files:  redact.Redact(fileList(req.Change.Files, infra), nil),
-		diff:   redact.Redact(withoutFiles(diff, infra), nil),
+		intent: redact(intentText(req.Change)),
+		files:  redact(fileList(req.Change.Files, infra)),
+		diff:   redact(withoutFiles(diff, infra)),
 	}
 	if req.FeatureMapPath != "" {
 		featureMap, err := readWorkspace(req.Workspace.Dir, req.FeatureMapPath)
 		if err != nil {
 			return inputs{}, fmt.Errorf("intent: %w", err)
 		}
-		in.featureMap = redact.Redact(featureMap, nil)
+		in.featureMap = redact(featureMap)
 	}
 	if leads := runtimeLeads(req.Leads); len(leads) > 0 {
 		raw, err := json.MarshalIndent(leads, "", "  ")
 		if err != nil {
 			return inputs{}, fmt.Errorf("intent: encode leads: %w", err)
 		}
-		in.leads = redact.Redact(string(raw), nil)
+		in.leads = redact(string(raw))
 	}
 	return in, nil
 }

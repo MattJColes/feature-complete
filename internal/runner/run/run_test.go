@@ -709,3 +709,30 @@ func TestUnindexedEvidenceIsRemovedBeforeTheIndexIsWritten(t *testing.T) {
 		t.Errorf("the operator is not told what was removed: %q", log.String())
 	}
 }
+
+// A stage error can quote the app, such as a login failure. What the run
+// tells the operator and the event stream is redacted with the run's
+// known secrets, such as a test user's password.
+func TestStageErrorsAreRedactedWithTheRunsKnownSecrets(t *testing.T) {
+	const seeded = "violet-otter-quartz-91"
+	for name, f := range map[string]*fake{
+		"a boot failure": {criteria: 1, bootErr: &sandbox.BootError{Step: "login", ExitCode: -1,
+			Err: errors.New("admin could not log in with " + seeded)}},
+		"a stage error": {criteria: 1, sweepErr: errors.New("the page said " + seeded)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			wd := newWorld(t)
+			wd.w.AddSecrets(seeded)
+			var log bytes.Buffer
+			f.t, f.w = t, wd.w
+			r := run.New(run.Deps{
+				Request: wd.req, Stages: f, Events: wd.stream, Evidence: wd.w,
+				RunnerVersion: "0.1.0-test", Now: wd.clock.Now, MaxAttempts: 3, Log: &log,
+			})
+			_, _ = r.Run(t.Context(), runtime.NewMemory(r.Workflows()))
+			if strings.Contains(log.String(), seeded) || strings.Contains(wd.events.String(), seeded) {
+				t.Errorf("the seeded password reached the log or the events:\n%s\n%s", log.String(), wd.events.String())
+			}
+		})
+	}
+}

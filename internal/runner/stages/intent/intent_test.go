@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/intent"
 )
@@ -576,5 +577,26 @@ func TestAFeatureMapThatBreaksTheContractWarnsAndTheRunCarriesOn(t *testing.T) {
 				t.Error("the run did not carry on to criteria")
 			}
 		})
+	}
+}
+
+// Pull request text reaches the model redacted with the run's known secrets
+// too, when the evidence writer knows any.
+func TestPullRequestTextIsRedactedWithTheRunsKnownSecrets(t *testing.T) {
+	const seeded = "violet-otter-quartz-91"
+	req, m := recorded(t, "vague")
+	req.Change.Body = "The admin logs in with " + seeded + "."
+	w, err := capture.NewWriter(t.TempDir(), "run-1", []string{seeded}, capture.DefaultCaps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	if _, err := intent.Run(t.Context(), intent.Stage{Model: m, Events: &events{}, Evidence: w}, req, intent.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	for i, sent := range m.sent {
+		if strings.Contains(userText(sent), seeded) {
+			t.Errorf("call %d: the seeded password reached the model", i)
+		}
 	}
 }

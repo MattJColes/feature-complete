@@ -158,8 +158,12 @@ func (w *Writer) AddSecrets(secrets ...string) {
 // Redact returns text with the run's known secrets, such as the test
 // users' passwords, and every shape the pattern rules know replaced. It is
 // for text that leaves the runner without becoming an evidence file, such
-// as a tool result the model reads.
+// as a tool result the model reads. A nil writer knows no secrets, so it
+// applies the pattern rules only.
 func (w *Writer) Redact(text string) string {
+	if w == nil {
+		return redact.Redact(text, nil)
+	}
 	return redact.Redact(text, w.secretList())
 }
 

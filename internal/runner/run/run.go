@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
-	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/agent"
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
@@ -62,6 +61,9 @@ type Evidence interface {
 	// does not list, and returns their paths.
 	RemoveUnindexed() ([]string, error)
 	WriteIndex() error
+	// Redact replaces the run's known secrets, such as the test users'
+	// passwords, and the pattern rules' shapes in text that leaves the run.
+	Redact(text string) string
 }
 
 // Deps is what a run needs.
@@ -250,8 +252,8 @@ func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, s
 	switch {
 	case errors.As(err, &reasoned):
 		s.in.Reason = reasoned.Reason()
-		fmt.Fprintf(r.d.Log, "fc-runner: %s\n", redact.Redact(err.Error(), nil))
-		return r.finishStage(ctx, contract.StageBoot, t0, "failed", redact.Redact(err.Error(), nil))
+		fmt.Fprintf(r.d.Log, "fc-runner: %s\n", r.d.Evidence.Redact(err.Error()))
+		return r.finishStage(ctx, contract.StageBoot, t0, "failed", r.d.Evidence.Redact(err.Error()))
 	case err != nil:
 		return r.failStage(ctx, contract.StageBoot, t0, err)
 	}
@@ -476,6 +478,7 @@ func (r *Runner) verdictStage(ctx context.Context, s *state, started time.Time) 
 		in.Usage = budget.ResultUsage(finished.Sub(started), rt.Usage())
 		in.Index = r.d.Evidence.Index()
 		in.EvidenceDir = evidenceDir(r.d.Request)
+		in.Redact = r.d.Evidence.Redact
 		res, err := verdict.Decide(in)
 		if err != nil {
 			return nil, runtime.Usage{}, err
@@ -535,7 +538,7 @@ func (r *Runner) finishStage(ctx context.Context, stage contract.Stage, t0 time.
 
 // failStage reports a stage that failed, then returns its error.
 func (r *Runner) failStage(ctx context.Context, stage contract.Stage, t0 time.Time, err error) error {
-	if eerr := r.finishStage(ctx, stage, t0, "failed", redact.Redact(err.Error(), nil)); eerr != nil {
+	if eerr := r.finishStage(ctx, stage, t0, "failed", r.d.Evidence.Redact(err.Error())); eerr != nil {
 		return errors.Join(err, eerr)
 	}
 	return err
