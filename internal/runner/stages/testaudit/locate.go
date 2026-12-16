@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"io/fs"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -89,15 +90,7 @@ func locateSelected(headDir string, selected []Selected) []Selected {
 func testLocation(root *os.Root, c Case, goDirs []string) (string, int, bool) {
 	switch {
 	case c.File != "":
-		name := filepath.ToSlash(filepath.Clean(c.File))
-		if !filepath.IsLocal(name) {
-			return "", 0, false
-		}
-		src, err := readFile(root, name)
-		if err != nil {
-			return "", 0, false
-		}
-		return name, max(nameLine(src, c.Name), 1), true
+		return reportedFile(root, c.File, c.Name)
 	case c.Package != "":
 		fn := regexp.MustCompile(`^func ` + regexp.QuoteMeta(strings.SplitN(c.Name, "/", 2)[0]) + `\(`)
 		for _, dir := range goDirs {
@@ -126,6 +119,53 @@ func testLocation(root *os.Root, c Case, goDirs []string) (string, int, bool) {
 				return name, l, true
 			}
 		}
+	}
+	return "", 0, false
+}
+
+// reportedFile finds a JUnit file attribute's file and the test's line in
+// the checkout. A relative path is taken as it is. The test command runs in
+// the app's own image, whose working folder the audit does not know, so
+// runners such as jest-junit and node:test write an absolute path in the
+// container, sometimes as a file URL. Such a path points at the longest tail
+// of it that is a file in the checkout. A tail that is only the base name
+// must also name the test, so a file from outside the checkout is not taken
+// for one in it by its name alone. The sandbox runs Linux containers, so a
+// Windows path is not looked for.
+func reportedFile(root *os.Root, file, test string) (string, int, bool) {
+	if strings.HasPrefix(file, "file:") {
+		u, err := url.Parse(file)
+		if err != nil || (u.Host != "" && u.Host != "localhost") {
+			return "", 0, false
+		}
+		file = u.Path
+	}
+	name := filepath.ToSlash(filepath.Clean(file))
+	if !path.IsAbs(name) {
+		if !filepath.IsLocal(name) {
+			return "", 0, false
+		}
+		src, err := readFile(root, name)
+		if err != nil {
+			return "", 0, false
+		}
+		return name, max(nameLine(src, test), 1), true
+	}
+	parts := strings.Split(strings.TrimPrefix(name, "/"), "/")
+	for i := range parts {
+		tail := path.Join(parts[i:]...)
+		if !filepath.IsLocal(tail) {
+			continue
+		}
+		src, err := readFile(root, tail)
+		if err != nil {
+			continue
+		}
+		line := nameLine(src, test)
+		if line == 0 && i == len(parts)-1 {
+			break
+		}
+		return tail, max(line, 1), true
 	}
 	return "", 0, false
 }

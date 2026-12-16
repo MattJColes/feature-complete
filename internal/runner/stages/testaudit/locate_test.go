@@ -70,7 +70,7 @@ func TestASuiteFindingPointsAtItsFailingTestOrTheManifest(t *testing.T) {
 		"a pytest module":               {goFiles, []testaudit.Case{{Class: "tests.test_flat", Name: "test_flat", Outcome: testaudit.Failed}}, 1, "tests/test_flat.py", 1},
 		"a vendored test is not it":     {goFiles, []testaudit.Case{{Package: "m/vendor/x", Name: "TestRows", Outcome: testaudit.Failed}}, 1, testaudit.ManifestFile, 6},
 		"a path out of the checkout":    {goFiles, []testaudit.Case{{File: "../escape.py", Name: "test_x", Outcome: testaudit.Failed}}, 1, testaudit.ManifestFile, 6},
-		"an absolute path":              {goFiles, []testaudit.Case{{File: "/app/web/export.test.ts", Name: "writes headers", Outcome: testaudit.Failed}}, 1, testaudit.ManifestFile, 6},
+		"an absolute path":              {goFiles, []testaudit.Case{{File: "/app/web/export.test.ts", Name: "writes headers", Outcome: testaudit.Failed}}, 1, "web/export.test.ts", 3},
 		"no report":                     {goFiles, nil, 2, testaudit.ManifestFile, 6},
 		"no manifest in the checkout":   {map[string]string{"README.md": "hi\n"}, nil, 2, testaudit.ManifestFile, 1},
 		"tests with no command line":    {map[string]string{testaudit.ManifestFile: "version: 1\ntests:\n  timeout: 1m\ngate: {}\n"}, nil, 2, testaudit.ManifestFile, 2},
@@ -85,6 +85,63 @@ func TestASuiteFindingPointsAtItsFailingTestOrTheManifest(t *testing.T) {
 				r.Report = testaudit.Report{Format: testaudit.FormatJUnit, Cases: c.cases}
 			}
 			_, findings := testaudit.Suite(tree(t, c.files), "go test ./...", r)
+			if len(findings) != 1 {
+				t.Fatalf("findings = %+v, want one", findings)
+			}
+			if f := findings[0]; f.Path != c.wantPath || f.Line != c.wantLine {
+				t.Errorf("finding at %s:%d, want %s:%d", f.Path, f.Line, c.wantPath, c.wantLine)
+			}
+		})
+	}
+}
+
+// The test command runs in the app's own image, whose working folder the
+// audit does not know, so JavaScript runners such as jest-junit and node:test
+// report the failing file as an absolute path in the container, or as a
+// file URL. The finding points at the longest tail of that path the checkout
+// holds; a base name alone must also name the test.
+func TestASuiteFindingMapsAnAbsoluteSandboxPathIntoTheCheckout(t *testing.T) {
+	files := map[string]string{
+		testaudit.ManifestFile:     manifestWithTests,
+		"tests/export.test.ts":     "import { it } from 'vitest'\n\nit('writes headers', () => {})\n",
+		"src/foo.test.js":          "test('adds', () => {})\n\ntest('subtracts', () => {})\n",
+		"web/tests/export.test.ts": "it('writes footers', () => {})\n",
+		"root.test.mjs":            "\nit('loads', () => {})\n",
+		"src/no-match.test.js":     "it('something else', () => {})\n",
+		"app/src/foo.test.js":      "test('subtracts', () => {})\n",
+	}
+	for name, c := range map[string]struct {
+		file     string
+		test     string
+		wantPath string
+		wantLine int
+	}{
+		"a relative path":                  {"tests/export.test.ts", "writes headers", "tests/export.test.ts", 3},
+		"a relative path with a dot":       {"./src/foo.test.js", "subtracts", "src/foo.test.js", 3},
+		"a path in a /workspace folder":    {"/workspace/tests/export.test.ts", "writes headers", "tests/export.test.ts", 3},
+		"a path in a /usr/src folder":      {"/usr/src/project/src/foo.test.js", "subtracts", "src/foo.test.js", 3},
+		"the longest tail wins":            {"/app/src/foo.test.js", "subtracts", "app/src/foo.test.js", 1},
+		"a deeper tail wins over a short":  {"/ws/web/tests/export.test.ts", "writes footers", "web/tests/export.test.ts", 1},
+		"a file URL":                       {"file:///workspace/src/foo.test.js", "adds", "src/foo.test.js", 1},
+		"a file URL with localhost":        {"file://localhost/workspace/src/foo.test.js", "adds", "src/foo.test.js", 1},
+		"a file URL with an escape":        {"file:///work%20space/src/foo.test.js", "adds", "src/foo.test.js", 1},
+		"a jest-junit name":                {"/workspace/tests/export.test.ts", "export writes headers", "tests/export.test.ts", 3},
+		"a test name not in the file":      {"/workspace/src/no-match.test.js", "writes headers", "src/no-match.test.js", 1},
+		"a base name that names the test":  {"/home/node/root.test.mjs", "loads", "root.test.mjs", 2},
+		"a base name alone is not enough":  {"/tmp/other/root.test.mjs", "does not load", testaudit.ManifestFile, 6},
+		"a path outside the checkout":      {"/usr/lib/node_modules/vitest/dist/runner.js", "writes headers", testaudit.ManifestFile, 6},
+		"a file URL on another host":       {"file://build-host/workspace/src/foo.test.js", "adds", testaudit.ManifestFile, 6},
+		"another URL scheme":               {"https://example.test/src/foo.test.js", "adds", testaudit.ManifestFile, 6},
+		"a parent folder in the path":      {"/workspace/../../etc/passwd", "root", testaudit.ManifestFile, 6},
+		"a relative path out":              {"../tests/export.test.ts", "writes headers", testaudit.ManifestFile, 6},
+		"a windows path is not guessed at": {`C:\workspace\tests\export.test.ts`, "writes headers", testaudit.ManifestFile, 6},
+		"the root alone":                   {"/", "writes headers", testaudit.ManifestFile, 6},
+		"a folder in the checkout":         {"/workspace/tests", "writes headers", testaudit.ManifestFile, 6},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := testaudit.Run{Exit: 1, Item: contract.EvidenceItem{ID: "ev-0001"}, Report: testaudit.Report{Format: testaudit.FormatJUnit,
+				Cases: []testaudit.Case{{File: c.file, Name: c.test, Outcome: testaudit.Failed}}}}
+			_, findings := testaudit.Suite(tree(t, files), "npm test", r)
 			if len(findings) != 1 {
 				t.Fatalf("findings = %+v, want one", findings)
 			}
