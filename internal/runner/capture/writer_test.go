@@ -256,6 +256,24 @@ func TestASecretAddedLaterIsRedactedFromThenOn(t *testing.T) {
 	}
 }
 
+// Redact is for text that leaves the runner without becoming a file, such
+// as a tool result the model reads. It knows the same secrets as the files.
+func TestRedactUsesTheRunsKnownSecrets(t *testing.T) {
+	w, _ := newTestWriter(t, DefaultCaps())
+	const late = "s3eded-pw-4f1c"
+	w.AddSecrets(late)
+	for name, tc := range map[string]struct{ in, want string }{
+		"secret from the start": {"pw " + testPassword, "pw [REDACTED]"},
+		"secret added later":    {"pw " + late + ".", "pw [REDACTED]."},
+		"pattern rule":          {"key " + awsKey, "key [REDACTED]"},
+		"nothing secret":        {"Export CSV", "Export CSV"},
+	} {
+		if got := w.Redact(tc.in); got != tc.want {
+			t.Errorf("%s: Redact(%q) = %q, want %q", name, tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestAddRedactsEveryTextEntryInAZip(t *testing.T) {
 	for _, kind := range []contract.EvidenceKind{contract.EvidenceNetwork, contract.EvidenceTrace} {
 		t.Run(string(kind), func(t *testing.T) {
@@ -590,5 +608,73 @@ func TestWriteIndexEndsTheJournal(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, JournalFile)); !os.IsNotExist(err) {
 		t.Errorf("the journal must not ship with the evidence: %v", err)
+	}
+}
+
+// A file whose redaction failed may still hold a secret, so it is removed
+// from the evidence folder. The index keeps the item, marked failed, so the
+// report shows what was lost and the item can never verify anything. A
+// resumed writer keeps the item without a file to check.
+func TestAFailedRedactionRemovesTheFile(t *testing.T) {
+	zipMeta := Meta{Kind: contract.EvidenceNetwork, Subkind: "har", MediaType: "application/zip",
+		Stage: contract.StageExercise, CriterionID: "ac-1", Attempt: 1, Source: SourceTool, Tool: "browser", Alt: "Network log"}
+	broken := []byte("not a zip " + testPassword)
+	binary := append([]byte{0xff, 0xfe}, "pw "+testPassword...)
+	for name, record := range map[string]func(t *testing.T, w *Writer, dir, rel string) (contract.EvidenceItem, error){
+		"write text that is not UTF-8": func(t *testing.T, w *Writer, _, rel string) (contract.EvidenceItem, error) {
+			return w.Write(t.Context(), rel, binary, logMeta())
+		},
+		"import a broken zip": func(t *testing.T, w *Writer, _, rel string) (contract.EvidenceItem, error) {
+			src := filepath.Join(t.TempDir(), "network.har.zip")
+			if err := os.WriteFile(src, broken, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return w.Import(t.Context(), rel, src, zipMeta)
+		},
+		"add a broken zip": func(t *testing.T, w *Writer, dir, rel string) (contract.EvidenceItem, error) {
+			if err := os.MkdirAll(filepath.Join(dir, "ac-1", "a1"), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(rel)), broken, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return w.Add(t.Context(), rel, zipMeta)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, dir := newTestWriter(t, DefaultCaps())
+			const rel = "ac-1/a1/t01-c1-evidence"
+			item, err := record(t, w, dir, rel)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if item.Redaction != contract.RedactionFailed || item.Path != rel {
+				t.Fatalf("item %+v, want redaction failed at %s", item, rel)
+			}
+			// No file is kept, so there is nothing to check a sum against,
+			// and a hash of the unredacted bytes would let a reader confirm
+			// a guess at a secret. The item carries the hash of no bytes.
+			if empty := sha256.Sum256(nil); item.SHA256 != hex.EncodeToString(empty[:]) {
+				t.Errorf("sha256 %s, want the hash of no bytes: a failed item must not hash what it captured", item.SHA256)
+			}
+			if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel))); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("the unredacted file is still in the evidence folder: %v", err)
+			}
+			if idx := w.Index(); len(idx.Items) != 1 || idx.Items[0].ID != item.ID {
+				t.Errorf("the index must keep the failed item: %+v", idx.Items)
+			}
+			if _, _, err := w.Read(item.ID); err == nil {
+				t.Error("reading a removed file must be an error")
+			}
+			if err := w.Commit([]contract.EvidenceItem{item}); err != nil {
+				t.Fatal(err)
+			}
+			if r := reopen(t, dir); len(r.Index().Items) != 1 || r.Index().Items[0].Redaction != contract.RedactionFailed {
+				t.Errorf("a resumed writer lost the failed item: %+v", r.Index().Items)
+			}
+			if removed, err := w.RemoveUnindexed(); err != nil || len(removed) != 0 {
+				t.Errorf("removed %v, %v", removed, err)
+			}
+		})
 	}
 }

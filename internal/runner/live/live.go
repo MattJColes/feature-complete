@@ -67,7 +67,7 @@ func New(o Options) *Stages {
 
 // Intent classifies the change and states its criteria.
 func (s *Stages) Intent(ctx context.Context, events intent.Emitter) (intent.Outcome, error) {
-	out, err := intent.Run(ctx, intent.Stage{Model: s.o.Model, Events: events}, s.o.Request, intent.Options{})
+	out, err := intent.Run(ctx, intent.Stage{Model: s.o.Model, Events: events, Evidence: s.o.Evidence}, s.o.Request, intent.Options{})
 	if err != nil {
 		return intent.Outcome{}, fmt.Errorf("live: %w", err)
 	}

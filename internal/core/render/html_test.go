@@ -304,3 +304,33 @@ func TestHTMLFindingsShowWorstFirst(t *testing.T) {
 		t.Errorf("high at %d, low at %d; want high first", hi, lo)
 	}
 }
+
+// A file whose redaction failed was removed from the evidence folder, so
+// the report names the item but links nothing.
+func TestAnItemWhoseRedactionFailedIsNotLinked(t *testing.T) {
+	r, idx := sample(t)
+	cited := map[string]bool{}
+	for _, c := range r.Criteria {
+		for _, id := range c.EvidenceIDs {
+			cited[id] = true
+		}
+	}
+	i := slices.IndexFunc(idx.Items, func(it contract.EvidenceItem) bool {
+		return cited[it.ID] && it.Kind != contract.EvidencePhoto && it.Kind != contract.EvidenceVideo && it.Kind != contract.EvidencePreview
+	})
+	if i < 0 {
+		t.Fatal("the sample cites no text item")
+	}
+	idx.Items[i].Redaction = contract.RedactionFailed
+	it := idx.Items[i]
+	html := renderHTML(t, r, idx, sampleHTMLOptions())
+	if href := `"` + evidenceHref(it.Path) + `"`; strings.Contains(html, href) {
+		t.Errorf("the removed file %s is still linked", it.Path)
+	}
+	if !strings.Contains(html, "<tr id=\""+it.ID+"\"><td>"+it.ID+"</td>") {
+		t.Error("the index row should name the item without a link")
+	}
+	if !strings.Contains(html, it.Path+" (removed: its redaction failed)") {
+		t.Error("the criterion's evidence row should say the file was removed")
+	}
+}

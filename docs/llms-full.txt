@@ -2202,7 +2202,8 @@ The examples on this page come from a sample run with made-up data.
 11. **Check the evidence was not changed.** The Evidence Index at the
     bottom of `report.html` lists every file with its kind, size, SHA-256
     and [redaction](../reference/glossary.md#redaction) status. Hover the
-    short hash to see the full one. Then hash the file and compare:
+    short hash to see the full one. An item marked `failed` has no link:
+    its file was removed. For the rest, hash the file and compare:
 
     ```bash
     sha256sum .fc/runs/<run id>/evidence/ac-2/a1/final-photo.png
@@ -3671,9 +3672,11 @@ this verified" can at worst cost a pass.
 ## Redaction
 
 Everything sent to a model, and every text evidence file, is
-[redacted](../reference/glossary.md#redaction) first. In evidence files,
-test users' passwords are treated as secrets too. An evidence item whose redaction failed cannot
-verify a [criterion](../reference/glossary.md#criterion).
+[redacted](../reference/glossary.md#redaction) first. Once the app has booted,
+test users' passwords are treated as secrets too, in every model message,
+finding and evidence file. An evidence item whose redaction failed has its file
+removed, raises a `redaction_failed` warning, and cannot verify a
+[criterion](../reference/glossary.md#criterion).
 [Data and privacy](data-and-privacy.md) covers what is caught and what leaves
 your machine.
 
@@ -3788,8 +3791,13 @@ shapes:
   `password`, quoted or bare, and `Authorization: Bearer` headers;
 - the password in a connection URL, such as `postgres://app:secret@db`.
 
-Each test user's password is added as an extra secret for the run, and is
-replaced wherever it appears in an evidence file.
+Each test user's password is added as an extra secret for the run once the
+app has booted and the runner has read it. From then on it is replaced
+wherever it appears. That covers evidence files and everything sent to the
+model: tool results, the criterion, the Feature Map and test source. It
+also covers findings, with their server log lines and test names, the
+model's reasoning, and the runner's own log and events. The intent stage runs before the app
+boots, so its prompt gets the pattern rules only.
 
 Redaction runs before text goes to the model, and before each text evidence
 file is indexed. That covers HTTP exchanges, logs, transcripts and the text
@@ -3798,8 +3806,9 @@ through as they are.
 
 Each evidence item records its redaction result: `applied`, `not_needed` or
 `failed`. A `failed` item cannot verify a criterion, so a pass never rests on
-it. The file stays in the evidence folder as it was, so check it before you
-share the evidence.
+it. Its file is removed from the evidence folder, as it may still hold a
+secret, and the result carries a `redaction_failed` warning. The item stays
+in the index so the gap is visible.
 
 Redaction matches known secret shapes. It cannot know that a field in your
 app is sensitive. Keep seeded data fake, and the question does not arise.
@@ -4581,7 +4590,8 @@ The page has these parts, in order:
 7. The [evidence index](evidence-index.md): every file with its kind, stage,
    criterion, size, the start of its SHA-256 and its
    [redaction](glossary.md#redaction) status. Hover over the short hash to
-   see the full one. Files left out for size are listed below the table.
+   see the full one. An item whose redaction failed has no link, as its
+   file was removed. Files left out for size are listed below the table.
 8. A footer with the [run key](glossary.md#run-key) and the start and finish
    times.
 
@@ -4813,7 +4823,7 @@ Every item has these:
 | `kind` | What the file is. See [Kinds](#kinds) |
 | `path` | Relative to `evidence/`. Never holds `..`, a leading slash or a backslash |
 | `media_type` | Such as `video/mp4`, `image/png`, `application/zip` or `text/plain` |
-| `sha256`, `size` | The file's SHA-256 hash and its size in bytes, taken after [redaction](glossary.md#redaction) |
+| `sha256`, `size` | The file's SHA-256 hash and its size in bytes, taken after [redaction](glossary.md#redaction). An item whose redaction failed has no file, so its `sha256` is the hash of zero bytes |
 | `stage` | The stage that recorded it: `exercise`, `sweep` or `test_audit` |
 | `captured_at` | When the tool recorded it |
 | `source` | Who wrote it. Always `tool`: the model cannot add evidence |
@@ -4869,7 +4879,8 @@ link planted in the folder cannot lead a write out of it.
 A file over its [size cap](report-format.md#size-caps) is not kept. It is
 listed under `dropped` instead, and the run carries on. A file in `evidence/`
 that the index does not list, such as part of a video from an interrupted
-attempt, counts for nothing.
+attempt, counts for nothing. `fc-runner` removes it before it writes the
+index, so it never ships.
 
 Browser recordings are transcoded with `ffmpeg`, which must be on your
 `PATH`. `fcx doctor` checks for it.
@@ -4897,7 +4908,7 @@ passwords.
 |---|---|
 | `applied` | The file was scanned and any secrets replaced |
 | `not_needed` | A video, preview or photo. These are not scanned |
-| `failed` | The file could not be scanned, for example text that is not UTF-8. It stays in the index so the gap is visible, but it can never verify a criterion |
+| `failed` | The file could not be scanned, for example text that is not UTF-8. It may still hold a secret, so the file is removed from `evidence/` and the result carries a `redaction_failed` warning. The item stays in the index so the gap is visible, but it can never verify a criterion |
 
 Photos and videos show the screen as it was. Seed your app with test data,
 not real data, so a photo holds nothing you would not share.

@@ -71,7 +71,7 @@ Every item has these:
 | `kind` | What the file is. See [Kinds](#kinds) |
 | `path` | Relative to `evidence/`. Never holds `..`, a leading slash or a backslash |
 | `media_type` | Such as `video/mp4`, `image/png`, `application/zip` or `text/plain` |
-| `sha256`, `size` | The file's SHA-256 hash and its size in bytes, taken after [redaction](glossary.md#redaction) |
+| `sha256`, `size` | The file's SHA-256 hash and its size in bytes, taken after [redaction](glossary.md#redaction). An item whose redaction failed has no file, so its `sha256` is the hash of zero bytes |
 | `stage` | The stage that recorded it: `exercise`, `sweep` or `test_audit` |
 | `captured_at` | When the tool recorded it |
 | `source` | Who wrote it. Always `tool`: the model cannot add evidence |
@@ -127,7 +127,8 @@ link planted in the folder cannot lead a write out of it.
 A file over its [size cap](report-format.md#size-caps) is not kept. It is
 listed under `dropped` instead, and the run carries on. A file in `evidence/`
 that the index does not list, such as part of a video from an interrupted
-attempt, counts for nothing.
+attempt, counts for nothing. `fc-runner` removes it before it writes the
+index, so it never ships.
 
 Browser recordings are transcoded with `ffmpeg`, which must be on your
 `PATH`. `fcx doctor` checks for it.
@@ -155,7 +156,7 @@ passwords.
 |---|---|
 | `applied` | The file was scanned and any secrets replaced |
 | `not_needed` | A video, preview or photo. These are not scanned |
-| `failed` | The file could not be scanned, for example text that is not UTF-8. It stays in the index so the gap is visible, but it can never verify a criterion |
+| `failed` | The file could not be scanned, for example text that is not UTF-8. It may still hold a secret, so the file is removed from `evidence/` and the result carries a `redaction_failed` warning. The item stays in the index so the gap is visible, but it can never verify a criterion |
 
 Photos and videos show the screen as it was. Seed your app with test data,
 not real data, so a photo holds nothing you would not share.

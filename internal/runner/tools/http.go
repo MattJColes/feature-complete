@@ -113,7 +113,7 @@ func (HTTP) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		return failed("the url is not valid: %v", err), nil
 	}
 	if err := env.Lock.Check(target); err != nil {
-		return blocked(err), nil
+		return blocked(env, err), nil
 	}
 	req, err := http.NewRequestWithContext(ctx, method, target, strings.NewReader(in.Body))
 	if err != nil {
@@ -129,14 +129,14 @@ func (HTTP) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	resp, err := lockedClient(env).Do(req)
 	if err != nil {
 		if b := (*browser.BlockedError)(nil); errors.As(err, &b) {
-			return blocked(b), nil
+			return blocked(env, b), nil
 		}
-		return failed("the request failed: %v", err), nil
+		return failed("the request failed: %s", env.redact(err.Error())), nil
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, httpBodyCap+1))
 	if err != nil {
-		return failed("reading the response failed: %v", err), nil
+		return failed("reading the response failed: %s", env.redact(err.Error())), nil
 	}
 	truncated := len(body) > httpBodyCap
 	if truncated {
@@ -166,13 +166,13 @@ func (HTTP) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	fmt.Fprintf(&b, "Recorded as %s.\nHTTP %d\n", item.ID, resp.StatusCode)
 	for _, h := range []string{"Content-Type", "Location"} {
 		if v := resp.Header.Get(h); v != "" {
-			fmt.Fprintf(&b, "%s: %s\n", h, v)
+			fmt.Fprintf(&b, "%s: %s\n", h, env.redact(v))
 		}
 	}
 	if truncated {
 		fmt.Fprintf(&b, "The body was cut at %d bytes.\n", httpBodyCap)
 	}
-	b.WriteString(injection.Wrap(injection.Page, redact.Redact(string(body), nil)))
+	b.WriteString(injection.Wrap(injection.Page, env.redact(string(body))))
 	return Result{Content: b.String(), Items: []contract.EvidenceItem{item}}, nil
 }
 
@@ -223,6 +223,6 @@ func shown(h http.Header) map[string]string {
 	return out
 }
 
-func blocked(err error) Result {
-	return failed("blocked_origin: %v", err)
+func blocked(env *Env, err error) Result {
+	return failed("blocked_origin: %s", env.redact(err.Error()))
 }

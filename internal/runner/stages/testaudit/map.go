@@ -10,7 +10,7 @@ import (
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/injection"
-	"github.com/MattJColes/feature-complete/internal/core/redact"
+	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/schemas"
 )
@@ -50,6 +50,10 @@ type MapDeps struct {
 	Criteria  []contract.Criterion
 	// HeadDir is the head checkout the test files are read from.
 	HeadDir string
+	// Evidence is the run's evidence writer. Its Redact knows the run's
+	// secrets, such as the test users' passwords. Nil applies the pattern
+	// rules only.
+	Evidence *capture.Writer
 }
 
 // TestRef is a test the model is asked about.
@@ -206,8 +210,8 @@ func Map(ctx context.Context, deps MapDeps, tests []TestRef) (Mapping, []contrac
 				Path:     ref.File,
 				Line:     line,
 				Severity: contract.SeverityLow,
-				Title:    redact.Redact(name+" "+title, nil),
-				Body:     redact.Redact(w.Reason, nil),
+				Title:    deps.Evidence.Redact(name + " " + title),
+				Body:     deps.Evidence.Redact(w.Reason),
 				Category: "tests",
 				Source:   string(contract.StageTestAudit),
 				Rule:     "weak-test",
@@ -270,8 +274,8 @@ func mapPrompt(deps MapDeps, tests []TestRef) (string, map[string]int, error) {
 		}
 	}
 	text := "The criteria:\n\n" +
-		injection.Wrap(injection.Intent, redact.Redact(strings.TrimRight(criteria.String(), "\n"), nil)) +
+		injection.Wrap(injection.Intent, deps.Evidence.Redact(strings.TrimRight(criteria.String(), "\n"))) +
 		"\n\nThe test files and the tests to audit:\n\n" +
-		injection.Wrap(injection.Tests, redact.Redact(strings.TrimRight(source.String(), "\n"), nil))
+		injection.Wrap(injection.Tests, deps.Evidence.Redact(strings.TrimRight(source.String(), "\n")))
 	return text, lineCounts, nil
 }

@@ -88,8 +88,13 @@ shapes:
   `password`, quoted or bare, and `Authorization: Bearer` headers;
 - the password in a connection URL, such as `postgres://app:secret@db`.
 
-Each test user's password is added as an extra secret for the run, and is
-replaced wherever it appears in an evidence file.
+Each test user's password is added as an extra secret for the run once the
+app has booted and the runner has read it. From then on it is replaced
+wherever it appears. That covers evidence files and everything sent to the
+model: tool results, the criterion, the Feature Map and test source. It
+also covers findings, with their server log lines and test names, the
+model's reasoning, and the runner's own log and events. The intent stage runs before the app
+boots, so its prompt gets the pattern rules only.
 
 Redaction runs before text goes to the model, and before each text evidence
 file is indexed. That covers HTTP exchanges, logs, transcripts and the text
@@ -98,8 +103,9 @@ through as they are.
 
 Each evidence item records its redaction result: `applied`, `not_needed` or
 `failed`. A `failed` item cannot verify a criterion, so a pass never rests on
-it. The file stays in the evidence folder as it was, so check it before you
-share the evidence.
+it. Its file is removed from the evidence folder, as it may still hold a
+secret, and the result carries a `redaction_failed` warning. The item stays
+in the index so the gap is visible.
 
 Redaction matches known secret shapes. It cannot know that a field in your
 app is sensitive. Keep seeded data fake, and the question does not arise.

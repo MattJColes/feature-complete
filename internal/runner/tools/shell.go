@@ -9,7 +9,6 @@ import (
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/injection"
-	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 )
@@ -65,7 +64,7 @@ func (Shell) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	}
 	out, exit, err := env.Shell.Exec(ctx, in.Service, in.Command...)
 	if err != nil && exit <= 0 {
-		return failed("the command could not run: %v", err), nil
+		return failed("the command could not run: %s", env.redact(err.Error())), nil
 	}
 	transcript := fmt.Sprintf("$ %s\n%s\n[exit %d]\n", strings.Join(in.Command, " "), out, exit)
 	meta := env.meta(contract.EvidenceLog, "transcript", "text/plain", "shell",
@@ -75,6 +74,6 @@ func (Shell) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		return Result{}, fmt.Errorf("shell: record the transcript: %w", werr)
 	}
 	content := fmt.Sprintf("Recorded as %s.\nexit %d\n%s", item.ID, exit,
-		injection.Wrap(injection.Log, redact.Redact(out, nil)))
+		injection.Wrap(injection.Log, env.redact(out)))
 	return Result{Content: content, Items: []contract.EvidenceItem{item}}, nil
 }

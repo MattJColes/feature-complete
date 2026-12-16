@@ -141,9 +141,11 @@ this verified" can at worst cost a pass.
 ## Redaction
 
 Everything sent to a model, and every text evidence file, is
-[redacted](../reference/glossary.md#redaction) first. In evidence files,
-test users' passwords are treated as secrets too. An evidence item whose redaction failed cannot
-verify a [criterion](../reference/glossary.md#criterion).
+[redacted](../reference/glossary.md#redaction) first. Once the app has booted,
+test users' passwords are treated as secrets too, in every model message,
+finding and evidence file. An evidence item whose redaction failed has its file
+removed, raises a `redaction_failed` warning, and cannot verify a
+[criterion](../reference/glossary.md#criterion).
 [Data and privacy](data-and-privacy.md) covers what is caught and what leaves
 your machine.
 

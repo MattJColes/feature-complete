@@ -16,6 +16,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/featuremap"
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
+	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 	"github.com/MattJColes/feature-complete/schemas"
@@ -33,6 +34,10 @@ type Stage struct {
 	// model choice names which model each goes to.
 	Model  model.Client
 	Events Emitter
+	// Evidence is the run's evidence writer. Its Redact knows the run's
+	// secrets, such as the test users' passwords, once they are read. Nil
+	// applies the pattern rules only.
+	Evidence *capture.Writer
 }
 
 // Options change how the stage runs.
@@ -84,7 +89,7 @@ func Run(ctx context.Context, s Stage, req contract.Request, opts Options) (Outc
 		return skip(out, intake.Class), nil
 	}
 
-	in, err := gather(req, intake.Infra)
+	in, err := gather(req, intake.Infra, s.Evidence.Redact)
 	if err != nil {
 		return Outcome{}, err
 	}

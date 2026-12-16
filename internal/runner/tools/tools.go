@@ -93,6 +93,13 @@ func (e *Env) meta(kind contract.EvidenceKind, subkind, mediaType, tool, alt str
 	}
 }
 
+// redact is text from the app, or an error that may quote it, made safe
+// for the model: the run's known secrets and the pattern rules' shapes are
+// replaced. An env with no evidence writer still gets the pattern rules.
+func (e *Env) redact(text string) string {
+	return e.Evidence.Redact(text)
+}
+
 // failed is a Result the agent reads as a failed call.
 func failed(format string, args ...any) Result {
 	return Result{Content: fmt.Sprintf(format, args...), IsError: true}

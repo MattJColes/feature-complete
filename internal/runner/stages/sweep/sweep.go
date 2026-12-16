@@ -22,7 +22,6 @@ import (
 	"github.com/mxschmitt/playwright-go"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
-	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
 )
@@ -357,7 +356,7 @@ func (s *sweeper) serverLog(ctx context.Context, p string, since time.Time, fail
 	if failed >= 0 {
 		f := &s.out.Findings[failed]
 		f.EvidenceIDs = append(f.EvidenceIDs, item.ID)
-		f.Body += "\n\nThe server logged:\n\n" + redact.Redact(bullets(errs), nil)
+		f.Body += "\n\nThe server logged:\n\n" + s.deps.Evidence.Redact(bullets(errs))
 		return nil
 	}
 	s.finding(p, "runtime", contract.SeverityMedium, "Server log errors while loading GET "+p,
@@ -395,7 +394,7 @@ func (s *sweeper) writeMeta(ctx context.Context, p, name string, meta capture.Me
 // finding adds a confirmed finding anchored to GET p and returns its index.
 func (s *sweeper) finding(p, category string, sev contract.Severity, title, body, rule string, item contract.EvidenceItem) int {
 	s.out.Findings = append(s.out.Findings, contract.Finding{
-		Severity: sev, Category: category, Title: title, Body: redact.Redact(body, nil), Rule: rule,
+		Severity: sev, Category: category, Title: title, Body: s.deps.Evidence.Redact(body), Rule: rule,
 		Route: &contract.FindingRoute{Method: http.MethodGet, Path: p}, Source: string(contract.StageSweep),
 		Confirmed: true, EvidenceIDs: []string{item.ID},
 	})

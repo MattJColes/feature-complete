@@ -79,7 +79,7 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 {{- if .Rows}}
 <table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
 {{- range .Rows}}
-<tr><td>{{.ID}}</td><td>{{.Kind}}</td><td>{{.Alt}}{{if .Trace}} (open in trace.playwright.dev or <code>npx playwright show-trace</code>){{end}}</td><td>{{if .Href}}<a href="{{.Href}}">{{.Path}}</a>{{else}}not in the evidence index{{end}}</td></tr>
+<tr><td>{{.ID}}</td><td>{{.Kind}}</td><td>{{.Alt}}{{if .Trace}} (open in trace.playwright.dev or <code>npx playwright show-trace</code>){{end}}</td><td>{{if .Href}}<a href="{{.Href}}">{{.Path}}</a>{{else if .Removed}}{{.Path}} (removed: its redaction failed){{else}}not in the evidence index{{end}}</td></tr>
 {{- end}}
 </tbody></table>
 {{- end}}
@@ -120,7 +120,7 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 {{- end}}
 <h2>Evidence Index</h2><div class="card" style="overflow-x:auto"><table><thead><tr><th>ID</th><th>Kind</th><th>Stage</th><th>Criterion</th><th>Size</th><th>SHA-256</th><th>Redaction</th></tr></thead><tbody>
 {{- range .Index}}
-<tr id="{{.ID}}"><td><a href="{{.Href}}">{{.ID}}</a></td><td>{{.Kind}}</td><td>{{.Stage}}</td><td>{{.Criterion}}</td><td>{{.Size}}</td><td><code title="{{.SHA256}}">{{.Short}}…</code></td><td>{{.Redaction}}</td></tr>
+<tr id="{{.ID}}"><td>{{if .Href}}<a href="{{.Href}}">{{.ID}}</a>{{else}}{{.ID}}{{end}}</td><td>{{.Kind}}</td><td>{{.Stage}}</td><td>{{.Criterion}}</td><td>{{.Size}}</td><td><code title="{{.SHA256}}">{{.Short}}…</code></td><td>{{.Redaction}}</td></tr>
 {{- end}}
 </tbody></table>
 {{- if .Dropped}}

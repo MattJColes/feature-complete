@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
-	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/agent"
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
@@ -53,12 +52,31 @@ type SweepOutcome struct {
 	Warnings []contract.Warning
 	// Usage is the triage model's spend on sweep summaries.
 	Usage runtime.Usage
+	// Items are the evidence the sweep recorded. The run fills them in, so
+	// a resumed run can commit them from the recorded step.
+	Items []contract.EvidenceItem `json:"items,omitzero"`
+}
+
+// testOutput is the test audit's recorded step: its result and the
+// evidence it recorded, for a resumed run to commit.
+type testOutput struct {
+	testaudit.Result
+	Items []contract.EvidenceItem `json:"items,omitzero"`
 }
 
 // Evidence is the run's evidence index.
 type Evidence interface {
 	Index() contract.EvidenceIndex
+	// RemoveUnindexed removes every file in the evidence folder the index
+	// does not list, and returns their paths.
+	RemoveUnindexed() ([]string, error)
 	WriteIndex() error
+	// Commit records items as kept once the step that wrote them is
+	// recorded, so a resumed run keeps them.
+	Commit(items []contract.EvidenceItem) error
+	// Redact replaces the run's known secrets, such as the test users'
+	// passwords, and the pattern rules' shapes in text that leaves the run.
+	Redact(text string) string
 }
 
 // Deps is what a run needs.
@@ -122,8 +140,8 @@ type attemptInput struct {
 }
 
 // Run runs the request under its run key on rt, built with r.Workflows(),
-// then writes the evidence index and run-result.json and emits
-// run_finished. A run that could not boot still ends with a result; an
+// then removes any evidence file the index does not list, writes the
+// evidence index and run-result.json and emits run_finished. A run that could not boot still ends with a result; an
 // error means the runner itself failed.
 func (r *Runner) Run(ctx context.Context, rt runtime.Runtime) (contract.Result, error) {
 	if err := r.d.Events.Emit(ctx, &contract.RunStarted{RunnerVersion: r.d.RunnerVersion, Model: modelName(r.d.Request)}); err != nil {
@@ -139,6 +157,16 @@ func (r *Runner) Run(ctx context.Context, rt runtime.Runtime) (contract.Result, 
 	var res contract.Result
 	if err := json.Unmarshal(out.Output, &res); err != nil {
 		return contract.Result{}, fmt.Errorf("run: read the result: %w", err)
+	}
+	// A file no recorded step indexed, such as one an interrupted call
+	// wrote before a crash, counts for nothing and may not be redacted, so
+	// it never ships (ADR 0012).
+	removed, err := r.d.Evidence.RemoveUnindexed()
+	if err != nil {
+		return contract.Result{}, fmt.Errorf("run: %w", err)
+	}
+	for _, p := range removed {
+		fmt.Fprintf(r.d.Log, "fc-runner: removed unindexed evidence %s\n", p)
 	}
 	if err := r.d.Evidence.WriteIndex(); err != nil {
 		return contract.Result{}, fmt.Errorf("run: %w", err)
@@ -237,8 +265,8 @@ func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, s
 	switch {
 	case errors.As(err, &reasoned):
 		s.in.Reason = reasoned.Reason()
-		fmt.Fprintf(r.d.Log, "fc-runner: %s\n", redact.Redact(err.Error(), nil))
-		return r.finishStage(ctx, contract.StageBoot, t0, "failed", redact.Redact(err.Error(), nil))
+		fmt.Fprintf(r.d.Log, "fc-runner: %s\n", r.d.Evidence.Redact(err.Error()))
+		return r.finishStage(ctx, contract.StageBoot, t0, "failed", r.d.Evidence.Redact(err.Error()))
 	case err != nil:
 		return r.failStage(ctx, contract.StageBoot, t0, err)
 	}
@@ -268,10 +296,12 @@ func (r *Runner) sweepStage(ctx context.Context, s *state, session Session) erro
 		return err
 	}
 	raw, err := r.stepped(ctx, "sweep", func(ctx context.Context) ([]byte, runtime.Usage, error) {
+		before := len(r.d.Evidence.Index().Items)
 		out, err := session.Sweep(ctx, s.criteria)
 		if err != nil {
 			return nil, runtime.Usage{}, err
 		}
+		out.Items = r.itemsSince(before)
 		b, err := json.Marshal(out)
 		return b, out.Usage, err
 	})
@@ -280,6 +310,9 @@ func (r *Runner) sweepStage(ctx context.Context, s *state, session Session) erro
 	}
 	var out SweepOutcome
 	if err := json.Unmarshal(raw, &out); err != nil {
+		return fmt.Errorf("run: sweep: %w", err)
+	}
+	if err := r.d.Evidence.Commit(out.Items); err != nil {
 		return fmt.Errorf("run: sweep: %w", err)
 	}
 	s.in.Sweep = out.Sweep
@@ -421,6 +454,7 @@ func (r *Runner) testStage(ctx context.Context, s *state, session Session) error
 		return r.finishStage(ctx, contract.StageTestAudit, t0, "skipped", "budget_exhausted")
 	}
 	raw, err := r.stepped(ctx, "test_audit", func(ctx context.Context) ([]byte, runtime.Usage, error) {
+		before := len(r.d.Evidence.Index().Items)
 		out, err := session.Tests(ctx, s.criteria)
 		if errors.Is(err, ErrNoTests) {
 			return []byte("null"), runtime.Usage{}, nil
@@ -428,7 +462,7 @@ func (r *Runner) testStage(ctx context.Context, s *state, session Session) error
 		if err != nil {
 			return nil, runtime.Usage{}, err
 		}
-		b, err := json.Marshal(out)
+		b, err := json.Marshal(testOutput{Result: out, Items: r.itemsSince(before)})
 		return b, out.Spend, err
 	})
 	if err != nil {
@@ -437,13 +471,26 @@ func (r *Runner) testStage(ctx context.Context, s *state, session Session) error
 	if string(raw) == "null" {
 		return r.finishStage(ctx, contract.StageTestAudit, t0, "skipped", "no_tests_command")
 	}
-	var out testaudit.Result
+	var out testOutput
 	if err := json.Unmarshal(raw, &out); err != nil {
+		return fmt.Errorf("run: test audit: %w", err)
+	}
+	if err := r.d.Evidence.Commit(out.Items); err != nil {
 		return fmt.Errorf("run: test audit: %w", err)
 	}
 	s.in.Tests = &out.Tests
 	s.in.Findings = append(s.in.Findings, out.Findings...)
 	return r.finishStage(ctx, contract.StageTestAudit, t0, "ok", "")
+}
+
+// itemsSince is the evidence indexed after the first before items. The
+// stages run one at a time, so it is what the current stage recorded.
+func (r *Runner) itemsSince(before int) []contract.EvidenceItem {
+	items := r.d.Evidence.Index().Items
+	if before >= len(items) {
+		return nil
+	}
+	return items[before:]
 }
 
 // verdictStage applies the rules to what the stages left. Its result is
@@ -463,6 +510,7 @@ func (r *Runner) verdictStage(ctx context.Context, s *state, started time.Time) 
 		in.Usage = budget.ResultUsage(finished.Sub(started), rt.Usage())
 		in.Index = r.d.Evidence.Index()
 		in.EvidenceDir = evidenceDir(r.d.Request)
+		in.Redact = r.d.Evidence.Redact
 		res, err := verdict.Decide(in)
 		if err != nil {
 			return nil, runtime.Usage{}, err
@@ -522,7 +570,7 @@ func (r *Runner) finishStage(ctx context.Context, stage contract.Stage, t0 time.
 
 // failStage reports a stage that failed, then returns its error.
 func (r *Runner) failStage(ctx context.Context, stage contract.Stage, t0 time.Time, err error) error {
-	if eerr := r.finishStage(ctx, stage, t0, "failed", redact.Redact(err.Error(), nil)); eerr != nil {
+	if eerr := r.finishStage(ctx, stage, t0, "failed", r.d.Evidence.Redact(err.Error())); eerr != nil {
 		return errors.Join(err, eerr)
 	}
 	return err

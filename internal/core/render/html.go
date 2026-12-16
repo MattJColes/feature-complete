@@ -86,6 +86,9 @@ type mediaView struct {
 type evidenceRow struct {
 	ID, Kind, Alt, Href, Path string
 	Trace                     bool
+	// Removed is true for an item whose redaction failed: its file was
+	// removed, so it has no link.
+	Removed bool
 }
 
 type findingView struct {
@@ -174,7 +177,7 @@ func newHTMLView(r contract.Result, idx contract.EvidenceIndex, o HTMLOptions) h
 			kind += "/" + it.Subkind
 		}
 		v.Index = append(v.Index, indexRow{
-			ID: it.ID, Href: evidenceHref(it.Path), Kind: kind, Stage: string(it.Stage),
+			ID: it.ID, Href: itemHref(it), Kind: kind, Stage: string(it.Stage),
 			Criterion: cmp.Or(it.CriterionID, "-"), Size: thousands(it.Size),
 			SHA256: it.SHA256, Short: short(it.SHA256, 16), Redaction: string(it.Redaction),
 		})
@@ -214,8 +217,8 @@ func newCriterionView(c contract.CriterionResult, byID map[string]contract.Evide
 			cv.Media = append(cv.Media, mediaView{ID: it.ID, Href: evidenceHref(it.Path), Alt: it.Alt, Caption: caption})
 		default:
 			cv.Rows = append(cv.Rows, evidenceRow{
-				ID: it.ID, Kind: string(it.Kind), Alt: it.Alt, Href: evidenceHref(it.Path), Path: it.Path,
-				Trace: it.Kind == contract.EvidenceTrace,
+				ID: it.ID, Kind: string(it.Kind), Alt: it.Alt, Href: itemHref(it), Path: it.Path,
+				Trace: it.Kind == contract.EvidenceTrace, Removed: it.Redaction == contract.RedactionFailed,
 			})
 		}
 	}
@@ -391,6 +394,15 @@ func newSecurityView(r contract.Result) *securityView {
 	}
 	sv.Hits = fmt.Sprintf("%d confirmed %s.", hits, plural(hits, "hit", "hits"))
 	return sv
+}
+
+// itemHref links an item's file, or is empty when its redaction failed and
+// the runner removed the file.
+func itemHref(it contract.EvidenceItem) string {
+	if it.Redaction == contract.RedactionFailed {
+		return ""
+	}
+	return evidenceHref(it.Path)
 }
 
 // evidenceHref links a file under evidence/. Each path segment is escaped,
