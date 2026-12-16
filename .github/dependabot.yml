@@ -57,5 +57,10 @@ updates:
     groups:
       docker-images:
         patterns: ["*"]
+    ignore:
+      # The node stage must match the Node that playwright-go's driver pins
+      # (see the Dockerfile). Any other version makes `fc-runner driver` try
+      # to download Node, which the build blocks. It moves with playwright-go.
+      - dependency-name: "node"
     commit-message:
       prefix: "deps"
