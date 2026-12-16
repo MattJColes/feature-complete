@@ -2065,8 +2065,8 @@ The examples on this page come from a sample run with made-up data.
       1  verified    A CSV of every invoice they can see downloads
       2  failed      The CSV holds only March 2026 invoices - check failed
       3  verified    Invoices from every account are returned
-      4  verified    The response is 403
-      5  unverified  An empty state reads 'No invoices yet' (assumed) - no evidence
+      4  unverified  The response is 403 - model unverified
+      5  verified    An empty state reads 'No invoices yet' (assumed)
     ```
 
     Each row is a number, a status and the criterion's Then clause. The
@@ -2112,10 +2112,10 @@ The examples on this page come from a sample run with made-up data.
 
     ```text
     Findings
-      MEDIUM  tests          test_export_headers passes without the change
-                             tests/export.test.ts:31
       MEDIUM  accessibility  Accessibility: button-name on GET /invoices
                              GET /invoices
+      LOW     tests          answers the export request only checks that the code ran (unconfirmed)
+                             tests/export.test.ts:34
     ```
 
     Each finding has a severity (`critical`, `high`, `medium`, `low` or
@@ -2139,10 +2139,10 @@ The examples on this page come from a sample run with made-up data.
    [test audit](../reference/glossary.md#test-audit):
 
     ```text
-    Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. tests/export.test.ts::test_export_headers passes without it. No new test covers criterion 5.
+    Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
     ```
 
-    It reads in four parts:
+    It reads in up to four parts:
 
     - Your manifest's `tests.command`, run in the
       [sandbox](../reference/glossary.md#sandbox) on your branch, and its
@@ -2150,7 +2150,8 @@ The examples on this page come from a sample run with made-up data.
     - The [revert check](../reference/glossary.md#revert-check). It runs
       your new and changed tests against the base branch's code. A test
       that still passes there does not test your change.
-    - The tests that passed without the change, by file and name.
+    - The tests that passed without the change, by file and name. This
+      sample has none, so the part is missing.
     - The criteria that no new test covers.
 
     `not run.` means the manifest has no `tests.command`, the budget ran
@@ -2160,7 +2161,7 @@ The examples on this page come from a sample run with made-up data.
 7. **Read the Runtime line.** It counts what the baseline sweep saw:
 
     ```text
-    Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
+    Runtime   3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
     ```
 
     Before it tries the criteria, the run fetches each GET route your
@@ -4212,7 +4213,6 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `surfaces` | object | no |  | Which surfaces criteria may target. |
 | `surfaces.ui` | boolean | no | `true` | Criteria may drive the app through a browser. |
 | `surfaces.api` | boolean or object | no | `true` | Criteria may call the app over HTTP. An object adds an OpenAPI document. |
-| `surfaces.api.openapi` | string | no |  | Path in the repo to an OpenAPI document. Seeds the API tool and the probe. |
 | `surfaces.cli` | boolean or object | no | `false` | Criteria may run the app's own command line. An object names the container it runs in. |
 | `surfaces.cli.container` | string | yes |  | Service or container the CLI runs in. |
 | `tests` | object | no |  | How to run the repo's tests for the test audit. |
@@ -4649,17 +4649,17 @@ Criteria
   1  verified    A CSV of every invoice they can see downloads
   2  failed      The CSV holds only March 2026 invoices - check failed
   3  verified    Invoices from every account are returned
-  4  verified    The response is 403
-  5  unverified  An empty state reads 'No invoices yet' (assumed) - no evidence
+  4  unverified  The response is 403 - model unverified
+  5  verified    An empty state reads 'No invoices yet' (assumed)
 
 Findings
-  MEDIUM  tests          test_export_headers passes without the change
-                         tests/export.test.ts:31
-  LOW     accessibility  Accessibility: button-name on GET /invoices
+  MEDIUM  accessibility  Accessibility: button-name on GET /invoices
                          GET /invoices
+  LOW     tests          answers the export request only checks that the code ran (unconfirmed)
+                         tests/export.test.ts:34
 
-Tests     npm test -- passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. tests/export.test.ts::test_export_headers passes without it. No new test covers criterion 5.
-Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 0 visual changes.
+Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
+Runtime   3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 
 Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
 Report: .fc/runs/9f3c2a71d4e8-e3b0c44298fc1c14/report.html
@@ -4686,8 +4686,8 @@ criterion and one finding:
 feature-complete ran this change: failed, 3 of 5 criteria verified (rules v2, rule V4, exit 1).
 Act as the developer: fix each criterion that is not verified and each confirmed finding below, then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.
 
-criterion 2: failed (C2 check failed). Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: With a March filter applied the export still held all 24 invoices. Evidence: evidence/ac-2/a1/t04-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip
-finding f-1: medium tests, confirmed, at tests/export.test.ts:31. test_export_headers passes without the change. The revert check ran tests/export.test.ts::test_export_headers against base source, with only the new and changed tests from the head. It passed, so it does not test the change. Evidence: evidence/test_audit/revert-check.xml
+criterion 2: failed (C2 check failed). Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: Filtered to March 2026 the list held 4 invoices, but Export CSV still reported 'Exported 24 invoices'. The check for 'Exported 4 invoices' failed, so the export ignores the filter. Evidence: evidence/ac-2/a1/t02-c1-snapshot.txt, evidence/ac-2/a1/t05-c1-snapshot.txt, evidence/ac-2/a1/t05-c2-photo.png, evidence/ac-2/a1/t06-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip, evidence/ac-2/a1/network.har.zip
+finding f-1: medium accessibility, confirmed, at GET /invoices. Accessibility: button-name on GET /invoices. Buttons must have discernible text. Elements: - .icon See https://dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI Evidence: evidence/sweep/invoices/axe.json
 
 2 criteria not verified, 2 findings.
 ```
@@ -5400,11 +5400,12 @@ The event types are:
 | Type | When |
 |---|---|
 | `run_started`, `run_resumed` | At the start, or after recovering from a crash |
-| `stage_started`, `stage_finished` | Around each stage: intent, boot, exercise, sweep, test audit, probe, verdict |
+| `stage_started`, `stage_finished` | Around each stage, in this order: intent, boot, sweep, exercise, test audit, verdict. The security probe stage is planned and not run yet |
 | `criteria_proposed` | When the intent stage has the criteria, before any exercise event |
 | `attempt_started`, `attempt_finished` | Around each attempt at one criterion. `attempt_finished` lists the [Feature Map](glossary.md#feature-map) entries the agent was given as `feature_entries` |
-| `evidence_recorded`, `finding_recorded` | As each item lands |
-| `budget` | When spend crosses a threshold |
+| `evidence_recorded` | After each attempt, one per item the attempt wrote. Sweep and test audit items are only in the evidence index |
+| `finding_recorded` | In the verdict stage, one per finding in the result |
+| `budget` | Before each criterion and once after the last, with the minutes and estimated spend used so far |
 | `warning` | Something the result will also list, such as `config_changed` |
 | `run_finished` | Last, with the verdict |
 
@@ -5429,7 +5430,7 @@ The main fields:
 | `gate` | Exit code, check conclusion and commit status |
 | `criteria` | One result per [criterion](glossary.md#criterion): the criterion, the model's `proposed_status`, the final `status`, the `rule` (`C1` to `C8`), a `reason_code`, attempts and evidence IDs |
 | `findings` | Every [finding](#finding) |
-| `tests`, `sweep`, `security` | The test audit, baseline sweep and security probe summaries |
+| `tests`, `sweep`, `security` | The test audit, baseline sweep and security probe summaries. The probe is planned, so `security` is absent for now |
 | `model` | The provider and models that answered. Shown in the report |
 | `usage` | Minutes, calls, tokens and estimated spend. For budgets and the operator only. Never posted |
 | `warnings` | Coded warnings, such as `config_changed`, `budget_exhausted` or `redaction_failed` |

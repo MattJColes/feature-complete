@@ -34,7 +34,6 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `surfaces` | object | no |  | Which surfaces criteria may target. |
 | `surfaces.ui` | boolean | no | `true` | Criteria may drive the app through a browser. |
 | `surfaces.api` | boolean or object | no | `true` | Criteria may call the app over HTTP. An object adds an OpenAPI document. |
-| `surfaces.api.openapi` | string | no |  | Path in the repo to an OpenAPI document. Seeds the API tool and the probe. |
 | `surfaces.cli` | boolean or object | no | `false` | Criteria may run the app's own command line. An object names the container it runs in. |
 | `surfaces.cli.container` | string | yes |  | Service or container the CLI runs in. |
 | `tests` | object | no |  | How to run the repo's tests for the test audit. |

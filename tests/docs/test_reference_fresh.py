@@ -41,3 +41,10 @@ def test_keys_for_unbuilt_features_stay_off_the_page() -> None:
     page = generate_manifest()
     for key in ("security", "triggers", "evidence"):
         assert f"| `{key}" not in page, f"the manifest reference documents unbuilt `{key}`"
+
+
+def test_unbuilt_nested_keys_stay_off_the_page() -> None:
+    """surfaces.api.openapi is accepted but nothing reads it yet: the API
+    tool and the probe do not use an OpenAPI document."""
+    page = generate_manifest()
+    assert "| `surfaces.api.openapi`" not in page

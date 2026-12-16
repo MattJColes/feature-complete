@@ -91,11 +91,12 @@ The event types are:
 | Type | When |
 |---|---|
 | `run_started`, `run_resumed` | At the start, or after recovering from a crash |
-| `stage_started`, `stage_finished` | Around each stage: intent, boot, exercise, sweep, test audit, probe, verdict |
+| `stage_started`, `stage_finished` | Around each stage, in this order: intent, boot, sweep, exercise, test audit, verdict. The security probe stage is planned and not run yet |
 | `criteria_proposed` | When the intent stage has the criteria, before any exercise event |
 | `attempt_started`, `attempt_finished` | Around each attempt at one criterion. `attempt_finished` lists the [Feature Map](glossary.md#feature-map) entries the agent was given as `feature_entries` |
-| `evidence_recorded`, `finding_recorded` | As each item lands |
-| `budget` | When spend crosses a threshold |
+| `evidence_recorded` | After each attempt, one per item the attempt wrote. Sweep and test audit items are only in the evidence index |
+| `finding_recorded` | In the verdict stage, one per finding in the result |
+| `budget` | Before each criterion and once after the last, with the minutes and estimated spend used so far |
 | `warning` | Something the result will also list, such as `config_changed` |
 | `run_finished` | Last, with the verdict |
 
@@ -120,7 +121,7 @@ The main fields:
 | `gate` | Exit code, check conclusion and commit status |
 | `criteria` | One result per [criterion](glossary.md#criterion): the criterion, the model's `proposed_status`, the final `status`, the `rule` (`C1` to `C8`), a `reason_code`, attempts and evidence IDs |
 | `findings` | Every [finding](#finding) |
-| `tests`, `sweep`, `security` | The test audit, baseline sweep and security probe summaries |
+| `tests`, `sweep`, `security` | The test audit, baseline sweep and security probe summaries. The probe is planned, so `security` is absent for now |
 | `model` | The provider and models that answered. Shown in the report |
 | `usage` | Minutes, calls, tokens and estimated spend. For budgets and the operator only. Never posted |
 | `warnings` | Coded warnings, such as `config_changed`, `budget_exhausted` or `redaction_failed` |
