@@ -55,7 +55,7 @@ When nothing matches, the agent gets only the titles of your features.
 
     It boots your committed app in the [sandbox](../reference/glossary.md#sandbox),
     logs in as each role and follows links within the app. It needs no
-    model. On the sample invoices app it takes about 30 seconds:
+    model. On the sample invoices app it prints:
 
     ```text
     fcx: booting c8f51e5c8cd4 and crawling it as each role; fc-runner's log is in .fc/map/c8f51e5c8cd4-e3b0c44298fc1c14/runner.log

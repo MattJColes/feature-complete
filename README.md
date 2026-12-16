@@ -59,7 +59,7 @@ Every result links to proof you can open:
 
 ## Getting Started
 
-You need Linux or macOS, Docker, Go 1.26 or later, an app that starts with
+You need Linux with Docker, Go 1.26 or later, an app that starts with
 `docker compose`, and a key for a model provider or a local model. The
 [docs](https://feature-complete.coles.codes/) walk you through installing
 `fcx`, writing a manifest and verifying your first change.

@@ -63,7 +63,7 @@ the diff. feature-complete runs it. See
 
 ## What You Need
 
-- Linux or macOS with Docker running Linux containers.
+- Linux with Docker. On macOS you can build `fcx` and run `fcx doctor --no-boot`, but a run needs Linux. See [Install fcx](how-to/install-the-cli.md).
 - Go 1.26 or later and git, to build `fcx` from source.
 - An app that starts with `docker compose`. See [What it works with](explanation/what-it-works-with.md).
 - A key for a model provider, or a local model. See [Choose a model](how-to/choose-a-model.md).

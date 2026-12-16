@@ -55,7 +55,7 @@ func newDoctorCmd() *cobra.Command {
 			"boots the app in the sandbox: build, start, health, each setup command, login as each test " +
 			"user and one photo per role. It prints pass or fail for each with a fix, and exits 2 when " +
 			"a check fails. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, " +
-			"for a machine or image that cannot boot the app, such as the release image (it needs no git repo).",
+			"for a machine that cannot boot the app, such as a Mac (it needs no git repo).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dir, err := os.Getwd()

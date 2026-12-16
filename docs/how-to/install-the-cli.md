@@ -49,6 +49,7 @@ an `fc` builtin that runs before anything on your `PATH`.
    never starts a runner from a different build.
 
     ```bash
+    mkdir -p ~/.local/bin
     install -m 0755 bin/fcx bin/fc-runner ~/.local/bin/
     ```
 
