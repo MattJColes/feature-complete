@@ -31,3 +31,11 @@ func TestProgressHumanisesOnlyTheReasonCode(t *testing.T) {
 		})
 	}
 }
+
+func TestProgressSaysARunResumed(t *testing.T) {
+	var out bytes.Buffer
+	progress(&out)(contract.Event{Data: &contract.RunResumed{RecoveryAttempt: 2}})
+	if got, want := out.String(), "fcx: resumed after a crash (recovery 2)\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

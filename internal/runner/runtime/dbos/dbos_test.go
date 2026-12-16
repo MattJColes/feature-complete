@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -40,8 +41,10 @@ type helperResult struct {
 	Restarts int    `json:"restarts"`
 	Replayed bool   `json:"replayed"`
 	Step2    string `json:"step2"`
-	Child    string `json:"child"`
-	Usage    int64  `json:"usage"`
+	// Recoveries is what Recoveries said inside the run's last execution.
+	Recoveries string `json:"recoveries"`
+	Child      string `json:"child"`
+	Usage      int64  `json:"usage"`
 	// ChildStatus is the status of <run id>/c/1/a/1, looked up by ID.
 	ChildStatus string `json:"child_status"`
 	Error       string `json:"error"`
@@ -83,6 +86,10 @@ func helper() int {
 		}
 	}
 	run := func(ctx context.Context, _ []byte) ([]byte, error) {
+		recoveries, err := rt.Recoveries(ctx)
+		if err != nil {
+			return nil, err
+		}
 		if _, err := rt.Step(ctx, "one", runtime.Safe, step("step1")); err != nil {
 			return nil, err
 		}
@@ -94,7 +101,7 @@ func helper() int {
 			}
 		}
 		step2 := "ok"
-		_, err := rt.Step(ctx, "two", class, func(context.Context) ([]byte, runtime.Usage, error) {
+		_, err = rt.Step(ctx, "two", class, func(context.Context) ([]byte, runtime.Usage, error) {
 			first := count("step2") == 0
 			record("step2")
 			if (first || blockAlways) && !noBlock {
@@ -117,7 +124,7 @@ func helper() int {
 		if _, err := rt.Step(ctx, "three", runtime.Safe, step("step3")); err != nil {
 			return nil, err
 		}
-		return json.Marshal(map[string]string{"step2": step2, "child": string(child)})
+		return json.Marshal(map[string]string{"step2": step2, "child": string(child), "recoveries": strconv.Itoa(recoveries)})
 	}
 	attempt := func(ctx context.Context, in []byte) ([]byte, error) {
 		return rt.Step(ctx, "attempt", runtime.Safe, func(context.Context) ([]byte, runtime.Usage, error) {
@@ -149,7 +156,7 @@ func helper() int {
 		var body map[string]string
 		_ = json.Unmarshal(out.Output, &body)
 		res = helperResult{ID: out.ID, Restarts: out.Restarts, Replayed: out.Replayed,
-			Step2: body["step2"], Child: body["child"], Usage: rt.Usage().InputTokens}
+			Step2: body["step2"], Child: body["child"], Recoveries: body["recoveries"], Usage: rt.Usage().InputTokens}
 		if h, err := transact.RetrieveWorkflow[[]byte](rt.ctx, out.ID+"/c/1/a/1"); err == nil {
 			if st, err := h.GetStatus(); err == nil {
 				res.ChildStatus = string(st.Status)
@@ -278,6 +285,9 @@ func TestSafeStepRunsAgainAfterAKill(t *testing.T) {
 	if r.ID != p.key || r.Step2 != "ok" || r.Child != "child saw child in" || r.ChildStatus != "SUCCESS" {
 		t.Errorf("result = %+v", r)
 	}
+	if r.Recoveries != "1" {
+		t.Errorf("recoveries = %q after one kill, want 1", r.Recoveries)
+	}
 	// Usage is summed from recorded steps, so the resumed process still
 	// counts step 1, which it did not run.
 	if r.Usage != 130 {
@@ -308,6 +318,19 @@ func TestAFinishedChildStillCountsAfterAKill(t *testing.T) {
 	}
 	if r.Usage != want.Usage {
 		t.Errorf("resumed usage = %d input tokens, want %d as in an uninterrupted run", r.Usage, want.Usage)
+	}
+}
+
+func TestRecoveriesCountsEachResume(t *testing.T) {
+	p := newProc(t)
+	p.killInStep2("1.0.0+contract.1", runtime.Safe, true)
+	p.killInStep2("1.0.0+contract.1", runtime.Safe, true)
+	r := p.finish("1.0.0+contract.1", runtime.Safe, 20*time.Second)
+	if r.Error != "" {
+		t.Fatal(r.Error)
+	}
+	if r.Recoveries != "2" {
+		t.Errorf("after two kills: recoveries = %q, want 2", r.Recoveries)
 	}
 }
 
@@ -351,6 +374,10 @@ func TestAVersionChangeStartsFreshUnderR1(t *testing.T) {
 	}
 	if r.ID != p.key+"/r/1" || r.Restarts != 1 || r.ChildStatus != "SUCCESS" {
 		t.Errorf("finished as %q (restarts %d), want %q", r.ID, r.Restarts, p.key+"/r/1")
+	}
+	// The fresh run is a first run, not a resume.
+	if r.Recoveries != "0" {
+		t.Errorf("recoveries = %q for the fresh run, want 0", r.Recoveries)
 	}
 	t.Logf("version change finished in %s", time.Since(start).Round(time.Millisecond))
 	// The fresh run starts from step 1.

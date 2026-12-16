@@ -193,7 +193,15 @@ next boot removes any that are past that age, and never touches a resource
 without the label.
 
 Each run keeps its resume state inside its run folder. Run the same
-`fcx verify` again on the same commit, and the run picks up where it stopped:
+`fcx verify` again on the same commit, and the run picks up where it stopped.
+When it picks up a run that crashed part way, `fcx` says so and counts the
+recoveries:
+
+```text
+fcx: resumed after a crash (recovery 1)
+```
+
+The result's `resumed` field holds the same count. On resume:
 
 - Finished stages and model calls return their recorded output, so you do not
   pay for them twice.

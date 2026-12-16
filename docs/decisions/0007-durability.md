@@ -95,7 +95,7 @@ file and its `-wal` and `-shm` files. After a crash the state lives in the
 key is the pull request number and head SHA, the parts of the run key a
 cache key can hold.
 
-**Swap point.** `Runtime` exposes `Start`, `Step`, `ChildRun`, `Usage` and
+**Swap point.** `Runtime` exposes `Start`, `Step`, `ChildRun`, `Recoveries`, `Usage` and
 `Close`. Nothing outside `internal/runner/runtime/dbos` imports DBOS. A plain
 in-memory implementation backs unit tests.
 

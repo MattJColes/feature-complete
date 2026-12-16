@@ -36,6 +36,20 @@ on a workflow no executor of its version will run.
 - **WHEN** the run crashed under runner 0.3.0 and is retried under 0.4.0
 - **THEN** the old workflow is cancelled and `<run key>/r/1` starts, and the report notes the restart
 
+### Requirement: A resumed run says so
+
+When `fc-runner` picks up a run that has saved progress, it SHALL emit
+`run_resumed` with `recovery_attempt`, how many times the run has been
+recovered after a crash, right after `run_started`, and SHALL set `resumed`
+in the result to the same count. A run that never crashed SHALL do neither.
+`fcx` SHALL show the event as `resumed after a crash (recovery <n>)`.
+
+<!-- anchor: durability.resumed -->
+
+#### Scenario: a run killed twice
+- **WHEN** the runner is killed mid-run twice and started a third time with the same request
+- **THEN** the stream has `run_resumed` with `recovery_attempt` 2 after `run_started`, and the result has `resumed` 2
+
 ### Requirement: Stages are steps and attempts are child workflows
 
 Each stage SHALL run as a durable step whose output is recorded. Each

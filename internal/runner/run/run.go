@@ -204,18 +204,30 @@ type state struct {
 }
 
 // workflow is the run's body. Each stage that is not tied to this process
-// is a recorded step, so a resumed run picks up where it stopped.
+// is a recorded step, so a resumed run picks up where it stopped. A
+// resumed run says so first, with how many times it has been recovered.
 func (r *Runner) workflow(ctx context.Context, _ []byte) ([]byte, error) {
 	if err := r.waitReady(ctx); err != nil {
 		return nil, err
 	}
 	req := r.d.Request
+	recoveries, err := r.runtime().Recoveries(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("run: %w", err)
+	}
+	var resumed *int
+	if recoveries > 0 {
+		resumed = &recoveries
+		if err := r.emit(ctx, &contract.RunResumed{RecoveryAttempt: recoveries}); err != nil {
+			return nil, err
+		}
+	}
 	started, err := r.clockStep(ctx, "started")
 	if err != nil {
 		return nil, err
 	}
 	s := &state{in: verdict.Input{
-		Request: req, RunnerVersion: r.d.RunnerVersion, StartedAt: started,
+		Request: req, RunnerVersion: r.d.RunnerVersion, StartedAt: started, Resumed: resumed,
 		Warnings: configWarnings(req),
 	}}
 	b := budget.Of(req)

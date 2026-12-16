@@ -312,6 +312,29 @@ func (r *Runtime) runAttempt(c transact.Context, body runtime.Workflow, in []byt
 	return raw, nil
 }
 
+// Recoveries is how many times the workflow running in ctx has been
+// resumed after a crash. DBOS counts every start of a workflow, the first
+// included, in its status's attempts.
+func (r *Runtime) Recoveries(ctx context.Context) (int, error) {
+	dctx, ok := ctx.(transact.Context)
+	if !ok {
+		return 0, errors.New("recoveries: ctx is not the workflow's context; pass the ctx the workflow was given")
+	}
+	id, err := transact.GetWorkflowID(dctx)
+	if err != nil {
+		return 0, fmt.Errorf("recoveries: %w", err)
+	}
+	h, err := transact.RetrieveWorkflow[[]byte](r.ctx, id)
+	if err != nil {
+		return 0, fmt.Errorf("recoveries: look up %s: %w", id, err)
+	}
+	st, err := h.GetStatus()
+	if err != nil {
+		return 0, fmt.Errorf("recoveries: status of %s: %w", id, err)
+	}
+	return max(st.Attempts-1, 0), nil
+}
+
 // Usage is the spend recorded by every step this process has run or
 // replayed, and by every attempt whose recorded result came back without
 // its steps running here.

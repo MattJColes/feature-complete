@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -1147,6 +1148,48 @@ func TestAStageCutOffByACrashRunsAgainOverItsOwnFiles(t *testing.T) {
 						t.Errorf("finding %q cites %s: %v", f.Title, id, err)
 					}
 				}
+			}
+		})
+	}
+}
+
+// recovered is an in-memory runtime whose workflow says it was resumed
+// after n crashes.
+type recovered struct {
+	*runtime.Memory
+	n int
+}
+
+func (r recovered) Recoveries(context.Context) (int, error) { return r.n, nil }
+
+func TestAResumedRunSaysSoInTheStreamAndTheResult(t *testing.T) {
+	for _, n := range []int{0, 3} {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			wd := newWorld(t)
+			f := &fake{criteria: 1}
+			f.t, f.w = t, wd.w
+			r := run.New(run.Deps{
+				Request: wd.req, Stages: f, Events: wd.stream, Evidence: wd.w,
+				RunnerVersion: "0.1.0-test", Now: wd.clock.Now, MaxAttempts: 3, Log: &wd.log,
+			})
+			res, err := r.Run(t.Context(), recovered{runtime.NewMemory(r.Workflows()), n})
+			if err != nil {
+				t.Fatal(err)
+			}
+			events := wd.eventList()
+			resumed := slices.IndexFunc(events, func(e contract.Event) bool { return e.Type == contract.EventRunResumed })
+			switch {
+			case n == 0 && (resumed >= 0 || res.Resumed != nil):
+				t.Errorf("a first run: events %v, resumed %v; want neither", kinds(events), res.Resumed)
+			case n > 0 && resumed != 1:
+				t.Errorf("events %v: want run_resumed right after run_started", kinds(events))
+			case n > 0 && events[1].Data.(*contract.RunResumed).RecoveryAttempt != n:
+				t.Errorf("recovery_attempt %d, want %d", events[1].Data.(*contract.RunResumed).RecoveryAttempt, n)
+			case n > 0 && (res.Resumed == nil || *res.Resumed != n):
+				t.Errorf("result resumed %v, want %d", res.Resumed, n)
+			}
+			if got := wd.written(); !reflect.DeepEqual(got.Resumed, res.Resumed) {
+				t.Errorf("run-result.json resumed %v, want %v", got.Resumed, res.Resumed)
 			}
 		})
 	}

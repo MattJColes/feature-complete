@@ -90,7 +90,8 @@ The event types are:
 
 | Type | When |
 |---|---|
-| `run_started`, `run_resumed` | At the start, or after recovering from a crash |
+| `run_started` | First, at every start |
+| `run_resumed` | Right after `run_started`, when the runner picks up a run with saved progress. `recovery_attempt` says how many times the run has been recovered after a crash |
 | `stage_started`, `stage_finished` | Around each stage, in this order: intent, boot, sweep, exercise, test audit, verdict. The security probe stage is planned and not run yet |
 | `criteria_proposed` | When the intent stage has the criteria, before any exercise event |
 | `attempt_started`, `attempt_finished` | Around each attempt at one criterion. `attempt_finished` lists the [Feature Map](glossary.md#feature-map) entries the agent was given as `feature_entries` |
@@ -125,7 +126,7 @@ The main fields:
 | `model` | The provider and models that answered. Shown in the report |
 | `usage` | Minutes, calls, tokens and estimated spend. For budgets and the operator only. Never posted |
 | `warnings` | Coded warnings, such as `config_changed`, `budget_exhausted` or `redaction_failed` |
-| `resumed` | How many times the run recovered after a crash |
+| `resumed` | How many times the run recovered after a crash. Left out when it never crashed |
 | `evidence_index` | Always `evidence/evidence.json`, described in [Evidence index](evidence-index.md) |
 
 The post job does not trust the result. It validates it against the schema,

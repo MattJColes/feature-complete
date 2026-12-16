@@ -93,6 +93,9 @@ type Runtime interface {
 	// ChildRun runs a criterion attempt as a child workflow with ID
 	// <workflow id>/<suffix>, such as c/1/a/2.
 	ChildRun(ctx context.Context, suffix string, input []byte) ([]byte, error)
+	// Recoveries is how many times the workflow running in ctx has been
+	// resumed after the process running it died: 0 on its first run.
+	Recoveries(ctx context.Context) (int, error)
 	// Usage is the model spend recorded so far.
 	Usage() Usage
 	// Epoch names this process boot. An unsafe step whose intent carries
