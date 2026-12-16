@@ -1,0 +1,22 @@
+# The shop demo app's manifest: a Next.js storefront with a Postgres
+# database. There is no login, so there is no auth block.
+version: 1
+app:
+  build: docker compose -f compose.fc.yml build
+  start: docker compose -f compose.fc.yml up -d app
+  health: http://app:3000/api/health
+  base_url: http://app:3000
+  # A default to tune: start to healthy measured about 5 s.
+  boot_timeout: 120s
+setup:
+  - docker compose -f compose.fc.yml exec -T app node db/seed.mjs
+surfaces:
+  ui: true
+  api: true
+  cli: false
+tests:
+  command: docker compose -f compose.fc.yml run --rm --no-deps tests node --test --test-reporter=junit
+egress:
+  # Base image pulls go through the build proxy too, so Docker Hub is
+  # listed. npm ci fetches the packages from the npm registry.
+  build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, production.cloudfront.docker.com, docker-images-prod.s3.dualstack.us-east-1.amazonaws.com, registry.npmjs.org]

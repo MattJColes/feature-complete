@@ -1,0 +1,32 @@
+# The shop app as the sandbox runs it. The database password is a seeded
+# fake that exists only inside the sandbox.
+services:
+  app:
+    build: .
+    ports: ["3000:3000"]
+    environment:
+      DATABASE_URL: postgres://shop:fc-fake-db-5e1a@db:5432/shop
+    # Next.js keeps its cache here; everything else is read-only.
+    tmpfs: ["/app/.next/cache"]
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:18.3-alpine3.23
+    user: postgres
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: fc-fake-db-5e1a
+      POSTGRES_DB: shop
+    # The data lives in memory: every run starts from an empty database.
+    tmpfs: ["/var/lib/postgresql", "/var/run/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shop", "-d", "shop"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+  # The test audit runs the tests here, never in the app's container.
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.tests
