@@ -1,5 +1,9 @@
 # feature-complete, post job. Copy to .github/workflows/fc-post.yml.
 #
+# Planned: not usable yet. The MattJColes/feature-complete action and the
+# `fcx github verify` and `fcx github post` commands it runs are not built.
+# They arrive in phase 2. Until then, run `fcx verify` locally.
+#
 # Runs after fc-verify finishes, from the default branch's copy of this
 # file. It holds the write token but never checks out or runs pull request
 # code. It downloads the verify artifact, validates it, re-runs the verdict

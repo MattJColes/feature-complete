@@ -217,7 +217,7 @@
           ]
         },
         "actions": {
-          "description": "User actions recorded in a video or trace.",
+          "description": "Required for a video or a trace. For a video: the browser actions the attempt took (navigate, click, fill, select or press, failed and blocked ones included; snapshots and photos are not counted). For a trace: the Playwright calls the trace records, snapshots and photos included. The verdict rules count a ui criterion's recording only when this is 1 or more, so a verified ui criterion always has a recording of at least one action.",
           "type": "integer",
           "minimum": 0
         },
