@@ -33,7 +33,7 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `auth.users[].password_env` | string | yes |  | Name of an environment variable inside the app container that holds this user's seeded fake password. The runner reads it from the sandbox, so the value never lives on the host or in the manifest. |
 | `surfaces` | object | no |  | Which surfaces criteria may target. |
 | `surfaces.ui` | boolean | no | `true` | Criteria may drive the app through a browser. |
-| `surfaces.api` | boolean or object | no | `true` | Criteria may call the app over HTTP. An object adds an OpenAPI document. |
+| `surfaces.api` | boolean or object | no | `true` | Criteria may call the app over HTTP. An object turns it on too, but its OpenAPI path is planned: nothing reads it yet. |
 | `surfaces.cli` | boolean or object | no | `false` | Criteria may run the app's own command line. An object names the container it runs in. |
 | `surfaces.cli.container` | string | yes |  | Service or container the CLI runs in. |
 | `tests` | object | no |  | How to run the repo's tests for the test audit. |
