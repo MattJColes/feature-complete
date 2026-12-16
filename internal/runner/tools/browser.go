@@ -145,12 +145,13 @@ func snapshot(ctx context.Context, env *Env, call Call) (Result, error) {
 	}
 	meta := env.meta(contract.EvidenceLog, "aria_snapshot", "text/plain", "browser",
 		"Accessibility snapshot of "+env.redact(env.Page.URL()))
-	item, err := env.Evidence.Write(ctx, env.rel(call, "snapshot.txt"), []byte(text), meta)
+	item, note, err := env.record(ctx, env.rel(call, "snapshot.txt"), []byte(text), meta, "the snapshot")
 	if err != nil {
 		return Result{}, fmt.Errorf("browser: record the snapshot: %w", err)
 	}
-	content := fmt.Sprintf("Recorded as %s.\n%s", item.ID, injection.Wrap(injection.Page, env.redact(text)))
-	return Result{Content: content, Items: []contract.EvidenceItem{item}}, nil
+	shown, cut := shownOf(item, env.redact(text))
+	content := fmt.Sprintf("%s\n%s%s", note, injection.Wrap(injection.Page, shown), cut)
+	return Result{Content: content, Items: kept(item)}, nil
 }
 
 func screenshot(ctx context.Context, env *Env, call Call) (Result, error) {
@@ -161,9 +162,10 @@ func screenshot(ctx context.Context, env *Env, call Call) (Result, error) {
 	meta := env.meta(contract.EvidencePhoto, "", "image/png", "browser", "Photo of "+env.redact(env.Page.URL()))
 	after := false
 	meta.AfterLastAction = &after
-	item, err := env.Evidence.Write(ctx, env.rel(call, "photo.png"), png, meta)
+	item, note, err := env.record(ctx, env.rel(call, "photo.png"), png, meta, "the photo")
 	if err != nil {
 		return Result{}, fmt.Errorf("browser: record the photo: %w", err)
 	}
-	return Result{Content: fmt.Sprintf("Recorded as %s.", item.ID), Items: []contract.EvidenceItem{item}}, nil
+	// A photo left out gives the model nothing, so it reads as a failed call.
+	return Result{Content: note, Items: kept(item), IsError: item.ID == ""}, nil
 }

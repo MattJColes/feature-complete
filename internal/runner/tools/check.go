@@ -135,9 +135,15 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	meta := env.meta(contract.EvidenceCheck, "", "application/json", "check",
 		fmt.Sprintf("Check over %s: %s", item.ID, outcome))
 	meta.Outcome = outcome
-	rec, err := env.Evidence.Write(ctx, env.rel(call, "check.json"), raw, meta)
+	rec, note, err := env.record(ctx, env.rel(call, "check.json"), raw, meta, "the check's record")
 	if err != nil {
 		return Result{}, fmt.Errorf("check: record: %w", err)
+	}
+	if rec.ID == "" {
+		// The rules never see a check that was not recorded, so it does
+		// not count. A failed one still keeps the attempt from verifying.
+		content := fmt.Sprintf("%s The check does not count. It saw: %s.\n%s", note, outcome, strings.Join(detail, "\n"))
+		return Result{Content: content, IsError: true, UncountedFail: outcome == "fail"}, nil
 	}
 	content := fmt.Sprintf("Recorded as %s: %s.\n%s", rec.ID, outcome, strings.Join(detail, "\n"))
 	return Result{Content: content, Items: []contract.EvidenceItem{rec}}, nil

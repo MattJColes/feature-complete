@@ -493,6 +493,27 @@ func TestInterruptedToolsAreWarned(t *testing.T) {
 	}
 }
 
+func TestAUIAttemptWithoutVideoStillVerifiesAndIsWarned(t *testing.T) {
+	r := newRun(t)
+	start := time.Now().UTC()
+	c1, c2 := criterion(1, contract.SurfaceUI), criterion(2, contract.SurfaceUI)
+	// No MP4 or preview: the photo after the last action, the trace and the
+	// HAR are what the attempts kept.
+	r.ui(c1, 1, nil, 200)
+	r.ui(c2, 1, nil, 200)
+	run1, run2 := attempted(c1, start, contract.StatusVerified), attempted(c2, start, contract.StatusVerified)
+	run1.Attempt.NoVideo, run2.Attempt.NoVideo = true, true
+	res := decide(t, r.input(run1, run2))
+	if got := statuses(res); got != "ac-1:verified/C7/ok ac-2:verified/C7/ok" {
+		t.Errorf("a photo and a trace are enough for a ui criterion without its video: %s", got)
+	}
+	want := []contract.Warning{{Code: "evidence_dropped", Message: "ffmpeg is not installed, so the attempts at ac-1 and ac-2 " +
+		"have no MP4 video or preview. Their photos, trace and HAR are still evidence."}}
+	if !slices.Equal(res.Warnings, want) {
+		t.Errorf("warnings %+v, want %+v", res.Warnings, want)
+	}
+}
+
 func TestReasoningIsRedacted(t *testing.T) {
 	r := newRun(t)
 	start := time.Now().UTC()
@@ -609,5 +630,44 @@ func TestReasoningIsRedactedWithTheRunsKnownSecrets(t *testing.T) {
 	res := decide(t, in)
 	if got := res.Criteria[0].Reasoning; got != "It logged in with [REDACTED]." {
 		t.Errorf("reasoning %q", got)
+	}
+}
+
+// Each file left out for size is named in one evidence_dropped warning.
+func TestDroppedEvidenceIsWarned(t *testing.T) {
+	r := newRun(t)
+	start := time.Now().UTC()
+	c := criterion(1, contract.SurfaceAPI)
+	r.exchange(c, 1, 200)
+	for name, tc := range map[string]struct {
+		dropped []contract.DroppedEvidence
+		want    string
+	}{
+		"one": {
+			[]contract.DroppedEvidence{{Path: "test_audit/suite.log", Size: 6 << 20, Cap: 5 << 20}},
+			"test_audit/suite.log (6 MB, over its cap of 5 MB) was left out of the evidence, so it counts for nothing.",
+		},
+		"several": {
+			[]contract.DroppedEvidence{
+				{Path: "ac-1/a1/t01-c1-shell.txt", Size: 5<<20 + 1<<19, Cap: 5 << 20},
+				{Path: "ac-1/a1/video.mp4", Size: 60 << 20, Cap: 50 << 20},
+				{Path: "sweep/root/console.txt", Size: 1200, Cap: 1000},
+			},
+			"ac-1/a1/t01-c1-shell.txt (5.5 MB, over its cap of 5 MB), ac-1/a1/video.mp4 (60 MB, over its cap of 50 MB) and " +
+				"sweep/root/console.txt (1200 bytes, over its cap of 1000 bytes) were left out of the evidence, so they count for nothing.",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := r.input(attempted(c, start, contract.StatusVerified))
+			in.Index.Dropped = tc.dropped
+			res := decide(t, in)
+			want := []contract.Warning{{Code: "evidence_dropped", Message: tc.want}}
+			if !slices.Equal(res.Warnings, want) {
+				t.Errorf("warnings %+v, want %+v", res.Warnings, want)
+			}
+		})
+	}
+	if res := decide(t, r.input(attempted(c, start, contract.StatusVerified))); len(res.Warnings) != 0 {
+		t.Errorf("nothing dropped, warnings %+v", res.Warnings)
 	}
 }

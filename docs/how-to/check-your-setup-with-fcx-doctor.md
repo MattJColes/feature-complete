@@ -84,12 +84,16 @@ nothing from your repository.
 | `manifest` | `.feature-complete.yml` exists and matches the schema | With no file, run `fcx init`. Otherwise the detail lists each problem with its place in the file, such as `at /app: missing property 'health'`. Fix those fields. |
 | `fc-runner` | `fc-runner` is next to `fcx` or on `PATH` | Install `fc-runner` beside `fcx`. |
 | `container runtime` | `docker version` answers | `install Docker` when there is no `docker` command. `start Docker` when the daemon does not answer. |
-| `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, browser recordings cannot become videos. |
-| `browser image` | The Playwright server image is on your machine | Run the `docker pull` command the fix line gives. |
+| `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, a run still goes on, but browser recordings do not become videos. |
+| `browser image` | The Playwright server image is in Docker's image list or its build cache | It never fails. It warns `not pulled yet` when the image is in neither. The first run pulls it, which needs network access to `mcr.microsoft.com`. To pull it now, run the `docker pull` command the fix line gives. |
+
+A `warn` line does not fail `fcx doctor`. The last line counts warnings
+only when there are some, such as `1 warned`.
 
 Then come the boot checks. They run in the sandbox, in the same order as a
-real run. They wait until the `manifest`, `fc-runner`, `container runtime`
-and `browser image` checks pass.
+real run. They wait until the `manifest`, `fc-runner` and
+`container runtime` checks pass. They do not wait for the browser image,
+since the boot pulls it if it is missing.
 
 | Check | What it runs | When it fails |
 |---|---|---|
@@ -114,7 +118,7 @@ fail  container runtime  Cannot connect to the Docker daemon at unix:///var/run/
       fix: start Docker
 pass  ffmpeg             /usr/bin/ffmpeg
 skip  browser image      needs the container runtime
-skip  boot and login     needs the container runtime, the browser image
+skip  boot and login     needs the container runtime
 ```
 
 Start Docker and run `fcx doctor` again.

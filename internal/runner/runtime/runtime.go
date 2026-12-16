@@ -21,7 +21,8 @@ const (
 var ErrInterrupted = errors.New("interrupted: an unsafe step began in a process that died and is never repeated")
 
 // ErrRecoveryLimit means the run crashed more times than the recovery limit
-// allows. The runner ends it not_runnable with reason sandbox_unavailable.
+// allows. fc-runner exits 3 naming the limit on stderr, and fcx ends the run
+// not_runnable with reason sandbox_unavailable.
 var ErrRecoveryLimit = errors.New("the run passed its recovery limit")
 
 // MaxRecoveryAttempts is how many times a crashed run is resumed before it
@@ -93,6 +94,9 @@ type Runtime interface {
 	// ChildRun runs a criterion attempt as a child workflow with ID
 	// <workflow id>/<suffix>, such as c/1/a/2.
 	ChildRun(ctx context.Context, suffix string, input []byte) ([]byte, error)
+	// Recoveries is how many times the workflow running in ctx has been
+	// resumed after the process running it died: 0 on its first run.
+	Recoveries(ctx context.Context) (int, error)
 	// Usage is the model spend recorded so far.
 	Usage() Usage
 	// Epoch names this process boot. An unsafe step whose intent carries

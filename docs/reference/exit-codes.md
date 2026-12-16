@@ -63,15 +63,18 @@ after `fcx:`. Common causes are:
 - `--use-head-manifest` when the `CI` environment variable is set;
 - `fc-runner` sent a broken event stream, or a result that fails its schema;
 - `fcx report` given a folder whose files are missing, invalid or from different runs;
-- one Ctrl-C stopped the run before `fc-runner` wrote a result. `fcx verify` writes no result then, so running it again resumes the run.
+- one Ctrl-C stopped the run before `fc-runner` wrote a result. `fcx verify` writes no result then, so running it again resumes the run;
+- `fc-runner` crashed part way through the run, from a panic or a signal `fcx` did not send. Its progress is saved, so `fcx verify` writes no result and running it again resumes the run.
 
 Code 3 is kept apart from 1 and 2, so you can tell "the tool broke" from "the
 change failed". Retrying a code 3 is reasonable once you fix the cause.
 Retrying a code 1 without a change is not.
 
 `fcx verify` does not exit 3 when `fc-runner` is missing, cannot start, or
-stops without writing a result, unless you stopped it. It writes a
-`not_runnable` result with reason `sandbox_unavailable` and exits 2. stderr
+stops without writing a result, unless you stopped it or it crashed part way
+through the run. It writes a `not_runnable` result with reason
+`sandbox_unavailable` and exits 2. So does a run that crashed on each of its
+5 restarts, a default to tune, so a crash never asks to be resumed for ever. stderr
 says what happened and where `runner.log` is. `fcx criteria` also exits 2 when
 `fc-runner` is missing or cannot start, and stderr names `sandbox_unavailable`.
 

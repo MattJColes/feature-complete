@@ -148,14 +148,14 @@
               "additionalProperties": false,
               "properties": {
                 "openapi": {
-                  "description": "Path in the repo to an OpenAPI document. Seeds the API tool and the probe.",
+                  "description": "Planned: path in the repo to an OpenAPI document, to seed the API tool and the probe. Nothing reads it yet.",
                   "type": "string"
                 }
               }
             }
           ],
           "default": true,
-          "description": "Criteria may call the app over HTTP. An object adds an OpenAPI document."
+          "description": "Criteria may call the app over HTTP. An object turns it on too, but its OpenAPI path is planned: nothing reads it yet."
         },
         "cli": {
           "oneOf": [

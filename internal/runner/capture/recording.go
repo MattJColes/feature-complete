@@ -27,8 +27,12 @@ type Recording struct {
 // in, so nothing ffmpeg does can follow a link out of it.
 //
 // A video over its cap returns an error wrapping ErrDropped and no preview.
-// A preview over its cap is listed in dropped and the video is kept.
+// A preview over its cap is listed in dropped and the video is kept. With
+// no ffmpeg it records nothing and returns ErrNoFFmpeg.
 func AddRecording(ctx context.Context, w *Writer, ff FFmpeg, webm, dir string, meta Meta) (Recording, error) {
+	if ff.Bin == "" {
+		return Recording{}, ErrNoFFmpeg
+	}
 	tmp, err := os.MkdirTemp("", "fc-transcode-")
 	if err != nil {
 		return Recording{}, fmt.Errorf("transcode folder: %w", err)
@@ -48,7 +52,10 @@ func AddRecording(ctx context.Context, w *Writer, ff FFmpeg, webm, dir string, m
 
 	p, err := ff.Preview(ctx, webm, filepath.Join(tmp, "preview"), w.caps.Preview)
 	if tooLarge := (*PreviewTooLargeError)(nil); errors.As(err, &tooLarge) {
-		w.drop(path.Join(dir, "preview.webp"), tooLarge.Size, tooLarge.Cap)
+		// A dropped preview is listed, and the video stands without it.
+		if err := w.drop(path.Join(dir, "preview.webp"), tooLarge.Size, tooLarge.Cap); !errors.Is(err, ErrDropped) {
+			return Recording{Video: video}, err
+		}
 		return Recording{Video: video}, nil
 	}
 	if err != nil {

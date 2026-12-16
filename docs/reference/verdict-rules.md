@@ -43,7 +43,9 @@ its [surface](glossary.md#surface) needs.
 
 A `ui` attempt records the photo, video, trace and request log itself. A
 video over its [size cap](report-format.md#size-caps) is dropped, and the
-trace still counts.
+trace still counts. Without ffmpeg there is no video at all. The trace
+still counts then too, and the result warns `evidence_dropped`. The rules
+do not change: a photo and a trace with an action are still enough.
 
 ## Criterion Rules
 
@@ -109,6 +111,12 @@ Only confirmed findings count. Today the
 [baseline sweep](glossary.md#baseline-sweep) can raise a confirmed `high`
 finding: a 5xx from a page or from a request a page made. So a run can be
 `failed` with every criterion `verified`.
+
+A 5xx the base branch gives too was not caused by your change, so it does
+not fail the run. When the run has a base checkout, the sweep asks the base
+build for the same page. If base also answers 5xx, the finding stays in the
+report as `low` and unconfirmed, with rule `pre-existing`. A run with no base
+checkout cannot tell, so every 5xx stays a confirmed `high` finding.
 
 ### Reasons
 

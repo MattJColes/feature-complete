@@ -16,6 +16,20 @@ durability.version-change:
     has: { field: name, regex: '^Start$' }
   files: [internal/runner/runtime/dbos/dbos.go]
 
+durability.resumed:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^Recoveries$' }
+  files: [internal/runner/runtime/dbos/dbos.go]
+
+durability.stop:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^New$' }
+  files: [internal/runner/runtime/dbos/dbos.go]
+
 durability.attempts:
   language: go
   rule:

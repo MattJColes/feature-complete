@@ -64,6 +64,11 @@ func main() {
 		replay(dir, "fc/1/github/github.com/acme/other/1/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253", nil)
 		writeResult(dir, req.RunKey)
 	case "crash":
+		// Dies before the run begins: no run_started, so nothing to resume.
+		fmt.Fprintln(os.Stderr, "model call with key sk-ant-api03-"+strings.Repeat("Q", 93)+"AA")
+		fmt.Fprintln(os.Stderr, "panic: docker: permission denied while trying to connect to the socket")
+		os.Exit(2)
+	case "crash-mid-run", "killed-mid-run", "fail-mid-run":
 		replay(dir, req.RunKey, func(i int, line string) string {
 			if i > 1 {
 				return ""
@@ -71,8 +76,18 @@ func main() {
 			return line
 		})
 		fmt.Fprintln(os.Stderr, "model call with key sk-ant-api03-"+strings.Repeat("Q", 93)+"AA")
-		fmt.Fprintln(os.Stderr, "panic: docker: permission denied while trying to connect to the socket")
-		os.Exit(2)
+		switch strings.TrimSpace(string(mode)) {
+		case "crash-mid-run": // a Go panic exits 2
+			fmt.Fprintln(os.Stderr, "panic: runtime error: invalid memory address or nil pointer dereference")
+			os.Exit(2)
+		case "killed-mid-run": // as the kernel's out-of-memory killer does
+			must(syscall.Kill(os.Getpid(), syscall.SIGKILL))
+			time.Sleep(time.Minute)
+		}
+		// fc-runner reports its own failure, such as the recovery limit,
+		// with exit 3.
+		fmt.Fprintln(os.Stderr, "fc-runner: the run crashed too often to finish: it passed its recovery limit of 5 recoveries, a default to tune: the run passed its recovery limit")
+		os.Exit(3)
 	case "bad-line-then-clean-up":
 		// Like fc-runner with a sandbox up: a signal stops it, and it
 		// removes the sandbox before it exits. A kill leaves no note.

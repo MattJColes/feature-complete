@@ -63,7 +63,9 @@ A tree that does not build SHALL skip the check with a reason, not fail it.
 
 The third tree boots build-only. Go tests are narrowed with a `-run`
 pattern and other runners get the test files. New tests that do not run
-there skip the check too.
+there skip the check too. A finding points at the test's line: where a Go
+test function starts, or where another file names the test, else the
+file's first line, so it always has the location the finding schema needs.
 
 #### Scenario: a test that checks nothing new
 - **WHEN** `test_export_headers` passes with the source change reverted

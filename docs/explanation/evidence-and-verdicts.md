@@ -126,8 +126,10 @@ one of five verdicts:
 
 A run with any failed criterion is `failed`, even when the others passed. A
 confirmed finding at or above `gate.fail_on` (default `high`) fails the run
-too. A 5xx on a page the change touches is one such finding. A broken promise
-should block a merge whatever else passed.
+too. A 5xx on a page the change touches is one such finding, unless the base
+branch gives the same 5xx. Then the change did not cause it, and it is
+reported as `pre-existing` instead. A broken promise should block a merge
+whatever else passed.
 
 ## Test Audit
 

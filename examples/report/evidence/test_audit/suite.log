@@ -1,0 +1,31 @@
+
+> ledgerly@0.4.0 test
+> vitest run --reporter=junit
+
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="9" failures="0" errors="0" time="2.31">
+    <testsuite name="tests/auth.test.ts" timestamp="2026-12-14T09:09:47.118Z" hostname="app" tests="3" failures="0" errors="0" skipped="0" time="0.62">
+        <testcase classname="tests/auth.test.ts" file="tests/auth.test.ts" name="signs a member in" time="0.21">
+        </testcase>
+        <testcase classname="tests/auth.test.ts" file="tests/auth.test.ts" name="refuses a wrong password" time="0.18">
+        </testcase>
+        <testcase classname="tests/auth.test.ts" file="tests/auth.test.ts" name="signs out" time="0.09">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/export.test.ts" timestamp="2026-12-14T09:09:47.902Z" hostname="app" tests="3" failures="0" errors="0" skipped="0" time="0.48">
+        <testcase classname="tests/export.test.ts" file="tests/export.test.ts" name="exports every visible invoice" time="0.24">
+        </testcase>
+        <testcase classname="tests/export.test.ts" file="tests/export.test.ts" name="filters the export by date" time="0.17">
+        </testcase>
+        <testcase classname="tests/export.test.ts" file="tests/export.test.ts" name="answers the export request" time="0.05">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/invoices.test.ts" timestamp="2026-12-14T09:09:48.481Z" hostname="app" tests="3" failures="0" errors="0" skipped="0" time="0.71">
+        <testcase classname="tests/invoices.test.ts" file="tests/invoices.test.ts" name="lists a member&apos;s invoices" time="0.26">
+        </testcase>
+        <testcase classname="tests/invoices.test.ts" file="tests/invoices.test.ts" name="filters by issue date" time="0.22">
+        </testcase>
+        <testcase classname="tests/invoices.test.ts" file="tests/invoices.test.ts" name="hides other accounts from a member" time="0.19">
+        </testcase>
+    </testsuite>
+</testsuites>

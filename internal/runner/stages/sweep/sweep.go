@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -131,6 +132,20 @@ type Outcome struct {
 	// Counts summarise what the sweep saw. A problem seen at several
 	// viewports counts once. VisualChanges is the visual comparison's.
 	Counts contract.Sweep
+	// fiveXXs are the 5xx findings, for PreExisting to check on base.
+	fiveXXs []fiveXX
+}
+
+// fiveXX is a 5xx the sweep raised a finding for.
+type fiveXX struct {
+	finding int
+	// path is the swept route.
+	path string
+	// request is "METHOD /path" of a request the page made, or "" for the
+	// route's own answer.
+	request string
+	// viewport is the first one head saw it at.
+	viewport contract.Viewport
 }
 
 // bodyCap is how much of an endpoint's answer the sweep keeps. A default
@@ -199,6 +214,7 @@ func (s *sweeper) route(ctx context.Context, p, target string) error {
 		if resp.StatusCode >= 500 {
 			failed = s.finding(p, "runtime", contract.SeverityHigh, fmt.Sprintf("GET %s answered %d", p, resp.StatusCode),
 				fmt.Sprintf("A GET of %s, which the change touches, answered %d.", p, resp.StatusCode), "", item)
+			s.out.fiveXXs = append(s.out.fiveXXs, fiveXX{finding: failed, path: p})
 		}
 	}
 	if html {
@@ -213,7 +229,7 @@ func (s *sweeper) route(ctx context.Context, p, target string) error {
 // across them.
 func (s *sweeper) pages(ctx context.Context, p, target string) error {
 	type seen struct {
-		viewport   string
+		viewport   contract.Viewport
 		console    []string
 		failed     []browser.FailedRequest
 		violations []browser.AxeViolation
@@ -226,7 +242,7 @@ func (s *sweeper) pages(ctx context.Context, p, target string) error {
 		if err != nil {
 			return fmt.Errorf("sweep %s at %s: %w", p, vp.Name, err)
 		}
-		visits = append(visits, seen{viewport: vp.Name, console: v.Console, failed: v.Failed, violations: v.Violations})
+		visits = append(visits, seen{viewport: vp, console: v.Console, failed: v.Failed, violations: v.Violations})
 		if len(v.Photo) > 0 {
 			s.out.Shots = append(s.out.Shots, Shot{Path: p, Viewport: vp, PNG: v.Photo})
 		}
@@ -236,7 +252,7 @@ func (s *sweeper) pages(ctx context.Context, p, target string) error {
 	var messages []string
 	for _, v := range visits {
 		for _, m := range v.console {
-			fmt.Fprintf(&console, "[%s] %s\n", v.viewport, m)
+			fmt.Fprintf(&console, "[%s] %s\n", v.viewport.Name, m)
 			if !slices.Contains(messages, m) {
 				messages = append(messages, m)
 			}
@@ -260,16 +276,20 @@ func (s *sweeper) pages(ctx context.Context, p, target string) error {
 		Viewport string `json:"viewport"`
 		browser.FailedRequest
 	}
+	type firstAt struct {
+		browser.FailedRequest
+		viewport contract.Viewport
+	}
 	var failed []failedAt
-	byKey := map[string]browser.FailedRequest{}
+	byKey := map[string]firstAt{}
 	distinct := map[string]bool{}
 	for _, v := range visits {
 		for _, f := range v.failed {
-			failed = append(failed, failedAt{Viewport: v.viewport, FailedRequest: f})
+			failed = append(failed, failedAt{Viewport: v.viewport.Name, FailedRequest: f})
 			distinct[fmt.Sprintf("%s %s %d", f.Method, f.URL, f.Status)] = true
-			if key := f.Method + " " + pathOf(f.URL); f.Status >= 500 {
+			if key := requestKey(f); f.Status >= 500 {
 				if _, ok := byKey[key]; !ok {
-					byKey[key] = f
+					byKey[key] = firstAt{FailedRequest: f, viewport: v.viewport}
 				}
 			}
 		}
@@ -284,15 +304,16 @@ func (s *sweeper) pages(ctx context.Context, p, target string) error {
 		}
 		for _, key := range slices.Sorted(maps.Keys(byKey)) {
 			f := byKey[key]
-			s.finding(p, "runtime", contract.SeverityHigh, fmt.Sprintf("%s answered %d while loading GET %s", key, f.Status, p),
+			i := s.finding(p, "runtime", contract.SeverityHigh, fmt.Sprintf("%s answered %d while loading GET %s", key, f.Status, p),
 				fmt.Sprintf("Loading %s made %s, which answered %d.", p, key, f.Status), "", item)
+			s.out.fiveXXs = append(s.out.fiveXXs, fiveXX{finding: i, path: p, request: key, viewport: f.viewport})
 		}
 	}
 
 	byRule := map[string][]browser.AxeViolation{}
 	perViewport := map[string][]browser.AxeViolation{}
 	for _, v := range visits {
-		perViewport[v.viewport] = v.violations
+		perViewport[v.viewport.Name] = v.violations
 		for _, x := range v.violations {
 			byRule[x.ID] = append(byRule[x.ID], x)
 		}
@@ -355,7 +376,9 @@ func (s *sweeper) serverLog(ctx context.Context, p string, since time.Time, fail
 	}
 	if failed >= 0 {
 		f := &s.out.Findings[failed]
-		f.EvidenceIDs = append(f.EvidenceIDs, item.ID)
+		if item.ID != "" {
+			f.EvidenceIDs = append(f.EvidenceIDs, item.ID)
+		}
 		f.Body += "\n\nThe server logged:\n\n" + s.deps.Evidence.Redact(bullets(errs))
 		return nil
 	}
@@ -381,9 +404,15 @@ func (s *sweeper) write(ctx context.Context, p, name string, kind contract.Evide
 	return s.writeMeta(ctx, p, name, capture.Meta{Kind: kind, Subkind: subkind, MediaType: mediaType, Alt: alt}, data)
 }
 
+// writeMeta records one file of the sweep. A file over its size cap is left
+// out: the writer lists it as dropped, writeMeta returns no item, and the
+// sweep carries on. Any other error fails the sweep.
 func (s *sweeper) writeMeta(ctx context.Context, p, name string, meta capture.Meta, data []byte) (contract.EvidenceItem, error) {
 	meta.Stage, meta.Source, meta.Tool = contract.StageSweep, capture.SourceTool, "sweep"
 	item, err := s.deps.Evidence.Write(ctx, path.Join("sweep", slug(p), name), data, meta)
+	if errors.Is(err, capture.ErrDropped) {
+		return contract.EvidenceItem{}, nil
+	}
 	if err != nil {
 		return contract.EvidenceItem{}, fmt.Errorf("sweep %s: %w", p, err)
 	}
@@ -391,13 +420,25 @@ func (s *sweeper) writeMeta(ctx context.Context, p, name string, meta capture.Me
 	return item, nil
 }
 
-// finding adds a confirmed finding anchored to GET p and returns its index.
+// leftOut is what a finding's body says when its evidence was over the
+// size cap.
+const leftOut = "\n\nIts evidence was over the size cap and was left out, so this finding is not confirmed."
+
+// finding adds a finding anchored to GET p and returns its index. It is
+// confirmed when it cites item; an item left out for size leaves it
+// unconfirmed, since a confirmed finding must cite its evidence.
 func (s *sweeper) finding(p, category string, sev contract.Severity, title, body, rule string, item contract.EvidenceItem) int {
-	s.out.Findings = append(s.out.Findings, contract.Finding{
-		Severity: sev, Category: category, Title: title, Body: s.deps.Evidence.Redact(body), Rule: rule,
+	f := contract.Finding{
+		Severity: sev, Category: category, Title: title, Rule: rule,
 		Route: &contract.FindingRoute{Method: http.MethodGet, Path: p}, Source: string(contract.StageSweep),
 		Confirmed: true, EvidenceIDs: []string{item.ID},
-	})
+	}
+	if item.ID == "" {
+		f.Confirmed, f.EvidenceIDs = false, []string{}
+		body += leftOut
+	}
+	f.Body = s.deps.Evidence.Redact(body)
+	s.out.Findings = append(s.out.Findings, f)
 	return len(s.out.Findings) - 1
 }
 
@@ -407,6 +448,11 @@ func bullets(lines []string) string {
 		b.WriteString("- " + l + "\n")
 	}
 	return b.String()
+}
+
+// requestKey names a request a page made by its method and path.
+func requestKey(f browser.FailedRequest) string {
+	return f.Method + " " + pathOf(f.URL)
 }
 
 func pathOf(raw string) string {

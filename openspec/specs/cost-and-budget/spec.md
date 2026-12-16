@@ -23,14 +23,16 @@ every push by default. Without a trigger it SHALL exit 0 and post nothing.
 
 `fc-runner` SHALL track elapsed minutes and estimated model spend, emit
 `budget` events, and stop starting new work when either `budget.max_minutes`
-or `budget.max_usd` is reached. A stopped run SHALL finish the verdict with
-the evidence it has, mark unstarted criteria `not_attempted`, and warn
-`budget_exhausted`.
+or `budget.max_usd` is reached, including the next model turn of a running
+attempt. A stopped run SHALL finish the verdict with the evidence it has,
+mark unstarted criteria `not_attempted`, and warn `budget_exhausted`.
 
 <!-- anchor: cost-and-budget.budgets -->
 
-The budget is checked before each criterion starts and once after the last,
-and each check emits a `budget` event. A stopped run skips the test audit.
+Checks run before each criterion, once after the last, and before each
+model turn of an attempt. Each records its reading as a step, so a resume
+replays it. A running tool call is never cut short. A stopped attempt
+proposes `unverified`. A stopped run skips the test audit.
 
 #### Scenario: the money runs out mid-run
 - **WHEN** spend reaches `max_usd` after criterion 3 of 5
@@ -38,7 +40,11 @@ and each check emits a `budget` event. A stopped run skips the test audit.
 
 #### Scenario: a criterion is running when the money runs out
 - **WHEN** spend passes `max_usd` during criterion 3
-- **THEN** criterion 3 finishes, and the check before criterion 4 stops the run
+- **THEN** criterion 3's attempt stops before its next model turn, criterion 3 ends `unverified` with its reasoning naming the budget, and criterion 4 is not started
+
+#### Scenario: a run resumes after the time ran out
+- **WHEN** the runner crashes after an attempt's turn 2 and resumes once `max_minutes` has passed
+- **THEN** turns 1 and 2 replay their recorded readings and the attempt stops before turn 3, as it would have without the crash
 
 ### Requirement: Spend is the reported cost or an estimate from list prices
 

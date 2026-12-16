@@ -72,6 +72,9 @@ func (m *Memory) ChildRun(ctx context.Context, suffix string, input []byte) ([]b
 	return m.wf.Attempt(context.WithValue(ctx, idKey{}, parent+"/"+suffix), input)
 }
 
+// Recoveries is always 0: in memory nothing is ever resumed.
+func (m *Memory) Recoveries(context.Context) (int, error) { return 0, nil }
+
 // Usage is the spend of every step so far.
 func (m *Memory) Usage() Usage {
 	m.mu.Lock()

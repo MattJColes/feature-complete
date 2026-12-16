@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -676,5 +677,153 @@ func TestAFailedRedactionRemovesTheFile(t *testing.T) {
 				t.Errorf("removed %v, %v", removed, err)
 			}
 		})
+	}
+}
+
+// A drop names what was left out, so a caller can carry on and say so.
+func TestADropNamesWhatWasLeftOut(t *testing.T) {
+	caps := DefaultCaps()
+	caps.Log = 10
+	w, _ := newTestWriter(t, caps)
+	_, err := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte(strings.Repeat("x", 20)), logMeta())
+	var drop *DropError
+	if !errors.As(err, &drop) || !errors.Is(err, ErrDropped) {
+		t.Fatalf("err = %v, want a *DropError wrapping ErrDropped", err)
+	}
+	want := contract.DroppedEvidence{Path: "ac-1/a1/t01-c1-shell.txt", Size: 20, Cap: 10}
+	if drop.Dropped != want {
+		t.Errorf("dropped %+v, want %+v", drop.Dropped, want)
+	}
+	if got := w.Index().Dropped; len(got) != 1 || got[0] != want {
+		t.Errorf("index dropped %+v", got)
+	}
+}
+
+// A drop is journaled when it happens, so a resumed run still lists it,
+// once, even when the step that dropped it runs again.
+func TestDropsSurviveAResume(t *testing.T) {
+	caps := DefaultCaps()
+	caps.Log = 10
+	w, dir := newTestWriter(t, caps)
+	big := []byte(strings.Repeat("x", 20))
+	if _, err := w.Write(t.Context(), "test_audit/suite.log", big, logMeta()); !errors.Is(err, ErrDropped) {
+		t.Fatalf("err = %v, want ErrDropped", err)
+	}
+
+	// The process dies here, before the step that dropped it is recorded.
+	r, err := NewWriter(dir, testRunKey, nil, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	want := []contract.DroppedEvidence{{Path: "test_audit/suite.log", Size: 20, Cap: 10}}
+	if got := r.Index().Dropped; !slices.Equal(got, want) {
+		t.Fatalf("resumed dropped = %+v, want %+v", got, want)
+	}
+	if _, err := r.Write(t.Context(), "test_audit/suite.log", big, logMeta()); !errors.Is(err, ErrDropped) {
+		t.Fatalf("err = %v, want ErrDropped", err)
+	}
+	if got := r.Index().Dropped; !slices.Equal(got, want) {
+		t.Errorf("a drop the rerun repeats is listed twice: %+v", got)
+	}
+	if removed, _ := r.RemoveUnindexed(); len(removed) != 0 {
+		t.Errorf("the journal is not unindexed evidence: removed %v", removed)
+	}
+}
+
+// A file the rerun keeps at a path the dead process dropped is no longer
+// listed as dropped.
+func TestAKeptFileIsNotAlsoDropped(t *testing.T) {
+	caps := DefaultCaps()
+	caps.Log = 10
+	w, dir := newTestWriter(t, caps)
+	if _, err := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte(strings.Repeat("x", 20)), logMeta()); !errors.Is(err, ErrDropped) {
+		t.Fatalf("err = %v, want ErrDropped", err)
+	}
+	r, err := NewWriter(dir, testRunKey, nil, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	item, err := r.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte("short"), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Commit([]contract.EvidenceItem{item}); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Index().Dropped; len(got) != 0 {
+		t.Errorf("dropped = %+v, want none", got)
+	}
+	again, err := NewWriter(dir, testRunKey, nil, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = again.Close() })
+	if got := again.Index(); len(got.Dropped) != 0 || len(got.Items) != 1 {
+		t.Errorf("resumed index = %+v, want the kept item only", got)
+	}
+}
+
+// A step that never recorded runs again on resume and writes the same
+// paths. The files the dead process left there are not indexed, so the
+// rerun replaces them. An indexed item's file is never replaced, and this
+// process never writes a path twice.
+func TestARerunReplacesTheFilesADeadProcessLeft(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	kept, err := w.Write(t.Context(), "sweep/root/axe.json", []byte(`{"kept": true}`), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Commit([]contract.EvidenceItem{kept}); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"sweep/root/console.txt", "sweep/root/server.log"} {
+		if _, err := w.Write(t.Context(), rel, []byte("from the dead process\n"), logMeta()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The process dies before the sweep's step is recorded.
+	r := reopen(t, dir)
+	item, err := r.Write(t.Context(), "sweep/root/console.txt", []byte("from the rerun\n"), logMeta())
+	if err != nil {
+		t.Fatalf("the rerun could not replace the dead process's file: %v", err)
+	}
+	if _, data, err := r.Read(item.ID); err != nil || string(data) != "from the rerun\n" {
+		t.Errorf("Read = %q, %v", data, err)
+	}
+	failed, err := r.Write(t.Context(), "sweep/root/server.log", []byte{0xff, 0xfe}, logMeta())
+	if err != nil || failed.Redaction != contract.RedactionFailed {
+		t.Fatalf("a failed redaction over a leftover file: %+v, %v", failed, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sweep/root/server.log")); !os.IsNotExist(err) {
+		t.Errorf("the leftover file stays where a failed item is indexed: %v", err)
+	}
+	if _, err := r.Write(t.Context(), "sweep/root/axe.json", []byte("overwrite"), logMeta()); err == nil {
+		t.Error("an indexed item's file was replaced")
+	}
+	if _, err := r.Write(t.Context(), "sweep/root/console.txt", []byte("twice"), logMeta()); err == nil {
+		t.Error("a path this process wrote was written again")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "sweep/root/axe.json")); string(b) != `{"kept": true}` {
+		t.Errorf("axe.json = %q", b)
+	}
+}
+
+// A file the dead process left that a replayed step's commit adopts is
+// indexed from then on, so nothing can replace it.
+func TestAnAdoptedFileIsNotReplaced(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	item, err := w.Write(t.Context(), "test_audit/suite.log", []byte("ok\n"), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := reopen(t, dir)
+	if err := r.Commit([]contract.EvidenceItem{item}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Write(t.Context(), "test_audit/suite.log", []byte("replaced\n"), logMeta()); err == nil {
+		t.Error("an adopted item's file was replaced")
 	}
 }

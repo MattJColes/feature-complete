@@ -57,11 +57,22 @@ your model provider.
     source as `(manifest)`. Run it in your repository's top folder to see
     the manifest's value.
 
-3. **Know what happens when time or money runs out.** The run checks
-   `max_minutes` and `max_usd` before it starts each criterion, and once
-   after the last one. Once either limit is reached, the run stops
-   starting new work:
+    A new budget makes a new run. `fcx verify` does not reuse a finished
+    run on the same commit that had other limits. It says so and runs
+    again from scratch.
 
+3. **Know what happens when time or money runs out.** The run checks
+   `max_minutes` and `max_usd` before it starts each criterion, before
+   each model turn of the criterion it is on, and once after the last
+   criterion. Once either limit is reached, the run stops starting new
+   work:
+
+    - The criterion it is on stops before its next model turn. It ends
+      `unverified` with reason `model unverified`, or `failed` if a check
+      it already recorded failed. It never ends `verified`. Its card in
+      `report.html` names the limit, such as
+      `The attempt stopped before turn 7: the run reached its time limit of 25 minutes (budget.max_minutes).`
+      The evidence it recorded is kept.
     - Criteria it has not started end `unverified`, with reason
       `not attempted`.
     - The test audit is skipped, so the Tests line reads `not run.`
@@ -84,10 +95,16 @@ your model provider.
     A time limit reads
     `the run reached its time limit of 25 minutes (budget.max_minutes)`.
 
-    Both limits are checked between criteria, not during one. Reading the
-    change, booting the app and the [baseline sweep](../reference/glossary.md#baseline-sweep)
-    run before the first check. A criterion already running finishes. So a
-    run can go past either limit. Leave room for one criterion.
+    A run can still go a little past either limit. Reading the change,
+    booting the app and the [baseline sweep](../reference/glossary.md#baseline-sweep)
+    run before the first check. A model turn or a tool call already
+    running is never cut short, because stopping a tool call half way
+    could leave the app in an unknown state. Leave room for one model turn
+    and the tool calls it makes.
+
+    Each check records the time and the spend it saw. A run that resumes
+    after a crash reads those records again, so it stops at the same turn
+    it would have stopped at.
 
 4. **Know what happens when turns run out.** `max_turns` applies to each
    attempt on its own. An attempt that reaches it stops without an answer.

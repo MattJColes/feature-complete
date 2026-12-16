@@ -318,6 +318,47 @@ func TestACrashWithNoResultIsSandboxUnavailable(t *testing.T) {
 	}
 }
 
+// A runner that crashes once its run has begun, by a panic or a signal
+// fcx did not send, gets no synthesised result: its progress is saved, and
+// the next launch resumes it rather than paying for finished work again.
+func TestACrashMidRunWritesNothingSoTheNextRunResumes(t *testing.T) {
+	for _, mode := range []string{"crash-mid-run", "killed-mid-run"} {
+		t.Run(mode, func(t *testing.T) {
+			req, dir := setup(t, mode, "anthropic")
+			out, stderr, err := run(t, req)
+			if !errors.Is(err, ErrCrashed) || out != nil {
+				t.Fatalf("outcome %+v, err = %v, want ErrCrashed", out, err)
+			}
+			if strings.Contains(err.Error(), "QQQQQQQQ") {
+				t.Errorf("the error carries the runner's key: %v", err)
+			}
+			if !strings.Contains(stderr.String(), "sk-ant-api03-") {
+				t.Errorf("runner stderr was not passed on to its log: %q", stderr)
+			}
+			for _, name := range []string{ResultFile, filepath.FromSlash(EvidenceFile)} {
+				if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+					t.Errorf("%s was written for a crashed run: %v", name, err)
+				}
+			}
+		})
+	}
+}
+
+// A runner that reports its own failure exits 3. That covers the recovery
+// limit, so a run that keeps crashing ends not_runnable instead of asking
+// to be resumed for ever.
+func TestARunnerThatReportsItsFailureIsSandboxUnavailable(t *testing.T) {
+	req, _ := setup(t, "fail-mid-run", "anthropic")
+	out, _, err := run(t, req)
+	if err != nil {
+		t.Fatalf("Launch: %v", err)
+	}
+	if r := out.Result; !out.Synthesised || r.Reason != "sandbox_unavailable" ||
+		!strings.Contains(out.Detail, "crashed too often") {
+		t.Errorf("result %s (%s), synthesised %v, detail %q", r.Verdict, r.Reason, out.Synthesised, out.Detail)
+	}
+}
+
 // An interrupted run gets no synthesised result. One would stand in for
 // the run and stop the next fcx verify resuming it.
 func TestAnInterruptedRunIsNotSynthesised(t *testing.T) {

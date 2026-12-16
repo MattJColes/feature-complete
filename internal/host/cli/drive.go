@@ -71,7 +71,7 @@ func drive(ctx context.Context, base, role, goos string, getenv func(string) str
 	if err != nil {
 		return err
 	}
-	loaded, err := config.LoadManifest(ctx, gw.Root(), pr.Base.SHA, config.LoadOptions{})
+	loaded, err := config.LoadManifest(ctx, gw.Root(), pr.Base.SHA, config.LoadOptions{Head: pr.Head.SHA})
 	if err != nil {
 		if reason := config.RunReason(err); reason != "" {
 			return &exitError{code: exitNotRunnable, err: fmt.Errorf("the app cannot boot (%s): %w", reason, err)}

@@ -645,6 +645,101 @@ func TestVerifyRunsAgainWhenTheBaseChanges(t *testing.T) {
 	}
 }
 
+// The run key names the head, not the flags. A run with another model, or
+// with the head's manifest instead of the base's, is another run in the
+// same folder, so neither its result nor its resume state is used.
+func TestVerifyRunsAgainWhenAFlagChangesWhatRuns(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		first, next []string
+		says        string
+		check       func(contract.Request) bool
+	}{
+		{"model", []string{"verify"}, []string{"verify", "--model", "claude-opus-5-5"}, "not anthropic/claude-opus-5-5",
+			func(r contract.Request) bool { return r.Model != nil && r.Model.Model == "claude-opus-5-5" }},
+		{"model back", []string{"verify", "--model", "claude-opus-5-5"}, []string{"verify"}, "not anthropic/claude-sonnet-5-5",
+			func(r contract.Request) bool { return r.Model != nil && r.Model.Model == "claude-sonnet-5-5" }},
+		{"head manifest", []string{"verify"}, []string{"verify", "--use-head-manifest"}, "used the base's manifest, not the head's",
+			func(r contract.Request) bool { return r.ManifestSource == "head" }},
+		{"base manifest", []string{"verify", "--use-head-manifest"}, []string{"verify"}, "used the head's manifest, not the base's",
+			func(r contract.Request) bool { return r.ManifestSource == "base" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := repo(t, manifestYAML, "fake: failed", "")
+			if out := fcx(t, tc.first...); out.code != 1 {
+				t.Fatalf("exit %d, want 1\n%s", out.code, out.stderr)
+			}
+			dir := runDir(t, root)
+			state := filepath.Join(dir, ".fc", "state", "fc.db")
+			writeFile(t, state, "recorded run\n")
+
+			out := fcx(t, tc.next...)
+			if out.code != 1 || strings.Contains(out.stderr, "reusing") ||
+				!strings.Contains(out.stderr, "running it again") || !strings.Contains(out.stderr, tc.says) {
+				t.Errorf("exit %d, want a fresh run that says it uses %s\n%s", out.code, tc.says, out.stderr)
+			}
+			if runs, err := os.ReadFile(filepath.Join(dir, "runs")); err != nil || string(runs) != "2" {
+				t.Errorf("the runner ran %q times, want twice", runs)
+			}
+			if _, err := os.Stat(state); !os.IsNotExist(err) {
+				t.Errorf("the other run's state survived: %v", err)
+			}
+			if req := readRequest(t, dir); !tc.check(req) {
+				t.Errorf("the request is the old run's: model %+v, manifest from %s", req.Model, req.ManifestSource)
+			}
+			if out := fcx(t, tc.next...); !strings.Contains(out.stderr, "reusing") {
+				t.Errorf("the same flags again did not reuse the run\n%s", out.stderr)
+			}
+		})
+	}
+}
+
+// A model named with fcx config set changes what runs as --model does.
+func TestVerifyRunsAgainWhenTheConfiguredModelChanges(t *testing.T) {
+	root := repo(t, strings.Split(manifestYAML, "model:")[0], "fake: failed", "")
+	for _, kv := range [][]string{{"model.provider", "anthropic"}, {"model.model", "claude-sonnet-5-5"}} {
+		if out := fcx(t, "config", "set", kv[0], kv[1]); out.code != 0 {
+			t.Fatalf("config set %s: exit %d\n%s", kv[0], out.code, out.stderr)
+		}
+	}
+	if out := fcx(t, "verify"); out.code != 1 {
+		t.Fatalf("exit %d, want 1\n%s", out.code, out.stderr)
+	}
+	if out := fcx(t, "config", "set", "model.model", "claude-opus-5-5"); out.code != 0 {
+		t.Fatalf("config set: exit %d\n%s", out.code, out.stderr)
+	}
+	out := fcx(t, "verify")
+	if strings.Contains(out.stderr, "reusing") || !strings.Contains(out.stderr, "running it again") {
+		t.Errorf("exit %d, want a fresh run\n%s", out.code, out.stderr)
+	}
+	if req := readRequest(t, runDir(t, root)); req.Model == nil || req.Model.Model != "claude-opus-5-5" {
+		t.Errorf("model %+v", req.Model)
+	}
+}
+
+// A budget set with fcx config set changes what runs: a finished run with
+// another budget is not reused.
+func TestVerifyRunsAgainWhenTheBudgetChanges(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: failed", "")
+	if out := fcx(t, "verify"); out.code != 1 {
+		t.Fatalf("exit %d, want 1\n%s", out.code, out.stderr)
+	}
+	if out := fcx(t, "config", "set", "budget.max_usd", "7.5"); out.code != 0 {
+		t.Fatalf("config set: exit %d\n%s", out.code, out.stderr)
+	}
+	out := fcx(t, "verify")
+	if strings.Contains(out.stderr, "reusing") || !strings.Contains(out.stderr, "running it again") ||
+		!strings.Contains(out.stderr, "max_usd 7.5") {
+		t.Errorf("exit %d, want a fresh run that names the new budget\n%s", out.code, out.stderr)
+	}
+	if req := readRequest(t, runDir(t, root)); req.Budget == nil || req.Budget.MaxUSD != 7.5 {
+		t.Errorf("budget %+v", req.Budget)
+	}
+	if out := fcx(t, "verify"); !strings.Contains(out.stderr, "reusing") {
+		t.Errorf("the same budget again did not reuse the run\n%s", out.stderr)
+	}
+}
+
 func TestVerifyHeadManifest(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	writeFile(t, filepath.Join(root, ".feature-complete.yml"), strings.Replace(manifestYAML, "app:8080", "web:8080", 2))
@@ -668,6 +763,56 @@ func TestVerifyHeadManifest(t *testing.T) {
 	req = readRequest(t, runDir(t, root))
 	if req.ManifestSource != "head" || req.Manifest.App.BaseURL != "http://web:8080" {
 		t.Errorf("source %s base_url %s", req.ManifestSource, req.Manifest.App.BaseURL)
+	}
+}
+
+// config_changed compares the head commit's manifest and Feature Map with
+// the base's, as a pull request's would be: an edit to the map alone counts,
+// and an uncommitted edit counts only with --working, which reads it.
+func TestVerifyConfigChangedComparesTheHeadCommit(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: verified", "")
+	mapPath := filepath.Join(root, ".feature-complete", "feature-map.md")
+	gitIn(t, root, "checkout", "-q", "main")
+	writeFile(t, mapPath, "# base map\n")
+	gitIn(t, root, "add", "-A")
+	gitIn(t, root, "commit", "-q", "-m", "map")
+	gitIn(t, root, "checkout", "-q", "feat")
+	gitIn(t, root, "rebase", "-q", "main")
+
+	verify := func(args ...string) (contract.Request, string) {
+		t.Helper()
+		if err := os.RemoveAll(filepath.Join(root, ".fc")); err != nil {
+			t.Fatal(err)
+		}
+		out := fcx(t, append([]string{"verify"}, args...)...)
+		if out.code != 0 {
+			t.Fatalf("%v: exit %d\n%s", args, out.code, out.stderr)
+		}
+		return readRequest(t, runDir(t, root)), out.stderr
+	}
+	changed := func(req contract.Request) bool { return req.ConfigChanged != nil && *req.ConfigChanged }
+
+	// An uncommitted manifest edit is not part of the committed change.
+	writeFile(t, filepath.Join(root, ".feature-complete.yml"), strings.Replace(manifestYAML, "app:8080", "web:8080", 2))
+	if req, stderr := verify(); changed(req) || strings.Contains(stderr, "config_changed") {
+		t.Errorf("an uncommitted edit set config_changed\n%s", stderr)
+	}
+	// --use-head-manifest reads the head commit, as the head checkout does.
+	if req, _ := verify("--use-head-manifest"); req.Manifest.App.BaseURL != "http://app:8080" {
+		t.Errorf("--use-head-manifest read the uncommitted edit: base_url %s", req.Manifest.App.BaseURL)
+	}
+	// --working reads the working tree, edit included.
+	if req, stderr := verify("--working"); !changed(req) || !strings.Contains(stderr, "config_changed: your change edits .feature-complete.yml;") {
+		t.Errorf("--working: config_changed %v\n%s", req.ConfigChanged, stderr)
+	}
+	gitIn(t, root, "checkout", "-q", "--", ".feature-complete.yml")
+
+	// A committed edit to the Feature Map alone.
+	writeFile(t, mapPath, "# head map\n")
+	gitIn(t, root, "commit", "-q", "-a", "--amend", "--no-edit")
+	if req, stderr := verify(); !changed(req) ||
+		!strings.Contains(stderr, "config_changed: your change edits .feature-complete/feature-map.md;") {
+		t.Errorf("a map edit: config_changed %v\n%s", req.ConfigChanged, stderr)
 	}
 }
 
@@ -771,6 +916,42 @@ func TestVerifyWhenInterrupted(t *testing.T) {
 	}
 	if out := fcx(t, "verify"); out.code != 0 || strings.Contains(out.stderr, "reusing") {
 		t.Errorf("exit %d, want the next run to go ahead\n%s", out.code, out.stderr)
+	}
+}
+
+// A runner that crashes mid-run, rather than being stopped, has saved its
+// progress. fcx writes no result, so the next fcx verify resumes the run
+// instead of paying for finished model calls again.
+func TestVerifyResumesAfterTheRunnerCrashes(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: crash once", "")
+	out := fcx(t, "verify")
+	if out.code != 3 || !strings.Contains(out.stderr, "fc-runner crashed") ||
+		!strings.Contains(out.stderr, "run fcx verify again to resume it") || !strings.Contains(out.stderr, "runner.log") {
+		t.Fatalf("exit %d, want 3 saying the runner crashed and how to resume\n%s", out.code, out.stderr)
+	}
+	dir := runDir(t, root)
+	if _, err := os.Stat(filepath.Join(dir, "run-result.json")); !os.IsNotExist(err) {
+		t.Fatalf("a crashed run left a result: %v", err)
+	}
+	out = fcx(t, "verify")
+	if out.code != 0 || strings.Contains(out.stderr, "running it again") ||
+		!strings.Contains(out.stderr, "resumed after a crash (recovery 1)") {
+		t.Errorf("exit %d, want the run resumed\n%s", out.code, out.stderr)
+	}
+}
+
+// A run that keeps crashing reaches the runner's recovery limit, which the
+// runner reports as its own failure. That ends not_runnable, so the next
+// fcx verify starts afresh rather than resuming for ever.
+func TestVerifyEndsARunThatCrashesTooOften(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: crash too often", "")
+	out := fcx(t, "verify")
+	if out.code != 2 || !strings.Contains(out.stderr, "crashed too often") ||
+		!strings.Contains(out.stderr, "recovery limit of 5") {
+		t.Fatalf("exit %d, want 2 naming the recovery limit\n%s", out.code, out.stderr)
+	}
+	if r := readResult(t, runDir(t, root)); r.Reason != "sandbox_unavailable" {
+		t.Errorf("reason %q", r.Reason)
 	}
 }
 

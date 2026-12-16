@@ -1,0 +1,53 @@
+- navigation "Main":
+  - text: Ledgerly
+  - link "Dashboard":
+    - /url: "#"
+  - link "Invoices":
+    - /url: "#"
+  - link "Customers":
+    - /url: "#"
+  - link "Settings":
+    - /url: "#"
+- main:
+  - heading "Invoices" [level=1]
+  - text: Acme Pty Ltd · member@fc.test From
+  - textbox "From": 2026-03-01
+  - text: To
+  - textbox "To": 2026-03-31
+  - button "Apply"
+  - button "Export CSV"
+  - button
+  - table "Invoices":
+    - rowgroup:
+      - row "Number Issued Customer Amount Status":
+        - columnheader "Number"
+        - columnheader "Issued"
+        - columnheader "Customer"
+        - columnheader "Amount"
+        - columnheader "Status"
+    - rowgroup:
+      - row "INV-1212 2026-03-24 Kestrel Air $592.50 Paid":
+        - cell "INV-1212"
+        - cell "2026-03-24"
+        - cell "Kestrel Air"
+        - cell "$592.50"
+        - cell "Paid"
+      - row "INV-1211 2026-03-17 Bluegum Labs $555.00 Paid":
+        - cell "INV-1211"
+        - cell "2026-03-17"
+        - cell "Bluegum Labs"
+        - cell "$555.00"
+        - cell "Paid"
+      - row "INV-1210 2026-03-10 Harbour Foods $517.50 Due":
+        - cell "INV-1210"
+        - cell "2026-03-10"
+        - cell "Harbour Foods"
+        - cell "$517.50"
+        - cell "Due"
+      - row "INV-1209 2026-03-03 Wattle & Co $480.00 Paid":
+        - cell "INV-1209"
+        - cell "2026-03-03"
+        - cell "Wattle & Co"
+        - cell "$480.00"
+        - cell "Paid"
+  - status: Exported 24 invoices to invoices.csv

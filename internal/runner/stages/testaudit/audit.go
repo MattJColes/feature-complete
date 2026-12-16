@@ -65,19 +65,30 @@ func Suite(headDir, command string, head Run) (contract.Tests, []contract.Findin
 		return tests, nil
 	}
 	at, line := suiteLocation(headDir, head.Report.Cases)
-	return tests, []contract.Finding{{
-		ID:          "f-1",
-		Path:        at,
-		Line:        line,
-		Severity:    contract.SeverityMedium,
-		Title:       title,
-		Body:        redact.Redact(body+" The criteria still decide the verdict.", nil),
-		Category:    "tests",
-		Source:      string(contract.StageTestAudit),
-		Rule:        "suite-failed",
-		Confirmed:   true,
-		EvidenceIDs: []string{head.Item.ID},
-	}}
+	return tests, []contract.Finding{cite(contract.Finding{
+		ID:       "f-1",
+		Path:     at,
+		Line:     line,
+		Severity: contract.SeverityMedium,
+		Title:    title,
+		Body:     redact.Redact(body+" The criteria still decide the verdict.", nil),
+		Category: "tests",
+		Source:   string(contract.StageTestAudit),
+		Rule:     "suite-failed",
+	}, head.Item)}
+}
+
+// cite makes f a confirmed finding citing item. A confirmed finding must
+// cite its evidence, so when item was left out for size f is unconfirmed,
+// and its body says why.
+func cite(f contract.Finding, item contract.EvidenceItem) contract.Finding {
+	if item.ID == "" {
+		f.Confirmed, f.EvidenceIDs = false, []string{}
+		f.Body += " Its evidence was over the size cap and was left out, so this finding is not confirmed."
+		return f
+	}
+	f.Confirmed, f.EvidenceIDs = true, []string{item.ID}
+	return f
 }
 
 func plural(n int, one, many string) string {
@@ -206,20 +217,20 @@ func Revert(selected []Selected, revert Run) (contract.RevertCheck, []contract.F
 			continue
 		}
 		check.PassWithoutChange = append(check.PassWithoutChange, s.ID())
-		findings = append(findings, contract.Finding{
-			ID:       fmt.Sprintf("f-%d", len(findings)+1),
-			Path:     s.File,
-			Line:     s.Line,
+		findings = append(findings, cite(contract.Finding{
+			ID:   fmt.Sprintf("f-%d", len(findings)+1),
+			Path: s.File,
+			// The finding schema needs a line with a path. Stage locates
+			// every test; a caller that did not gets the file's first line.
+			Line:     max(s.Line, 1),
 			Severity: contract.SeverityMedium,
 			Title:    redact.Redact(fmt.Sprintf("%s passes without the change", s.Case.Name), nil),
 			Body: redact.Redact(fmt.Sprintf("The revert check ran %s against base source, with only the new and changed tests "+
 				"from the head. It passed, so it does not test the change.", s.ID()), nil),
-			Category:    "tests",
-			Source:      string(contract.StageTestAudit),
-			Rule:        "revert-check-pass",
-			Confirmed:   true,
-			EvidenceIDs: []string{revert.Item.ID},
-		})
+			Category: "tests",
+			Source:   string(contract.StageTestAudit),
+			Rule:     "revert-check-pass",
+		}, revert.Item))
 	}
 	return check, findings
 }

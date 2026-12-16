@@ -53,7 +53,13 @@ fcx verify
 
 A new commit gets a new folder, so you do not need to delete anything
 after you commit a code fix. A run against another base, such as with
-`--base`, runs again by itself.
+`--base`, runs again by itself. So does a run with another model, from
+`--model` or `fcx config set`, a run with another budget, and a run that
+switches `--use-head-manifest` on or off. fcx names what changed:
+
+```text
+fcx: the last run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14 used model anthropic/claude-sonnet-5-5, not anthropic/claude-opus-5-5; running it again
+```
 
 A run that ended `not_runnable` is never reused. Its cause, such as a
 missing key or Docker being stopped, is usually fixed without a new
@@ -158,7 +164,8 @@ A `not_runnable` run exits 2, and its `Reason:` line names one of these.
 
 `fcx` reads the manifest from your base branch, so a fix on your own
 branch is not used until it reaches the base. `--use-head-manifest` reads
-your branch's copy instead, to try the fix first.
+your head commit's copy instead, to try the fix first. Add `--working` to
+try it before you commit.
 
 A `not_applicable` run is not a problem. Its reason, `docs_only`,
 `config_only`, `infra_only` or `library_internal`, says the change has
@@ -242,14 +249,45 @@ needs one. Each mirror's host is added to the allowlist for you.
 ## Videos Are Not Recorded
 
 `fc-runner` needs ffmpeg on its `PATH` to turn browser recordings into
-video. Without it, `runner.log` says:
+video. Without it, the run still goes on. Each `ui` attempt keeps its
+photos, Playwright trace and request log (HAR), but has no MP4 or preview.
+`runner.log` says:
 
 ```text
-fc-runner: ffmpeg is not installed: exec: "ffmpeg": executable file not found in $PATH; ui attempts will fail to record
+fc-runner: ffmpeg is not installed: exec: "ffmpeg": executable file not found in $PATH; ui attempts will record no MP4 video or preview
 ```
 
-Install ffmpeg with your package manager, such as `brew install ffmpeg` or
-`sudo apt-get install ffmpeg`, and run again. `fcx doctor` checks for it.
+The result has an `evidence_dropped` warning that names the criteria with
+no video. The verdict is still honest: a photo and a trace are enough
+evidence for a `ui` criterion. See [Verdict rules](../reference/verdict-rules.md).
+
+To get videos back, install ffmpeg with your package manager, such as
+`brew install ffmpeg` or `sudo apt-get install ffmpeg`, and run again.
+`fcx doctor` reports ffmpeg as failed while it is missing.
+
+## Evidence Was Left Out
+
+The run prints a `warning evidence_dropped` or `warning redaction_failed`
+line, and the result carries the same warning. Neither one changes the
+[verdict](../reference/glossary.md#verdict) by itself, but the file it names
+counts for nothing. A criterion that needed it can end `unverified`, and a
+finding that cited it is unconfirmed.
+
+**`evidence_dropped`** names each file that was over its
+[size cap](../reference/report-format.md#size-caps), with its size and the
+cap. The run carried on without it. Common causes:
+
+- A test suite that prints a lot, such as verbose logging in every test.
+  Quieten the tests command in your manifest, or have it write a JUnit or
+  `go test -json` report, which is kept on its own.
+- A shell command that prints a whole table or file. Narrow what the
+  command prints.
+- A long ui attempt whose video or trace is over 50 MB. Split the
+  criterion into smaller ones.
+
+**`redaction_failed`** names each item that could not be scanned for
+secrets, such as a log that is not UTF-8 text. Its file was removed so a
+secret cannot leak. Make the command print UTF-8 text, then run again.
 
 ## The Browser Does Not Start
 
@@ -257,8 +295,12 @@ The run ends `sandbox_unavailable`, and the `boot failed` progress line
 says `install the browser driver`, `start the browser` or
 `connect to the browser`. Check two things:
 
-- **The browser image is on your machine.** `fcx doctor` checks it, and
-  its fix is the exact `docker pull` command for the pinned image.
+- **The browser image could be pulled.** A run pulls the pinned image the
+  first time, which needs network access to `mcr.microsoft.com`. `fcx
+  doctor` warns `not pulled yet` when it is not on your machine, and its fix
+  is the exact `docker pull` command. Run that command to see the pull's own
+  error. Docker keeps an image a run pulled in its build cache, and
+  `fcx doctor` looks there too.
 - **The Playwright driver could download.** The first run downloads
   Playwright's driver into your user cache folder. On a machine with no
   internet access, install the driver yourself and set
@@ -277,6 +319,7 @@ with a [verdict](../reference/glossary.md#verdict), and the line starting
 | `base ref "nope" not found; check the name, or run git fetch and name the remote branch, such as --base origin/main` | Fetch, then pass `--base` with a branch that exists |
 | `fc-runner stdout line 3 is not a valid event` or `run-result.json is invalid` | `fcx` and `fc-runner` disagree. Rebuild both from the same commit |
 | `the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it` | You pressed Ctrl-C. Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
+| `fc-runner crashed before it wrote a result (exit status 2); its progress is saved, so run fcx verify again to resume it` | Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
 
 A code 3 is worth retrying once. If it repeats, read `runner.log` in the
 run folder. See [Exit codes](../reference/exit-codes.md).
@@ -297,23 +340,53 @@ sandbox to be removed, so containers may be left behind. The next section
 says what happens to them.
 
 After either one, or after a crash or a killed process, run
-`fcx verify` again. The run picks up where it stopped:
+`fcx verify` again. The run picks up where it stopped, and says so:
+
+```text
+fcx: resumed after a crash (recovery 1)
+```
+
+The line reads the same after a Ctrl-C. On resume:
 
 - Stages and model calls that finished are not repeated, and their spend
   still counts toward the budget.
 - The app boots again, because a sandbox does not survive a crash.
+- A stage that was cut off, such as the sweep or the test audit, runs
+  again from its start. It replaces the files it left before the crash.
 - An attempt that was cut off is not continued. The criterion gets a new
   attempt, with its own evidence folder, such as `a2`.
 
-If `fc-runner` itself fails while `fcx` waits, `fcx` prints
-`fc-runner failed without a result`. The run ends `not_runnable` with
-reason `sandbox_unavailable`. That run is not reused, so the next
-`fcx verify` runs it again from scratch.
+If `fc-runner` itself crashes while `fcx` waits, from a panic or a kill
+such as the out-of-memory killer's, its progress is saved too. `fcx`
+writes no result and exits 3:
+
+```text
+fcx: fc-runner crashed before it wrote a result (exit status 2); its progress is saved, so run fcx verify again to resume it. Its log is in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14/runner.log
+```
+
+Run `fcx verify` again and the run resumes. Its progress says so:
+
+```text
+fcx: resumed after a crash (recovery 1)
+```
 
 A run that crashes, then crashes again on each of 5 restarts, ends
-`not_runnable` with reason `sandbox_unavailable`. `runner.log` says
-`the run crashed too often to finish`. The limit of 5 is a default to
-tune. The next `fcx verify` starts the run again from scratch.
+`not_runnable` with reason `sandbox_unavailable`. Each Ctrl-C counts as a
+restart too. `fcx` prints `fc-runner failed without a result`, then the
+end of the runner's log. Its last line, also in `runner.log`, names the
+limit. It starts:
+
+```text
+fc-runner: the run crashed too often to finish: it passed its recovery limit of 5 recoveries, a default to tune
+```
+
+That run is not reused, so the next `fcx verify` starts it again from
+scratch.
+
+`fcx` also prints `fc-runner failed without a result`, and ends the run
+`not_runnable` with reason `sandbox_unavailable`, when `fc-runner` fails
+before its run begins or reports a failure of its own. Read `runner.log`
+for why.
 
 ## Sandbox Containers Are Left Behind
 

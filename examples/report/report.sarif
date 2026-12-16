@@ -17,20 +17,6 @@
               "helpUri": "https://feature-complete.coles.codes/reference/report-format/"
             },
             {
-              "id": "runtime",
-              "shortDescription": {
-                "text": "feature-complete runtime findings"
-              },
-              "helpUri": "https://feature-complete.coles.codes/reference/report-format/"
-            },
-            {
-              "id": "security",
-              "shortDescription": {
-                "text": "feature-complete security findings"
-              },
-              "helpUri": "https://feature-complete.coles.codes/reference/report-format/"
-            },
-            {
               "id": "tests",
               "shortDescription": {
                 "text": "feature-complete tests findings"
@@ -49,123 +35,11 @@
       ],
       "results": [
         {
-          "ruleId": "security",
-          "ruleIndex": 2,
-          "level": "error",
-          "message": {
-            "text": "Export returns another account's invoices\n\nThe export endpoint trusts the account_id query parameter. A member of Acme exported Globex's invoices by changing it, and a replay gave the same result."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "src/app/api/invoices/export/route.ts",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 14
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "featureCompleteFingerprint/v1": "c85588e0182a",
-            "featureCompleteIdentity/v1": "cc9867c75e99"
-          },
-          "properties": {
-            "category": "security",
-            "confirmed": true,
-            "evidence": [
-              "evidence/probe/idor-export.json"
-            ],
-            "failureScenario": "A member sends GET /api/invoices/export?account_id=globex and receives Globex's invoices.",
-            "findingId": "f-1",
-            "route": "GET /api/invoices/export",
-            "rule": "idor",
-            "severity": "high",
-            "source": "probe",
-            "suggestion": "Ignore account_id for non-admins and use the session's account."
-          }
-        },
-        {
-          "ruleId": "runtime",
-          "ruleIndex": 1,
-          "level": "warning",
-          "message": {
-            "text": "Export ignores the active date filter\n\nThe button calls the export endpoint without the from and to parameters, so the CSV always holds every invoice."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "src/app/invoices/ExportButton.tsx",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 22
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "featureCompleteFingerprint/v1": "ada65bdae922",
-            "featureCompleteIdentity/v1": "b09922f29396"
-          },
-          "properties": {
-            "category": "runtime",
-            "confirmed": true,
-            "criterionId": "ac-2",
-            "evidence": [
-              "evidence/ac-2/a1/check-export-filter.json"
-            ],
-            "findingId": "f-2",
-            "rule": "check_failed",
-            "severity": "medium",
-            "source": "exercise"
-          }
-        },
-        {
-          "ruleId": "tests",
-          "ruleIndex": 3,
-          "level": "warning",
-          "message": {
-            "text": "test_export_headers does not test this change\n\nIt still passes with the source change reverted, so it would not catch a regression in the export."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "tests/export.test.ts",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 31
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "featureCompleteFingerprint/v1": "8c96399b87ec",
-            "featureCompleteIdentity/v1": "e1140b6e202d"
-          },
-          "properties": {
-            "category": "tests",
-            "confirmed": true,
-            "evidence": [
-              "evidence/test_audit/revert-check.json"
-            ],
-            "findingId": "f-3",
-            "rule": "revert-check-pass",
-            "severity": "medium",
-            "source": "test_audit"
-          }
-        },
-        {
           "ruleId": "accessibility",
           "ruleIndex": 0,
-          "level": "note",
+          "level": "warning",
           "message": {
-            "text": "'More' button has no accessible name\n\nThe \u22ef button above the invoices table has only a title attribute. Screen readers announce it as 'button'."
+            "text": "Accessibility: button-name on GET /invoices\n\nButtons must have discernible text.\n\nElements:\n\n- .icon\n\nSee https://dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI"
           },
           "locations": [
             {
@@ -179,21 +53,53 @@
             }
           ],
           "partialFingerprints": {
-            "featureCompleteFingerprint/v1": "c13bedf5a4cb",
+            "featureCompleteFingerprint/v1": "5dbfde47c17f",
             "featureCompleteIdentity/v1": "53a0d3aae5f8"
           },
           "properties": {
             "category": "accessibility",
             "confirmed": true,
             "evidence": [
-              "evidence/sweep/axe-invoices.json"
+              "evidence/sweep/invoices/axe.json"
             ],
-            "findingId": "f-4",
+            "findingId": "f-1",
             "route": "GET /invoices",
             "rule": "axe:button-name",
+            "severity": "medium",
+            "source": "sweep"
+          }
+        },
+        {
+          "ruleId": "tests",
+          "ruleIndex": 1,
+          "level": "note",
+          "message": {
+            "text": "answers the export request only checks that the code ran\n\nIt asserts only that the response is OK. It never reads the CSV, so an export with the wrong rows still passes."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/export.test.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 34
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "featureCompleteFingerprint/v1": "451016f25012",
+            "featureCompleteIdentity/v1": "1b6df4c11ccd"
+          },
+          "properties": {
+            "category": "tests",
+            "confirmed": false,
+            "findingId": "f-2",
+            "rule": "weak-test",
             "severity": "low",
-            "source": "sweep",
-            "suggestion": "Add aria-label=\"More actions\"."
+            "source": "test_audit"
           }
         }
       ],

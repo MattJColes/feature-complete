@@ -1,0 +1,81 @@
+# Every key the manifest schema accepts, for reference. Do not copy this
+# file: start from one of the other examples in this folder.
+#
+# Some keys here are planned and have no effect yet: surfaces.api.openapi,
+# security, triggers and evidence. fcx accepts them so a manifest written
+# today keeps working when they are built. app.stop is not used either: the
+# sandbox always removes what the run started. scripts/validate_examples.py
+# checks this file against the schema, so every key stays covered.
+version: 1
+app:
+  build: docker compose -f compose.fc.yml build
+  start: docker compose -f compose.fc.yml up -d
+  stop: docker compose -f compose.fc.yml down -v
+  health: http://app:3000/api/healthz
+  base_url: http://app:3000
+  extra_origins: [http://files:9000]
+  boot_timeout: 180s
+setup:
+  - docker compose -f compose.fc.yml exec -T app npx prisma migrate deploy
+  - docker compose -f compose.fc.yml exec -T app npm run db:seed:fc
+auth:
+  login: ui
+  login_path: /login
+  users:
+    - role: admin
+      email: admin@fc.test
+      password_env: FC_ADMIN_PW
+    - role: member
+      email: member@fc.test
+      password_env: FC_MEMBER_PW
+surfaces:
+  ui: true
+  api:
+    # Planned: seeds the API tool and the probe. No effect yet.
+    openapi: ./openapi.yaml
+  cli:
+    container: app
+tests:
+  command: docker compose -f compose.fc.yml exec -T app npm test --
+  revert_check: true
+  timeout: 10m
+budget:
+  max_minutes: 25
+  max_usd: 5
+  max_turns: 40
+model:
+  provider: azure
+  model: claude-sonnet-5-5
+  triage_model: claude-haiku-5-5
+  api_base: https://acme-ai.openai.azure.com
+egress:
+  build: [registry.npmjs.org, binaries.prisma.sh]
+gate:
+  fail_on: high
+  partial: fail
+feature_map: .feature-complete/feature-map.md
+viewports:
+  - name: desktop
+    width: 1280
+    height: 800
+  - name: mobile
+    width: 390
+    height: 844
+# Planned: the security probe. No effect yet.
+security:
+  level: baseline
+  exclude_paths: [/admin/billing/*]
+# Planned: when CI runs a verify. No effect yet.
+triggers:
+  labels: [verify]
+  paths: [src/**, app/**]
+# Planned: evidence stores. No effect yet; evidence stays in the CI artifact.
+evidence:
+  store:
+    kind: s3
+    bucket: acme-fc-evidence
+    region: ap-southeast-2
+    prefix: fc
+    public_base_url: https://evidence.example.com
+    ttl_days: 30
+    private_repo_ack: capability_urls

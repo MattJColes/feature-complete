@@ -31,6 +31,9 @@ type AttemptRun struct {
 	Reasoning string
 	// Interrupted names unsafe tool calls a crash cut off.
 	Interrupted []string
+	// NoVideo is true when the attempt has no MP4 or preview because
+	// ffmpeg is missing.
+	NoVideo bool
 }
 
 // CriterionRun is one criterion as the exercise stage left it.
@@ -94,7 +97,7 @@ func Decide(in Input) (contract.Result, error) {
 	criteria := make([]contract.CriterionResult, 0, len(runs))
 	summaries := make([]rules.Summary, 0, len(runs))
 	warnings := slices.Clone(in.Warnings)
-	var notAttempted []string
+	var notAttempted, noVideo []string
 	for _, cr := range runs {
 		res, err := decideCriterion(root, lock, idx, cr, in.Redact)
 		if err != nil {
@@ -102,6 +105,9 @@ func Decide(in Input) (contract.Result, error) {
 		}
 		criteria = append(criteria, res)
 		summaries = append(summaries, rules.Summary{Status: res.Status, Attempted: cr.Attempt != nil})
+		if cr.Attempt != nil && cr.Attempt.NoVideo {
+			noVideo = append(noVideo, cr.Criterion.ID)
+		}
 		if cr.Attempt == nil {
 			notAttempted = append(notAttempted, cr.Criterion.ID)
 		} else if len(cr.Attempt.Interrupted) > 0 {
@@ -110,8 +116,19 @@ func Decide(in Input) (contract.Result, error) {
 				cr.Criterion.ID, andList(cr.Attempt.Interrupted))})
 		}
 	}
-	if w, ok := redactionWarning(in.Index.Items); ok {
+	if w, ok := RedactionWarning(in.Index.Items); ok {
 		warnings = append(warnings, w)
+	}
+	if w, ok := DroppedWarning(in.Index.Dropped); ok {
+		warnings = append(warnings, w)
+	}
+	if len(noVideo) > 0 {
+		subject := "the attempt at " + noVideo[0] + " has"
+		if len(noVideo) > 1 {
+			subject = "the attempts at " + andList(noVideo) + " have"
+		}
+		warnings = append(warnings, contract.Warning{Code: "evidence_dropped", Message: "ffmpeg is not installed, so " + subject +
+			" no MP4 video or preview. Their photos, trace and HAR are still evidence."})
 	}
 	if in.BudgetExhausted != "" {
 		msg := sentence(in.BudgetExhausted) + "."
@@ -215,9 +232,9 @@ func andList(names []string) string {
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
-// redactionWarning names the items whose redaction failed. Their files were
+// RedactionWarning names the items whose redaction failed. Their files were
 // removed, and the rules never count them.
-func redactionWarning(items []contract.EvidenceItem) (contract.Warning, bool) {
+func RedactionWarning(items []contract.EvidenceItem) (contract.Warning, bool) {
 	var failed []string
 	for _, it := range items {
 		if it.Redaction == contract.RedactionFailed {
@@ -233,6 +250,38 @@ func redactionWarning(items []contract.EvidenceItem) (contract.Warning, bool) {
 	default:
 		return contract.Warning{Code: "redaction_failed", Message: "Redaction failed for " + andList(failed) +
 			", so their files were removed and they count for nothing."}, true
+	}
+}
+
+// DroppedWarning names each file left out of the evidence for size, with
+// its size and the cap it broke. The rules never count them.
+func DroppedWarning(dropped []contract.DroppedEvidence) (contract.Warning, bool) {
+	names := make([]string, 0, len(dropped))
+	for _, d := range dropped {
+		names = append(names, fmt.Sprintf("%s (%s, over its cap of %s)", d.Path, sizeOf(d.Size), sizeOf(d.Cap)))
+	}
+	switch len(names) {
+	case 0:
+		return contract.Warning{}, false
+	case 1:
+		return contract.Warning{Code: "evidence_dropped", Message: names[0] +
+			" was left out of the evidence, so it counts for nothing."}, true
+	default:
+		return contract.Warning{Code: "evidence_dropped", Message: andList(names) +
+			" were left out of the evidence, so they count for nothing."}, true
+	}
+}
+
+// sizeOf is a size in MB from 1 MB up, as the caps are given, else in bytes.
+func sizeOf(n int64) string {
+	const mb = 1 << 20
+	switch {
+	case n >= mb && n%mb == 0:
+		return fmt.Sprintf("%d MB", n/mb)
+	case n >= mb:
+		return fmt.Sprintf("%.1f MB", float64(n)/mb)
+	default:
+		return fmt.Sprintf("%d bytes", n)
 	}
 }
 

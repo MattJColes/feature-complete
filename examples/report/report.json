@@ -5,7 +5,6 @@
   "runner_version": "0.1.0",
   "started_at": "2026-12-14T09:00:04Z",
   "finished_at": "2026-12-14T09:12:44Z",
-  "resumed": 0,
   "verdict": "failed",
   "verdict_rule": "V4",
   "gate": {
@@ -37,14 +36,16 @@
       "status": "verified",
       "rule": "C7",
       "reason_code": "ok",
-      "reasoning": "The export ran and the status confirmed 24 rows, matching the visible list.",
+      "reasoning": "After Export CSV the status read 'Exported 24 invoices to invoices.csv', which matches the 24 invoices the member can see. The check over the snapshot passed.",
       "attempts": 1,
       "evidence_ids": [
-        "ev-0001",
-        "ev-0002",
-        "ev-0003",
-        "ev-0004",
-        "ev-0005"
+        "ev-0005",
+        "ev-0006",
+        "ev-0007",
+        "ev-0008",
+        "ev-0009",
+        "ev-0010",
+        "ev-0011"
       ]
     },
     {
@@ -65,14 +66,18 @@
       "status": "failed",
       "rule": "C2",
       "reason_code": "check_failed",
-      "reasoning": "With a March filter applied the export still held all 24 invoices.",
+      "reasoning": "Filtered to March 2026 the list held 4 invoices, but Export CSV still reported 'Exported 24 invoices'. The check for 'Exported 4 invoices' failed, so the export ignores the filter.",
       "attempts": 1,
       "evidence_ids": [
-        "ev-0006",
-        "ev-0007",
-        "ev-0008",
-        "ev-0009",
-        "ev-0010"
+        "ev-0012",
+        "ev-0013",
+        "ev-0014",
+        "ev-0015",
+        "ev-0016",
+        "ev-0017",
+        "ev-0018",
+        "ev-0019",
+        "ev-0020"
       ]
     },
     {
@@ -93,10 +98,11 @@
       "status": "verified",
       "rule": "C7",
       "reason_code": "ok",
-      "reasoning": "The admin request returned invoices for Acme and Globex.",
+      "reasoning": "The admin's request answered 200 with invoices from both Acme Pty Ltd and Globex, and the check passed.",
       "attempts": 1,
       "evidence_ids": [
-        "ev-0011"
+        "ev-0021",
+        "ev-0022"
       ]
     },
     {
@@ -112,14 +118,14 @@
         "quote": "Non-members get a 403 from the export endpoint.",
         "route": "GET /api/invoices/export"
       },
-      "proposed_status": "verified",
-      "status": "verified",
-      "rule": "C7",
-      "reason_code": "ok",
-      "reasoning": "The outsider's request was refused with 403.",
+      "proposed_status": "unverified",
+      "status": "unverified",
+      "rule": "C8",
+      "reason_code": "model_unverified",
+      "reasoning": "The manifest has no test user who belongs to no account. Without a session the endpoint answered 401, not the 403 the criterion names, so it could not be checked as written.",
       "attempts": 1,
       "evidence_ids": [
-        "ev-0012"
+        "ev-0023"
       ]
     },
     {
@@ -136,77 +142,28 @@
         "role": "member"
       },
       "proposed_status": "verified",
-      "status": "unverified",
-      "rule": "C5",
-      "reason_code": "no_evidence",
-      "reasoning": "The empty state showed for a 2030 filter.",
+      "status": "verified",
+      "rule": "C7",
+      "reason_code": "ok",
+      "reasoning": "Filtered from 2030-01-01 the list was empty and the page read 'No invoices yet'. The check over the snapshot passed.",
       "attempts": 1,
       "evidence_ids": [
-        "ev-0013"
+        "ev-0024",
+        "ev-0025",
+        "ev-0026",
+        "ev-0027",
+        "ev-0028",
+        "ev-0029",
+        "ev-0030"
       ]
     }
   ],
   "findings": [
     {
       "id": "f-1",
-      "path": "src/app/api/invoices/export/route.ts",
-      "line": 14,
-      "anchor": "const accountId = searchParams.get(\"account_id\") ?? session.accountId;",
-      "severity": "high",
-      "title": "Export returns another account's invoices",
-      "body": "The export endpoint trusts the account_id query parameter. A member of Acme exported Globex's invoices by changing it, and a replay gave the same result.",
-      "failure_scenario": "A member sends GET /api/invoices/export?account_id=globex and receives Globex's invoices.",
-      "suggestion": "Ignore account_id for non-admins and use the session's account.",
-      "category": "security",
-      "route": {
-        "method": "GET",
-        "path": "/api/invoices/export"
-      },
-      "source": "probe",
-      "rule": "idor",
-      "confirmed": true,
-      "evidence_ids": [
-        "ev-0023"
-      ]
-    },
-    {
-      "id": "f-2",
-      "path": "src/app/invoices/ExportButton.tsx",
-      "line": 22,
-      "anchor": "fetch(`/api/invoices/export`)",
       "severity": "medium",
-      "title": "Export ignores the active date filter",
-      "body": "The button calls the export endpoint without the from and to parameters, so the CSV always holds every invoice.",
-      "category": "runtime",
-      "criterion_id": "ac-2",
-      "source": "exercise",
-      "rule": "check_failed",
-      "confirmed": true,
-      "evidence_ids": [
-        "ev-0006"
-      ]
-    },
-    {
-      "id": "f-3",
-      "path": "tests/export.test.ts",
-      "line": 31,
-      "severity": "medium",
-      "title": "test_export_headers does not test this change",
-      "body": "It still passes with the source change reverted, so it would not catch a regression in the export.",
-      "category": "tests",
-      "source": "test_audit",
-      "rule": "revert-check-pass",
-      "confirmed": true,
-      "evidence_ids": [
-        "ev-0022"
-      ]
-    },
-    {
-      "id": "f-4",
-      "severity": "low",
-      "title": "'More' button has no accessible name",
-      "body": "The ⋯ button above the invoices table has only a title attribute. Screen readers announce it as 'button'.",
-      "suggestion": "Add aria-label=\"More actions\".",
+      "title": "Accessibility: button-name on GET /invoices",
+      "body": "Buttons must have discernible text.\n\nElements:\n\n- .icon\n\nSee https://dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI",
       "category": "accessibility",
       "route": {
         "method": "GET",
@@ -216,51 +173,52 @@
       "rule": "axe:button-name",
       "confirmed": true,
       "evidence_ids": [
-        "ev-0018"
+        "ev-0001"
       ]
+    },
+    {
+      "id": "f-2",
+      "path": "tests/export.test.ts",
+      "line": 34,
+      "severity": "low",
+      "title": "answers the export request only checks that the code ran",
+      "body": "It asserts only that the response is OK. It never reads the CSV, so an export with the wrong rows still passes.",
+      "category": "tests",
+      "source": "test_audit",
+      "rule": "weak-test",
+      "confirmed": false
     }
   ],
   "tests": {
     "command": "docker compose -f compose.fc.yml exec -T app npm test --",
     "outcome": "passed",
-    "passed": 3,
+    "passed": 9,
     "failed": 0,
     "skipped": 0,
     "revert_check": {
       "ran": true,
-      "new_tests": 3,
-      "pass_without_change": [
-        "test_export_headers"
-      ]
+      "new_tests": 3
     },
     "untested_criteria": [
+      "ac-3",
+      "ac-4",
       "ac-5"
     ]
   },
   "sweep": {
-    "pages": 1,
+    "pages": 3,
     "console_errors": 0,
     "failed_requests": 0,
     "server_log_errors": 0,
     "axe_violations": 1,
     "visual_changes": 1
   },
-  "security": {
-    "level": "baseline",
-    "routes_probed": 2,
-    "tools": [
-      {
-        "name": "baseline",
-        "version": "0.1.0"
-      }
-    ]
-  },
   "usage": {
-    "minutes": 12.7,
-    "model_calls": 38,
-    "input_tokens": 412000,
-    "output_tokens": 18300
+    "minutes": 12.666666666666666,
+    "model_calls": 26,
+    "input_tokens": 248700,
+    "output_tokens": 9960,
+    "estimated_usd": 0.5809449999999999
   },
-  "warnings": [],
   "evidence_index": "evidence/evidence.json"
 }

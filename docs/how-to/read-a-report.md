@@ -58,8 +58,8 @@ The examples on this page come from a sample run with made-up data.
       1  verified    A CSV of every invoice they can see downloads
       2  failed      The CSV holds only March 2026 invoices - check failed
       3  verified    Invoices from every account are returned
-      4  verified    The response is 403
-      5  unverified  An empty state reads 'No invoices yet' (assumed) - no evidence
+      4  unverified  The response is 403 - model unverified
+      5  verified    An empty state reads 'No invoices yet' (assumed)
     ```
 
     Each row is a number, a status and the criterion's Then clause. The
@@ -76,7 +76,7 @@ The examples on this page come from a sample run with made-up data.
     | `no evidence` | `unverified` | The attempt did not record the kinds of evidence this criterion needs |
     | `runtime errors` | `unverified` | The page threw an uncaught error, or the app answered 5xx, during the attempt |
     | `check disputed` | `unverified` | The model proposed `verified`, but one of its own checks failed |
-    | `model unverified` | `unverified` | The model could not tell, or ran out of turns |
+    | `model unverified` | `unverified` | The model could not tell, or the attempt ran out of turns, time or money |
     | `not attempted` | `unverified` | The run never tried it, for example because the budget ran out |
 
     `report.md` shows the same rows as a table, with the kinds of
@@ -105,10 +105,10 @@ The examples on this page come from a sample run with made-up data.
 
     ```text
     Findings
-      MEDIUM  tests          test_export_headers passes without the change
-                             tests/export.test.ts:31
       MEDIUM  accessibility  Accessibility: button-name on GET /invoices
                              GET /invoices
+      LOW     tests          answers the export request only checks that the code ran (unconfirmed)
+                             tests/export.test.ts:34
     ```
 
     Each finding has a severity (`critical`, `high`, `medium`, `low` or
@@ -123,7 +123,9 @@ The examples on this page come from a sample run with made-up data.
       without your change.
 
     A finding marked `(unconfirmed)` is a possible problem the run could
-    not prove. It never fails the run. A confirmed finding at `high` or above fails the
+    not prove. It never fails the run. A finding whose evidence was over its
+    [size cap](../reference/report-format.md#size-caps) is unconfirmed too,
+    and its text says the evidence was left out. A confirmed finding at `high` or above fails the
     run, even when every criterion is verified. The manifest's
     `gate.fail_on` sets that level. In `report.html` each finding links to
     the evidence it cites.
@@ -132,10 +134,10 @@ The examples on this page come from a sample run with made-up data.
    [test audit](../reference/glossary.md#test-audit):
 
     ```text
-    Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. tests/export.test.ts::test_export_headers passes without it. No new test covers criterion 5.
+    Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
     ```
 
-    It reads in four parts:
+    It reads in up to four parts:
 
     - Your manifest's `tests.command`, run in the
       [sandbox](../reference/glossary.md#sandbox) on your branch, and its
@@ -143,7 +145,8 @@ The examples on this page come from a sample run with made-up data.
     - The [revert check](../reference/glossary.md#revert-check). It runs
       your new and changed tests against the base branch's code. A test
       that still passes there does not test your change.
-    - The tests that passed without the change, by file and name.
+    - The tests that passed without the change, by file and name. This
+      sample has none, so the part is missing.
     - The criteria that no new test covers.
 
     `not run.` means the manifest has no `tests.command`, the budget ran
@@ -153,7 +156,7 @@ The examples on this page come from a sample run with made-up data.
 7. **Read the Runtime line.** It counts what the baseline sweep saw:
 
     ```text
-    Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
+    Runtime   3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
     ```
 
     Before it tries the criteria, the run fetches each GET route your
@@ -186,6 +189,8 @@ The examples on this page come from a sample run with made-up data.
     | `criterion_dropped` | A criterion was on a surface your manifest turns off, so it was dropped |
     | `infra_not_verified` | The listed infrastructure files got no criteria, because the sandbox cannot deploy them |
     | `interrupted_tool` | A crash cut off a tool call that is not safe to repeat, so it was not run again |
+    | `evidence_dropped` | The files it names were over their size cap, so they were left out. See [Evidence was left out](troubleshoot-a-run.md#evidence-was-left-out) |
+    | `redaction_failed` | The items it names could not be scanned for secrets, so their files were removed. See [Evidence was left out](troubleshoot-a-run.md#evidence-was-left-out) |
 
 10. **Read the last lines.** The terminal ends with the model, the rule
     that set the verdict and the exit code:

@@ -253,3 +253,30 @@ func TestRefsCoverEveryNewTest(t *testing.T) {
 		t.Fatalf("Refs = %v, want %v", ids, want)
 	}
 }
+
+// TestAWeakFileWithALineOutsideItStillHasALine covers a bare file, which has
+// no line of its own to fall back to, so the finding keeps a location the
+// schema accepts.
+func TestAWeakFileWithALineOutsideItStillHasALine(t *testing.T) {
+	v, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &mapModel{replies: []string{`{"tests": [{"id": "tests/export.test.ts", "criteria": [], "weak": [{"pattern": "assertion_free", "line": 999, "reason": "r"}]}]}`}}
+	deps := mapDeps(t, m)
+	deps.HeadDir = writeTree(t, map[string]string{"tests/export.test.ts": "test('a', () => {})\n"})
+	_, findings, _, err := testaudit.Map(t.Context(), deps, []testaudit.TestRef{{ID: "tests/export.test.ts", File: "tests/export.test.ts"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 || findings[0].Line != 1 {
+		t.Fatalf("findings = %+v, want one at line 1", findings)
+	}
+	raw, err := json.Marshal(findings[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Validate(contract.KindFinding, raw); err != nil {
+		t.Errorf("finding %s is not schema-valid: %v", raw, err)
+	}
+}

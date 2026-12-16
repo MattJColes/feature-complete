@@ -157,13 +157,13 @@ func (HTTP) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		fmt.Sprintf("%s %s returned %d", method, req.URL.Path, resp.StatusCode))
 	done := 1
 	meta.RequestsCompleted = &done
-	item, err := env.Evidence.Write(ctx, env.rel(call, "http.json"), raw, meta)
+	item, note, err := env.record(ctx, env.rel(call, "http.json"), raw, meta, "the exchange")
 	if err != nil {
 		return Result{}, fmt.Errorf("http: record the exchange: %w", err)
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "Recorded as %s.\nHTTP %d\n", item.ID, resp.StatusCode)
+	fmt.Fprintf(&b, "%s\nHTTP %d\n", note, resp.StatusCode)
 	for _, h := range []string{"Content-Type", "Location"} {
 		if v := resp.Header.Get(h); v != "" {
 			fmt.Fprintf(&b, "%s: %s\n", h, env.redact(v))
@@ -173,7 +173,7 @@ func (HTTP) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		fmt.Fprintf(&b, "The body was cut at %d bytes.\n", httpBodyCap)
 	}
 	b.WriteString(injection.Wrap(injection.Page, env.redact(string(body))))
-	return Result{Content: b.String(), Items: []contract.EvidenceItem{item}}, nil
+	return Result{Content: b.String(), Items: kept(item)}, nil
 }
 
 // resolve turns a path into a URL on the app. A full URL is kept as it is,

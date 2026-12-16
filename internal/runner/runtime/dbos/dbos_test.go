@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -40,8 +42,10 @@ type helperResult struct {
 	Restarts int    `json:"restarts"`
 	Replayed bool   `json:"replayed"`
 	Step2    string `json:"step2"`
-	Child    string `json:"child"`
-	Usage    int64  `json:"usage"`
+	// Recoveries is what Recoveries said inside the run's last execution.
+	Recoveries string `json:"recoveries"`
+	Child      string `json:"child"`
+	Usage      int64  `json:"usage"`
 	// ChildStatus is the status of <run id>/c/1/a/1, looked up by ID.
 	ChildStatus string `json:"child_status"`
 	Error       string `json:"error"`
@@ -52,6 +56,10 @@ func helper() int {
 	logPath := filepath.Join(dir, "steps.log")
 	class := runtime.Class(os.Getenv("FC_CLASS"))
 	blockAlways := os.Getenv("FC_BLOCK_ALWAYS") != ""
+	// FC_CHILD_FIRST runs the child before step 2, so a kill in step 2
+	// comes after a finished child. FC_NO_BLOCK never blocks in step 2.
+	childFirst := os.Getenv("FC_CHILD_FIRST") != ""
+	noBlock := os.Getenv("FC_NO_BLOCK") != ""
 
 	var rt *Runtime
 	record := func(line string) {
@@ -79,16 +87,28 @@ func helper() int {
 		}
 	}
 	run := func(ctx context.Context, _ []byte) ([]byte, error) {
+		recoveries, err := rt.Recoveries(ctx)
+		if err != nil {
+			return nil, err
+		}
 		if _, err := rt.Step(ctx, "one", runtime.Safe, step("step1")); err != nil {
 			return nil, err
 		}
+		var child []byte
+		if childFirst {
+			var err error
+			if child, err = rt.ChildRun(ctx, "c/1/a/1", []byte("child in")); err != nil {
+				return nil, err
+			}
+		}
 		step2 := "ok"
-		_, err := rt.Step(ctx, "two", class, func(context.Context) ([]byte, runtime.Usage, error) {
+		_, err = rt.Step(ctx, "two", class, func(c context.Context) ([]byte, runtime.Usage, error) {
 			first := count("step2") == 0
 			record("step2")
-			if first || blockAlways {
+			if (first || blockAlways) && !noBlock {
 				_ = os.WriteFile(filepath.Join(dir, "in-step-2"), nil, 0o600) //nolint:gosec // the test's own temp dir
-				select {}                                                     // wait to be killed
+				<-c.Done()                                                    // wait to be killed or stopped
+				return nil, runtime.Usage{}, c.Err()
 			}
 			return []byte("two done"), runtime.Usage{InputTokens: 10}, nil
 		})
@@ -98,23 +118,27 @@ func helper() int {
 		case err != nil:
 			return nil, err
 		}
-		child, err := rt.ChildRun(ctx, "c/1/a/1", []byte("child in"))
-		if err != nil {
-			return nil, err
+		if !childFirst {
+			if child, err = rt.ChildRun(ctx, "c/1/a/1", []byte("child in")); err != nil {
+				return nil, err
+			}
 		}
 		if _, err := rt.Step(ctx, "three", runtime.Safe, step("step3")); err != nil {
 			return nil, err
 		}
-		return json.Marshal(map[string]string{"step2": step2, "child": string(child)})
+		return json.Marshal(map[string]string{"step2": step2, "child": string(child), "recoveries": strconv.Itoa(recoveries)})
 	}
 	attempt := func(ctx context.Context, in []byte) ([]byte, error) {
 		return rt.Step(ctx, "attempt", runtime.Safe, func(context.Context) ([]byte, runtime.Usage, error) {
 			record("child")
-			return append([]byte("child saw "), in...), runtime.Usage{}, nil
+			return append([]byte("child saw "), in...), runtime.Usage{InputTokens: 100}, nil
 		})
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	// As fc-runner's main does: a SIGTERM cancels the context.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	var err error
 	rt, err = New(ctx, Options{
@@ -137,7 +161,7 @@ func helper() int {
 		var body map[string]string
 		_ = json.Unmarshal(out.Output, &body)
 		res = helperResult{ID: out.ID, Restarts: out.Restarts, Replayed: out.Replayed,
-			Step2: body["step2"], Child: body["child"], Usage: rt.Usage().InputTokens}
+			Step2: body["step2"], Child: body["child"], Recoveries: body["recoveries"], Usage: rt.Usage().InputTokens}
 		if h, err := transact.RetrieveWorkflow[[]byte](rt.ctx, out.ID+"/c/1/a/1"); err == nil {
 			if st, err := h.GetStatus(); err == nil {
 				res.ChildStatus = string(st.Status)
@@ -154,6 +178,8 @@ type proc struct {
 	t   *testing.T
 	dir string
 	key string
+	// env is added to the helper's environment.
+	env []string
 }
 
 func newProc(t *testing.T) *proc {
@@ -169,12 +195,20 @@ func (p *proc) cmd(ctx context.Context, version string, class runtime.Class, blo
 	if blockAlways {
 		cmd.Env = append(cmd.Env, "FC_BLOCK_ALWAYS=1")
 	}
+	cmd.Env = append(cmd.Env, p.env...)
 	return cmd
 }
 
 // killInStep2 starts the helper and kills it with SIGKILL once step 2 has
 // started.
 func (p *proc) killInStep2(version string, class runtime.Class, blockAlways bool) {
+	p.t.Helper()
+	p.signalInStep2(version, class, blockAlways, syscall.SIGKILL)
+}
+
+// signalInStep2 starts the helper and sends it sig once step 2 has started,
+// then waits for it to end.
+func (p *proc) signalInStep2(version string, class runtime.Class, blockAlways bool, sig syscall.Signal) {
 	p.t.Helper()
 	marker := filepath.Join(p.dir, "in-step-2")
 	_ = os.Remove(marker)
@@ -196,7 +230,7 @@ func (p *proc) killInStep2(version string, class runtime.Class, blockAlways bool
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if err := cmd.Process.Signal(syscall.SIGKILL); err != nil {
+	if err := cmd.Process.Signal(sig); err != nil {
 		p.t.Fatal(err)
 	}
 	_ = cmd.Wait()
@@ -263,10 +297,83 @@ func TestSafeStepRunsAgainAfterAKill(t *testing.T) {
 	if r.ID != p.key || r.Step2 != "ok" || r.Child != "child saw child in" || r.ChildStatus != "SUCCESS" {
 		t.Errorf("result = %+v", r)
 	}
+	if r.Recoveries != "1" {
+		t.Errorf("recoveries = %q after one kill, want 1", r.Recoveries)
+	}
 	// Usage is summed from recorded steps, so the resumed process still
 	// counts step 1, which it did not run.
-	if r.Usage != 30 {
-		t.Errorf("usage = %d input tokens, want 30", r.Usage)
+	if r.Usage != 130 {
+		t.Errorf("usage = %d input tokens, want 130", r.Usage)
+	}
+}
+
+// A child attempt that finished before the crash is not run again on
+// resume; its recorded result comes back. Its spend must still count, so
+// the resumed run's usage matches a run that was never interrupted.
+func TestAFinishedChildStillCountsAfterAKill(t *testing.T) {
+	whole := newProc(t)
+	whole.env = []string{"FC_CHILD_FIRST=1", "FC_NO_BLOCK=1"}
+	want := whole.finish("1.0.0+contract.1", runtime.Safe, 20*time.Second)
+	if want.Error != "" || want.Usage != 130 {
+		t.Fatalf("uninterrupted run = %+v, want 130 input tokens", want)
+	}
+
+	p := newProc(t)
+	p.env = []string{"FC_CHILD_FIRST=1"}
+	p.killInStep2("1.0.0+contract.1", runtime.Safe, false)
+	r := p.finish("1.0.0+contract.1", runtime.Safe, 20*time.Second)
+	if r.Error != "" {
+		t.Fatal(r.Error)
+	}
+	if got := p.counts(); got["child"] != 1 {
+		t.Errorf("step bodies ran %v, want the child once", got)
+	}
+	if r.Usage != want.Usage {
+		t.Errorf("resumed usage = %d input tokens, want %d as in an uninterrupted run", r.Usage, want.Usage)
+	}
+}
+
+func TestRecoveriesCountsEachResume(t *testing.T) {
+	p := newProc(t)
+	p.killInStep2("1.0.0+contract.1", runtime.Safe, true)
+	p.killInStep2("1.0.0+contract.1", runtime.Safe, true)
+	r := p.finish("1.0.0+contract.1", runtime.Safe, 20*time.Second)
+	if r.Error != "" {
+		t.Fatal(r.Error)
+	}
+	if r.Recoveries != "2" {
+		t.Errorf("after two kills: recoveries = %q, want 2", r.Recoveries)
+	}
+}
+
+// A SIGTERM, as one Ctrl-C in fcx sends, stops the process without giving
+// the run up: DBOS must not mark it cancelled, or the next start would begin
+// again under /r/1 and pay for finished steps twice. The next start resumes
+// it, and an unsafe step it stopped is interrupted, never repeated.
+func TestAStoppedRunResumes(t *testing.T) {
+	for _, class := range []runtime.Class{runtime.Safe, runtime.Unsafe} {
+		t.Run(string(class), func(t *testing.T) {
+			p := newProc(t)
+			p.signalInStep2("1.0.0+contract.1", class, false, syscall.SIGTERM)
+			r := p.finish("1.0.0+contract.1", class, 20*time.Second)
+			if r.Error != "" {
+				t.Fatal(r.Error)
+			}
+			if r.ID != p.key || r.Recoveries != "1" {
+				t.Errorf("finished as %q after %s recoveries, want %q resumed once", r.ID, r.Recoveries, p.key)
+			}
+			want := map[string]int{"step1": 1, "step2": 2, "child": 1, "step3": 1}
+			wantStep2 := "ok"
+			if class == runtime.Unsafe {
+				want["step2"], wantStep2 = 1, "interrupted"
+			}
+			if got := p.counts(); !equal(got, want) {
+				t.Errorf("step bodies ran %v, want %v", got, want)
+			}
+			if r.Step2 != wantStep2 {
+				t.Errorf("step 2 = %q, want %q", r.Step2, wantStep2)
+			}
+		})
 	}
 }
 
@@ -310,6 +417,10 @@ func TestAVersionChangeStartsFreshUnderR1(t *testing.T) {
 	}
 	if r.ID != p.key+"/r/1" || r.Restarts != 1 || r.ChildStatus != "SUCCESS" {
 		t.Errorf("finished as %q (restarts %d), want %q", r.ID, r.Restarts, p.key+"/r/1")
+	}
+	// The fresh run is a first run, not a resume.
+	if r.Recoveries != "0" {
+		t.Errorf("recoveries = %q for the fresh run, want 0", r.Recoveries)
 	}
 	t.Logf("version change finished in %s", time.Since(start).Round(time.Millisecond))
 	// The fresh run starts from step 1.

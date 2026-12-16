@@ -69,11 +69,11 @@ func (Shell) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	transcript := fmt.Sprintf("$ %s\n%s\n[exit %d]\n", strings.Join(in.Command, " "), out, exit)
 	meta := env.meta(contract.EvidenceLog, "transcript", "text/plain", "shell",
 		fmt.Sprintf("%s in %s exited %d", in.Command[0], in.Service, exit))
-	item, werr := env.Evidence.Write(ctx, env.rel(call, "shell.txt"), []byte(transcript), meta)
+	item, note, werr := env.record(ctx, env.rel(call, "shell.txt"), []byte(transcript), meta, "the transcript")
 	if werr != nil {
 		return Result{}, fmt.Errorf("shell: record the transcript: %w", werr)
 	}
-	content := fmt.Sprintf("Recorded as %s.\nexit %d\n%s", item.ID, exit,
-		injection.Wrap(injection.Log, env.redact(out)))
-	return Result{Content: content, Items: []contract.EvidenceItem{item}}, nil
+	shown, cut := shownOf(item, env.redact(out))
+	content := fmt.Sprintf("%s\nexit %d\n%s%s", note, exit, injection.Wrap(injection.Log, shown), cut)
+	return Result{Content: content, Items: kept(item)}, nil
 }

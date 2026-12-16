@@ -58,10 +58,12 @@ clearer [criteria](../reference/glossary.md#criterion).
 `fcx` reads the [manifest](../reference/glossary.md#manifest) and the
 [Feature Map](../reference/glossary.md#feature-map) from the base, not from
 your branch. So a change cannot alter how it is booted or checked. If your
-branch edits the manifest, the run uses the base copy and warns
-`config_changed`. To try a manifest edit, or a manifest the base does not have
-yet, pass `--use-head-manifest`. With no manifest at all, the run ends
-`not_runnable` with reason `no_manifest`.
+head commit's manifest or Feature Map differs from the base's, the run uses
+the base copies and warns `config_changed`. An edit you have not committed
+counts only with `--working`. To try an edit, or a manifest the base does not
+have yet, pass `--use-head-manifest`. It reads both files from your head
+commit, or from your working tree with `--working`. With no manifest at all,
+the run ends `not_runnable` with reason `no_manifest`.
 
 ## Intake
 
@@ -113,6 +115,12 @@ also photographs each page at each viewport, on the base and on your change. A
 visible difference the change does not explain becomes a low
 [finding](../reference/glossary.md#finding).
 
+A 5xx is a `high` finding, which fails the run. But the bug may be older
+than your change. So the sweep asks the base build for the same page or
+request. If base answers 5xx too, the finding is kept as `low`, unconfirmed
+and `pre-existing`, and it cannot fail the run. The base build boots at most
+once for this and the photos together.
+
 ## Exercise
 
 Each criterion runs as an attempt. The attempt gets a fresh browser, logged
@@ -127,6 +135,10 @@ The agent has four tools:
 - `shell` runs one command in an app container, with no shell to parse it.
 - `check` asserts a condition over what the attempt recorded, such as a
   response status or text on the page.
+
+A `ui` attempt's recording becomes an MP4 video and a short preview through
+ffmpeg. Without ffmpeg the attempt still runs. It keeps its photos, trace and
+request log, has no video, and the result warns `evidence_dropped`.
 
 Each tool refuses any origin but your app's. That
 [target lock](../reference/glossary.md#target-lock) lives in code, so nothing
@@ -177,13 +189,26 @@ to two minutes for that, a default to tune. A second Ctrl-C quits at once.
 Either way the run has no verdict, so `fcx` writes no result. It exits 3 and
 says the run was interrupted.
 
+The same goes for a runner that crashes part way through the run, from a panic
+or a kill `fcx` did not send. `fcx` writes no result, exits 3 and says the
+runner crashed, so the next run resumes rather than starting again.
+
 A run that is killed outright leaves its sandbox behind. Every resource the
 sandbox makes is labelled with when it was made and how long it may live. The
 next boot removes any that are past that age, and never touches a resource
 without the label.
 
 Each run keeps its resume state inside its run folder. Run the same
-`fcx verify` again on the same commit, and the run picks up where it stopped:
+`fcx verify` again on the same commit, and the run picks up where it stopped.
+When it picks up a run that stopped part way, from a Ctrl-C or a crash, `fcx`
+says so and counts the recoveries:
+
+```text
+fcx: resumed after a crash (recovery 1)
+```
+
+The result's `resumed` field holds the same count. A Ctrl-C counts as a
+recovery too. On resume:
 
 - Finished stages and model calls return their recorded output, so you do not
   pay for them twice.
@@ -193,7 +218,8 @@ Each run keeps its resume state inside its run folder. Run the same
   blind. If it was in flight when the run died, the agent is told it was
   interrupted.
 - After 5 recoveries (a default to tune), the run ends `not_runnable` with
-  reason `sandbox_unavailable` instead of trying again.
+  reason `sandbox_unavailable` instead of trying again. Stopping the same run
+  with Ctrl-C 5 times reaches the limit too.
 
 A run that already finished returns its recorded result. A new commit, or an
 edit with `--working`, is a new run. To run the same commit again from

@@ -77,8 +77,10 @@ for, it does not make one up. It counts the tokens, warns once that
 `max_minutes` and `max_turns` still cap that run.
 
 When time or money runs out, the runner stops starting new criteria and skips
-the test audit. It finishes the verdict with the evidence it has. Criteria it
-never started end `unverified`, and the result warns `budget_exhausted`. An
+the test audit. The criterion it is on stops before its next model turn and
+ends `unverified`, or `failed` by a check it already recorded. It finishes the
+verdict with the evidence it has. Criteria it never started end `unverified`,
+and the result warns `budget_exhausted`. An
 attempt that hits `max_turns` without a proposal is `unverified`, and its
 evidence is kept. A run that hits a budget never claims more than it proved.
 [Set a budget](../how-to/set-a-budget.md) covers the settings.

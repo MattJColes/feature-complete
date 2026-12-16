@@ -1,0 +1,27 @@
+{
+  "axe_core": "4.14.1",
+  "violations": {
+    "desktop": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "help": "Buttons must have discernible text",
+        "help_url": "https://dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI",
+        "nodes": [
+          ".icon"
+        ]
+      }
+    ],
+    "mobile": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "help": "Buttons must have discernible text",
+        "help_url": "https://dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI",
+        "nodes": [
+          ".icon"
+        ]
+      }
+    ]
+  }
+}

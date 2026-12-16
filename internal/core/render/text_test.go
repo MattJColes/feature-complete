@@ -19,7 +19,7 @@ func TestTheSampleHumanTextMatchesItsGolden(t *testing.T) {
 }
 
 func TestAgentHasOneLinePerCriterionAndFinding(t *testing.T) {
-	r, idx := sample(t)
+	r, idx := probed(t)
 	r.Findings[0].Title = "two\nlines\r\nhere"
 	r.Criteria[0].Criterion.Then = "split\nacross\u2028lines"
 	out := Agent(r, idx)
@@ -38,13 +38,15 @@ func TestAgentHasOneLinePerCriterionAndFinding(t *testing.T) {
 	for _, want := range []struct{ line, has string }{
 		{crit[0], "criterion 1: verified (C7 ok)."},
 		{crit[0], "then split across lines."},
-		{crit[0], "Evidence: evidence/ac-1/a1/video.mp4, evidence/ac-1/a1/after-export.png, evidence/ac-1/a1/trace.zip, evidence/ac-1/a1/network.har.zip"},
+		{crit[0], "Evidence: evidence/ac-1/a1/t03-c1-snapshot.txt, evidence/ac-1/a1/t04-c1-check.json, evidence/ac-1/a1/final-photo.png, evidence/ac-1/a1/video.mp4, evidence/ac-1/a1/trace.zip, evidence/ac-1/a1/network.har.zip"},
 		{crit[1], "criterion 2: failed (C2 check failed)."},
-		{crit[4], "criterion 5: unverified (C5 no evidence), assumed."},
+		{crit[3], "criterion 4: unverified (C8 model unverified)."},
+		{crit[4], "criterion 5: verified (C7 ok), assumed."},
 		{find[0], "finding f-1: high security, confirmed, at src/app/api/invoices/export/route.ts:14 (GET /api/invoices/export). two lines here."},
 		{find[0], "Suggested fix: Ignore account_id for non-admins and use the session's account."},
 		{find[0], "Evidence: evidence/probe/idor-export.json"},
-		{find[3], "finding f-4: low accessibility, confirmed, at GET /invoices."},
+		{find[1], "finding f-2: medium accessibility, confirmed, at GET /invoices."},
+		{find[2], "finding f-3: low tests, unconfirmed, at tests/export.test.ts:34."},
 	} {
 		if !strings.Contains(want.line, want.has) {
 			t.Errorf("line lacks %q:\n%s", want.has, want.line)
@@ -103,7 +105,7 @@ func stripOwnColour(s string) string {
 }
 
 func TestHumanUsesColourOnlyWhenAsked(t *testing.T) {
-	r, idx := sample(t)
+	r, idx := probed(t)
 	plain := Human(r, idx, HumanOptions{})
 	if strings.Contains(plain, "\x1b") {
 		t.Error("colour without Colour")
@@ -162,7 +164,7 @@ func TestPlainKeepsTextAndDropsControls(t *testing.T) {
 }
 
 func TestHumanListsFindingsWorstFirst(t *testing.T) {
-	r, idx := sample(t)
+	r, idx := probed(t)
 	slices.Reverse(r.Findings)
 	out := Human(r, idx, HumanOptions{})
 	high, low := strings.Index(out, "  HIGH "), strings.Index(out, "  LOW ")

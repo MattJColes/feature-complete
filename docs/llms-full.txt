@@ -142,7 +142,7 @@ an `fc` builtin that runs before anything on your `PATH`.
 - **git**. `fcx` reads your change from a local repository.
 - **Go 1.26 or later.**
 - **ffmpeg** on your `PATH`. It turns browser recordings into the videos in
-  a report.
+  a report. Without it a run still works, but its report has no videos.
 
 ## Steps
 
@@ -192,15 +192,17 @@ an `fc` builtin that runs before anything on your `PATH`.
     it.
 
 4. **Pull the browser image.** `fc-runner` drives a browser that runs in a
-   Playwright server container. It does not pull the image for you:
+   Playwright server container. The first run pulls the image if it is
+   missing, which needs network access to `mcr.microsoft.com` and makes that
+   run slow. To pull it now instead:
 
     ```bash
     docker pull mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
     ```
 
     The image is pinned by digest in the source, so a newer build may pin a
-    different one. `fcx doctor` prints the exact `docker pull` command for
-    your build if the image is missing.
+    different one. If the image is missing, `fcx doctor` warns and prints
+    the exact `docker pull` command for your build.
 
 5. **Run the tool checks.** From any folder, run:
 
@@ -249,7 +251,8 @@ On a machine with no internet access, copy a driver folder over and set
 - `fcx version` and `fc-runner version` print the same version and the same
   contract version.
 - `fcx doctor --no-boot` passes the `fc-runner`, `container runtime`,
-  `ffmpeg` and `browser image` checks.
+  `ffmpeg` and `browser image` checks. A `warn` on `browser image` only
+  means the first run will pull it.
 
 ## Related
 
@@ -769,8 +772,9 @@ its tests. Every key is listed in the [manifest reference](../reference/manifest
    the base branch, not from your change. So a branch that edits the
    manifest is still verified with the base branch's copy, and the run warns
    `config_changed`. Commit the manifest to `main` before you verify a
-   branch. To try a manifest edit on your branch first, add
-   `--use-head-manifest`:
+   branch. To try a manifest edit on your branch first, commit it there and
+   add `--use-head-manifest`. Add `--working` too to try it before you
+   commit:
 
     ```bash
     fcx verify --use-head-manifest
@@ -1108,12 +1112,16 @@ nothing from your repository.
 | `manifest` | `.feature-complete.yml` exists and matches the schema | With no file, run `fcx init`. Otherwise the detail lists each problem with its place in the file, such as `at /app: missing property 'health'`. Fix those fields. |
 | `fc-runner` | `fc-runner` is next to `fcx` or on `PATH` | Install `fc-runner` beside `fcx`. |
 | `container runtime` | `docker version` answers | `install Docker` when there is no `docker` command. `start Docker` when the daemon does not answer. |
-| `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, browser recordings cannot become videos. |
-| `browser image` | The Playwright server image is on your machine | Run the `docker pull` command the fix line gives. |
+| `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, a run still goes on, but browser recordings do not become videos. |
+| `browser image` | The Playwright server image is in Docker's image list or its build cache | It never fails. It warns `not pulled yet` when the image is in neither. The first run pulls it, which needs network access to `mcr.microsoft.com`. To pull it now, run the `docker pull` command the fix line gives. |
+
+A `warn` line does not fail `fcx doctor`. The last line counts warnings
+only when there are some, such as `1 warned`.
 
 Then come the boot checks. They run in the sandbox, in the same order as a
-real run. They wait until the `manifest`, `fc-runner`, `container runtime`
-and `browser image` checks pass.
+real run. They wait until the `manifest`, `fc-runner` and
+`container runtime` checks pass. They do not wait for the browser image,
+since the boot pulls it if it is missing.
 
 | Check | What it runs | When it fails |
 |---|---|---|
@@ -1138,7 +1146,7 @@ fail  container runtime  Cannot connect to the Docker daemon at unix:///var/run/
       fix: start Docker
 pass  ffmpeg             /usr/bin/ffmpeg
 skip  browser image      needs the container runtime
-skip  boot and login     needs the container runtime, the browser image
+skip  boot and login     needs the container runtime
 ```
 
 Start Docker and run `fcx doctor` again.
@@ -1924,7 +1932,9 @@ model key you had not set yet, is usually fixed without a new commit. So
 A run against another base is not reused either. The run key names your
 head commit, not the base, so `--base` with a branch that gives another
 base commit uses the same folder. `fcx` notices, says so, and runs again
-from scratch.
+from scratch. The same goes for another model, from `--model` or
+`fcx config set`, another budget, and for switching `--use-head-manifest`
+on or off.
 
 A run that stopped part way is different. Press Ctrl-C once and `fcx`
 asks `fc-runner` to remove the [sandbox](../reference/glossary.md#sandbox)
@@ -1967,14 +1977,16 @@ read that format.
 
 `fcx verify` reads the manifest and the
 [Feature Map](../reference/glossary.md#feature-map) from the base branch,
-not your branch. If your branch edits the manifest, the run warns:
+not your branch. If your head commit edits either one, the run warns and
+names the files it means:
 
 ```text
 fcx: warning config_changed: your change edits .feature-complete.yml; this run uses the base branch's copy. Try the edit with --use-head-manifest.
 ```
 
-Add `--use-head-manifest` to read both from your branch instead. Use it to
-try an edit before you merge it.
+Add `--use-head-manifest` to read both from your head commit instead. Use it
+to try an edit before you merge it. Commit the edit first, or add `--working`
+to read both from your working tree.
 
 ## Other Flags
 
@@ -2058,8 +2070,8 @@ The examples on this page come from a sample run with made-up data.
       1  verified    A CSV of every invoice they can see downloads
       2  failed      The CSV holds only March 2026 invoices - check failed
       3  verified    Invoices from every account are returned
-      4  verified    The response is 403
-      5  unverified  An empty state reads 'No invoices yet' (assumed) - no evidence
+      4  unverified  The response is 403 - model unverified
+      5  verified    An empty state reads 'No invoices yet' (assumed)
     ```
 
     Each row is a number, a status and the criterion's Then clause. The
@@ -2076,7 +2088,7 @@ The examples on this page come from a sample run with made-up data.
     | `no evidence` | `unverified` | The attempt did not record the kinds of evidence this criterion needs |
     | `runtime errors` | `unverified` | The page threw an uncaught error, or the app answered 5xx, during the attempt |
     | `check disputed` | `unverified` | The model proposed `verified`, but one of its own checks failed |
-    | `model unverified` | `unverified` | The model could not tell, or ran out of turns |
+    | `model unverified` | `unverified` | The model could not tell, or the attempt ran out of turns, time or money |
     | `not attempted` | `unverified` | The run never tried it, for example because the budget ran out |
 
     `report.md` shows the same rows as a table, with the kinds of
@@ -2105,10 +2117,10 @@ The examples on this page come from a sample run with made-up data.
 
     ```text
     Findings
-      MEDIUM  tests          test_export_headers passes without the change
-                             tests/export.test.ts:31
       MEDIUM  accessibility  Accessibility: button-name on GET /invoices
                              GET /invoices
+      LOW     tests          answers the export request only checks that the code ran (unconfirmed)
+                             tests/export.test.ts:34
     ```
 
     Each finding has a severity (`critical`, `high`, `medium`, `low` or
@@ -2123,7 +2135,9 @@ The examples on this page come from a sample run with made-up data.
       without your change.
 
     A finding marked `(unconfirmed)` is a possible problem the run could
-    not prove. It never fails the run. A confirmed finding at `high` or above fails the
+    not prove. It never fails the run. A finding whose evidence was over its
+    [size cap](../reference/report-format.md#size-caps) is unconfirmed too,
+    and its text says the evidence was left out. A confirmed finding at `high` or above fails the
     run, even when every criterion is verified. The manifest's
     `gate.fail_on` sets that level. In `report.html` each finding links to
     the evidence it cites.
@@ -2132,10 +2146,10 @@ The examples on this page come from a sample run with made-up data.
    [test audit](../reference/glossary.md#test-audit):
 
     ```text
-    Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. tests/export.test.ts::test_export_headers passes without it. No new test covers criterion 5.
+    Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
     ```
 
-    It reads in four parts:
+    It reads in up to four parts:
 
     - Your manifest's `tests.command`, run in the
       [sandbox](../reference/glossary.md#sandbox) on your branch, and its
@@ -2143,7 +2157,8 @@ The examples on this page come from a sample run with made-up data.
     - The [revert check](../reference/glossary.md#revert-check). It runs
       your new and changed tests against the base branch's code. A test
       that still passes there does not test your change.
-    - The tests that passed without the change, by file and name.
+    - The tests that passed without the change, by file and name. This
+      sample has none, so the part is missing.
     - The criteria that no new test covers.
 
     `not run.` means the manifest has no `tests.command`, the budget ran
@@ -2153,7 +2168,7 @@ The examples on this page come from a sample run with made-up data.
 7. **Read the Runtime line.** It counts what the baseline sweep saw:
 
     ```text
-    Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
+    Runtime   3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
     ```
 
     Before it tries the criteria, the run fetches each GET route your
@@ -2186,6 +2201,8 @@ The examples on this page come from a sample run with made-up data.
     | `criterion_dropped` | A criterion was on a surface your manifest turns off, so it was dropped |
     | `infra_not_verified` | The listed infrastructure files got no criteria, because the sandbox cannot deploy them |
     | `interrupted_tool` | A crash cut off a tool call that is not safe to repeat, so it was not run again |
+    | `evidence_dropped` | The files it names were over their size cap, so they were left out. See [Evidence was left out](troubleshoot-a-run.md#evidence-was-left-out) |
+    | `redaction_failed` | The items it names could not be scanned for secrets, so their files were removed. See [Evidence was left out](troubleshoot-a-run.md#evidence-was-left-out) |
 
 10. **Read the last lines.** The terminal ends with the model, the rule
     that set the verdict and the exit code:
@@ -2481,11 +2498,22 @@ your model provider.
     source as `(manifest)`. Run it in your repository's top folder to see
     the manifest's value.
 
-3. **Know what happens when time or money runs out.** The run checks
-   `max_minutes` and `max_usd` before it starts each criterion, and once
-   after the last one. Once either limit is reached, the run stops
-   starting new work:
+    A new budget makes a new run. `fcx verify` does not reuse a finished
+    run on the same commit that had other limits. It says so and runs
+    again from scratch.
 
+3. **Know what happens when time or money runs out.** The run checks
+   `max_minutes` and `max_usd` before it starts each criterion, before
+   each model turn of the criterion it is on, and once after the last
+   criterion. Once either limit is reached, the run stops starting new
+   work:
+
+    - The criterion it is on stops before its next model turn. It ends
+      `unverified` with reason `model unverified`, or `failed` if a check
+      it already recorded failed. It never ends `verified`. Its card in
+      `report.html` names the limit, such as
+      `The attempt stopped before turn 7: the run reached its time limit of 25 minutes (budget.max_minutes).`
+      The evidence it recorded is kept.
     - Criteria it has not started end `unverified`, with reason
       `not attempted`.
     - The test audit is skipped, so the Tests line reads `not run.`
@@ -2508,10 +2536,16 @@ your model provider.
     A time limit reads
     `the run reached its time limit of 25 minutes (budget.max_minutes)`.
 
-    Both limits are checked between criteria, not during one. Reading the
-    change, booting the app and the [baseline sweep](../reference/glossary.md#baseline-sweep)
-    run before the first check. A criterion already running finishes. So a
-    run can go past either limit. Leave room for one criterion.
+    A run can still go a little past either limit. Reading the change,
+    booting the app and the [baseline sweep](../reference/glossary.md#baseline-sweep)
+    run before the first check. A model turn or a tool call already
+    running is never cut short, because stopping a tool call half way
+    could leave the app in an unknown state. Leave room for one model turn
+    and the tool calls it makes.
+
+    Each check records the time and the spend it saw. A run that resumes
+    after a crash reads those records again, so it stops at the same turn
+    it would have stopped at.
 
 4. **Know what happens when turns run out.** `max_turns` applies to each
    attempt on its own. An attempt that reaches it stops without an answer.
@@ -2651,7 +2685,13 @@ fcx verify
 
 A new commit gets a new folder, so you do not need to delete anything
 after you commit a code fix. A run against another base, such as with
-`--base`, runs again by itself.
+`--base`, runs again by itself. So does a run with another model, from
+`--model` or `fcx config set`, a run with another budget, and a run that
+switches `--use-head-manifest` on or off. fcx names what changed:
+
+```text
+fcx: the last run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14 used model anthropic/claude-sonnet-5-5, not anthropic/claude-opus-5-5; running it again
+```
 
 A run that ended `not_runnable` is never reused. Its cause, such as a
 missing key or Docker being stopped, is usually fixed without a new
@@ -2756,7 +2796,8 @@ A `not_runnable` run exits 2, and its `Reason:` line names one of these.
 
 `fcx` reads the manifest from your base branch, so a fix on your own
 branch is not used until it reaches the base. `--use-head-manifest` reads
-your branch's copy instead, to try the fix first.
+your head commit's copy instead, to try the fix first. Add `--working` to
+try it before you commit.
 
 A `not_applicable` run is not a problem. Its reason, `docs_only`,
 `config_only`, `infra_only` or `library_internal`, says the change has
@@ -2840,14 +2881,45 @@ needs one. Each mirror's host is added to the allowlist for you.
 ## Videos Are Not Recorded
 
 `fc-runner` needs ffmpeg on its `PATH` to turn browser recordings into
-video. Without it, `runner.log` says:
+video. Without it, the run still goes on. Each `ui` attempt keeps its
+photos, Playwright trace and request log (HAR), but has no MP4 or preview.
+`runner.log` says:
 
 ```text
-fc-runner: ffmpeg is not installed: exec: "ffmpeg": executable file not found in $PATH; ui attempts will fail to record
+fc-runner: ffmpeg is not installed: exec: "ffmpeg": executable file not found in $PATH; ui attempts will record no MP4 video or preview
 ```
 
-Install ffmpeg with your package manager, such as `brew install ffmpeg` or
-`sudo apt-get install ffmpeg`, and run again. `fcx doctor` checks for it.
+The result has an `evidence_dropped` warning that names the criteria with
+no video. The verdict is still honest: a photo and a trace are enough
+evidence for a `ui` criterion. See [Verdict rules](../reference/verdict-rules.md).
+
+To get videos back, install ffmpeg with your package manager, such as
+`brew install ffmpeg` or `sudo apt-get install ffmpeg`, and run again.
+`fcx doctor` reports ffmpeg as failed while it is missing.
+
+## Evidence Was Left Out
+
+The run prints a `warning evidence_dropped` or `warning redaction_failed`
+line, and the result carries the same warning. Neither one changes the
+[verdict](../reference/glossary.md#verdict) by itself, but the file it names
+counts for nothing. A criterion that needed it can end `unverified`, and a
+finding that cited it is unconfirmed.
+
+**`evidence_dropped`** names each file that was over its
+[size cap](../reference/report-format.md#size-caps), with its size and the
+cap. The run carried on without it. Common causes:
+
+- A test suite that prints a lot, such as verbose logging in every test.
+  Quieten the tests command in your manifest, or have it write a JUnit or
+  `go test -json` report, which is kept on its own.
+- A shell command that prints a whole table or file. Narrow what the
+  command prints.
+- A long ui attempt whose video or trace is over 50 MB. Split the
+  criterion into smaller ones.
+
+**`redaction_failed`** names each item that could not be scanned for
+secrets, such as a log that is not UTF-8 text. Its file was removed so a
+secret cannot leak. Make the command print UTF-8 text, then run again.
 
 ## The Browser Does Not Start
 
@@ -2855,8 +2927,12 @@ The run ends `sandbox_unavailable`, and the `boot failed` progress line
 says `install the browser driver`, `start the browser` or
 `connect to the browser`. Check two things:
 
-- **The browser image is on your machine.** `fcx doctor` checks it, and
-  its fix is the exact `docker pull` command for the pinned image.
+- **The browser image could be pulled.** A run pulls the pinned image the
+  first time, which needs network access to `mcr.microsoft.com`. `fcx
+  doctor` warns `not pulled yet` when it is not on your machine, and its fix
+  is the exact `docker pull` command. Run that command to see the pull's own
+  error. Docker keeps an image a run pulled in its build cache, and
+  `fcx doctor` looks there too.
 - **The Playwright driver could download.** The first run downloads
   Playwright's driver into your user cache folder. On a machine with no
   internet access, install the driver yourself and set
@@ -2875,6 +2951,7 @@ with a [verdict](../reference/glossary.md#verdict), and the line starting
 | `base ref "nope" not found; check the name, or run git fetch and name the remote branch, such as --base origin/main` | Fetch, then pass `--base` with a branch that exists |
 | `fc-runner stdout line 3 is not a valid event` or `run-result.json is invalid` | `fcx` and `fc-runner` disagree. Rebuild both from the same commit |
 | `the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it` | You pressed Ctrl-C. Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
+| `fc-runner crashed before it wrote a result (exit status 2); its progress is saved, so run fcx verify again to resume it` | Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
 
 A code 3 is worth retrying once. If it repeats, read `runner.log` in the
 run folder. See [Exit codes](../reference/exit-codes.md).
@@ -2895,23 +2972,53 @@ sandbox to be removed, so containers may be left behind. The next section
 says what happens to them.
 
 After either one, or after a crash or a killed process, run
-`fcx verify` again. The run picks up where it stopped:
+`fcx verify` again. The run picks up where it stopped, and says so:
+
+```text
+fcx: resumed after a crash (recovery 1)
+```
+
+The line reads the same after a Ctrl-C. On resume:
 
 - Stages and model calls that finished are not repeated, and their spend
   still counts toward the budget.
 - The app boots again, because a sandbox does not survive a crash.
+- A stage that was cut off, such as the sweep or the test audit, runs
+  again from its start. It replaces the files it left before the crash.
 - An attempt that was cut off is not continued. The criterion gets a new
   attempt, with its own evidence folder, such as `a2`.
 
-If `fc-runner` itself fails while `fcx` waits, `fcx` prints
-`fc-runner failed without a result`. The run ends `not_runnable` with
-reason `sandbox_unavailable`. That run is not reused, so the next
-`fcx verify` runs it again from scratch.
+If `fc-runner` itself crashes while `fcx` waits, from a panic or a kill
+such as the out-of-memory killer's, its progress is saved too. `fcx`
+writes no result and exits 3:
+
+```text
+fcx: fc-runner crashed before it wrote a result (exit status 2); its progress is saved, so run fcx verify again to resume it. Its log is in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14/runner.log
+```
+
+Run `fcx verify` again and the run resumes. Its progress says so:
+
+```text
+fcx: resumed after a crash (recovery 1)
+```
 
 A run that crashes, then crashes again on each of 5 restarts, ends
-`not_runnable` with reason `sandbox_unavailable`. `runner.log` says
-`the run crashed too often to finish`. The limit of 5 is a default to
-tune. The next `fcx verify` starts the run again from scratch.
+`not_runnable` with reason `sandbox_unavailable`. Each Ctrl-C counts as a
+restart too. `fcx` prints `fc-runner failed without a result`, then the
+end of the runner's log. Its last line, also in `runner.log`, names the
+limit. It starts:
+
+```text
+fc-runner: the run crashed too often to finish: it passed its recovery limit of 5 recoveries, a default to tune
+```
+
+That run is not reused, so the next `fcx verify` starts it again from
+scratch.
+
+`fcx` also prints `fc-runner failed without a result`, and ends the run
+`not_runnable` with reason `sandbox_unavailable`, when `fc-runner` fails
+before its run begins or reports a failure of its own. Read `runner.log`
+for why.
 
 ## Sandbox Containers Are Left Behind
 
@@ -3217,10 +3324,12 @@ clearer [criteria](../reference/glossary.md#criterion).
 `fcx` reads the [manifest](../reference/glossary.md#manifest) and the
 [Feature Map](../reference/glossary.md#feature-map) from the base, not from
 your branch. So a change cannot alter how it is booted or checked. If your
-branch edits the manifest, the run uses the base copy and warns
-`config_changed`. To try a manifest edit, or a manifest the base does not have
-yet, pass `--use-head-manifest`. With no manifest at all, the run ends
-`not_runnable` with reason `no_manifest`.
+head commit's manifest or Feature Map differs from the base's, the run uses
+the base copies and warns `config_changed`. An edit you have not committed
+counts only with `--working`. To try an edit, or a manifest the base does not
+have yet, pass `--use-head-manifest`. It reads both files from your head
+commit, or from your working tree with `--working`. With no manifest at all,
+the run ends `not_runnable` with reason `no_manifest`.
 
 ## Intake
 
@@ -3272,6 +3381,12 @@ also photographs each page at each viewport, on the base and on your change. A
 visible difference the change does not explain becomes a low
 [finding](../reference/glossary.md#finding).
 
+A 5xx is a `high` finding, which fails the run. But the bug may be older
+than your change. So the sweep asks the base build for the same page or
+request. If base answers 5xx too, the finding is kept as `low`, unconfirmed
+and `pre-existing`, and it cannot fail the run. The base build boots at most
+once for this and the photos together.
+
 ## Exercise
 
 Each criterion runs as an attempt. The attempt gets a fresh browser, logged
@@ -3286,6 +3401,10 @@ The agent has four tools:
 - `shell` runs one command in an app container, with no shell to parse it.
 - `check` asserts a condition over what the attempt recorded, such as a
   response status or text on the page.
+
+A `ui` attempt's recording becomes an MP4 video and a short preview through
+ffmpeg. Without ffmpeg the attempt still runs. It keeps its photos, trace and
+request log, has no video, and the result warns `evidence_dropped`.
 
 Each tool refuses any origin but your app's. That
 [target lock](../reference/glossary.md#target-lock) lives in code, so nothing
@@ -3336,13 +3455,26 @@ to two minutes for that, a default to tune. A second Ctrl-C quits at once.
 Either way the run has no verdict, so `fcx` writes no result. It exits 3 and
 says the run was interrupted.
 
+The same goes for a runner that crashes part way through the run, from a panic
+or a kill `fcx` did not send. `fcx` writes no result, exits 3 and says the
+runner crashed, so the next run resumes rather than starting again.
+
 A run that is killed outright leaves its sandbox behind. Every resource the
 sandbox makes is labelled with when it was made and how long it may live. The
 next boot removes any that are past that age, and never touches a resource
 without the label.
 
 Each run keeps its resume state inside its run folder. Run the same
-`fcx verify` again on the same commit, and the run picks up where it stopped:
+`fcx verify` again on the same commit, and the run picks up where it stopped.
+When it picks up a run that stopped part way, from a Ctrl-C or a crash, `fcx`
+says so and counts the recoveries:
+
+```text
+fcx: resumed after a crash (recovery 1)
+```
+
+The result's `resumed` field holds the same count. A Ctrl-C counts as a
+recovery too. On resume:
 
 - Finished stages and model calls return their recorded output, so you do not
   pay for them twice.
@@ -3352,7 +3484,8 @@ Each run keeps its resume state inside its run folder. Run the same
   blind. If it was in flight when the run died, the agent is told it was
   interrupted.
 - After 5 recoveries (a default to tune), the run ends `not_runnable` with
-  reason `sandbox_unavailable` instead of trying again.
+  reason `sandbox_unavailable` instead of trying again. Stopping the same run
+  with Ctrl-C 5 times reaches the limit too.
 
 A run that already finished returns its recorded result. A new commit, or an
 edit with `--working`, is a new run. To run the same commit again from
@@ -3496,8 +3629,10 @@ one of five verdicts:
 
 A run with any failed criterion is `failed`, even when the others passed. A
 confirmed finding at or above `gate.fail_on` (default `high`) fails the run
-too. A 5xx on a page the change touches is one such finding. A broken promise
-should block a merge whatever else passed.
+too. A 5xx on a page the change touches is one such finding, unless the base
+branch gives the same 5xx. Then the change did not cause it, and it is
+reported as `pre-existing` instead. A broken promise should block a merge
+whatever else passed.
 
 ## Test Audit
 
@@ -3912,8 +4047,10 @@ for, it does not make one up. It counts the tokens, warns once that
 `max_minutes` and `max_turns` still cap that run.
 
 When time or money runs out, the runner stops starting new criteria and skips
-the test audit. It finishes the verdict with the evidence it has. Criteria it
-never started end `unverified`, and the result warns `budget_exhausted`. An
+the test audit. The criterion it is on stops before its next model turn and
+ends `unverified`, or `failed` by a check it already recorded. It finishes the
+verdict with the evidence it has. Criteria it never started end `unverified`,
+and the result warns `budget_exhausted`. An
 attempt that hits `max_turns` without a proposal is `unverified`, and its
 evidence is kept. A run that hits a budget never claims more than it proved.
 [Set a budget](../how-to/set-a-budget.md) covers the settings.
@@ -4054,7 +4191,7 @@ Check this repo and machine are ready to verify a change.
 fcx doctor [flags]
 ```
 
-Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass or fail for each with a fix, and exits 2 when a check fails. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, for a machine that cannot boot the app, such as a Mac (it needs no git repo).
+Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass, warn or fail for each with a fix, and exits 2 when a check fails. A browser image not pulled yet is a warning, since the first run pulls it. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, for a machine that cannot boot the app, such as a Mac (it needs no git repo).
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
@@ -4181,8 +4318,7 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `auth.users[].password_env` | string | yes |  | Name of an environment variable inside the app container that holds this user's seeded fake password. The runner reads it from the sandbox, so the value never lives on the host or in the manifest. |
 | `surfaces` | object | no |  | Which surfaces criteria may target. |
 | `surfaces.ui` | boolean | no | `true` | Criteria may drive the app through a browser. |
-| `surfaces.api` | boolean or object | no | `true` | Criteria may call the app over HTTP. An object adds an OpenAPI document. |
-| `surfaces.api.openapi` | string | no |  | Path in the repo to an OpenAPI document. Seeds the API tool and the probe. |
+| `surfaces.api` | boolean or object | no | `true` | Criteria may call the app over HTTP. An object turns it on too, but its OpenAPI path is planned: nothing reads it yet. |
 | `surfaces.cli` | boolean or object | no | `false` | Criteria may run the app's own command line. An object names the container it runs in. |
 | `surfaces.cli.container` | string | yes |  | Service or container the CLI runs in. |
 | `tests` | object | no |  | How to run the repo's tests for the test audit. |
@@ -4256,7 +4392,9 @@ its [surface](glossary.md#surface) needs.
 
 A `ui` attempt records the photo, video, trace and request log itself. A
 video over its [size cap](report-format.md#size-caps) is dropped, and the
-trace still counts.
+trace still counts. Without ffmpeg there is no video at all. The trace
+still counts then too, and the result warns `evidence_dropped`. The rules
+do not change: a photo and a trace with an action are still enough.
 
 ## Criterion Rules
 
@@ -4322,6 +4460,12 @@ Only confirmed findings count. Today the
 [baseline sweep](glossary.md#baseline-sweep) can raise a confirmed `high`
 finding: a 5xx from a page or from a request a page made. So a run can be
 `failed` with every criterion `verified`.
+
+A 5xx the base branch gives too was not caused by your change, so it does
+not fail the run. When the run has a base checkout, the sweep asks the base
+build for the same page. If base also answers 5xx, the finding stays in the
+report as `low` and unconfirmed, with rule `pre-existing`. A run with no base
+checkout cannot tell, so every 5xx stays a confirmed `high` finding.
 
 ### Reasons
 
@@ -4452,15 +4596,18 @@ after `fcx:`. Common causes are:
 - `--use-head-manifest` when the `CI` environment variable is set;
 - `fc-runner` sent a broken event stream, or a result that fails its schema;
 - `fcx report` given a folder whose files are missing, invalid or from different runs;
-- one Ctrl-C stopped the run before `fc-runner` wrote a result. `fcx verify` writes no result then, so running it again resumes the run.
+- one Ctrl-C stopped the run before `fc-runner` wrote a result. `fcx verify` writes no result then, so running it again resumes the run;
+- `fc-runner` crashed part way through the run, from a panic or a signal `fcx` did not send. Its progress is saved, so `fcx verify` writes no result and running it again resumes the run.
 
 Code 3 is kept apart from 1 and 2, so you can tell "the tool broke" from "the
 change failed". Retrying a code 3 is reasonable once you fix the cause.
 Retrying a code 1 without a change is not.
 
 `fcx verify` does not exit 3 when `fc-runner` is missing, cannot start, or
-stops without writing a result, unless you stopped it. It writes a
-`not_runnable` result with reason `sandbox_unavailable` and exits 2. stderr
+stops without writing a result, unless you stopped it or it crashed part way
+through the run. It writes a `not_runnable` result with reason
+`sandbox_unavailable` and exits 2. So does a run that crashed on each of its
+5 restarts, a default to tune, so a crash never asks to be resumed for ever. stderr
 says what happened and where `runner.log` is. `fcx criteria` also exits 2 when
 `fc-runner` is missing or cannot start, and stderr names `sandbox_unavailable`.
 
@@ -4611,17 +4758,17 @@ Criteria
   1  verified    A CSV of every invoice they can see downloads
   2  failed      The CSV holds only March 2026 invoices - check failed
   3  verified    Invoices from every account are returned
-  4  verified    The response is 403
-  5  unverified  An empty state reads 'No invoices yet' (assumed) - no evidence
+  4  unverified  The response is 403 - model unverified
+  5  verified    An empty state reads 'No invoices yet' (assumed)
 
 Findings
-  MEDIUM  tests          test_export_headers passes without the change
-                         tests/export.test.ts:31
-  LOW     accessibility  Accessibility: button-name on GET /invoices
+  MEDIUM  accessibility  Accessibility: button-name on GET /invoices
                          GET /invoices
+  LOW     tests          answers the export request only checks that the code ran (unconfirmed)
+                         tests/export.test.ts:34
 
-Tests     npm test -- passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. tests/export.test.ts::test_export_headers passes without it. No new test covers criterion 5.
-Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 0 visual changes.
+Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
+Runtime   3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 
 Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
 Report: .fc/runs/9f3c2a71d4e8-e3b0c44298fc1c14/report.html
@@ -4648,8 +4795,8 @@ criterion and one finding:
 feature-complete ran this change: failed, 3 of 5 criteria verified (rules v2, rule V4, exit 1).
 Act as the developer: fix each criterion that is not verified and each confirmed finding below, then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.
 
-criterion 2: failed (C2 check failed). Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: With a March filter applied the export still held all 24 invoices. Evidence: evidence/ac-2/a1/t04-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip
-finding f-1: medium tests, confirmed, at tests/export.test.ts:31. test_export_headers passes without the change. The revert check ran tests/export.test.ts::test_export_headers against base source, with only the new and changed tests from the head. It passed, so it does not test the change. Evidence: evidence/test_audit/revert-check.xml
+criterion 2: failed (C2 check failed). Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: Filtered to March 2026 the list held 4 invoices, but Export CSV still reported 'Exported 24 invoices'. The check for 'Exported 4 invoices' failed, so the export ignores the filter. Evidence: evidence/ac-2/a1/t02-c1-snapshot.txt, evidence/ac-2/a1/t05-c1-snapshot.txt, evidence/ac-2/a1/t05-c2-photo.png, evidence/ac-2/a1/t06-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip, evidence/ac-2/a1/network.har.zip
+finding f-1: medium accessibility, confirmed, at GET /invoices. Accessibility: button-name on GET /invoices. Buttons must have discernible text. Elements: - .icon See https://dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI Evidence: evidence/sweep/invoices/axe.json
 
 2 criteria not verified, 2 findings.
 ```
@@ -4686,11 +4833,14 @@ Each finding has an `id` (`f-1` and up), a `severity` (`info`, `low`,
 `source` stage that found it. It points at a file and `line`, or at a
 `route`. `confirmed` is true when a tool recorded evidence of the problem,
 listed in `evidence_ids`. Only a confirmed finding can fail the run, and
-only at or above `gate.fail_on`.
+only at or above `gate.fail_on`. When the evidence was over its
+[size cap](#size-caps), the finding stays but is unconfirmed, and its body
+says the evidence was left out.
 
 | Source | Category | Rule | Severity |
 |---|---|---|---|
 | `sweep` | `runtime` | | `high` for a 5xx from a page or from a request it made. `medium` for console errors or server log errors |
+| `sweep` | `runtime` | `pre-existing` | `low` and unconfirmed, for a 5xx the base branch gives too. Its title starts `Pre-existing:` |
 | `sweep` | `accessibility` | `axe:<rule id>` | `medium` when any violation is serious or critical, else `low` |
 | `sweep` | `visual` | `visual` | `low`, for a page that changed and no criterion explains |
 | `test_audit` | `tests` | `revert-check-pass` | `medium`, for a new test that passes without the change |
@@ -4729,7 +4879,14 @@ not do, or did differently.
 | `criterion_dropped` | A criterion was dropped because its surface is turned off in the manifest | Turn the surface on under `surfaces` in the [manifest](manifest.md), or ignore it |
 | `infra_not_verified` | Infrastructure files got no criteria, because the [sandbox](glossary.md#sandbox) cannot deploy them | Review those files yourself |
 | `budget_exhausted` | The run hit its time, spend or turn budget and started no more work. The message names the criteria it skipped | See [Set a budget](../how-to/set-a-budget.md) |
+| `evidence_dropped` | ffmpeg is not installed, so the named criteria's `ui` attempts have no MP4 video or preview. Their photos, trace and HAR still count | Install ffmpeg and run again. See [Troubleshoot a run](../how-to/troubleshoot-a-run.md#videos-are-not-recorded) |
 | `interrupted_tool` | A crash cut off a tool call that is not [replay-safe](glossary.md#replay-safe), so it was not repeated | Rerun to check the criterion again |
+| `evidence_dropped` | One or more files were over their [size cap](#size-caps), so they were left out. The message names each file, its size and the cap it broke | See [Evidence was left out](../how-to/troubleshoot-a-run.md#evidence-was-left-out) |
+| `redaction_failed` | An item could not be scanned for secrets, so its file was removed and it counts for nothing. The message names each item | See [Evidence was left out](../how-to/troubleshoot-a-run.md#evidence-was-left-out) |
+
+`fc-runner` also sends `evidence_dropped` and `redaction_failed` as
+progress events, one per file, as the stage that wrote it ends. So
+`fcx verify` prints them while the run goes on.
 
 ## Size Caps
 
@@ -4750,10 +4907,20 @@ tune, not measured limits.
 `fc-runner` checks each file as it records it. A file over its cap, or one
 that would take the run past 500 MB, is not kept. It is listed under
 `dropped` in the [evidence index](evidence-index.md), with its size and the
-cap it broke. A preview is tried as a GIF first, then as a WebP. If both are
+cap it broke, and the result warns `evidence_dropped`. A preview is tried as a GIF first, then as a WebP. If both are
 over 5 MB, the preview is dropped and the video stays. A run never fails
 because of a cap, and the [verdict rules](verdict-rules.md) work from what
 is left.
+
+- A tool call whose file is left out carries on. The agent is told the
+  file was not recorded and cannot be cited. It sees at most 64 KB of the
+  output, a default to tune.
+- A check whose record is left out does not count. If that check failed,
+  the attempt cannot end `verified`.
+- The baseline sweep and the test audit carry on too. A finding whose
+  evidence was left out stays, but unconfirmed, so it cannot fail the run.
+- A visual change whose photos were left out is not shown to the model. It
+  is an unconfirmed `low` finding instead.
 
 ---
 
@@ -4842,9 +5009,9 @@ Some items also have:
 | `criterion_id`, `attempt` | The criterion and attempt it belongs to. Absent for sweep and test audit items |
 | `tool` | The tool that wrote it: `browser`, `http`, `shell`, `check`, `sweep` or `tests` |
 | `subkind` | A finer type. See [Kinds](#kinds) |
-| `viewport` | For a photo or video: the viewport's `name`, `width` and `height` |
+| `viewport` | For a photo, video or preview: the viewport's `name`, `width` and `height`. A photo a tool call took has none |
 | `variant` | For a visual comparison photo: `base`, `head` or `diff` |
-| `actions` | For a video or trace: how many user actions it records |
+| `actions` | For a video: how many browser actions the attempt took, such as a click or a fill. For a trace: how many browser calls it records, snapshots and photos included |
 | `after_last_action` | For a photo: `true` when it was taken after the attempt's last action |
 | `requests_completed` | For a network item: how many requests to the app completed |
 | `outcome` | For a check: `pass` or `fail` |
@@ -4876,19 +5043,25 @@ decides a criterion under rule C2 of the [verdict rules](verdict-rules.md).
 
 ## How Files Are Written
 
-`fc-runner` writes each file once and never overwrites one. A text file is
+`fc-runner` writes each file once and never overwrites one the index
+lists. After a crash, a stage that had not finished, such as the sweep, runs
+again and writes the same paths. It replaces the files the dead process left
+there, as nothing indexed them. A text file is
 [redacted](glossary.md#redaction) first, then hashed and sized, so `sha256`
 is the hash of the file you have. Every write stays inside `evidence/`, so a
 link planted in the folder cannot lead a write out of it.
 
 A file over its [size cap](report-format.md#size-caps) is not kept. It is
-listed under `dropped` instead, and the run carries on. A file in `evidence/`
+listed under `dropped` instead, the result warns `evidence_dropped`, and the
+run carries on. A drop is recorded the moment it happens, so a run that
+resumes after a crash still lists it. A file in `evidence/`
 that the index does not list, such as part of a video from an interrupted
 attempt, counts for nothing. `fc-runner` removes it before it writes the
 index, so it never ships.
 
 Browser recordings are transcoded with `ffmpeg`, which must be on your
-`PATH`. `fcx doctor` checks for it.
+`PATH`. `fcx doctor` checks for it. Without ffmpeg, a `ui` attempt has no
+`video` or `preview` item, and the result warns `evidence_dropped`.
 
 | Output | Settings |
 |---|---|
@@ -5178,8 +5351,9 @@ The ID that names one run. On your machine it is
 `fc/1/local/<repo id>/<head commit>/<worktree digest>`. The repo ID is the
 same in every clone of the repo. The worktree digest covers the uncommitted
 files `--working` adds. The same key resumes the same run, so a retry never
-repeats finished work. The key leaves out the base, so `fcx` checks it too:
-the same head against another base starts afresh. If `fc-runner` changed version since an unfinished
+repeats finished work. The key leaves out the base, the model, the budget
+and where the manifest came from, so `fcx` checks them too. The same head
+with any of them changed starts afresh. If `fc-runner` changed version since an unfinished
 run, it starts afresh with `/r/1`, `/r/2` and so on after the key.
 
 ## Sandbox
@@ -5358,12 +5532,14 @@ The event types are:
 
 | Type | When |
 |---|---|
-| `run_started`, `run_resumed` | At the start, or after recovering from a crash |
-| `stage_started`, `stage_finished` | Around each stage: intent, boot, exercise, sweep, test audit, probe, verdict |
+| `run_started` | First, at every start |
+| `run_resumed` | Right after `run_started`, when the runner picks up a run with saved progress. `recovery_attempt` says how many times the run has been recovered after it was stopped or crashed |
+| `stage_started`, `stage_finished` | Around each stage, in this order: intent, boot, sweep, exercise, test audit, verdict. The security probe stage is planned and not run yet |
 | `criteria_proposed` | When the intent stage has the criteria, before any exercise event |
 | `attempt_started`, `attempt_finished` | Around each attempt at one criterion. `attempt_finished` lists the [Feature Map](glossary.md#feature-map) entries the agent was given as `feature_entries` |
-| `evidence_recorded`, `finding_recorded` | As each item lands |
-| `budget` | When spend crosses a threshold |
+| `evidence_recorded` | After each attempt, one per item the attempt wrote. Sweep and test audit items are only in the evidence index |
+| `finding_recorded` | In the verdict stage, one per finding in the result |
+| `budget` | Before each criterion and once after the last, with the minutes and estimated spend used so far |
 | `warning` | Something the result will also list, such as `config_changed` |
 | `run_finished` | Last, with the verdict |
 
@@ -5376,8 +5552,12 @@ them. The result file is the record.
 exit path except a crash, then exits 0. A runner that fails to start the app
 still writes a result: `not_runnable` with reason `boot_failed`. So does a
 runner with no model credentials, with reason `no_model_credentials`. A non-zero
-runner exit means the runner itself failed. If no result exists, `fcx` reports
-`not_runnable` with reason `sandbox_unavailable`.
+runner exit means the runner itself failed. When it reports a failure of its
+own, such as a run that passed its recovery limit, it exits 3, and with no
+result `fcx` reports `not_runnable` with reason `sandbox_unavailable`. Any
+other exit, such as a panic's 2 or a signal, is a crash. A crash after
+`run_started` leaves the run's saved progress in place, so `fcx` writes no
+result and the next start resumes the run.
 
 The main fields:
 
@@ -5388,11 +5568,11 @@ The main fields:
 | `gate` | Exit code, check conclusion and commit status |
 | `criteria` | One result per [criterion](glossary.md#criterion): the criterion, the model's `proposed_status`, the final `status`, the `rule` (`C1` to `C8`), a `reason_code`, attempts and evidence IDs |
 | `findings` | Every [finding](#finding) |
-| `tests`, `sweep`, `security` | The test audit, baseline sweep and security probe summaries |
+| `tests`, `sweep`, `security` | The test audit, baseline sweep and security probe summaries. The probe is planned, so `security` is absent for now |
 | `model` | The provider and models that answered. Shown in the report |
 | `usage` | Minutes, calls, tokens and estimated spend. For budgets and the operator only. Never posted |
 | `warnings` | Coded warnings, such as `config_changed`, `budget_exhausted` or `redaction_failed` |
-| `resumed` | How many times the run recovered after a crash |
+| `resumed` | How many times the run recovered after it was stopped or crashed. Left out when it never was |
 | `evidence_index` | Always `evidence/evidence.json`, described in [Evidence index](evidence-index.md) |
 
 The post job does not trust the result. It validates it against the schema,
@@ -6610,7 +6790,7 @@ file and its `-wal` and `-shm` files. After a crash the state lives in the
 key is the pull request number and head SHA, the parts of the run key a
 cache key can hold.
 
-**Swap point.** `Runtime` exposes `Start`, `Step`, `ChildRun`, `Usage` and
+**Swap point.** `Runtime` exposes `Start`, `Step`, `ChildRun`, `Recoveries`, `Usage` and
 `Close`. Nothing outside `internal/runner/runtime/dbos` imports DBOS. A plain
 in-memory implementation backs unit tests.
 

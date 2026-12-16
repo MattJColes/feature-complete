@@ -39,8 +39,10 @@ type Session interface {
 	// Epoch names the sandbox the app runs in now.
 	Epoch() string
 	Sweep(ctx context.Context, criteria []contract.Criterion) (SweepOutcome, error)
-	// Attempt is the body of one attempt's child workflow.
-	Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string) (agent.AttemptResult, error)
+	// Attempt is the body of one attempt's child workflow. limit is the
+	// run's budget, which the attempt checks before each model turn.
+	Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string,
+		limit budget.Limit) (agent.AttemptResult, error)
 	Tests(ctx context.Context, criteria []contract.Criterion) (testaudit.Result, error)
 	Close(ctx context.Context) error
 }
@@ -111,6 +113,14 @@ type Runner struct {
 	rt      runtime.Runtime
 	session Session
 	boots   int
+	// ready is closed once Run has the runtime. DBOS can resume an
+	// unfinished run while it is still starting, before Run is called, so
+	// the workflows wait for it.
+	ready     chan struct{}
+	readyOnce sync.Once
+	// announced holds the drops and failed redactions a warning event has
+	// already named.
+	announced map[string]bool
 }
 
 // New returns a runner for d.
@@ -124,7 +134,7 @@ func New(d Deps) *Runner {
 	if d.Log == nil {
 		d.Log = io.Discard
 	}
-	return &Runner{d: d}
+	return &Runner{d: d, ready: make(chan struct{}), announced: map[string]bool{}}
 }
 
 // Workflows are the run and attempt bodies the runtime must be built with.
@@ -137,6 +147,8 @@ type attemptInput struct {
 	Criterion contract.Criterion `json:"criterion"`
 	Attempt   int                `json:"attempt"`
 	Epoch     string             `json:"epoch"`
+	// Started is when the run started, as the run recorded it.
+	Started time.Time `json:"started"`
 }
 
 // Run runs the request under its run key on rt, built with r.Workflows(),
@@ -150,6 +162,7 @@ func (r *Runner) Run(ctx context.Context, rt runtime.Runtime) (contract.Result, 
 	r.mu.Lock()
 	r.rt = rt
 	r.mu.Unlock()
+	r.readyOnce.Do(func() { close(r.ready) })
 	out, err := rt.Start(ctx, r.d.Request.RunKey, nil)
 	if err != nil {
 		return contract.Result{}, fmt.Errorf("run: %w", err)
@@ -191,15 +204,30 @@ type state struct {
 }
 
 // workflow is the run's body. Each stage that is not tied to this process
-// is a recorded step, so a resumed run picks up where it stopped.
+// is a recorded step, so a resumed run picks up where it stopped. A
+// resumed run says so first, with how many times it has been recovered.
 func (r *Runner) workflow(ctx context.Context, _ []byte) ([]byte, error) {
+	if err := r.waitReady(ctx); err != nil {
+		return nil, err
+	}
 	req := r.d.Request
+	recoveries, err := r.runtime().Recoveries(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("run: %w", err)
+	}
+	var resumed *int
+	if recoveries > 0 {
+		resumed = &recoveries
+		if err := r.emit(ctx, &contract.RunResumed{RecoveryAttempt: recoveries}); err != nil {
+			return nil, err
+		}
+	}
 	started, err := r.clockStep(ctx, "started")
 	if err != nil {
 		return nil, err
 	}
 	s := &state{in: verdict.Input{
-		Request: req, RunnerVersion: r.d.RunnerVersion, StartedAt: started,
+		Request: req, RunnerVersion: r.d.RunnerVersion, StartedAt: started, Resumed: resumed,
 		Warnings: configWarnings(req),
 	}}
 	b := budget.Of(req)
@@ -318,35 +346,51 @@ func (r *Runner) sweepStage(ctx context.Context, s *state, session Session) erro
 	s.in.Sweep = out.Sweep
 	s.in.Findings = append(s.in.Findings, out.Findings...)
 	s.in.Warnings = append(s.in.Warnings, out.Warnings...)
+	if err := r.announceEvidence(ctx); err != nil {
+		return err
+	}
 	return r.finishStage(ctx, contract.StageSweep, t0, "ok", "")
 }
 
 // exerciseStage runs each criterion's attempts in turn, checking the
-// budget before each, and stops starting new ones once it runs out.
+// budget before each, and stops starting new ones once it runs out. An
+// attempt checks the budget before each model turn too, and one it stopped
+// stops the run.
 func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, started time.Time, session Session) error {
 	t0 := r.d.Now()
 	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageExercise}); err != nil {
 		return err
 	}
+	limit := budget.Limit{Budget: b, Started: started, Now: r.d.Now}
+	var stopped string
 	for i := range s.in.Criteria {
-		if stop, err := r.checkBudget(ctx, s, b, started); err != nil || stop != "" {
+		cr := &s.in.Criteria[i]
+		stop, err := r.checkBudget(ctx, s, limit, fmt.Sprintf("budget/c/%d", cr.Criterion.Number), "")
+		if err != nil {
+			return err
+		}
+		if stop != "" {
 			s.exhausted = stop
-			if err != nil {
-				return err
-			}
 			break
 		}
-		cr := &s.in.Criteria[i]
-		run, err := r.criterion(ctx, cr.Criterion, session)
+		run, why, err := r.criterion(ctx, cr.Criterion, session, started)
 		if err != nil {
 			return r.failStage(ctx, contract.StageExercise, t0, err)
 		}
 		cr.Attempt = run
+		if err := r.announceEvidence(ctx); err != nil {
+			return err
+		}
+		if why != "" {
+			stopped = why
+			break
+		}
 	}
 	if s.exhausted == "" {
 		// Check once more, so a run that spent its budget on the last
-		// criterion still says so and skips the test audit.
-		stop, err := r.checkBudget(ctx, s, b, started)
+		// criterion, or in the middle of one, says so and skips the test
+		// audit.
+		stop, err := r.checkBudget(ctx, s, limit, "budget/end", stopped)
 		if err != nil {
 			return err
 		}
@@ -360,12 +404,20 @@ func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, s
 	return r.finishStage(ctx, contract.StageExercise, t0, "ok", "")
 }
 
-// checkBudget emits a budget event and returns why the run must stop, if
-// it must.
-func (r *Runner) checkBudget(ctx context.Context, s *state, b budget.Budget, started time.Time) (string, error) {
-	spent := r.runtime().Usage()
-	r.warnUnpriced(s, spent)
-	used, stop := b.Check(r.d.Now().Sub(started).Minutes(), spent)
+// checkBudget records a budget reading as the step named step, emits a
+// budget event and returns why the run must stop, if it must. stopped is
+// why an attempt stopped itself for the budget, if one did: the run stops
+// then too, whatever the reading says.
+func (r *Runner) checkBudget(ctx context.Context, s *state, limit budget.Limit, step, stopped string) (string, error) {
+	r.warnUnpriced(s, r.runtime().Usage())
+	used, stop, err := limit.Reached(ctx, r.runtime(), step)
+	if err != nil {
+		return "", fmt.Errorf("run: %w", err)
+	}
+	if stop == "" && stopped != "" {
+		exhausted := true
+		stop, used.Exhausted = stopped, &exhausted
+	}
 	return stop, r.emit(ctx, &used)
 }
 
@@ -382,35 +434,38 @@ func (r *Runner) warnUnpriced(s *state, spent runtime.Usage) {
 }
 
 // criterion runs one criterion's attempts as child workflows, between
-// two recorded times that bound its evidence.
-func (r *Runner) criterion(ctx context.Context, c contract.Criterion, session Session) (*verdict.AttemptRun, error) {
+// two recorded times that bound its evidence. It also returns why the
+// budget stopped the attempt, if it did.
+func (r *Runner) criterion(ctx context.Context, c contract.Criterion, session Session, started time.Time) (*verdict.AttemptRun, string, error) {
 	start, err := r.clockStep(ctx, fmt.Sprintf("c/%d/start", c.Number))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	epoch, boots := session.Epoch(), r.bootCount()
 	res, err := agent.Attempts(ctx, r.runtime(), c.Number, r.d.MaxAttempts, func(k int) ([]byte, error) {
 		if err := r.emit(ctx, &contract.AttemptStarted{CriterionID: c.ID, Attempt: k, SandboxEpoch: boots}); err != nil {
 			return nil, err
 		}
-		return json.Marshal(attemptInput{Criterion: c, Attempt: k, Epoch: epoch})
+		return json.Marshal(attemptInput{Criterion: c, Attempt: k, Epoch: epoch, Started: started})
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	end, err := r.clockStep(ctx, fmt.Sprintf("c/%d/end", c.Number))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	run := &verdict.AttemptRun{Number: res.Attempt, Count: res.Attempt, Start: start, End: end}
 	var entries []string
+	var stopped string
 	if out := res.Outcome; out != nil {
-		entries = out.FeatureEntries
+		entries, stopped = out.FeatureEntries, out.Stopped
 		run.Proposed, run.Reasoning, run.Interrupted = out.Proposal.Status, out.Proposal.Reasoning, out.Interrupted
+		run.NoVideo = out.NoVideo
 		for _, it := range out.Items {
 			ev := contract.EvidenceRecorded(it)
 			if err := r.emit(ctx, &ev); err != nil {
-				return nil, err
+				return nil, "", err
 			}
 		}
 	}
@@ -421,11 +476,14 @@ func (r *Runner) criterion(ctx context.Context, c contract.Criterion, session Se
 	if finished.ProposedStatus == "" {
 		finished.ProposedStatus = contract.StatusUnverified
 	}
-	return run, r.emit(ctx, finished)
+	return run, stopped, r.emit(ctx, finished)
 }
 
 // attempt is the body of one attempt's child workflow.
 func (r *Runner) attempt(ctx context.Context, input []byte) ([]byte, error) {
+	if err := r.waitReady(ctx); err != nil {
+		return nil, err
+	}
 	var in attemptInput
 	if err := json.Unmarshal(input, &in); err != nil {
 		return nil, fmt.Errorf("run: attempt input: %w", err)
@@ -434,7 +492,8 @@ func (r *Runner) attempt(ctx context.Context, input []byte) ([]byte, error) {
 	if session == nil {
 		return nil, errors.New("run: an attempt started with no sandbox")
 	}
-	res, err := session.Attempt(ctx, r.runtime(), in.Criterion, in.Attempt, in.Epoch)
+	limit := budget.Limit{Budget: budget.Of(r.d.Request), Started: in.Started, Now: r.d.Now}
+	res, err := session.Attempt(ctx, r.runtime(), in.Criterion, in.Attempt, in.Epoch, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -480,7 +539,43 @@ func (r *Runner) testStage(ctx context.Context, s *state, session Session) error
 	}
 	s.in.Tests = &out.Tests
 	s.in.Findings = append(s.in.Findings, out.Findings...)
+	if err := r.announceEvidence(ctx); err != nil {
+		return err
+	}
 	return r.finishStage(ctx, contract.StageTestAudit, t0, "ok", "")
+}
+
+// announceEvidence raises a warning event for each file left out for size
+// and each item whose redaction failed that no event has named yet, so fcx
+// hears of them as the stage that wrote them ends. The result's warnings
+// name them all again.
+func (r *Runner) announceEvidence(ctx context.Context) error {
+	idx := r.d.Evidence.Index()
+	var warnings []contract.Warning
+	r.mu.Lock()
+	for _, d := range idx.Dropped {
+		if key := "dropped " + d.Path; !r.announced[key] {
+			r.announced[key] = true
+			if w, ok := verdict.DroppedWarning([]contract.DroppedEvidence{d}); ok {
+				warnings = append(warnings, w)
+			}
+		}
+	}
+	for _, it := range idx.Items {
+		if key := "redaction " + it.ID; it.Redaction == contract.RedactionFailed && !r.announced[key] {
+			r.announced[key] = true
+			if w, ok := verdict.RedactionWarning([]contract.EvidenceItem{it}); ok {
+				warnings = append(warnings, w)
+			}
+		}
+	}
+	r.mu.Unlock()
+	for _, w := range warnings {
+		if err := r.emit(ctx, &contract.WarningRaised{Code: w.Code, Message: w.Message}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // itemsSince is the evidence indexed after the first before items. The
@@ -591,6 +686,16 @@ func (r *Runner) bootCount() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.boots
+}
+
+// waitReady waits until Run has handed the runner its runtime.
+func (r *Runner) waitReady(ctx context.Context) error {
+	select {
+	case <-r.ready:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("run: wait for the runtime: %w", ctx.Err())
+	}
 }
 
 func (r *Runner) runtime() runtime.Runtime {

@@ -25,15 +25,11 @@ auth:
       password_env: FC_MEMBER_PW
 surfaces:
   ui: true
-  api:
-    openapi: ./openapi.yaml
+  api: true
   cli: false
 tests:
   command: docker compose -f compose.fc.yml exec -T app npm test --
   revert_check: true
-security:
-  level: baseline
-  exclude_paths: [/admin/billing/*]
 budget:
   max_minutes: 25
   max_usd: 5
@@ -41,9 +37,6 @@ model:
   provider: anthropic
   model: claude-sonnet-5-5
   triage_model: claude-haiku-5-5
-triggers:
-  labels: [verify]
-  paths: [src/**, app/**]
 egress:
   # Base image pulls go through the build proxy too, so Docker Hub is listed.
   build:

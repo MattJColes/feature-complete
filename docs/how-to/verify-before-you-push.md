@@ -145,7 +145,9 @@ model key you had not set yet, is usually fixed without a new commit. So
 A run against another base is not reused either. The run key names your
 head commit, not the base, so `--base` with a branch that gives another
 base commit uses the same folder. `fcx` notices, says so, and runs again
-from scratch.
+from scratch. The same goes for another model, from `--model` or
+`fcx config set`, another budget, and for switching `--use-head-manifest`
+on or off.
 
 A run that stopped part way is different. Press Ctrl-C once and `fcx`
 asks `fc-runner` to remove the [sandbox](../reference/glossary.md#sandbox)
@@ -188,14 +190,16 @@ read that format.
 
 `fcx verify` reads the manifest and the
 [Feature Map](../reference/glossary.md#feature-map) from the base branch,
-not your branch. If your branch edits the manifest, the run warns:
+not your branch. If your head commit edits either one, the run warns and
+names the files it means:
 
 ```text
 fcx: warning config_changed: your change edits .feature-complete.yml; this run uses the base branch's copy. Try the edit with --use-head-manifest.
 ```
 
-Add `--use-head-manifest` to read both from your branch instead. Use it to
-try an edit before you merge it.
+Add `--use-head-manifest` to read both from your head commit instead. Use it
+to try an edit before you merge it. Commit the edit first, or add `--working`
+to read both from your working tree.
 
 ## Other Flags
 

@@ -146,7 +146,11 @@ func verify(ctx context.Context, o verifyOptions, configPath string, stdout, std
 		return fmt.Errorf("make the run folder: %w", err)
 	}
 
-	if err := r.checkBase(wd); err != nil {
+	req, reason, err := r.request(ctx, configPath, ci)
+	if err != nil {
+		return err
+	}
+	if err := r.checkLast(wd, req, reason); err != nil {
 		return err
 	}
 	res, err := r.finished()
@@ -168,7 +172,7 @@ func verify(ctx context.Context, o verifyOptions, configPath string, stdout, std
 		fmt.Fprintf(progressOut, "fcx: reusing the finished run in %s; delete that folder to run again\n", relative(wd, r.dir))
 	}
 	if res == nil {
-		if res, err = r.execute(ctx, configPath, ci); err != nil {
+		if res, err = r.execute(ctx, req, reason); err != nil {
 			return err
 		}
 	}
@@ -194,12 +198,16 @@ func (r *run) finished() (*contract.Result, error) {
 	return res, nil
 }
 
-// checkBase starts the run again when the run folder holds this run key's
-// request for another base. The run key names the head, not the base, and
-// the same head against another base is another diff, read with another
-// manifest and Feature Map: neither its result nor its resume state fits.
-// A request that is missing or unreadable says nothing about the base.
-func (r *run) checkBase(wd string) error {
+// checkLast starts the run again when the run folder holds this run key's
+// request for another base, model, manifest or budget. The run key names
+// the head, not the base, the flags or the settings. The same head against another base is another
+// diff, read with another manifest and Feature Map; with another model, or
+// with the head's manifest instead of the base's, or with another budget,
+// it is another run:
+// neither its result nor its resume state fits. req is the request this run
+// would send, or empty with the reason fcx ends it not_runnable itself. A
+// request that is missing or unreadable says nothing about the last run.
+func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 	raw, err := os.ReadFile(filepath.Join(r.dir, requestFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -207,16 +215,77 @@ func (r *run) checkBase(wd string) error {
 	if err != nil {
 		return fmt.Errorf("read %s: %w", requestFile, err)
 	}
-	var last struct {
-		RunKey string            `json:"run_key"`
-		Base   contract.Revision `json:"base"`
-	}
-	if err := json.Unmarshal(raw, &last); err != nil || last.RunKey != r.key || last.Base.SHA == r.pr.Base.SHA {
+	var last contract.Request
+	if err := json.Unmarshal(raw, &last); err != nil || last.RunKey != r.key {
 		return nil //nolint:nilerr // a broken request is rewritten, not reported
 	}
-	fmt.Fprintf(r.progress, "fcx: the last run in %s used base %s, not %s; running it again\n",
-		relative(wd, r.dir), terminal(short(last.Base.SHA)), short(r.pr.Base.SHA))
+	now := contract.Request{Base: r.pr.Base, ManifestSource: config.SourceBase}
+	if r.o.useHead {
+		now.ManifestSource = config.SourceHead
+	}
+	if reason == "" {
+		now.Model, now.Budget = req.Model, req.Budget
+	}
+	var differs []string
+	if last.Base.SHA != now.Base.SHA {
+		differs = append(differs, fmt.Sprintf("base %s, not %s", terminal(short(last.Base.SHA)), short(now.Base.SHA)))
+	}
+	if last.ManifestSource != now.ManifestSource {
+		differs = append(differs, fmt.Sprintf("the %s's manifest, not the %s's", terminal(last.ManifestSource), now.ManifestSource))
+	}
+	if !sameModel(last.Model, now.Model) {
+		differs = append(differs, fmt.Sprintf("model %s, not %s", terminal(describeModel(last.Model)), terminal(describeModel(now.Model))))
+	}
+	if !sameBudget(last.Budget, now.Budget) {
+		differs = append(differs, fmt.Sprintf("budget %s, not %s", describeBudget(last.Budget), describeBudget(now.Budget)))
+	}
+	if len(differs) == 0 {
+		return nil
+	}
+	fmt.Fprintf(r.progress, "fcx: the last run in %s used %s; running it again\n",
+		relative(wd, r.dir), strings.Join(differs, " and "))
 	return r.discard()
+}
+
+// sameModel is true when a and b name the same model choice.
+func sameModel(a, b *contract.ModelChoice) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// sameBudget is true when a and b set the same limits.
+func sameBudget(a, b *contract.Budget) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// describeBudget names a budget's limits.
+func describeBudget(b *contract.Budget) string {
+	if b == nil {
+		return "none"
+	}
+	return fmt.Sprintf("max_minutes %d, max_usd %s, max_turns %d",
+		b.MaxMinutes, strconv.FormatFloat(b.MaxUSD, 'f', -1, 64), b.MaxTurns)
+}
+
+// describeModel names a model choice as provider/model, with the triage
+// model and API base when they are set.
+func describeModel(m *contract.ModelChoice) string {
+	if m == nil {
+		return "none"
+	}
+	s := m.Provider + "/" + m.Model
+	if m.TriageModel != "" {
+		s += " (triage " + m.TriageModel + ")"
+	}
+	if m.APIBase != "" {
+		s += " at " + m.APIBase
+	}
+	return s
 }
 
 // discard removes a finished run's result, evidence and durable state from
@@ -246,19 +315,15 @@ func validResult(raw []byte) (*contract.Result, error) {
 	return &res, nil
 }
 
-// execute loads the manifest and settings, prepares the workspace, starts
-// fc-runner and returns its result. A change that cannot run gives a
-// not_runnable result fcx writes itself.
-func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contract.Result, error) {
-	req, reason, err := r.request(ctx, configPath, ci)
-	if err != nil {
-		return nil, err
-	}
+// execute prepares the workspace for req, starts fc-runner and returns its
+// result. A change that cannot run, for reason, gives a not_runnable result
+// fcx writes itself.
+func (r *run) execute(ctx context.Context, req contract.Request, reason string) (*contract.Result, error) {
 	if reason != "" {
 		return r.notRunnable(reason)
 	}
 	removeCheckouts(r.dir, r.stderr)
-	err = prepareWorkspace(ctx, &req, workspaceSource{
+	err := prepareWorkspace(ctx, &req, workspaceSource{
 		Repo: r.gw.Root(), Diff: r.pr.Diff, Working: r.o.working, MapFromHead: r.o.useHead,
 	})
 	if err != nil {
@@ -268,6 +333,12 @@ func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contrac
 	if errors.Is(err, launch.ErrInterrupted) {
 		// No result is written, so the next run resumes this one.
 		return nil, fmt.Errorf("%w; run fcx verify again to resume it", err)
+	}
+	if errors.Is(err, launch.ErrCrashed) {
+		// Nor for a crash: what finished is saved, and the runner's
+		// recovery limit ends a run that keeps crashing.
+		return nil, fmt.Errorf("%w; its progress is saved, so run fcx verify again to resume it. Its log is in %s",
+			err, filepath.Join(r.dir, runnerLog))
 	}
 	if err != nil {
 		return nil, err
@@ -283,7 +354,13 @@ func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contrac
 // not_runnable result would name, after saying why on stderr.
 func (r *run) request(ctx context.Context, configPath string, ci bool) (contract.Request, string, error) {
 	root := r.gw.Root()
-	loaded, err := config.LoadManifest(ctx, root, r.pr.Base.SHA, config.LoadOptions{UseHead: r.o.useHead, CI: ci})
+	// The head is the head commit, as the head checkout is, or the working
+	// tree with --working.
+	head := r.pr.Head.SHA
+	if r.o.working {
+		head = ""
+	}
+	loaded, err := config.LoadManifest(ctx, root, r.pr.Base.SHA, config.LoadOptions{UseHead: r.o.useHead, CI: ci, Head: head})
 	if err != nil {
 		reason := config.RunReason(err)
 		if reason == "" {
@@ -297,8 +374,12 @@ func (r *run) request(ctx context.Context, configPath string, ci bool) (contract
 	case r.o.useHead:
 		fmt.Fprintln(r.stderr, "fcx: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's")
 	case loaded.ConfigChanged:
-		fmt.Fprintln(r.stderr, "fcx: warning config_changed: your change edits "+config.ManifestFile+
-			"; this run uses the base branch's copy. Try the edit with --use-head-manifest.")
+		copies := "copy"
+		if len(loaded.Changed) > 1 {
+			copies = "copies"
+		}
+		fmt.Fprintf(r.stderr, "fcx: warning config_changed: your change edits %s; this run uses the base branch's %s. "+
+			"Try the edit with --use-head-manifest.\n", terminal(strings.Join(loaded.Changed, " and ")), copies)
 	}
 
 	user, err := os.ReadFile(configPath) //nolint:gosec // the user's own config file

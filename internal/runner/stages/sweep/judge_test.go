@@ -162,3 +162,27 @@ func TestRenumberNumbersFromOne(t *testing.T) {
 		t.Errorf("ids = %v %v %v", fs[0].ID, fs[1].ID, fs[2].ID)
 	}
 }
+
+// A change whose photos were left out for size cannot be shown to the
+// model. It is still a finding, unconfirmed, citing what was kept.
+func TestAChangeWithAPhotoLeftOutIsNotJudged(t *testing.T) {
+	ch, w := changeOf(t)
+	ch.Diff = contract.EvidenceItem{}
+	m := &judgeModel{}
+	findings, _, err := sweep.Judge(t.Context(), sweep.JudgeDeps{Model: m, ModelName: "triage", Criteria: judgeCriteria(), Evidence: w},
+		[]sweep.Change{ch})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.requests) != 0 {
+		t.Errorf("the model was asked about a change it cannot see")
+	}
+	if len(findings) != 1 {
+		t.Fatalf("findings = %+v", findings)
+	}
+	f := findings[0]
+	if f.Confirmed || f.Category != "visual" || !strings.Contains(f.Body, "left out") ||
+		strings.Join(f.EvidenceIDs, " ") != ch.Base.ID+" "+ch.Head.ID {
+		t.Errorf("finding = %+v", f)
+	}
+}

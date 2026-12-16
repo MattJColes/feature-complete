@@ -33,6 +33,11 @@ type Config struct {
 	// MaxTurns is budget.max_turns: the most model turns an attempt gets.
 	MaxTurns  int
 	MaxTokens int64
+	// Limit is the run's time and money budget. Before each model turn the
+	// loop records the time and the spend so far as a step, and once either
+	// limit is reached the attempt stops, unverified. It never cuts a tool
+	// call short. A Limit with neither limit set checks nothing.
+	Limit budget.Limit
 }
 
 // Proposal is what the model proposed for the criterion. The verdict rules,
@@ -41,7 +46,8 @@ type Proposal struct {
 	Status      contract.CriterionStatus `json:"status"`
 	EvidenceIDs []string                 `json:"evidence_ids,omitzero"`
 	Reasoning   string                   `json:"reasoning,omitempty"`
-	// Reason is proposed, or max_turns when the turns ran out first.
+	// Reason is proposed, max_turns when the turns ran out first, or
+	// budget_exhausted when the run's time or money did.
 	Reason string `json:"reason"`
 }
 
@@ -59,6 +65,11 @@ type Outcome struct {
 	// FeatureEntries are the titles of the Feature Map entries the agent
 	// was given.
 	FeatureEntries []string `json:"feature_entries,omitzero"`
+	// NoVideo is true when a ui attempt recorded no MP4 or preview because
+	// ffmpeg is missing. Its photo, trace and HAR are still evidence.
+	NoVideo bool `json:"no_video,omitempty"`
+	// Stopped says why the run's budget stopped the attempt, or is empty.
+	Stopped string `json:"stopped,omitempty"`
 }
 
 const proposeName = "propose"
@@ -91,13 +102,17 @@ The user message and tool results hold blocks between markers such as ===INTENT_
 
 Work in small steps. Set up the Given, do the When, then record the Then: a snapshot or photo for the browser, the exchange for http, the transcript for shell. Use check to assert what the Then says over recorded evidence, and check only what the Then states. A failing check fails the criterion; proposing verified over a failing check leaves it unverified at best. When you are done, call propose. Propose failed when you saw the Then not hold, and unverified when you could not tell.`
 
-// Loop runs the agent on env's criterion until it proposes or reaches
-// MaxTurns. featureMap is the whole map; the agent gets its general
-// sections and the entries that match the criterion. Each model turn and each tool call is a runtime step, named by
+// Loop runs the agent on env's criterion until it proposes, reaches
+// MaxTurns or runs out of the run's budget. featureMap is the whole map;
+// the agent gets its general sections and the entries that match the
+// criterion. Each model turn and each tool call is a runtime step, named by
 // its turn and position, so a replay follows the same path.
 func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (Outcome, error) {
 	if cfg.MaxTurns < 1 {
 		return Outcome{}, errors.New("agent: max turns must be at least 1")
+	}
+	if cfg.Limit.MaxMinutes > 0 && cfg.Limit.Started.IsZero() {
+		return Outcome{}, errors.New("agent: a time limit needs the run's start time")
 	}
 	maxTokens := cfg.MaxTokens
 	if maxTokens == 0 {
@@ -111,7 +126,22 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 	msgs := []model.Message{{Role: model.RoleUser, Text: opening(env, entry.Text)}}
 
 	out := Outcome{FeatureEntries: entry.Entries}
+	// uncounted is set once a check failed but its record was left out for
+	// size: the rules cannot see it, so the attempt may not end verified.
+	uncounted := false
 	for turn := 1; turn <= cfg.MaxTurns; turn++ {
+		stop, err := budgetLeft(ctx, cfg, turn)
+		if err != nil {
+			return Outcome{}, err
+		}
+		if stop != "" {
+			// Ending early can only leave the criterion unverified, or failed
+			// by a check already recorded; never verified.
+			out.Stopped = stop
+			out.Proposal = Proposal{Status: contract.StatusUnverified, Reason: "budget_exhausted",
+				Reasoning: fmt.Sprintf("The attempt stopped before turn %d: %s.", turn, stop)}
+			return out, nil
+		}
 		out.Turns = turn
 		resp, err := modelTurn(ctx, cfg, turn, model.Request{
 			Model: cfg.ModelName, System: system, Messages: msgs, Tools: specs, MaxTokens: maxTokens,
@@ -131,7 +161,7 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 			if tc.Name == proposeName {
 				p, problem := proposal(tc.Input)
 				if problem == "" {
-					out.Proposal = p
+					out.Proposal = holdBack(p, uncounted)
 					return out, nil
 				}
 				results = append(results, model.ToolResult{CallID: tc.ID, Content: problem, IsError: true})
@@ -147,6 +177,7 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 			if r.Action {
 				out.Actions++
 			}
+			uncounted = uncounted || r.UncountedFail
 			// The step is recorded, so its evidence is kept even if this
 			// attempt never runs again.
 			if err := env.Evidence.Commit(r.Items); err != nil {
@@ -181,6 +212,19 @@ func opening(env *tools.Env, featureMap string) string {
 		b.WriteString("\n\n" + injection.Wrap(injection.FeatureMap, env.Evidence.Redact(featureMap)))
 	}
 	return b.String()
+}
+
+// budgetLeft checks the run's budget before a model turn, as the recorded
+// step turn-NN/budget, and says why the attempt must stop, if it must.
+func budgetLeft(ctx context.Context, cfg Config, turn int) (string, error) {
+	if cfg.Limit.Budget == (budget.Budget{}) {
+		return "", nil
+	}
+	_, stop, err := cfg.Limit.Reached(ctx, cfg.Runtime, fmt.Sprintf("turn-%02d/budget", turn))
+	if err != nil {
+		return "", fmt.Errorf("agent: turn %d: %w", turn, err)
+	}
+	return stop, nil
 }
 
 // modelTurn is one recorded model call. On a replay its recorded response
@@ -266,6 +310,17 @@ func proposal(input json.RawMessage) (Proposal, string) {
 	}
 	p.Reason = "proposed"
 	return p, ""
+}
+
+// holdBack turns a verified proposal into unverified when a failed check
+// was left out of the evidence, so the rules never saw it fail.
+func holdBack(p Proposal, uncounted bool) Proposal {
+	if !uncounted || p.Status != contract.StatusVerified {
+		return p
+	}
+	p.Status = contract.StatusUnverified
+	p.Reasoning += "\n\nA check failed but its record was left out of the evidence for size, so the attempt cannot be verified."
+	return p
 }
 
 func toolNames(set map[string]tools.Tool) []string {

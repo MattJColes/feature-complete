@@ -4,7 +4,9 @@
 // criteria it reads the request and behaves as the change's title says:
 // "fake: <verdict>" writes a result with that verdict, "fake: crash" exits
 // without one, and "fake: interrupt once" waits to be stopped on its first
-// run and verifies on the next. Started as `criteria`, it runs only a fake intent stage, and
+// run and verifies on the next. "fake: crash once" panics mid-run on its
+// first run and resumes on the next, and "fake: crash too often" reports
+// the recovery limit as fc-runner does. Started as `criteria`, it runs only a fake intent stage, and
 // "fake: docs" skips the change. It records what it saw of the checkouts in
 // seen.json, and counts its runs in runs, so a test can check what fcx
 // prepared.
@@ -104,6 +106,18 @@ func main() {
 		model = req.Model.Model
 	}
 	emit(&contract.RunStarted{RunnerVersion: "fake", Model: model})
+	runs, _ := os.ReadFile(filepath.Join(dir, "runs"))
+	switch {
+	case mode == "crash once" && string(runs) == "1":
+		emit(&contract.StageStarted{Stage: contract.StageIntent})
+		fmt.Fprintln(os.Stderr, "panic: runtime error: invalid memory address or nil pointer dereference")
+		os.Exit(2)
+	case mode == "crash once":
+		emit(&contract.RunResumed{RecoveryAttempt: 1})
+	case mode == "crash too often":
+		fmt.Fprintln(os.Stderr, "fc-runner: the run crashed too often to finish: it passed its recovery limit of 5 recoveries, a default to tune: the run passed its recovery limit")
+		os.Exit(3)
+	}
 	emit(&contract.StageStarted{Stage: contract.StageIntent})
 	// The criterion's Then is the change's body, so a test can put hostile
 	// text in front of the terminal.

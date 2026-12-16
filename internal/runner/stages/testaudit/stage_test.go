@@ -2,6 +2,7 @@ package testaudit_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -403,5 +404,136 @@ func TestOtherLanguagesNameTheirFilesForTheRevertRun(t *testing.T) {
 			!strings.HasPrefix(string(data), "<testsuite>") || !strings.HasSuffix(string(data), "</testsuite>") {
 			t.Errorf("suite report = %+v %q, %v: want the XML alone", it, data, err)
 		}
+	}
+}
+
+// TestATestInAnotherLanguageThatPassesWithoutTheChangeIsAValidFinding runs
+// a test that is not Go through the revert check. Its finding must carry a
+// location the finding schema accepts, or fcx refuses the whole result.
+func TestATestInAnotherLanguageThatPassesWithoutTheChangeIsAValidFinding(t *testing.T) {
+	v, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const jsSource = "import { test, describe } from 'vitest'\n\ndescribe('export', () => {\n  test('answers the export request', async () => {\n    expect(true).toBe(true)\n  })\n})\n"
+	jest := func(name string) func(string) []byte {
+		return func(outcome string) []byte {
+			return []byte(`<testsuites><testsuite name="export"><testcase classname="` + name + `" name="` + name +
+				`" file="/app/tests/export.test.ts">` + outcome + `</testcase></testsuite></testsuites>`)
+		}
+	}
+	for name, tc := range map[string]struct {
+		file, source string
+		report       func(string) []byte
+		wantLine     int
+	}{
+		"a jest name found after its describe": {"tests/export.test.ts", jsSource, jest("export answers the export request"), 4},
+		"a jest name not in the file":          {"tests/export.test.ts", jsSource, jest("renamed by a reporter"), 1},
+		"a pytest case": {"tests/test_export.py", "import pytest\n\n\ndef test_rows():\n    assert True\n", func(outcome string) []byte {
+			return []byte(`<testsuite><testcase classname="tests.test_export" name="test_rows">` + outcome + `</testcase></testsuite>`)
+		}, 4},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newStage(t)
+			s.head.runs[0] = sandbox.TestRun{Output: tc.report("")}
+			s.revert.runs[0] = sandbox.TestRun{Output: tc.report("")}
+			s.deps.Files = []contract.ChangedFile{{Path: tc.file, Status: "added"}}
+			s.deps.Diff = "+++ b/" + tc.file + "\n@@ -0,0 +1,1 @@\n+x\n"
+			s.deps.HeadDir = writeTree(t, map[string]string{tc.file: tc.source})
+			s.model.replies = []string{`{"tests": []}`}
+			out, err := testaudit.Audit(t.Context(), s.deps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rc := out.Tests.RevertCheck; !rc.Ran || len(rc.PassWithoutChange) != 1 {
+				t.Fatalf("revert check = %+v, want one test passing without the change", rc)
+			}
+			if len(out.Findings) != 1 {
+				t.Fatalf("findings = %+v, want the revert-check-pass finding", out.Findings)
+			}
+			f := out.Findings[0]
+			if f.Rule != "revert-check-pass" || f.Path != tc.file || f.Line != tc.wantLine {
+				t.Errorf("finding at %s:%d (%s), want %s:%d", f.Path, f.Line, f.Rule, tc.file, tc.wantLine)
+			}
+			raw, err := json.Marshal(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := v.Validate(contract.KindFinding, raw); err != nil {
+				t.Errorf("finding %s is not schema-valid: %v", raw, err)
+			}
+		})
+	}
+}
+
+// A test log or report over its size cap is left out and the audit carries
+// on. Its findings still stand; one with nothing left to cite cannot be
+// confirmed, and its body says why.
+func TestEvidenceOverItsCapIsLeftOutAndTheAuditCarriesOn(t *testing.T) {
+	failing := strings.Replace(headOut, `"pass","Package":"m","Test":"TestOld"`, `"fail","Package":"m","Test":"TestOld"`, 1)
+	for name, tc := range map[string]struct {
+		set       func(*capture.Caps)
+		confirmed bool
+		dropped   []string
+	}{
+		"the logs": {func(c *capture.Caps) { c.Log = 8 }, true,
+			[]string{"test_audit/suite.log", "test_audit/revert-check.log"}},
+		"the logs and the reports": {func(c *capture.Caps) { c.Log, c.Other = 8, 8 }, false,
+			[]string{"test_audit/suite.log", "test_audit/suite.ndjson", "test_audit/revert-check.log", "test_audit/revert-check.ndjson"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newStage(t)
+			s.head.runs[0] = sandbox.TestRun{Output: []byte(failing), Exit: 1}
+			caps := capture.DefaultCaps()
+			tc.set(&caps)
+			w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, caps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = w.Close() })
+			s.deps.Evidence, s.writer = w, w
+			out, err := testaudit.Audit(t.Context(), s.deps)
+			if err != nil {
+				t.Fatalf("a drop failed the audit: %v", err)
+			}
+			rules := map[string]contract.Finding{}
+			for _, f := range out.Findings {
+				rules[f.Rule] = f
+			}
+			for _, rule := range []string{"suite-failed", "revert-check-pass"} {
+				f, ok := rules[rule]
+				if !ok || f.Confirmed != tc.confirmed || (len(f.EvidenceIDs) == 1) != tc.confirmed {
+					t.Errorf("%s finding = %+v, want confirmed %v", rule, f, tc.confirmed)
+				}
+				if !tc.confirmed && !strings.Contains(f.Body, "left out") {
+					t.Errorf("%s finding does not say its evidence was left out: %q", rule, f.Body)
+				}
+			}
+			var dropped []string
+			for _, d := range w.Index().Dropped {
+				dropped = append(dropped, d.Path)
+			}
+			if !slices.Equal(dropped, tc.dropped) {
+				t.Errorf("dropped %v, want %v", dropped, tc.dropped)
+			}
+		})
+	}
+}
+
+// Only a drop carries on. Any other failure to record fails the audit.
+func TestAWriteErrorThatIsNotADropFailsTheAudit(t *testing.T) {
+	s := newStage(t)
+	dir := t.TempDir()
+	w, err := capture.NewWriter(dir, "fc/1/local/repo/abc/def", nil, capture.DefaultCaps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	s.deps.Evidence = w
+	if err := os.MkdirAll(filepath.Join(dir, "test_audit", "suite.log"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testaudit.Audit(t.Context(), s.deps); err == nil {
+		t.Error("a suite log that could not be written did not fail the audit")
 	}
 }

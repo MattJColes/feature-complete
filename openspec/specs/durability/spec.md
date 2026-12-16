@@ -36,6 +36,35 @@ on a workflow no executor of its version will run.
 - **WHEN** the run crashed under runner 0.3.0 and is retried under 0.4.0
 - **THEN** the old workflow is cancelled and `<run key>/r/1` starts, and the report notes the restart
 
+### Requirement: A resumed run says so
+
+When `fc-runner` picks up a run that has saved progress, it SHALL emit
+`run_resumed` with `recovery_attempt`, how many times the run has been
+recovered after it was stopped or crashed, right after `run_started`, and
+SHALL set `resumed` in the result to the same count. A run that never
+stopped part way SHALL do neither. `fcx` SHALL show the event as
+`resumed after a crash (recovery <n>)`.
+
+<!-- anchor: durability.resumed -->
+
+#### Scenario: a run killed twice
+- **WHEN** the runner is killed mid-run twice and started a third time with the same request
+- **THEN** the stream has `run_resumed` with `recovery_attempt` 2 after `run_started`, and the result has `resumed` 2
+
+### Requirement: A stopped run is resumed, not cancelled
+
+A SIGTERM or SIGINT to `fc-runner` SHALL stop the run without marking its
+workflow cancelled, so the next start with the same request resumes it
+under the same workflow ID, as after a crash. The steps it was in SHALL NOT
+be recorded, and an unsafe call it stopped MUST NOT run again. Each stop
+SHALL count toward the recovery limit.
+
+<!-- anchor: durability.stop -->
+
+#### Scenario: Ctrl-C during boot
+- **WHEN** one Ctrl-C makes `fcx` send `fc-runner` SIGTERM while the app boots, and the developer runs `fcx verify` again
+- **THEN** the run resumes with `run_resumed`, and the intent stage's recorded output is replayed rather than its model calls made again
+
 ### Requirement: Stages are steps and attempts are child workflows
 
 Each stage SHALL run as a durable step whose output is recorded. Each
@@ -81,9 +110,10 @@ be kept, outside the new attempt's window.
 The CI integrations SHALL cache the whole `.fc/state/` directory, including
 SQLite's `-wal` and `-shm` files, keyed by pull request and head SHA, so a
 retried job resumes the run. A run past its recovery limit SHALL
-end `not_runnable` with reason `sandbox_unavailable` and a warning naming the
-limit.
+end `not_runnable` with reason `sandbox_unavailable`. The result has no
+field for why, so `fc-runner` SHALL say on stderr that the run crashed too
+often, naming the limit, and `fcx` SHALL show that line.
 
 #### Scenario: a crash loop
 - **WHEN** the runner crashes on the same step six times: the first run and five recoveries
-- **THEN** the seventh start ends the run `not_runnable` instead of trying again
+- **THEN** the seventh start ends the run `not_runnable` instead of trying again, and stderr says it passed its recovery limit of 5

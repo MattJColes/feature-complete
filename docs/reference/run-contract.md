@@ -90,12 +90,14 @@ The event types are:
 
 | Type | When |
 |---|---|
-| `run_started`, `run_resumed` | At the start, or after recovering from a crash |
-| `stage_started`, `stage_finished` | Around each stage: intent, boot, exercise, sweep, test audit, probe, verdict |
+| `run_started` | First, at every start |
+| `run_resumed` | Right after `run_started`, when the runner picks up a run with saved progress. `recovery_attempt` says how many times the run has been recovered after it was stopped or crashed |
+| `stage_started`, `stage_finished` | Around each stage, in this order: intent, boot, sweep, exercise, test audit, verdict. The security probe stage is planned and not run yet |
 | `criteria_proposed` | When the intent stage has the criteria, before any exercise event |
 | `attempt_started`, `attempt_finished` | Around each attempt at one criterion. `attempt_finished` lists the [Feature Map](glossary.md#feature-map) entries the agent was given as `feature_entries` |
-| `evidence_recorded`, `finding_recorded` | As each item lands |
-| `budget` | When spend crosses a threshold |
+| `evidence_recorded` | After each attempt, one per item the attempt wrote. Sweep and test audit items are only in the evidence index |
+| `finding_recorded` | In the verdict stage, one per finding in the result |
+| `budget` | Before each criterion and once after the last, with the minutes and estimated spend used so far |
 | `warning` | Something the result will also list, such as `config_changed` |
 | `run_finished` | Last, with the verdict |
 
@@ -108,8 +110,12 @@ them. The result file is the record.
 exit path except a crash, then exits 0. A runner that fails to start the app
 still writes a result: `not_runnable` with reason `boot_failed`. So does a
 runner with no model credentials, with reason `no_model_credentials`. A non-zero
-runner exit means the runner itself failed. If no result exists, `fcx` reports
-`not_runnable` with reason `sandbox_unavailable`.
+runner exit means the runner itself failed. When it reports a failure of its
+own, such as a run that passed its recovery limit, it exits 3, and with no
+result `fcx` reports `not_runnable` with reason `sandbox_unavailable`. Any
+other exit, such as a panic's 2 or a signal, is a crash. A crash after
+`run_started` leaves the run's saved progress in place, so `fcx` writes no
+result and the next start resumes the run.
 
 The main fields:
 
@@ -120,11 +126,11 @@ The main fields:
 | `gate` | Exit code, check conclusion and commit status |
 | `criteria` | One result per [criterion](glossary.md#criterion): the criterion, the model's `proposed_status`, the final `status`, the `rule` (`C1` to `C8`), a `reason_code`, attempts and evidence IDs |
 | `findings` | Every [finding](#finding) |
-| `tests`, `sweep`, `security` | The test audit, baseline sweep and security probe summaries |
+| `tests`, `sweep`, `security` | The test audit, baseline sweep and security probe summaries. The probe is planned, so `security` is absent for now |
 | `model` | The provider and models that answered. Shown in the report |
 | `usage` | Minutes, calls, tokens and estimated spend. For budgets and the operator only. Never posted |
 | `warnings` | Coded warnings, such as `config_changed`, `budget_exhausted` or `redaction_failed` |
-| `resumed` | How many times the run recovered after a crash |
+| `resumed` | How many times the run recovered after it was stopped or crashed. Left out when it never was |
 | `evidence_index` | Always `evidence/evidence.json`, described in [Evidence index](evidence-index.md) |
 
 The post job does not trust the result. It validates it against the schema,

@@ -47,8 +47,9 @@ def test_evidence_path_cannot_escape():
 
 
 def test_ui_photo_alone_is_not_enough():
-    cr = next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-5")
-    assert ve.criterion_rule(cr, ITEMS) == ("unverified", "C5")
+    cr = next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-1")
+    photo = {k: v for k, v in ITEMS.items() if v["path"] == "ac-1/a1/final-photo.png"}
+    assert ve.criterion_rule(cr, photo) == ("unverified", "C5")
 
 
 def test_failed_check_disputes_a_verified_claim():
@@ -76,9 +77,11 @@ def test_model_evidence_does_not_count():
 def test_confirmed_high_finding_fails_the_run():
     result = copy.deepcopy(REPORT)
     statuses = ["verified"] * len(result["criteria"])
+    assert ve.run_rule(result, statuses, "high") == ("verified", "V5")
+    sweep = next(f for f in result["findings"] if f["source"] == "sweep")
+    sweep["severity"] = "high"
     assert ve.run_rule(result, statuses, "high") == ("failed", "V4")
-    for f in result["findings"]:
-        f["confirmed"] = False
+    sweep["confirmed"] = False
     assert ve.run_rule(result, statuses, "high") == ("verified", "V5")
 
 

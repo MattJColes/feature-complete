@@ -201,6 +201,9 @@ func Map(ctx context.Context, deps MapDeps, tests []TestRef) (Mapping, []contrac
 			if line < 1 || line > lineCounts[ref.File] {
 				line = ref.Line
 			}
+			// A bare file has no line of its own, and the finding schema
+			// needs one with a path: point at the file's first line.
+			line = max(line, 1)
 			name := ref.Name
 			if name == "" {
 				name = ref.File

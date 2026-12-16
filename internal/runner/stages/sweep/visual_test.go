@@ -294,3 +294,31 @@ func TestVisualSurfacesABaseThatFails(t *testing.T) {
 		t.Errorf("the base build is closed after a failure, closed %d", base.closed)
 	}
 }
+
+// A photo over its size cap is left out, and the change is still returned.
+func TestVisualLeavesOutAPhotoOverItsCap(t *testing.T) {
+	head := picture(40, 30, map[image.Point]color.Color{{1, 1}: color.Black, {2, 2}: color.Black})
+	base := &fakeBase{photos: map[string][]byte{"/ desktop": pngOf(t, picture(40, 30, nil))}}
+	cache, err := sweep.NewPhotoCache(t.TempDir(), "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	caps := capture.DefaultCaps()
+	caps.Photo = 8
+	w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, caps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	changes, err := sweep.Visual(t.Context(), sweep.VisualDeps{Cache: cache, BaseCommit: "c", ManifestHash: "m", Boot: base.Boot,
+		Evidence: w, Threshold: 0.00001}, []sweep.Shot{{Path: "/", Viewport: desktop(), PNG: pngOf(t, head)}})
+	if err != nil {
+		t.Fatalf("a drop failed the comparison: %v", err)
+	}
+	if len(changes) != 1 || changes[0].Base.ID != "" || changes[0].Head.ID != "" || changes[0].Diff.ID != "" {
+		t.Errorf("changes = %+v", changes)
+	}
+	if len(w.Index().Dropped) != 3 {
+		t.Errorf("dropped = %+v", w.Index().Dropped)
+	}
+}

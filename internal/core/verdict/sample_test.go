@@ -13,16 +13,16 @@ import (
 )
 
 // sampleWindows are the attempt windows of the sample report's criteria.
-// examples/contract/run-events.ndjson records ac-1's attempt (09:03:02 to
-// 09:03:44); the others are not in that excerpt, so their windows sit around
-// the steps the report describes.
+// examples/contract/run-events.ndjson records ac-1's attempt (09:05:32 to
+// 09:06:14); the others are not in that excerpt, so their windows sit around
+// the evidence each attempt recorded.
 func sampleWindows() map[string][2]string {
 	return map[string][2]string{
-		"ac-1": {"2026-12-14T09:03:02Z", "2026-12-14T09:03:44Z"},
-		"ac-2": {"2026-12-14T09:04:31Z", "2026-12-14T09:05:15Z"},
-		"ac-3": {"2026-12-14T09:05:40Z", "2026-12-14T09:06:05Z"},
-		"ac-4": {"2026-12-14T09:06:10Z", "2026-12-14T09:06:35Z"},
-		"ac-5": {"2026-12-14T09:06:40Z", "2026-12-14T09:07:10Z"},
+		"ac-1": {"2026-12-14T09:05:32Z", "2026-12-14T09:06:14Z"},
+		"ac-2": {"2026-12-14T09:06:15Z", "2026-12-14T09:07:08Z"},
+		"ac-3": {"2026-12-14T09:07:09Z", "2026-12-14T09:07:31Z"},
+		"ac-4": {"2026-12-14T09:07:32Z", "2026-12-14T09:07:52Z"},
+		"ac-5": {"2026-12-14T09:07:53Z", "2026-12-14T09:08:36Z"},
 	}
 }
 

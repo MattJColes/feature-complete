@@ -3,6 +3,7 @@ package doctor
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -23,22 +24,23 @@ import (
 // Status is a check's outcome.
 type Status string
 
-// The outcomes. A skipped check neither passes nor fails the command.
+// The outcomes. A skipped check neither passes nor fails the command, and
+// nor does a warning: it names something a run copes with on its own.
 const (
 	Pass Status = "pass"
 	Fail Status = "fail"
 	Skip Status = "skip"
+	Warn Status = "warn"
 )
 
 // The check names, in the order they run.
 const (
-	CheckManifest      = "manifest"
-	CheckRunner        = "fc-runner"
-	CheckRuntime       = "container runtime"
-	CheckFFmpeg        = "ffmpeg"
-	CheckBrowserImage  = "browser image"
-	CheckBoot          = "boot and login"
-	CheckEvidenceStore = "evidence store"
+	CheckManifest     = "manifest"
+	CheckRunner       = "fc-runner"
+	CheckRuntime      = "container runtime"
+	CheckFFmpeg       = "ffmpeg"
+	CheckBrowserImage = "browser image"
+	CheckBoot         = "boot and login"
 )
 
 // dockerTimeout bounds each docker call. A default to tune.
@@ -109,15 +111,7 @@ func Run(ctx context.Context, o Options) []Check {
 		"a valid manifest":      m != nil,
 		"fc-runner":             runner.Status == Pass,
 		"the container runtime": runtime.Status == Pass,
-		"the browser image":     image.Status == Pass,
 	})...)
-	if m != nil && m.Evidence != nil && m.Evidence.Store != nil {
-		// TODO(phase-2): check the store's lifecycle rule once stores exist.
-		checks = append(checks, Check{
-			Name: CheckEvidenceStore, Status: Skip,
-			Detail: fmt.Sprintf("%s is configured; its lifecycle rule is not checked yet", m.Evidence.Store.Kind),
-		})
-	}
 	return checks
 }
 
@@ -131,7 +125,7 @@ func boot(ctx context.Context, o Options, m *contract.Manifest, needs map[string
 		return []Check{{Name: CheckBoot, Status: Skip, Detail: "not checked"}}
 	}
 	var missing []string
-	for _, what := range []string{"a valid manifest", "fc-runner", "the container runtime", "the browser image"} {
+	for _, what := range []string{"a valid manifest", "fc-runner", "the container runtime"} {
 		if !needs[what] {
 			missing = append(missing, what)
 		}
@@ -201,23 +195,51 @@ func checkRuntime(ctx context.Context, o Options) Check {
 func checkFFmpeg(o Options) Check {
 	path, err := o.LookPath("ffmpeg")
 	if err != nil {
-		return Check{Name: CheckFFmpeg, Status: Fail, Detail: "ffmpeg is not on PATH; videos cannot be recorded", Fix: "install ffmpeg"}
+		return Check{Name: CheckFFmpeg, Status: Fail, Detail: "ffmpeg is not on PATH; runs go on without MP4 videos or previews", Fix: "install ffmpeg"}
 	}
 	return Check{Name: CheckFFmpeg, Status: Pass, Detail: path}
 }
 
+// checkBrowserImage looks for the pinned Playwright image in the image list,
+// then in the build cache, where BuildKit keeps a base image it pulled for a
+// run without adding it to the list. An absent image is a warning, not a
+// failure: the first run's build pulls it.
 func checkBrowserImage(ctx context.Context, o Options, runtimeUp bool) Check {
 	c := Check{Name: CheckBrowserImage}
 	if !runtimeUp {
 		c.Status, c.Detail = Skip, "needs the container runtime"
 		return c
 	}
-	if out, err := o.Docker(ctx, "image", "inspect", "--format", "{{.Id}}", buildinfo.BrowserImage); err != nil {
-		c.Status, c.Detail, c.Fix = Fail, lastLine(out), "docker pull "+buildinfo.BrowserImage
+	if _, err := o.Docker(ctx, "image", "inspect", "--format", "{{.Id}}", buildinfo.BrowserImage); err == nil {
+		c.Status, c.Detail = Pass, buildinfo.BrowserImage
 		return c
 	}
-	c.Status, c.Detail = Pass, buildinfo.BrowserImage
+	if inBuildCache(ctx, o, buildinfo.BrowserImage) {
+		c.Status, c.Detail = Pass, buildinfo.BrowserImage+" is in the build cache"
+		return c
+	}
+	registry, _, _ := strings.Cut(buildinfo.BrowserImage, "/")
+	c.Status = Warn
+	c.Detail = "not pulled yet; the first run pulls it, which needs network access to " + registry
+	c.Fix = "to pull it now: docker pull " + buildinfo.BrowserImage
 	return c
+}
+
+// inBuildCache reports whether the default builder's cache holds image as
+// pulled. A cache that cannot be read, such as with an older buildx, counts
+// as not holding it: the check then warns, which is still true.
+func inBuildCache(ctx context.Context, o Options, image string) bool {
+	out, err := o.Docker(ctx, "buildx", "du", "--format", "json")
+	if err != nil {
+		return false
+	}
+	for line := range bytes.Lines(out) {
+		var rec struct{ Description string }
+		if json.Unmarshal(line, &rec) == nil && rec.Description == "pulled from "+image {
+			return true
+		}
+	}
+	return false
 }
 
 // Failed reports whether any check failed.
@@ -230,18 +252,22 @@ func Failed(checks []Check) bool {
 	return false
 }
 
-// Print writes one line per check, the fix under each failure, and a
-// summary line.
+// Print writes one line per check, the fix under each failure or warning,
+// and a summary line.
 func Print(w io.Writer, checks []Check) {
 	counts := map[Status]int{}
 	for _, c := range checks {
 		counts[c.Status]++
 		fmt.Fprintf(w, "%-4s  %-17s  %s\n", c.Status, plain(c.Name), plain(c.Detail))
-		if c.Status == Fail && c.Fix != "" {
+		if (c.Status == Fail || c.Status == Warn) && c.Fix != "" {
 			fmt.Fprintf(w, "      fix: %s\n", plain(c.Fix))
 		}
 	}
-	fmt.Fprintf(w, "fcx doctor: %d passed, %d failed, %d skipped\n", counts[Pass], counts[Fail], counts[Skip])
+	fmt.Fprintf(w, "fcx doctor: %d passed, %d failed, %d skipped", counts[Pass], counts[Fail], counts[Skip])
+	if counts[Warn] > 0 {
+		fmt.Fprintf(w, ", %d warned", counts[Warn])
+	}
+	fmt.Fprintln(w)
 }
 
 // plain keeps text that may quote the app on one line: control and bidi

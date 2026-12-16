@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -62,9 +63,21 @@ type Runtime struct {
 
 	mu    sync.Mutex
 	usage runtime.Usage
+	// children holds the spend of each attempt workflow whose body ran in
+	// this process, by workflow ID. A child that is not here came back
+	// from DBOS as a recorded result, so its spend is added from that.
+	children map[string]runtime.Usage
 }
 
 var _ runtime.Runtime = (*Runtime)(nil)
+
+// childRecord is what an attempt workflow returns: its output and the
+// spend of its steps, so a resumed parent that gets the recorded result
+// without running the child still counts what the child spent.
+type childRecord struct {
+	Output []byte        `json:"output"`
+	Usage  runtime.Usage `json:"usage"`
+}
 
 // record is what a step stores: its output and usage, or that it was
 // interrupted. Interruption is data, not an error, so a replay sees it as
@@ -77,6 +90,14 @@ type record struct {
 
 // New opens the state database, registers wf and launches DBOS, which
 // resumes this version's unfinished workflows before it returns.
+//
+// DBOS runs on a context that ctx's cancellation does not reach. A
+// workflow whose context is cancelled is marked CANCELLED for good, and a
+// cancelled run starts again from scratch under /r/<n>. A SIGTERM or
+// SIGINT, which cancels ctx, must instead leave the run PENDING to resume,
+// as a crash does. Start stops waiting when ctx is cancelled, and Close
+// stops the running workflows: DBOS cancels them for shutdown, which it
+// does not record, and checkpoints none of the steps they were in.
 func New(ctx context.Context, opts Options, wf runtime.Workflows) (*Runtime, error) {
 	if opts.StateDir == "" || opts.Version == "" {
 		return nil, errors.New("dbos runtime: StateDir and Version are both required")
@@ -95,7 +116,7 @@ func New(ctx context.Context, opts Options, wf runtime.Workflows) (*Runtime, err
 	if _, err := rand.Read(epoch); err != nil {
 		return nil, fmt.Errorf("dbos runtime: epoch: %w", err)
 	}
-	dctx, err := transact.NewContext(ctx, transact.Config{
+	dctx, err := transact.NewContext(context.WithoutCancel(ctx), transact.Config{
 		AppName:            "fc-runner",
 		DatabaseURL:        "sqlite:" + filepath.Join(opts.StateDir, DatabaseFile),
 		ApplicationVersion: opts.Version,
@@ -104,9 +125,9 @@ func New(ctx context.Context, opts Options, wf runtime.Workflows) (*Runtime, err
 	if err != nil {
 		return nil, fmt.Errorf("dbos runtime: %w", err)
 	}
-	r := &Runtime{ctx: dctx, version: opts.Version, epoch: hex.EncodeToString(epoch)}
-	r.run = func(c transact.Context, in []byte) ([]byte, error) { return wf.Run(c, in) }         //nolint:contextcheck // c is the workflow's context
-	r.attempt = func(c transact.Context, in []byte) ([]byte, error) { return wf.Attempt(c, in) } //nolint:contextcheck // c is the workflow's context
+	r := &Runtime{ctx: dctx, version: opts.Version, epoch: hex.EncodeToString(epoch), children: map[string]runtime.Usage{}}
+	r.run = func(c transact.Context, in []byte) ([]byte, error) { return wf.Run(c, in) }                       //nolint:contextcheck // c is the workflow's context
+	r.attempt = func(c transact.Context, in []byte) ([]byte, error) { return r.runAttempt(c, wf.Attempt, in) } //nolint:contextcheck // c is the workflow's context
 	transact.RegisterWorkflow(dctx, r.run, transact.WithWorkflowName(runName),
 		transact.WithMaxRecoveryAttempts(runtime.MaxRecoveryAttempts))
 	transact.RegisterWorkflow(dctx, r.attempt, transact.WithWorkflowName(attemptName),
@@ -220,8 +241,14 @@ func (r *Runtime) Step(ctx context.Context, name string, class runtime.Class, fn
 		out, usage, err := fn(c)
 		return record{Output: out, Usage: usage}, err
 	}, transact.WithStepName(name))
+	// A step outside a workflow fails in RunAsStep, so id is only empty
+	// when err is set, and then no child's spend is touched.
+	id, _ := transact.GetWorkflowID(dctx)
 	r.mu.Lock()
 	r.usage = r.usage.Add(rec.Usage)
+	if u, ok := r.children[id]; ok {
+		r.children[id] = u.Add(rec.Usage)
+	}
 	r.mu.Unlock()
 	if err != nil {
 		return nil, fmt.Errorf("step %s: %w", name, err)
@@ -248,15 +275,77 @@ func (r *Runtime) ChildRun(ctx context.Context, suffix string, input []byte) ([]
 	if err != nil {
 		return nil, fmt.Errorf("start %s: %w", id, err)
 	}
-	out, err := h.GetResult()
+	raw, err := h.GetResult()
 	if err != nil {
 		return nil, fmt.Errorf("run %s: %w", id, err)
 	}
-	return out, nil
+	var rec childRecord
+	if err := json.Unmarshal(raw, &rec); err != nil {
+		return nil, fmt.Errorf("read %s: %w", id, err)
+	}
+	r.mu.Lock()
+	if _, ran := r.children[id]; !ran {
+		// DBOS returned the result a dead process recorded, and the
+		// child's steps never ran or replayed here.
+		r.usage = r.usage.Add(rec.Usage)
+	}
+	delete(r.children, id)
+	r.mu.Unlock()
+	return rec.Output, nil
+}
+
+// runAttempt runs an attempt workflow's body and returns its output with
+// the spend of its steps. Each of its steps, run or replayed, adds to the
+// process's usage as it goes; the record carries the total for a parent
+// that later gets the result without running the body.
+func (r *Runtime) runAttempt(c transact.Context, body runtime.Workflow, in []byte) ([]byte, error) {
+	id, err := transact.GetWorkflowID(c)
+	if err != nil {
+		return nil, fmt.Errorf("attempt: %w", err)
+	}
+	r.mu.Lock()
+	r.children[id] = runtime.Usage{}
+	r.mu.Unlock()
+	out, err := body(c, in)
+	if err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	spent := r.children[id]
+	r.mu.Unlock()
+	raw, err := json.Marshal(childRecord{Output: out, Usage: spent})
+	if err != nil {
+		return nil, fmt.Errorf("attempt %s: %w", id, err)
+	}
+	return raw, nil
+}
+
+// Recoveries is how many times the workflow running in ctx has been
+// resumed after a crash. DBOS counts every start of a workflow, the first
+// included, in its status's attempts.
+func (r *Runtime) Recoveries(ctx context.Context) (int, error) {
+	dctx, ok := ctx.(transact.Context)
+	if !ok {
+		return 0, errors.New("recoveries: ctx is not the workflow's context; pass the ctx the workflow was given")
+	}
+	id, err := transact.GetWorkflowID(dctx)
+	if err != nil {
+		return 0, fmt.Errorf("recoveries: %w", err)
+	}
+	h, err := transact.RetrieveWorkflow[[]byte](r.ctx, id)
+	if err != nil {
+		return 0, fmt.Errorf("recoveries: look up %s: %w", id, err)
+	}
+	st, err := h.GetStatus()
+	if err != nil {
+		return 0, fmt.Errorf("recoveries: status of %s: %w", id, err)
+	}
+	return max(st.Attempts-1, 0), nil
 }
 
 // Usage is the spend recorded by every step this process has run or
-// replayed.
+// replayed, and by every attempt whose recorded result came back without
+// its steps running here.
 func (r *Runtime) Usage() runtime.Usage {
 	r.mu.Lock()
 	defer r.mu.Unlock()

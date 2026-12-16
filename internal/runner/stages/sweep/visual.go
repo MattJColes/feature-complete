@@ -11,6 +11,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -155,6 +156,8 @@ func (c *PhotoCache) Put(k PhotoKey, photo []byte) error {
 type BaseSession struct {
 	Browser Visitor
 	State   *playwright.StorageState
+	// Client reaches the base app, such as one dialling through its sandbox.
+	Client  *http.Client
 	BaseURL string
 	Close   func(ctx context.Context) error
 }
@@ -270,6 +273,11 @@ func recordChange(ctx context.Context, w *capture.Writer, s Shot, base []byte, d
 			Kind: contract.EvidencePhoto, Subkind: p.subkind, MediaType: "image/png", Stage: contract.StageSweep,
 			Source: capture.SourceTool, Tool: "sweep", Alt: p.alt, Viewport: &vp, Variant: p.variant,
 		})
+		// A photo over its size cap is left out and listed as dropped; the
+		// change stands without it, and Judge does not ask about it.
+		if errors.Is(err, capture.ErrDropped) {
+			continue
+		}
 		if err != nil {
 			return Change{}, fmt.Errorf("visual comparison: %w", err)
 		}

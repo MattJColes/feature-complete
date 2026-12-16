@@ -85,9 +85,9 @@ Some items also have:
 | `criterion_id`, `attempt` | The criterion and attempt it belongs to. Absent for sweep and test audit items |
 | `tool` | The tool that wrote it: `browser`, `http`, `shell`, `check`, `sweep` or `tests` |
 | `subkind` | A finer type. See [Kinds](#kinds) |
-| `viewport` | For a photo or video: the viewport's `name`, `width` and `height` |
+| `viewport` | For a photo, video or preview: the viewport's `name`, `width` and `height`. A photo a tool call took has none |
 | `variant` | For a visual comparison photo: `base`, `head` or `diff` |
-| `actions` | For a video or trace: how many user actions it records |
+| `actions` | For a video: how many browser actions the attempt took, such as a click or a fill. For a trace: how many browser calls it records, snapshots and photos included |
 | `after_last_action` | For a photo: `true` when it was taken after the attempt's last action |
 | `requests_completed` | For a network item: how many requests to the app completed |
 | `outcome` | For a check: `pass` or `fail` |
@@ -119,19 +119,25 @@ decides a criterion under rule C2 of the [verdict rules](verdict-rules.md).
 
 ## How Files Are Written
 
-`fc-runner` writes each file once and never overwrites one. A text file is
+`fc-runner` writes each file once and never overwrites one the index
+lists. After a crash, a stage that had not finished, such as the sweep, runs
+again and writes the same paths. It replaces the files the dead process left
+there, as nothing indexed them. A text file is
 [redacted](glossary.md#redaction) first, then hashed and sized, so `sha256`
 is the hash of the file you have. Every write stays inside `evidence/`, so a
 link planted in the folder cannot lead a write out of it.
 
 A file over its [size cap](report-format.md#size-caps) is not kept. It is
-listed under `dropped` instead, and the run carries on. A file in `evidence/`
+listed under `dropped` instead, the result warns `evidence_dropped`, and the
+run carries on. A drop is recorded the moment it happens, so a run that
+resumes after a crash still lists it. A file in `evidence/`
 that the index does not list, such as part of a video from an interrupted
 attempt, counts for nothing. `fc-runner` removes it before it writes the
 index, so it never ships.
 
 Browser recordings are transcoded with `ffmpeg`, which must be on your
-`PATH`. `fcx doctor` checks for it.
+`PATH`. `fcx doctor` checks for it. Without ffmpeg, a `ui` attempt has no
+`video` or `preview` item, and the result warns `evidence_dropped`.
 
 | Output | Settings |
 |---|---|

@@ -127,17 +127,17 @@ Criteria
   1  verified    A CSV of every invoice they can see downloads
   2  failed      The CSV holds only March 2026 invoices - check failed
   3  verified    Invoices from every account are returned
-  4  verified    The response is 403
-  5  unverified  An empty state reads 'No invoices yet' (assumed) - no evidence
+  4  unverified  The response is 403 - model unverified
+  5  verified    An empty state reads 'No invoices yet' (assumed)
 
 Findings
-  MEDIUM  tests          test_export_headers passes without the change
-                         tests/export.test.ts:31
-  LOW     accessibility  Accessibility: button-name on GET /invoices
+  MEDIUM  accessibility  Accessibility: button-name on GET /invoices
                          GET /invoices
+  LOW     tests          answers the export request only checks that the code ran (unconfirmed)
+                         tests/export.test.ts:34
 
-Tests     npm test -- passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. tests/export.test.ts::test_export_headers passes without it. No new test covers criterion 5.
-Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 0 visual changes.
+Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
+Runtime   3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 
 Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
 Report: .fc/runs/9f3c2a71d4e8-e3b0c44298fc1c14/report.html
@@ -164,8 +164,8 @@ criterion and one finding:
 feature-complete ran this change: failed, 3 of 5 criteria verified (rules v2, rule V4, exit 1).
 Act as the developer: fix each criterion that is not verified and each confirmed finding below, then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.
 
-criterion 2: failed (C2 check failed). Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: With a March filter applied the export still held all 24 invoices. Evidence: evidence/ac-2/a1/t04-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip
-finding f-1: medium tests, confirmed, at tests/export.test.ts:31. test_export_headers passes without the change. The revert check ran tests/export.test.ts::test_export_headers against base source, with only the new and changed tests from the head. It passed, so it does not test the change. Evidence: evidence/test_audit/revert-check.xml
+criterion 2: failed (C2 check failed). Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: Filtered to March 2026 the list held 4 invoices, but Export CSV still reported 'Exported 24 invoices'. The check for 'Exported 4 invoices' failed, so the export ignores the filter. Evidence: evidence/ac-2/a1/t02-c1-snapshot.txt, evidence/ac-2/a1/t05-c1-snapshot.txt, evidence/ac-2/a1/t05-c2-photo.png, evidence/ac-2/a1/t06-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip, evidence/ac-2/a1/network.har.zip
+finding f-1: medium accessibility, confirmed, at GET /invoices. Accessibility: button-name on GET /invoices. Buttons must have discernible text. Elements: - .icon See https://dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI Evidence: evidence/sweep/invoices/axe.json
 
 2 criteria not verified, 2 findings.
 ```
@@ -202,11 +202,14 @@ Each finding has an `id` (`f-1` and up), a `severity` (`info`, `low`,
 `source` stage that found it. It points at a file and `line`, or at a
 `route`. `confirmed` is true when a tool recorded evidence of the problem,
 listed in `evidence_ids`. Only a confirmed finding can fail the run, and
-only at or above `gate.fail_on`.
+only at or above `gate.fail_on`. When the evidence was over its
+[size cap](#size-caps), the finding stays but is unconfirmed, and its body
+says the evidence was left out.
 
 | Source | Category | Rule | Severity |
 |---|---|---|---|
 | `sweep` | `runtime` | | `high` for a 5xx from a page or from a request it made. `medium` for console errors or server log errors |
+| `sweep` | `runtime` | `pre-existing` | `low` and unconfirmed, for a 5xx the base branch gives too. Its title starts `Pre-existing:` |
 | `sweep` | `accessibility` | `axe:<rule id>` | `medium` when any violation is serious or critical, else `low` |
 | `sweep` | `visual` | `visual` | `low`, for a page that changed and no criterion explains |
 | `test_audit` | `tests` | `revert-check-pass` | `medium`, for a new test that passes without the change |
@@ -245,7 +248,14 @@ not do, or did differently.
 | `criterion_dropped` | A criterion was dropped because its surface is turned off in the manifest | Turn the surface on under `surfaces` in the [manifest](manifest.md), or ignore it |
 | `infra_not_verified` | Infrastructure files got no criteria, because the [sandbox](glossary.md#sandbox) cannot deploy them | Review those files yourself |
 | `budget_exhausted` | The run hit its time, spend or turn budget and started no more work. The message names the criteria it skipped | See [Set a budget](../how-to/set-a-budget.md) |
+| `evidence_dropped` | ffmpeg is not installed, so the named criteria's `ui` attempts have no MP4 video or preview. Their photos, trace and HAR still count | Install ffmpeg and run again. See [Troubleshoot a run](../how-to/troubleshoot-a-run.md#videos-are-not-recorded) |
 | `interrupted_tool` | A crash cut off a tool call that is not [replay-safe](glossary.md#replay-safe), so it was not repeated | Rerun to check the criterion again |
+| `evidence_dropped` | One or more files were over their [size cap](#size-caps), so they were left out. The message names each file, its size and the cap it broke | See [Evidence was left out](../how-to/troubleshoot-a-run.md#evidence-was-left-out) |
+| `redaction_failed` | An item could not be scanned for secrets, so its file was removed and it counts for nothing. The message names each item | See [Evidence was left out](../how-to/troubleshoot-a-run.md#evidence-was-left-out) |
+
+`fc-runner` also sends `evidence_dropped` and `redaction_failed` as
+progress events, one per file, as the stage that wrote it ends. So
+`fcx verify` prints them while the run goes on.
 
 ## Size Caps
 
@@ -266,7 +276,17 @@ tune, not measured limits.
 `fc-runner` checks each file as it records it. A file over its cap, or one
 that would take the run past 500 MB, is not kept. It is listed under
 `dropped` in the [evidence index](evidence-index.md), with its size and the
-cap it broke. A preview is tried as a GIF first, then as a WebP. If both are
+cap it broke, and the result warns `evidence_dropped`. A preview is tried as a GIF first, then as a WebP. If both are
 over 5 MB, the preview is dropped and the video stays. A run never fails
 because of a cap, and the [verdict rules](verdict-rules.md) work from what
 is left.
+
+- A tool call whose file is left out carries on. The agent is told the
+  file was not recorded and cannot be cited. It sees at most 64 KB of the
+  output, a default to tune.
+- A check whose record is left out does not count. If that check failed,
+  the attempt cannot end `verified`.
+- The baseline sweep and the test audit carry on too. A finding whose
+  evidence was left out stays, but unconfirmed, so it cannot fail the run.
+- A visual change whose photos were left out is not shown to the model. It
+  is an unconfirmed `low` finding instead.

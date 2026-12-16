@@ -286,7 +286,14 @@ func TestMapInitNeedsAManifestOnTheBase(t *testing.T) {
 	if out.code != 3 || !strings.Contains(out.stderr, "--use-head-manifest") {
 		t.Errorf("exit %d, stderr %q", out.code, out.stderr)
 	}
+	// --use-head-manifest reads the head commit, which the crawl boots.
 	writeFile(t, filepath.Join(root, ".feature-complete.yml"), manifestYAML)
+	out = fcx(t, "map", "init", "--use-head-manifest")
+	if out.code != 3 || !strings.Contains(out.stderr, "no .feature-complete.yml in the head commit") {
+		t.Errorf("an uncommitted manifest: exit %d, stderr %q", out.code, out.stderr)
+	}
+	gitIn(t, root, "add", "-A")
+	gitIn(t, root, "commit", "-q", "--amend", "--no-edit")
 	if out := fcx(t, "map", "init", "--use-head-manifest"); out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}

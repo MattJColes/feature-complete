@@ -54,7 +54,7 @@ start to recording stop.
 ### Requirement: UI evidence is a photo after the last action and a recording
 
 A `ui` attempt SHALL record a `video` (MP4, H.264, `yuv420p`, `+faststart`)
-transcoded from the WebM recording, a `preview` (GIF at 10 fps and 640 px
+when ffmpeg is present, a `preview` (GIF at 10 fps and 640 px
 wide, under 5 MB, else WebP), a Playwright `trace` with its action count, and
 a `photo` (PNG) taken after the last action. A `network` HAR, saved as a
 `.zip` with its bodies, SHALL record the attempt's requests with bodies
@@ -65,6 +65,10 @@ redacted. Traces SHALL NOT include `fc-runner`'s source.
 #### Scenario: a long video
 - **WHEN** the GIF preview of an attempt would be 7 MB
 - **THEN** a WebP preview is written instead, and if that is still over 5 MB the preview is dropped and listed in `dropped`
+
+#### Scenario: no ffmpeg
+- **WHEN** a `ui` attempt ends on a machine without ffmpeg
+- **THEN** it keeps the photo, trace and HAR with no `video` or `preview`, and the result warns `evidence_dropped` naming the criterion
 
 ### Requirement: API and CLI evidence is the exchange or the transcript
 
@@ -98,6 +102,24 @@ a route. A 5xx is a finding; a 4xx is evidence only.
 - **WHEN** a page asks `/api/me` before sign-in and gets 401
 - **THEN** the failed request is recorded and no finding is raised
 
+### Requirement: A 5xx the base build also gives is pre-existing
+
+With a base checkout, the runner SHALL ask the base build for each route
+and page request that answered 5xx in the sweep, and a 5xx base also gives
+SHALL stay a finding at `low`, unconfirmed, with rule `pre-existing`, so it
+cannot fail the gate. Without a base checkout, a 5xx stays a confirmed
+`high` finding.
+
+<!-- anchor: exercise-and-evidence.pre-existing -->
+
+#### Scenario: a 5xx base gives too
+- **WHEN** `GET /api/summary` answers 500 on head and on base
+- **THEN** its finding is `low`, unconfirmed, with rule `pre-existing`, and the gate does not fail on it
+
+#### Scenario: a 5xx the change brings
+- **WHEN** `GET /api/summary` answers 500 on head and 200 on base
+- **THEN** its finding stays a confirmed `high`
+
 ### Requirement: Visual comparison photographs base and head
 
 For each touched page and viewport the runner SHALL photograph the base
@@ -117,10 +139,16 @@ clear a change only by naming a criterion of the run.
 
 Each evidence file SHALL be written once, then hashed, sized and appended to
 `evidence.json` with its kind, stage, criterion, capture time, `source: tool`
-and alt text. Nothing the model writes SHALL be marked `source: tool`.
+and alt text. Nothing the model writes SHALL be marked `source: tool`. After
+a crash, a step that never recorded runs again and may replace the files a
+dead process left that nothing indexed; an indexed file is never replaced.
 
 <!-- anchor: exercise-and-evidence.indexed -->
 
 #### Scenario: the model writes a note
 - **WHEN** the agent saves a summary note
 - **THEN** it is indexed with `source: model` and cannot verify a criterion
+
+#### Scenario: a sweep cut off by a crash
+- **WHEN** the runner dies part-way through the sweep and the run resumes
+- **THEN** the sweep runs again, replaces the files it left at the same paths, and keeps every indexed item as it was

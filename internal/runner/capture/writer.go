@@ -37,6 +37,20 @@ const (
 // removed and listed in the index's dropped list; the run carries on.
 var ErrDropped = errors.New("evidence dropped: over its size cap")
 
+// DropError is the error a file over its size cap returns. It wraps
+// ErrDropped and names the drop, so the caller can carry on and say what
+// was left out.
+type DropError struct {
+	Dropped contract.DroppedEvidence
+}
+
+func (e *DropError) Error() string {
+	return fmt.Sprintf("%s is %d bytes, cap %d: %v", e.Dropped.Path, e.Dropped.Size, e.Dropped.Cap, ErrDropped)
+}
+
+// Unwrap makes errors.Is(err, ErrDropped) hold.
+func (e *DropError) Unwrap() error { return ErrDropped }
+
 const mb = 1 << 20
 
 // Caps are the size caps in bytes, per kind and for the whole bundle. The
@@ -117,6 +131,9 @@ type Writer struct {
 	dropped []contract.DroppedEvidence
 	// journaled holds the IDs in JournalFile.
 	journaled map[string]bool
+	// leftover holds the files a dead process left that its journal did not
+	// index: the rerun of a step that never recorded may replace them.
+	leftover map[string]bool
 }
 
 // NewWriter writes evidence under dir. secrets are exact strings, such as
@@ -134,12 +151,55 @@ func NewWriter(dir, runKey string, secrets []string, caps Caps) (*Writer, error)
 		return nil, fmt.Errorf("evidence folder: %w", err)
 	}
 	w := &Writer{root: root, runKey: runKey, secrets: slices.Clone(secrets), caps: caps, now: time.Now, next: 1,
-		journaled: map[string]bool{}}
+		journaled: map[string]bool{}, leftover: map[string]bool{}}
 	if err := w.load(); err != nil {
 		_ = root.Close()
 		return nil, err
 	}
+	if err := w.findLeftovers(); err != nil {
+		_ = root.Close()
+		return nil, err
+	}
 	return w, nil
+}
+
+// findLeftovers lists the regular files in the folder that the journal does
+// not index, such as those a step wrote before a crash cut it off.
+func (w *Writer) findLeftovers() error {
+	indexed := map[string]bool{IndexFile: true, JournalFile: true}
+	for _, it := range w.items {
+		indexed[it.Path] = true
+	}
+	err := fs.WalkDir(w.root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type().IsRegular() && !indexed[rel] {
+			w.leftover[rel] = true
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("evidence folder: %w", err)
+	}
+	return nil
+}
+
+// reclaim removes the file at rel when a dead process left it and no item
+// indexes it, so the rerun of a step that never recorded can write its own
+// file there again. It reports whether rel is free now. An indexed item's
+// file, and any file this process wrote, is never removed.
+func (w *Writer) reclaim(rel string) (bool, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.leftover[rel] || slices.ContainsFunc(w.items, func(it contract.EvidenceItem) bool { return it.Path == rel }) {
+		return false, nil
+	}
+	delete(w.leftover, rel)
+	if err := w.root.Remove(rel); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("replace evidence %s: %w", rel, err)
+	}
+	return true, nil
 }
 
 // AddSecrets adds exact strings to redact from every file written after
@@ -240,7 +300,9 @@ func (w *Writer) write(_ context.Context, rel string, data []byte, meta Meta) (c
 	}
 	if state == contract.RedactionFailed {
 		if _, err := w.root.Lstat(rel); !errors.Is(err, fs.ErrNotExist) {
-			return contract.EvidenceItem{}, fmt.Errorf("write evidence %s: the path is taken", rel)
+			if free, err := w.reclaim(rel); err != nil || !free {
+				return contract.EvidenceItem{}, errors.Join(fmt.Errorf("write evidence %s: the path is taken", rel), err)
+			}
 		}
 		return w.indexFailed(rel, meta, data)
 	}
@@ -280,7 +342,8 @@ func (w *Writer) Import(ctx context.Context, rel, src string, meta Meta) (contra
 	return w.index(rel, meta, contract.RedactionNotNeeded)
 }
 
-// create writes r to a new file at rel, refusing one that exists.
+// create writes r to a new file at rel, refusing one that exists unless a
+// dead process left it unindexed (see reclaim).
 func (w *Writer) create(rel string, r io.Reader) error {
 	if dir := path.Dir(rel); dir != "." {
 		if err := w.root.MkdirAll(dir, 0o750); err != nil {
@@ -288,6 +351,13 @@ func (w *Writer) create(rel string, r io.Reader) error {
 		}
 	}
 	f, err := w.root.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		if free, rerr := w.reclaim(rel); rerr != nil {
+			return rerr
+		} else if free {
+			f, err = w.root.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		}
+	}
 	if err != nil {
 		return fmt.Errorf("write evidence %s: %w", rel, err)
 	}
@@ -301,11 +371,25 @@ func (w *Writer) create(rel string, r io.Reader) error {
 	return nil
 }
 
-// drop lists a file that was never kept because it was over cap.
-func (w *Writer) drop(rel string, size, limit int64) {
+// drop lists a file that was never kept because it was over cap, and
+// returns the *DropError that says so. The drop is journaled at once: it
+// leaves no file behind, so a resumed run keeps it whether or not the step
+// that dropped it was recorded. A path already listed is listed once. An
+// error that is not a *DropError means the journal could not be written.
+func (w *Writer) drop(rel string, size, limit int64) error {
+	d := contract.DroppedEvidence{Path: rel, Size: size, Cap: limit}
 	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.dropped = append(w.dropped, contract.DroppedEvidence{Path: rel, Size: size, Cap: limit})
+	listed := slices.ContainsFunc(w.dropped, func(x contract.DroppedEvidence) bool { return x.Path == rel })
+	if !listed {
+		w.dropped = append(w.dropped, d)
+	}
+	w.mu.Unlock()
+	if !listed {
+		if err := w.journalDrop(d); err != nil {
+			return err
+		}
+	}
+	return &DropError{Dropped: d}
 }
 
 // Add indexes a file a tool already wrote under the evidence folder, such
@@ -409,24 +493,22 @@ func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contrac
 		return contract.EvidenceItem{}, fmt.Errorf("hash evidence %s: %w", rel, err)
 	}
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	limit := w.caps.of(meta.Kind)
 	switch {
 	case size > limit:
 	case w.total+size > w.caps.Bundle:
 		limit = w.caps.Bundle
 	default:
-		limit = 0
+		w.total += size
+		item := w.appendItem(rel, meta, state, hex.EncodeToString(h.Sum(nil)), size)
+		w.mu.Unlock()
+		return item, nil
 	}
-	if limit > 0 {
-		if err := w.root.Remove(rel); err != nil {
-			return contract.EvidenceItem{}, fmt.Errorf("drop evidence %s: %w", rel, err)
-		}
-		w.dropped = append(w.dropped, contract.DroppedEvidence{Path: rel, Size: size, Cap: limit})
-		return contract.EvidenceItem{}, fmt.Errorf("%s is %d bytes, cap %d: %w", rel, size, limit, ErrDropped)
+	w.mu.Unlock()
+	if err := w.root.Remove(rel); err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("drop evidence %s: %w", rel, err)
 	}
-	w.total += size
-	return w.appendItem(rel, meta, state, hex.EncodeToString(h.Sum(nil)), size), nil
+	return contract.EvidenceItem{}, w.drop(rel, size, limit)
 }
 
 // indexFailed indexes data whose redaction failed. It may still hold a
@@ -442,8 +524,7 @@ func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contrac
 func (w *Writer) indexFailed(rel string, meta Meta, data []byte) (contract.EvidenceItem, error) {
 	size := int64(len(data))
 	if limit := w.caps.of(meta.Kind); size > limit {
-		w.drop(rel, size, limit)
-		return contract.EvidenceItem{}, fmt.Errorf("%s is %d bytes, cap %d: %w", rel, size, limit, ErrDropped)
+		return contract.EvidenceItem{}, w.drop(rel, size, limit)
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -483,7 +564,14 @@ func (w *Writer) appendItem(rel string, meta Meta, state contract.Redaction, sum
 	}
 	w.next++
 	w.items = append(w.items, item)
+	w.unlistDrop(rel)
 	return item
+}
+
+// unlistDrop forgets a drop at rel once an item there is kept, as when a
+// rerun keeps a file the dead process dropped. The caller holds mu.
+func (w *Writer) unlistDrop(rel string) {
+	w.dropped = slices.DeleteFunc(w.dropped, func(d contract.DroppedEvidence) bool { return d.Path == rel })
 }
 
 // Index returns a copy of the index so far.
