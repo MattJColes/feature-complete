@@ -10,6 +10,34 @@ sample app change listed in its matrix, puts each verdict in an annotation
 and the job summary, and uploads the evidence as an artifact. Run it from
 the Actions tab, or open a pull request that changes the demos.
 
+## 2026-12-16: First Demo Runs in CI
+
+**Setup.** The `demo` workflow on pull request 64, one run per change, with
+`deepseek/deepseek-v4.1-flash` through OpenRouter and no Feature Map.
+
+| App | Change | Expected | Verdict | Criteria verified | Calls | Time |
+|---|---|---|---|---|---|---|
+| invoices | `export` (seeded bug) | `failed` | `failed` | 2 of 6 | 91 | 5.6 min |
+| notes | `search` (seeded bug) | `failed` | `failed` | 9 of 12 | 121 | 7.5 min |
+| notes | `archive` (correct) | `verified` | `failed` | 18 of 22 | 331 | 17.8 min |
+
+### What It Found
+
+- **Both seeded bugs were caught.** On `notes/search` the model saw a
+  search for a word in a note's body return nothing, then tried six more
+  body words and two title words before it failed the criterion.
+- **The correct `archive` change came back `failed`.** One criterion ran
+  out of turns (`max_turns`, 40) without a proposal; the others that did
+  not verify were hidden, because GitHub keeps ten notices per step. The
+  annotations now list failures first, to find out on the next run whether
+  the app or the model is at fault.
+- **Without a Feature Map the model invents routes.** On `invoices/export`
+  it wrote a criterion around `POST /api/invoices`, which the app does not
+  have, and failed it on the 405. The run's verdict was still right,
+  because of the filter criterion.
+- **One reasoning ended in garbled text** on `notes/search` (ac-7), after a
+  correct account of the checks. The verdict did not depend on it.
+
 ## 2026-12-15: The Seeded CSV Export
 
 **Setup.** The invoices app (`testdata/apps/invoices`) on `main`, and the
