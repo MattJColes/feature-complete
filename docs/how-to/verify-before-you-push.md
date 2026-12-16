@@ -189,14 +189,16 @@ read that format.
 
 `fcx verify` reads the manifest and the
 [Feature Map](../reference/glossary.md#feature-map) from the base branch,
-not your branch. If your branch edits the manifest, the run warns:
+not your branch. If your head commit edits either one, the run warns and
+names the files it means:
 
 ```text
 fcx: warning config_changed: your change edits .feature-complete.yml; this run uses the base branch's copy. Try the edit with --use-head-manifest.
 ```
 
-Add `--use-head-manifest` to read both from your branch instead. Use it to
-try an edit before you merge it.
+Add `--use-head-manifest` to read both from your head commit instead. Use it
+to try an edit before you merge it. Commit the edit first, or add `--working`
+to read both from your working tree.
 
 ## Other Flags
 

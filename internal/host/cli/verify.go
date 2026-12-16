@@ -327,7 +327,13 @@ func (r *run) execute(ctx context.Context, req contract.Request, reason string) 
 // not_runnable result would name, after saying why on stderr.
 func (r *run) request(ctx context.Context, configPath string, ci bool) (contract.Request, string, error) {
 	root := r.gw.Root()
-	loaded, err := config.LoadManifest(ctx, root, r.pr.Base.SHA, config.LoadOptions{UseHead: r.o.useHead, CI: ci})
+	// The head is the head commit, as the head checkout is, or the working
+	// tree with --working.
+	head := r.pr.Head.SHA
+	if r.o.working {
+		head = ""
+	}
+	loaded, err := config.LoadManifest(ctx, root, r.pr.Base.SHA, config.LoadOptions{UseHead: r.o.useHead, CI: ci, Head: head})
 	if err != nil {
 		reason := config.RunReason(err)
 		if reason == "" {
@@ -341,8 +347,12 @@ func (r *run) request(ctx context.Context, configPath string, ci bool) (contract
 	case r.o.useHead:
 		fmt.Fprintln(r.stderr, "fcx: warning: using the manifest from your head (--use-head-manifest); CI always reads the base branch's")
 	case loaded.ConfigChanged:
-		fmt.Fprintln(r.stderr, "fcx: warning config_changed: your change edits "+config.ManifestFile+
-			"; this run uses the base branch's copy. Try the edit with --use-head-manifest.")
+		copies := "copy"
+		if len(loaded.Changed) > 1 {
+			copies = "copies"
+		}
+		fmt.Fprintf(r.stderr, "fcx: warning config_changed: your change edits %s; this run uses the base branch's %s. "+
+			"Try the edit with --use-head-manifest.\n", terminal(strings.Join(loaded.Changed, " and ")), copies)
 	}
 
 	user, err := os.ReadFile(configPath) //nolint:gosec // the user's own config file

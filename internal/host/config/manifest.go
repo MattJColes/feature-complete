@@ -59,42 +59,53 @@ func RunReason(err error) string {
 
 // LoadOptions changes where LoadManifest reads from.
 type LoadOptions struct {
-	// UseHead reads the working tree's manifest instead of the base's. It is
+	// UseHead reads the head's manifest instead of the base's. It is
 	// refused when CI is set.
 	UseHead bool
 	// CI is set in every CI entrypoint (CI=true in the environment).
 	CI bool
+	// Head is the head commit, read with git show. Empty reads the working
+	// tree instead, as fcx verify --working does.
+	Head string
 }
 
 // Loaded is a manifest, where it came from and whether the change edits it.
 type Loaded struct {
 	Manifest *contract.Manifest
 	Source   string
-	// ConfigChanged is true when the working tree's manifest differs from
-	// the base's. The report warns config_changed.
+	// Changed lists, by path, the config files whose head copy differs from
+	// the base's: the manifest, the Feature Map, or both.
+	Changed []string
+	// ConfigChanged is true when Changed is not empty. The report warns
+	// config_changed.
 	ConfigChanged bool
 }
 
 // LoadManifest reads the manifest from the base commit with git show, so a
-// change cannot alter how it is booted. The working tree is the head.
+// change cannot alter how it is booted, or from the head with UseHead. It
+// compares the head's manifest and Feature Map with the base's, both read
+// with git show unless opts.Head is empty.
 func LoadManifest(ctx context.Context, repoDir, baseSHA string, opts LoadOptions) (*Loaded, error) {
 	if opts.UseHead && opts.CI {
 		return nil, ErrHeadManifestInCI
 	}
-	base, err := manifestAt(ctx, repoDir, baseSHA)
+	base, err := fileAt(ctx, repoDir, baseSHA, ManifestFile)
 	if err != nil {
 		return nil, err
 	}
-	head, err := os.ReadFile(filepath.Join(repoDir, ManifestFile)) //nolint:gosec // the repo the caller chose; only read, never run
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("read the head %s: %w", ManifestFile, err)
+	head, err := headFile(ctx, repoDir, opts.Head, ManifestFile)
+	if err != nil {
+		return nil, err
 	}
-	changed := !bytes.Equal(base, head)
 
 	data, source := base, SourceBase
 	if opts.UseHead {
 		if head == nil {
-			return nil, fmt.Errorf("--use-head-manifest: %w", os.ErrNotExist)
+			where := "the head commit"
+			if opts.Head == "" {
+				where = "the working tree"
+			}
+			return nil, fmt.Errorf("--use-head-manifest: no %s in %s: %w", ManifestFile, where, os.ErrNotExist)
 		}
 		data, source = head, SourceHead
 	} else if base == nil {
@@ -104,19 +115,57 @@ func LoadManifest(ctx context.Context, repoDir, baseSHA string, opts LoadOptions
 	if err != nil {
 		return nil, err
 	}
-	return &Loaded{Manifest: m, Source: source, ConfigChanged: changed}, nil
+
+	var changed []string
+	if !bytes.Equal(base, head) {
+		changed = append(changed, ManifestFile)
+	}
+	// The map is where the manifest in use puts it. When the manifests
+	// differ the change is already flagged.
+	mapPath := m.FeatureMapPath()
+	if !filepath.IsLocal(filepath.FromSlash(mapPath)) {
+		return nil, fmt.Errorf("feature_map %q leaves the repo", mapPath)
+	}
+	baseMap, err := fileAt(ctx, repoDir, baseSHA, mapPath)
+	if err != nil {
+		return nil, err
+	}
+	headMap, err := headFile(ctx, repoDir, opts.Head, mapPath)
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.Equal(baseMap, headMap) {
+		changed = append(changed, mapPath)
+	}
+	return &Loaded{Manifest: m, Source: source, Changed: changed, ConfigChanged: len(changed) > 0}, nil
 }
 
-// manifestAt returns the manifest at baseSHA, or nil when it has none.
-func manifestAt(ctx context.Context, repoDir, baseSHA string) ([]byte, error) {
-	listed, err := git(ctx, repoDir, "ls-tree", "--name-only", baseSHA, "--", ManifestFile)
+// fileAt returns rel, a slash path, at commit, or nil when it has none.
+func fileAt(ctx context.Context, repoDir, commit, rel string) ([]byte, error) {
+	listed, err := git(ctx, repoDir, "ls-tree", "--name-only", commit, "--", rel)
 	if err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(string(listed)) == "" {
 		return nil, nil
 	}
-	return git(ctx, repoDir, "show", baseSHA+":"+ManifestFile)
+	return git(ctx, repoDir, "show", commit+":"+rel)
+}
+
+// headFile returns rel, a slash path, at the head commit, or in the
+// working tree when head is empty; nil when there is none.
+func headFile(ctx context.Context, repoDir, head, rel string) ([]byte, error) {
+	if head != "" {
+		return fileAt(ctx, repoDir, head, rel)
+	}
+	data, err := os.ReadFile(filepath.Join(repoDir, filepath.FromSlash(rel))) //nolint:gosec // a local path in the repo the caller chose; only read, never run
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the head %s: %w", rel, err)
+	}
+	return data, nil
 }
 
 func git(ctx context.Context, dir string, args ...string) ([]byte, error) {

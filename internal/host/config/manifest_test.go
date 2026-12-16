@@ -62,6 +62,108 @@ func (r *repo) commitBase() {
 	r.base = r.git("rev-parse", "HEAD")
 }
 
+// commit commits the working tree and returns its SHA.
+func (r *repo) commit(msg string) string {
+	r.t.Helper()
+	r.git("add", "-A")
+	r.git("commit", "-q", "--allow-empty", "-m", msg)
+	return r.git("rev-parse", "HEAD")
+}
+
+// writeMap writes the Feature Map at its default path.
+func (r *repo) writeMap(content string) {
+	r.t.Helper()
+	if err := os.MkdirAll(filepath.Join(r.dir, ".feature-complete"), 0o750); err != nil {
+		r.t.Fatal(err)
+	}
+	r.write(filepath.Join(".feature-complete", "feature-map.md"), content)
+}
+
+// config_changed compares the head commit with the base, as CI does: an
+// uncommitted edit is not part of the change unless --working reads the
+// working tree.
+func TestConfigChangedComparesTheHeadCommit(t *testing.T) {
+	r := newRepo(t)
+	r.write(ManifestFile, baseManifest)
+	r.commitBase()
+	head := r.commit("head")
+	r.write(ManifestFile, strings.Replace(baseManifest, "docker compose up -d", "make up", 1))
+
+	got, err := LoadManifest(context.Background(), r.dir, r.base, LoadOptions{Head: head})
+	if err != nil {
+		t.Fatalf("LoadManifest: %v", err)
+	}
+	if got.ConfigChanged {
+		t.Error("an uncommitted edit set config_changed for the head commit")
+	}
+	got, err = LoadManifest(context.Background(), r.dir, r.base, LoadOptions{})
+	if err != nil {
+		t.Fatalf("LoadManifest: %v", err)
+	}
+	if !got.ConfigChanged {
+		t.Error("reading the working tree, the edit did not set config_changed")
+	}
+}
+
+// The Feature Map is read from the base like the manifest, so a change to
+// it alone sets config_changed too.
+func TestConfigChangedCoversTheFeatureMap(t *testing.T) {
+	for name, tc := range map[string]struct {
+		base, head string
+		want       bool
+	}{
+		"the head edits the map": {"# Features\n", "# Features\n\nA gotcha.\n", true},
+		"the head adds a map":    {"", "# Features\n", true},
+		"the head removes it":    {"# Features\n", "", true},
+		"the map is the same":    {"# Features\n", "# Features\n", false},
+		"neither has a map":      {"", "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRepo(t)
+			r.write(ManifestFile, baseManifest)
+			if tc.base != "" {
+				r.writeMap(tc.base)
+			}
+			r.commitBase()
+			mapPath := filepath.Join(r.dir, ".feature-complete", "feature-map.md")
+			if err := os.RemoveAll(mapPath); err != nil {
+				t.Fatal(err)
+			}
+			if tc.head != "" {
+				r.writeMap(tc.head)
+			}
+			head := r.commit("head")
+			got, err := LoadManifest(context.Background(), r.dir, r.base, LoadOptions{Head: head})
+			if err != nil {
+				t.Fatalf("LoadManifest: %v", err)
+			}
+			if got.ConfigChanged != tc.want {
+				t.Errorf("config_changed %v, want %v", got.ConfigChanged, tc.want)
+			}
+		})
+	}
+}
+
+// --use-head-manifest reads the head commit, where the run's head checkout
+// comes from, not an uncommitted edit.
+func TestUseHeadReadsTheHeadCommit(t *testing.T) {
+	r := newRepo(t)
+	r.write(ManifestFile, baseManifest)
+	r.commitBase()
+	r.write(ManifestFile, strings.Replace(baseManifest, "docker compose up -d", "docker compose up -d --wait", 1))
+	head := r.commit("head")
+	r.write(ManifestFile, strings.Replace(baseManifest, "docker compose up -d", "make up", 1))
+
+	got, err := LoadManifest(context.Background(), r.dir, r.base, LoadOptions{UseHead: true, Head: head})
+	if err != nil {
+		t.Fatalf("LoadManifest: %v", err)
+	}
+	if got.Manifest.App.Start != "docker compose up -d --wait" || got.Source != SourceHead || !got.ConfigChanged {
+		t.Errorf("app.start %q from %q, config_changed %v; want the head commit's, from head, changed",
+			got.Manifest.App.Start, got.Source, got.ConfigChanged)
+	}
+}
+
 func TestLoadManifestReadsTheBaseCopy(t *testing.T) {
 	r := newRepo(t)
 	r.write(ManifestFile, baseManifest)

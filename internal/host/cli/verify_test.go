@@ -743,6 +743,56 @@ func TestVerifyHeadManifest(t *testing.T) {
 	}
 }
 
+// config_changed compares the head commit's manifest and Feature Map with
+// the base's, as a pull request's would be: an edit to the map alone counts,
+// and an uncommitted edit counts only with --working, which reads it.
+func TestVerifyConfigChangedComparesTheHeadCommit(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: verified", "")
+	mapPath := filepath.Join(root, ".feature-complete", "feature-map.md")
+	gitIn(t, root, "checkout", "-q", "main")
+	writeFile(t, mapPath, "# base map\n")
+	gitIn(t, root, "add", "-A")
+	gitIn(t, root, "commit", "-q", "-m", "map")
+	gitIn(t, root, "checkout", "-q", "feat")
+	gitIn(t, root, "rebase", "-q", "main")
+
+	verify := func(args ...string) (contract.Request, string) {
+		t.Helper()
+		if err := os.RemoveAll(filepath.Join(root, ".fc")); err != nil {
+			t.Fatal(err)
+		}
+		out := fcx(t, append([]string{"verify"}, args...)...)
+		if out.code != 0 {
+			t.Fatalf("%v: exit %d\n%s", args, out.code, out.stderr)
+		}
+		return readRequest(t, runDir(t, root)), out.stderr
+	}
+	changed := func(req contract.Request) bool { return req.ConfigChanged != nil && *req.ConfigChanged }
+
+	// An uncommitted manifest edit is not part of the committed change.
+	writeFile(t, filepath.Join(root, ".feature-complete.yml"), strings.Replace(manifestYAML, "app:8080", "web:8080", 2))
+	if req, stderr := verify(); changed(req) || strings.Contains(stderr, "config_changed") {
+		t.Errorf("an uncommitted edit set config_changed\n%s", stderr)
+	}
+	// --use-head-manifest reads the head commit, as the head checkout does.
+	if req, _ := verify("--use-head-manifest"); req.Manifest.App.BaseURL != "http://app:8080" {
+		t.Errorf("--use-head-manifest read the uncommitted edit: base_url %s", req.Manifest.App.BaseURL)
+	}
+	// --working reads the working tree, edit included.
+	if req, stderr := verify("--working"); !changed(req) || !strings.Contains(stderr, "config_changed: your change edits .feature-complete.yml;") {
+		t.Errorf("--working: config_changed %v\n%s", req.ConfigChanged, stderr)
+	}
+	gitIn(t, root, "checkout", "-q", "--", ".feature-complete.yml")
+
+	// A committed edit to the Feature Map alone.
+	writeFile(t, mapPath, "# head map\n")
+	gitIn(t, root, "commit", "-q", "-a", "--amend", "--no-edit")
+	if req, stderr := verify(); !changed(req) ||
+		!strings.Contains(stderr, "config_changed: your change edits .feature-complete/feature-map.md;") {
+		t.Errorf("a map edit: config_changed %v\n%s", req.ConfigChanged, stderr)
+	}
+}
+
 func TestVerifyModelFlagOverridesTheManifest(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	if out := fcx(t, "verify", "--model", "claude-opus-5-5"); out.code != 0 {

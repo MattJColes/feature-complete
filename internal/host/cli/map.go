@@ -134,7 +134,7 @@ func mapInit(ctx context.Context, o mapInitOptions, stdout, stderr io.Writer) er
 		return err
 	}
 	root := gw.Root()
-	loaded, err := config.LoadManifest(ctx, root, pr.Base.SHA, config.LoadOptions{UseHead: o.useHead, CI: inCI()})
+	loaded, err := config.LoadManifest(ctx, root, pr.Base.SHA, config.LoadOptions{UseHead: o.useHead, CI: inCI(), Head: pr.Head.SHA})
 	if errors.Is(err, config.ErrNoManifest) {
 		return fmt.Errorf("%w: merge it to the base branch first, or try yours with --use-head-manifest", err)
 	}

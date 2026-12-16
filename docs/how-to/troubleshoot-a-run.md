@@ -164,7 +164,8 @@ A `not_runnable` run exits 2, and its `Reason:` line names one of these.
 
 `fcx` reads the manifest from your base branch, so a fix on your own
 branch is not used until it reaches the base. `--use-head-manifest` reads
-your branch's copy instead, to try the fix first.
+your head commit's copy instead, to try the fix first. Add `--working` to
+try it before you commit.
 
 A `not_applicable` run is not a problem. Its reason, `docs_only`,
 `config_only`, `infra_only` or `library_internal`, says the change has

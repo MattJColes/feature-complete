@@ -13,14 +13,20 @@ Fields: `schemas/manifest.schema.json`.
 
 `fcx` SHALL read the manifest with `git show <base_sha>:.feature-complete.yml`
 in every CI entrypoint, and SHALL set `config_changed` with a warning when
-the pull request changes it. `--use-head-manifest` MUST be refused in CI and
-allowed only for a local run.
+the head commit's manifest or Feature Map differs from the base's, each read
+with `git show`. Locally, `--working` SHALL read the head copies from the
+working tree instead. `--use-head-manifest` MUST be refused in CI and
+allowed only for a local run, and SHALL read the head copies the same way.
 
 <!-- anchor: manifest-and-boot.base-branch -->
 
 #### Scenario: a pull request edits the manifest
 - **WHEN** a pull request changes `app.start`
 - **THEN** the run boots with the base branch's `app.start` and the report warns `config_changed`
+
+#### Scenario: an uncommitted manifest edit
+- **WHEN** a developer edits the manifest without committing and runs `fcx verify` without `--working`
+- **THEN** the run does not warn `config_changed`, and `--use-head-manifest` reads the committed copy
 
 #### Scenario: the flag in CI
 - **WHEN** the `action` entrypoint receives `--use-head-manifest`

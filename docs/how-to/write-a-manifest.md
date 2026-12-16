@@ -189,8 +189,9 @@ its tests. Every key is listed in the [manifest reference](../reference/manifest
    the base branch, not from your change. So a branch that edits the
    manifest is still verified with the base branch's copy, and the run warns
    `config_changed`. Commit the manifest to `main` before you verify a
-   branch. To try a manifest edit on your branch first, add
-   `--use-head-manifest`:
+   branch. To try a manifest edit on your branch first, commit it there and
+   add `--use-head-manifest`. Add `--working` too to try it before you
+   commit:
 
     ```bash
     fcx verify --use-head-manifest

@@ -58,10 +58,12 @@ clearer [criteria](../reference/glossary.md#criterion).
 `fcx` reads the [manifest](../reference/glossary.md#manifest) and the
 [Feature Map](../reference/glossary.md#feature-map) from the base, not from
 your branch. So a change cannot alter how it is booted or checked. If your
-branch edits the manifest, the run uses the base copy and warns
-`config_changed`. To try a manifest edit, or a manifest the base does not have
-yet, pass `--use-head-manifest`. With no manifest at all, the run ends
-`not_runnable` with reason `no_manifest`.
+head commit's manifest or Feature Map differs from the base's, the run uses
+the base copies and warns `config_changed`. An edit you have not committed
+counts only with `--working`. To try an edit, or a manifest the base does not
+have yet, pass `--use-head-manifest`. It reads both files from your head
+commit, or from your working tree with `--working`. With no manifest at all,
+the run ends `not_runnable` with reason `no_manifest`.
 
 ## Intake
 
