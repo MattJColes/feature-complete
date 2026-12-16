@@ -255,6 +255,13 @@ func (r *Runner) intentStage(ctx context.Context, s *state) error {
 	}
 	raw, err := r.stepped(ctx, "intent", func(ctx context.Context) ([]byte, runtime.Usage, error) {
 		out, err := r.d.Stages.Intent(ctx, r.d.Events)
+		// A cause that names a reason, such as a model that rejected the
+		// key, ends the run not_runnable. It is recorded as the step's
+		// output, so a resumed run reads the same ending.
+		var reasoned interface{ Reason() string }
+		if errors.As(err, &reasoned) {
+			out, err = intent.Outcome{Skip: true, Reason: reasoned.Reason(), Stopped: r.d.Evidence.Redact(err.Error())}, nil
+		}
 		if err != nil {
 			return nil, runtime.Usage{}, err
 		}
@@ -272,6 +279,11 @@ func (r *Runner) intentStage(ctx context.Context, s *state) error {
 	s.in.Warnings = append(s.in.Warnings, out.Warnings...)
 	for _, c := range out.Criteria {
 		s.in.Criteria = append(s.in.Criteria, verdict.CriterionRun{Criterion: c})
+	}
+	if out.Stopped != "" {
+		s.in.Reason = out.Reason
+		fmt.Fprintf(r.d.Log, "fc-runner: %s\n", out.Stopped)
+		return r.finishStage(ctx, contract.StageIntent, t0, "failed", out.Stopped)
 	}
 	if out.Skip {
 		s.in.Reason = out.Reason

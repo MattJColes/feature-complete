@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -87,6 +88,10 @@ func TestARejectedKeyNamesTheVariable(t *testing.T) {
 		}
 		if err != nil && strings.Contains(err.Error(), "wrong") {
 			t.Errorf("the error repeats the key: %v", err)
+		}
+		var cred *CredentialError
+		if !errors.As(err, &cred) || cred.Reason() != "no_model_credentials" {
+			t.Errorf("error %v is not a CredentialError with reason no_model_credentials", err)
 		}
 	}
 }

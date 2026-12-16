@@ -140,8 +140,9 @@ Check these in order:
    variables of the provider the run uses. With `provider: anthropic`, an
    `OPENAI_API_KEY` never reaches the runner.
 
-A key that is set but wrong fails at the first model call. The progress
-line for that stage names the cause, such as
+A key that is set but wrong, or has expired, fails at the first model call.
+The run still ends `not_runnable` with reason `no_model_credentials`, and the
+progress line for that stage names the cause, such as
 `anthropic rejected the credential (HTTP 401): check ANTHROPIC_API_KEY`.
 Then fcx prints `fc-runner failed without a result`, and the run ends
 `not_runnable` with reason `sandbox_unavailable`.
@@ -157,7 +158,7 @@ A `not_runnable` run exits 2, and its `Reason:` line names one of these.
 |---|---|---|
 | `no_manifest` | Your base branch has no `.feature-complete.yml`. fcx says `no .feature-complete.yml on the base branch` | Commit a [manifest](../reference/glossary.md#manifest) to the base branch, or add `--use-head-manifest` to use your branch's. See [Write a manifest](write-a-manifest.md) |
 | `manifest_invalid` | The manifest breaks its schema. fcx lists each problem, such as `at /app: missing properties 'start', 'health', 'base_url'` | Fix each field named. `fcx doctor` checks the manifest in your working tree |
-| `no_model_credentials` | No model is named, or its key is missing | See [The Model Key Is Missing or Wrong](#the-model-key-is-missing-or-wrong) |
+| `no_model_credentials` | No model is named, or its key is missing or rejected | See [The Model Key Is Missing or Wrong](#the-model-key-is-missing-or-wrong) |
 | `sandbox_unavailable` | Docker is not reachable, the browser would not start, or `fc-runner` stopped without writing a result | Read the lines above the verdict and `runner.log`. See [Docker Is Not Running](#docker-is-not-running), [fc-runner Is Not Found](#fc-runner-is-not-found) and [A Run Was Interrupted](#a-run-was-interrupted) |
 | `boot_failed` | A step that builds or starts your app failed | See [The App Did Not Boot](#the-app-did-not-boot) |
 | `no_criteria_attempted` | The run tried no [criterion](../reference/glossary.md#criterion). Usually the budget ran out first | See [Set a budget](set-a-budget.md) |

@@ -35,7 +35,9 @@ type fake struct {
 	criteria int
 	skip     string
 	bootErr  error
-	sweepErr error
+	// intentErr makes the intent stage fail.
+	intentErr error
+	sweepErr  error
 	// testsErr makes the test audit fail after it recorded its evidence.
 	testsErr error
 	// sweepEvidence makes the sweep and the test audit record evidence and
@@ -74,6 +76,9 @@ type fake struct {
 }
 
 func (f *fake) Intent(ctx context.Context, events intent.Emitter) (intent.Outcome, error) {
+	if f.intentErr != nil {
+		return intent.Outcome{}, f.intentErr
+	}
 	out := intent.Outcome{Class: intent.Runtime, Skip: f.skip != "", Reason: f.skip,
 		Warnings: []contract.Warning{{Code: "infra_not_verified", Message: "infra/main.tf got no criteria."}},
 		Spend:    runtime.Usage{InputTokens: 2000, CostUSD: 0.05, ModelCalls: 2}}
@@ -769,6 +774,41 @@ func TestABootFailureStillWritesAResult(t *testing.T) {
 				t.Errorf("events %v", got)
 			}
 		})
+	}
+}
+
+// reasonedErr is an error that names why the run cannot go ahead, as the
+// model client's CredentialError does.
+type reasonedErr struct{ reason, msg string }
+
+func (e reasonedErr) Error() string  { return e.msg }
+func (e reasonedErr) Reason() string { return e.reason }
+
+// A model that rejects the key ends the run not_runnable with reason
+// no_model_credentials and writes a result, instead of crashing fc-runner,
+// which fcx then reports as sandbox_unavailable.
+func TestARejectedModelKeyEndsTheRunNotRunnable(t *testing.T) {
+	wd := newWorld(t)
+	cause := reasonedErr{"no_model_credentials", "openrouter rejected the credential (HTTP 401): check OPENROUTER_API_KEY"}
+	f := &fake{criteria: 2, intentErr: fmt.Errorf("intent: triage: %w", cause)}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if res.Verdict != contract.VerdictNotRunnable || res.Reason != "no_model_credentials" || f.booted {
+		t.Errorf("verdict %s (%s), booted %v", res.Verdict, res.Reason, f.booted)
+	}
+	if wd.written().Reason != "no_model_credentials" {
+		t.Error("the file disagrees")
+	}
+	var finished *contract.StageFinished
+	for _, e := range wd.eventList() {
+		if sf, ok := e.Data.(*contract.StageFinished); ok && sf.Stage == contract.StageIntent {
+			finished = sf
+		}
+	}
+	if finished == nil || finished.Outcome != "failed" || !strings.Contains(finished.Reason, "OPENROUTER_API_KEY") {
+		t.Errorf("intent stage finished %+v, want failed with the cause", finished)
 	}
 }
 

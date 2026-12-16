@@ -229,7 +229,7 @@ func (c *openaiClient) params(req Request) (openai.ChatCompletionNewParams, erro
 func openaiError(p Provider, err error) error {
 	var ae *openai.Error
 	if errors.As(err, &ae) && (ae.StatusCode == 401 || ae.StatusCode == 403) {
-		return fmt.Errorf("%s rejected the credential (HTTP %d): check %s: %w", p, ae.StatusCode, keyVar(p), err)
+		return &CredentialError{Provider: p, Status: ae.StatusCode, Err: err}
 	}
 	return fmt.Errorf("%s: %w", p, err)
 }

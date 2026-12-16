@@ -66,6 +66,10 @@ exit 3 saying the next run resumes it.
 - **WHEN** the request's model provider has no credentials in the runner's environment
 - **THEN** the runner boots nothing, writes a `not_runnable` result with reason `no_model_credentials`, names the variable to set on stderr, and exits 0
 
+#### Scenario: the provider rejects the key
+- **WHEN** the first model call answers HTTP 401 or 403, as it does for a wrong or expired key
+- **THEN** the runner boots nothing, writes a `not_runnable` result with reason `no_model_credentials`, names the variable to check on stderr, and exits 0
+
 #### Scenario: the developer presses Ctrl-C
 - **WHEN** one Ctrl-C stops `fc-runner` before it writes a result
 - **THEN** `fcx` writes no result, exits 3 saying the run was interrupted, and the next `fcx verify` resumes the run

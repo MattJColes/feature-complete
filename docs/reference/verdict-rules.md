@@ -127,7 +127,7 @@ A `not_runnable` or `not_applicable` verdict always names its reason.
 | `no_manifest` | `not_runnable` | The base branch has no `.feature-complete.yml` | Run `fcx init`, then commit the manifest to the base branch. To try it first, pass `--use-head-manifest` |
 | `manifest_invalid` | `not_runnable` | The manifest does not match its schema | Fix the field stderr names. See the [manifest reference](manifest.md) |
 | `boot_failed` | `not_runnable` | A build, start, health check or setup step failed in the [sandbox](glossary.md#sandbox) | Run `fcx doctor` to see which step failed |
-| `no_model_credentials` | `not_runnable` | No model is named, or the provider's key or cloud identity is missing | See [Connect a model](../how-to/connect-a-model.md) |
+| `no_model_credentials` | `not_runnable` | No model is named, or the provider's key or cloud identity is missing or rejected | See [Connect a model](../how-to/connect-a-model.md) |
 | `sandbox_unavailable` | `not_runnable` | Docker could not be reached, or `fc-runner` was not found, did not start, or stopped without writing a result | Start Docker, run `fcx doctor`, and read `runner.log` in the run folder |
 | `no_criteria_attempted` | `not_runnable` | The run attempted no criterion | Read the run's warnings. The budget may have run out first, or the change gave no criteria |
 | `docs_only` | `not_applicable` | The change touches documentation only | Nothing |
