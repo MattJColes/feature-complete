@@ -287,8 +287,8 @@ killed process. The run picks up where it stopped:
 - An attempt that was cut off is not continued. The criterion gets a new
   attempt, with its own evidence folder, such as `a2`.
 
-A run that crashes on 5 restarts in a row ends `not_runnable` with
-reason `sandbox_unavailable`. `runner.log` says
+A run that crashes, then crashes again on each of 5 restarts, ends
+`not_runnable` with reason `sandbox_unavailable`. `runner.log` says
 `the run crashed too often to finish`. The limit of 5 is a default to
 tune. Delete the run folder to start from scratch.
 
@@ -302,7 +302,8 @@ carry its labels.
 You do not have to remove them yourself. Each time a run boots, it first
 removes every sandbox that has outlived its maximum age:
 
-- twice that run's `budget.max_minutes`, so 50 minutes by default;
+- twice the `budget.max_minutes` of the run that made it, so 50 minutes
+  by default;
 - and never less than 30 minutes.
 
 Both numbers are defaults to tune. A sandbox younger than that is left
