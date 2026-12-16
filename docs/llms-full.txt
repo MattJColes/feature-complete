@@ -5677,6 +5677,9 @@ lgtmaybe's, with GoReleaser in place of PyPI
    `commitlint.config.cjs` lists every type it allows. release-please reads
    them to choose the next version. Only `feat`, `fix` and `perf` commits,
    or a breaking change, open a release; a `feat` proposes a minor bump.
+   The first release is `v0.1.0`, set by `initial-version` in
+   `release-please-config.json`; without it release-please starts at
+   `1.0.0`.
 
 2. **Review the release pull request.** release-please keeps one release
    pull request open from the commits on `main`. It bumps the version and

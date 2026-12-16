@@ -3,6 +3,7 @@
   "packages": {
     ".": {
       "release-type": "go",
+      "initial-version": "0.1.0",
       "package-name": "feature-complete",
       "changelog-path": "CHANGELOG.md",
       "include-v-in-tag": true,
