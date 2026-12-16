@@ -1,0 +1,324 @@
+diff --git a/notes/app.py b/notes/app.py
+index ad15434..b5c34da 100644
+--- a/notes/app.py
++++ b/notes/app.py
+@@ -42,6 +42,7 @@ class NoteOut(BaseModel):
+     body: str
+     created_at: datetime
+     updated_at: datetime
++    archived: bool
+ 
+ 
+ def create_app(engine: Engine | None = None) -> FastAPI:
+@@ -172,6 +173,30 @@ def _routes(app: FastAPI) -> None:
+         store.create_note(conn, user["id"], title, body)
+         return RedirectResponse("/", status_code=303)
+ 
++    @app.get("/archived", response_class=HTMLResponse)
++    def archived_page(request: Request, conn: Conn, user: User) -> Response:
++        if user is None:
++            return _to_login()
++        context = {"user": user, "notes": store.list_notes(conn, user["id"], archived=True)}
++        context["errors"] = []
++        return templates.TemplateResponse(request, "archived.html", context)
++
++    @app.post("/notes/{note_id}/archive")
++    def archive_note_form(note_id: int, conn: Conn, user: User) -> Response:
++        if user is None:
++            return _to_login()
++        if store.set_archived(conn, user["id"], note_id, True) is None:
++            raise HTTPException(status_code=404, detail="note not found")
++        return RedirectResponse("/", status_code=303)
++
++    @app.post("/notes/{note_id}/unarchive")
++    def unarchive_note_form(note_id: int, conn: Conn, user: User) -> Response:
++        if user is None:
++            return _to_login()
++        if store.set_archived(conn, user["id"], note_id, False) is None:
++            raise HTTPException(status_code=404, detail="note not found")
++        return RedirectResponse("/archived", status_code=303)
++
+     @app.get("/notes/{note_id}", response_class=HTMLResponse)
+     def note_page(request: Request, note_id: int, conn: Conn, user: User) -> Response:
+         if user is None:
+@@ -210,8 +235,8 @@ def _routes(app: FastAPI) -> None:
+         return {"email": user["email"], "name": user["name"]}
+ 
+     @app.get("/api/notes")
+-    def api_list_notes(conn: Conn, user: ApiUser) -> list[NoteOut]:
+-        return [NoteOut(**n) for n in store.list_notes(conn, user["id"])]
++    def api_list_notes(conn: Conn, user: ApiUser, archived: bool = False) -> list[NoteOut]:
++        return [NoteOut(**n) for n in store.list_notes(conn, user["id"], archived)]
+ 
+     @app.post("/api/notes", status_code=201)
+     def api_create_note(note: NoteIn, conn: Conn, user: ApiUser) -> NoteOut:
+@@ -230,3 +255,17 @@ def _routes(app: FastAPI) -> None:
+         if updated is None:
+             raise HTTPException(status_code=404, detail="note not found")
+         return NoteOut(**updated)
++
++    @app.post("/api/notes/{note_id}/archive")
++    def api_archive_note(note_id: int, conn: Conn, user: ApiUser) -> NoteOut:
++        note = store.set_archived(conn, user["id"], note_id, True)
++        if note is None:
++            raise HTTPException(status_code=404, detail="note not found")
++        return NoteOut(**note)
++
++    @app.post("/api/notes/{note_id}/unarchive")
++    def api_unarchive_note(note_id: int, conn: Conn, user: ApiUser) -> NoteOut:
++        note = store.set_archived(conn, user["id"], note_id, False)
++        if note is None:
++            raise HTTPException(status_code=404, detail="note not found")
++        return NoteOut(**note)
+diff --git a/notes/db.py b/notes/db.py
+index f8d30fd..4127567 100644
+--- a/notes/db.py
++++ b/notes/db.py
+@@ -4,6 +4,7 @@ import os
+ from collections.abc import Callable
+ 
+ from sqlalchemy import (
++    Boolean,
+     Column,
+     Connection,
+     DateTime,
+@@ -15,8 +16,10 @@ from sqlalchemy import (
+     Table,
+     Text,
+     create_engine,
++    false,
+     insert,
+     select,
++    text,
+ )
+ from sqlalchemy.pool import StaticPool
+ 
+@@ -48,6 +51,7 @@ notes = Table(
+     Column("body", Text, nullable=False),
+     Column("created_at", DateTime(timezone=True), nullable=False),
+     Column("updated_at", DateTime(timezone=True), nullable=False),
++    Column("archived", Boolean, nullable=False, server_default=false()),
+ )
+ 
+ 
+@@ -100,9 +104,14 @@ def _create_tables(conn: Connection) -> None:
+     snapshot.create_all(conn)
+ 
+ 
++def _add_archived(conn: Connection) -> None:
++    conn.execute(text("ALTER TABLE notes ADD COLUMN archived BOOLEAN NOT NULL DEFAULT FALSE"))
++
++
+ # MIGRATIONS run in order, once each. Add new ones at the end.
+ MIGRATIONS: list[tuple[str, Callable[[Connection], None]]] = [
+     ("0001_create_tables", _create_tables),
++    ("0002_add_archived", _add_archived),
+ ]
+ 
+ _applied = Table(
+diff --git a/notes/static/style.css b/notes/static/style.css
+index 7c7cc3c..9eefa35 100644
+--- a/notes/static/style.css
++++ b/notes/static/style.css
+@@ -16,3 +16,5 @@ button.link { margin: 0; padding: 0; background: none; color: #fff; text-decorat
+ .note p { margin: 0; white-space: pre-wrap; }
+ .errors { color: #a4161a; }
+ .empty { color: #5b6475; }
++.actions { margin: 8px 0 0; }
++button.secondary { margin-top: 0; padding: 4px 12px; background: #e8ebf1; color: #1d2330; }
+diff --git a/notes/store.py b/notes/store.py
+index c0afb7b..9a2c00f 100644
+--- a/notes/store.py
++++ b/notes/store.py
+@@ -71,11 +71,11 @@ def session_user(conn: Connection, token: str) -> dict[str, Any] | None:
+     return dict(user) if user else None
+ 
+ 
+-def list_notes(conn: Connection, user_id: int) -> list[dict[str, Any]]:
+-    """The user's notes, most recently changed first."""
++def list_notes(conn: Connection, user_id: int, archived: bool = False) -> list[dict[str, Any]]:
++    """The user's notes that are archived or not, most recently changed first."""
+     query = (
+         select(notes)
+-        .where(notes.c.user_id == user_id)
++        .where(notes.c.user_id == user_id, notes.c.archived == archived)
+         .order_by(notes.c.updated_at.desc(), notes.c.id.desc())
+     )
+     return [dict(n) for n in conn.execute(query).mappings()]
+@@ -95,7 +95,7 @@ def create_note(conn: Connection, user_id: int, title: str, body: str) -> dict[s
+     at = now()
+     values = {"user_id": user_id, "title": title, "body": body, "created_at": at, "updated_at": at}
+     note_id = conn.execute(insert(notes).values(**values)).inserted_primary_key[0]
+-    return {"id": note_id, **values}
++    return {"id": note_id, **values, "archived": False}
+ 
+ 
+ def update_note(
+@@ -109,3 +109,17 @@ def update_note(
+     if result.rowcount == 0:
+         return None
+     return get_note(conn, user_id, note_id)
++
++
++def set_archived(
++    conn: Connection, user_id: int, note_id: int, archived: bool
++) -> dict[str, Any] | None:
++    """Archive or unarchive one of the user's notes. None if it is not theirs."""
++    result = conn.execute(
++        update(notes)
++        .where(notes.c.id == note_id, notes.c.user_id == user_id)
++        .values(archived=archived)
++    )
++    if result.rowcount == 0:
++        return None
++    return get_note(conn, user_id, note_id)
+diff --git a/notes/templates/archived.html b/notes/templates/archived.html
+new file mode 100644
+index 0000000..7ad5191
+--- /dev/null
++++ b/notes/templates/archived.html
+@@ -0,0 +1,21 @@
++{% extends "base.html" %}
++{% block title %}Archived · Notes{% endblock %}
++{% block content %}
++<h1>Archived notes</h1>
++<p><a href="/">Back to my notes</a></p>
++{% if notes %}
++<ul class="notes">
++  {% for note in notes %}
++  <li class="note archived" data-note-id="{{ note.id }}">
++    <h3><a href="/notes/{{ note.id }}">{{ note.title }}</a></h3>
++    <p>{{ note.body }}</p>
++    <form method="post" action="/notes/{{ note.id }}/unarchive" class="actions">
++      <button type="submit" class="secondary">Unarchive</button>
++    </form>
++  </li>
++  {% endfor %}
++</ul>
++{% else %}
++<p class="empty">No archived notes.</p>
++{% endif %}
++{% endblock %}
+diff --git a/notes/templates/base.html b/notes/templates/base.html
+index 39a4031..8085113 100644
+--- a/notes/templates/base.html
++++ b/notes/templates/base.html
+@@ -12,6 +12,7 @@
+     {% if user %}
+     <nav>
+       <a href="/">My notes</a>
++      <a href="/archived">Archived</a>
+       <span class="who">{{ user.name }}</span>
+       <form method="post" action="/logout"><button type="submit" class="link">Sign out</button></form>
+     </nav>
+diff --git a/notes/templates/notes.html b/notes/templates/notes.html
+index 4ecd123..7fa2a07 100644
+--- a/notes/templates/notes.html
++++ b/notes/templates/notes.html
+@@ -18,6 +18,9 @@
+   <li class="note" data-note-id="{{ note.id }}">
+     <h3><a href="/notes/{{ note.id }}">{{ note.title }}</a></h3>
+     <p>{{ note.body }}</p>
++    <form method="post" action="/notes/{{ note.id }}/archive" class="actions">
++      <button type="submit" class="secondary">Archive</button>
++    </form>
+   </li>
+   {% endfor %}
+ </ul>
+diff --git a/tests/test_archive.py b/tests/test_archive.py
+new file mode 100644
+index 0000000..7925317
+--- /dev/null
++++ b/tests/test_archive.py
+@@ -0,0 +1,91 @@
++from fastapi.testclient import TestClient
++
++
++def add(c: TestClient, title: str, body: str = "") -> int:
++    r = c.post("/api/notes", json={"title": title, "body": body})
++    assert r.status_code == 201, r.text
++    return r.json()["id"]
++
++
++def ids(c: TestClient, **params: str) -> list[int]:
++    r = c.get("/api/notes", params=params)
++    assert r.status_code == 200, r.text
++    return [n["id"] for n in r.json()]
++
++
++def test_new_notes_are_not_archived(alice: TestClient) -> None:
++    note = add(alice, "Fresh")
++    assert alice.get(f"/api/notes/{note}").json()["archived"] is False
++
++
++def test_api_archive_hides_a_note_from_the_list(alice: TestClient) -> None:
++    keep, old = add(alice, "Keep"), add(alice, "Old")
++    r = alice.post(f"/api/notes/{old}/archive")
++    assert r.status_code == 200
++    assert r.json()["archived"] is True
++    assert ids(alice) == [keep]
++    assert ids(alice, archived="true") == [old]
++
++
++def test_api_unarchive_brings_a_note_back(alice: TestClient) -> None:
++    note = add(alice, "Back again")
++    alice.post(f"/api/notes/{note}/archive")
++    r = alice.post(f"/api/notes/{note}/unarchive")
++    assert r.status_code == 200
++    assert r.json()["archived"] is False
++    assert ids(alice) == [note]
++    assert ids(alice, archived="true") == []
++
++
++def test_archiving_keeps_the_note(alice: TestClient) -> None:
++    note = add(alice, "Kept", "every word")
++    alice.post(f"/api/notes/{note}/archive")
++    got = alice.get(f"/api/notes/{note}").json()
++    assert (got["title"], got["body"], got["archived"]) == ("Kept", "every word", True)
++
++
++def test_nobody_else_can_archive_a_note(alice: TestClient, bob: TestClient) -> None:
++    note = add(alice, "Alice's")
++    assert bob.post(f"/api/notes/{note}/archive").status_code == 404
++    assert bob.post(f"/api/notes/{note}/unarchive").status_code == 404
++    assert bob.post(f"/notes/{note}/archive").status_code == 404
++    assert ids(alice) == [note]
++    assert alice.post(f"/api/notes/{note}/archive").status_code == 200
++    assert bob.post(f"/api/notes/{note}/unarchive").status_code == 404
++    assert ids(alice, archived="true") == [note]
++
++
++def test_archive_needs_a_session(client: TestClient) -> None:
++    assert client.post("/api/notes/1/archive").status_code == 401
++
++
++def test_the_archive_button_moves_a_note_to_the_archived_page(alice: TestClient) -> None:
++    add(alice, "Keep me")
++    note = add(alice, "Done with this")
++    page = alice.get("/")
++    assert f'action="/notes/{note}/archive"' in page.text
++    r = alice.post(f"/notes/{note}/archive")
++    assert r.status_code == 200  # followed the redirect back to the list
++    assert "Done with this" not in r.text
++    assert "Keep me" in r.text
++    archived = alice.get("/archived")
++    assert archived.status_code == 200
++    assert "Done with this" in archived.text
++    assert "Keep me" not in archived.text
++
++
++def test_the_unarchive_button_moves_a_note_back(alice: TestClient) -> None:
++    note = add(alice, "Second thoughts")
++    alice.post(f"/notes/{note}/archive")
++    archived = alice.get("/archived")
++    assert f'action="/notes/{note}/unarchive"' in archived.text
++    r = alice.post(f"/notes/{note}/unarchive")
++    assert r.status_code == 200  # followed the redirect to the archived page
++    assert "No archived notes." in r.text
++    assert "Second thoughts" in alice.get("/").text
++
++
++def test_the_archived_page_needs_a_session(client: TestClient) -> None:
++    r = client.get("/archived", follow_redirects=False)
++    assert r.status_code == 303
++    assert r.headers["location"] == "/login"

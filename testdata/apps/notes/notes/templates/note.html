@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ note.title }} · Notes{% endblock %}
+{% block content %}
+<p><a href="/">Back to my notes</a></p>
+<h1>Edit note</h1>
+<form method="post" action="/notes/{{ note.id }}" class="card">
+  <label for="title">Title</label>
+  <input id="title" name="title" maxlength="200" value="{{ note.title }}" required>
+  <label for="body">Note</label>
+  <textarea id="body" name="body" rows="8">{{ note.body }}</textarea>
+  <button type="submit">Save</button>
+</form>
+{% endblock %}

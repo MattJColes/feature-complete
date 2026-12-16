@@ -1,0 +1,29 @@
+# The notes demo app's manifest: a FastAPI app with a Postgres service.
+version: 1
+app:
+  build: docker compose -f compose.fc.yml build
+  start: docker compose -f compose.fc.yml up -d app
+  health: http://app:8000/health
+  base_url: http://app:8000
+  # A default to tune. Measured once: from start, the database and the app
+  # were healthy in about 5 s.
+  boot_timeout: 60s
+setup:
+  - docker compose -f compose.fc.yml exec -T app python -m notes migrate
+  - docker compose -f compose.fc.yml exec -T app python -m notes seed
+auth:
+  login: ui
+  login_path: /login
+  users:
+    - role: alice
+      email: alice@fc.test
+      password_env: FC_ALICE_PW
+    - role: bob
+      email: bob@fc.test
+      password_env: FC_BOB_PW
+tests:
+  # pytest writes its JUnit report to standard output for the audit.
+  command: docker compose -f compose.fc.yml run --rm --no-deps tests pytest -q -p no:cacheprovider --junitxml=/dev/stdout
+egress:
+  # Base image pulls go through the build proxy, then pip reads PyPI.
+  build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, production.cloudfront.docker.com, docker-images-prod.s3.dualstack.us-east-1.amazonaws.com, pypi.org, files.pythonhosted.org]

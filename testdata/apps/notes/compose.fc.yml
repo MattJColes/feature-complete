@@ -1,0 +1,43 @@
+# The notes app as the sandbox runs it: the app and a Postgres database.
+# The passwords are seeded fakes that exist only inside the sandbox.
+services:
+  app:
+    build:
+      context: .
+      target: app
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://notes:fc-fake-db-5d2a@db:5432/notes
+      FC_ALICE_PW: fc-fake-alice-4b7e
+      FC_BOB_PW: fc-fake-bob-a19c
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:17.12-alpine3.23
+    # The image's own user owns the data directory, so it can start without
+    # root and without the capabilities the sandbox drops.
+    user: postgres
+    environment:
+      POSTGRES_USER: notes
+      POSTGRES_PASSWORD: fc-fake-db-5d2a
+      POSTGRES_DB: notes
+    # Over TCP, so the check fails while the entrypoint's socket-only
+    # bootstrap server runs.
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "notes", "-d", "notes"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # The root filesystem is read-only; the server's socket lives here.
+    tmpfs: ["/var/run/postgresql"]
+  # The test audit runs the tests here, never in the app's container. They
+  # use SQLite in memory, so they need no database service.
+  tests:
+    build:
+      context: .
+      target: tests
+volumes:
+  pgdata: {}
