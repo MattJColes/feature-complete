@@ -246,6 +246,7 @@ not do, or did differently.
 | `criterion_dropped` | A criterion was dropped because its surface is turned off in the manifest | Turn the surface on under `surfaces` in the [manifest](manifest.md), or ignore it |
 | `infra_not_verified` | Infrastructure files got no criteria, because the [sandbox](glossary.md#sandbox) cannot deploy them | Review those files yourself |
 | `budget_exhausted` | The run hit its time, spend or turn budget and started no more work. The message names the criteria it skipped | See [Set a budget](../how-to/set-a-budget.md) |
+| `evidence_dropped` | ffmpeg is not installed, so the named criteria's `ui` attempts have no MP4 video or preview. Their photos, trace and HAR still count | Install ffmpeg and run again. See [Troubleshoot a run](../how-to/troubleshoot-a-run.md#videos-are-not-recorded) |
 | `interrupted_tool` | A crash cut off a tool call that is not [replay-safe](glossary.md#replay-safe), so it was not repeated | Rerun to check the criterion again |
 
 ## Size Caps

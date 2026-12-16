@@ -201,7 +201,7 @@ func checkRuntime(ctx context.Context, o Options) Check {
 func checkFFmpeg(o Options) Check {
 	path, err := o.LookPath("ffmpeg")
 	if err != nil {
-		return Check{Name: CheckFFmpeg, Status: Fail, Detail: "ffmpeg is not on PATH; videos cannot be recorded", Fix: "install ffmpeg"}
+		return Check{Name: CheckFFmpeg, Status: Fail, Detail: "ffmpeg is not on PATH; runs go on without MP4 videos or previews", Fix: "install ffmpeg"}
 	}
 	return Check{Name: CheckFFmpeg, Status: Pass, Detail: path}
 }

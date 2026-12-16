@@ -134,6 +134,10 @@ The agent has four tools:
 - `check` asserts a condition over what the attempt recorded, such as a
   response status or text on the page.
 
+A `ui` attempt's recording becomes an MP4 video and a short preview through
+ffmpeg. Without ffmpeg the attempt still runs. It keeps its photos, trace and
+request log, has no video, and the result warns `evidence_dropped`.
+
 Each tool refuses any origin but your app's. That
 [target lock](../reference/glossary.md#target-lock) lives in code, so nothing
 a page says can move it. Every file a tool writes is redacted, hashed and

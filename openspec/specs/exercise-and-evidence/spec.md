@@ -54,7 +54,7 @@ start to recording stop.
 ### Requirement: UI evidence is a photo after the last action and a recording
 
 A `ui` attempt SHALL record a `video` (MP4, H.264, `yuv420p`, `+faststart`)
-transcoded from the WebM recording, a `preview` (GIF at 10 fps and 640 px
+when ffmpeg is present, a `preview` (GIF at 10 fps and 640 px
 wide, under 5 MB, else WebP), a Playwright `trace` with its action count, and
 a `photo` (PNG) taken after the last action. A `network` HAR, saved as a
 `.zip` with its bodies, SHALL record the attempt's requests with bodies
@@ -65,6 +65,10 @@ redacted. Traces SHALL NOT include `fc-runner`'s source.
 #### Scenario: a long video
 - **WHEN** the GIF preview of an attempt would be 7 MB
 - **THEN** a WebP preview is written instead, and if that is still over 5 MB the preview is dropped and listed in `dropped`
+
+#### Scenario: no ffmpeg
+- **WHEN** a `ui` attempt ends on a machine without ffmpeg
+- **THEN** it keeps the photo, trace and HAR with no `video` or `preview`, and the result warns `evidence_dropped` naming the criterion
 
 ### Requirement: API and CLI evidence is the exchange or the transcript
 

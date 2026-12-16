@@ -58,6 +58,17 @@ func TestAddRecordingIndexesAVideoAndItsPreview(t *testing.T) {
 	validateIndex(t, raw)
 }
 
+func TestAddRecordingWithoutFFmpegRecordsNothing(t *testing.T) {
+	w, _ := newTestWriter(t, DefaultCaps())
+	_, err := AddRecording(t.Context(), w, FFmpeg{}, filepath.Join(t.TempDir(), "video.webm"), "ac-1/a1", recordingMeta())
+	if !errors.Is(err, ErrNoFFmpeg) {
+		t.Fatalf("err = %v, want ErrNoFFmpeg", err)
+	}
+	if idx := w.Index(); len(idx.Items) != 0 || len(idx.Dropped) != 0 {
+		t.Errorf("index %+v, want nothing recorded", idx)
+	}
+}
+
 func TestAddRecordingDropsAPreviewOverTheCapAndKeepsTheVideo(t *testing.T) {
 	ff := requireFFmpeg(t)
 	caps := DefaultCaps()

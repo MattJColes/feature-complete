@@ -24,7 +24,7 @@ an `fc` builtin that runs before anything on your `PATH`.
 - **git**. `fcx` reads your change from a local repository.
 - **Go 1.26 or later.**
 - **ffmpeg** on your `PATH`. It turns browser recordings into the videos in
-  a report.
+  a report. Without it a run still works, but its report has no videos.
 
 ## Steps
 

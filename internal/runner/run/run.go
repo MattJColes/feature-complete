@@ -407,6 +407,7 @@ func (r *Runner) criterion(ctx context.Context, c contract.Criterion, session Se
 	if out := res.Outcome; out != nil {
 		entries = out.FeatureEntries
 		run.Proposed, run.Reasoning, run.Interrupted = out.Proposal.Status, out.Proposal.Reasoning, out.Interrupted
+		run.NoVideo = out.NoVideo
 		for _, it := range out.Items {
 			ev := contract.EvidenceRecorded(it)
 			if err := r.emit(ctx, &ev); err != nil {

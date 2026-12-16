@@ -15,6 +15,10 @@ type FFmpeg struct {
 	Bin string
 }
 
+// ErrNoFFmpeg is what AddRecording returns when there is no ffmpeg. The
+// attempt carries on without its MP4 and preview.
+var ErrNoFFmpeg = errors.New("ffmpeg is not installed")
+
 // FindFFmpeg looks up ffmpeg on PATH.
 func FindFFmpeg() (FFmpeg, error) {
 	bin, err := exec.LookPath("ffmpeg")

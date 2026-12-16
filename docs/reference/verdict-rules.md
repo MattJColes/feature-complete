@@ -43,7 +43,9 @@ its [surface](glossary.md#surface) needs.
 
 A `ui` attempt records the photo, video, trace and request log itself. A
 video over its [size cap](report-format.md#size-caps) is dropped, and the
-trace still counts.
+trace still counts. Without ffmpeg there is no video at all. The trace
+still counts then too, and the result warns `evidence_dropped`. The rules
+do not change: a photo and a trace with an action are still enough.
 
 ## Criterion Rules
 

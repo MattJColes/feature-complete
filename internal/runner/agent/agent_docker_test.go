@@ -167,6 +167,40 @@ func TestCriteriaAgainstTheInvoicesApp(t *testing.T) {
 		t.Logf("ui evidence: %s", describe(out.Items))
 	})
 
+	t.Run("without ffmpeg a ui criterion keeps its photo, trace and HAR", func(t *testing.T) {
+		m := &scripted{turns: [][]model.ToolCall{
+			{use("browser", `{"action": "navigate", "url": "/"}`)},
+			{use("propose", `{"status": "verified", "evidence_ids": ["{{first}}"], "reasoning": "the page loads"}`)},
+		}}
+		cfg := agent.Config{Runtime: rt, Model: m, ModelName: "main-model", Tools: all, MaxTurns: 3}
+		env := &tools.Env{
+			Criterion: contract.Criterion{ID: "ac-3", Number: 3, Surface: contract.SurfaceUI, Source: "stated", Role: "admin",
+				Given: "an admin", When: "they open the invoices page", Then: "it loads"},
+			Attempt: 1, BaseURL: base, Lock: lock, Evidence: w,
+		}
+		res, err := agent.UIAttempt(t.Context(), cfg, env, "", "box-1", agent.UI{
+			Browser: b, State: state, Scratch: filepath.Join(t.TempDir(), "scratch", "ac-3", "a1"),
+		})
+		if err != nil {
+			t.Fatalf("UIAttempt without ffmpeg: %v\n%s", err, log)
+		}
+		out := res.Outcome
+		if !out.NoVideo {
+			t.Error("the outcome must say the attempt has no video")
+		}
+		kinds := map[contract.EvidenceKind]bool{}
+		for _, it := range out.Items {
+			kinds[it.Kind] = true
+		}
+		if kinds[contract.EvidenceVideo] || kinds[contract.EvidencePreview] || !kinds[contract.EvidencePhoto] ||
+			!kinds[contract.EvidenceTrace] || !kinds[contract.EvidenceNetwork] {
+			t.Errorf("evidence: %s", describe(out.Items))
+		}
+		if !verdict.Sufficient(contract.SurfaceUI, out.Items) {
+			t.Errorf("the photo and trace are sufficient for a ui criterion: %s", describe(out.Items))
+		}
+	})
+
 	t.Run("an api criterion ends with an exchange", func(t *testing.T) {
 		m := &scripted{turns: [][]model.ToolCall{
 			{use("http", `{"url": "/api/invoices"}`)},

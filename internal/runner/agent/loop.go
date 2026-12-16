@@ -59,6 +59,9 @@ type Outcome struct {
 	// FeatureEntries are the titles of the Feature Map entries the agent
 	// was given.
 	FeatureEntries []string `json:"feature_entries,omitzero"`
+	// NoVideo is true when a ui attempt recorded no MP4 or preview because
+	// ffmpeg is missing. Its photo, trace and HAR are still evidence.
+	NoVideo bool `json:"no_video,omitempty"`
 }
 
 const proposeName = "propose"

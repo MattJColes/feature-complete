@@ -72,10 +72,11 @@ func UIAttempt(ctx context.Context, cfg Config, env *tools.Env, featureMap, sand
 			return Outcome{}, err
 		}
 		closed = true
-		items, err := finish(ctx, env, a, ui, out.Actions)
+		items, noVideo, err := finish(ctx, env, a, ui, out.Actions)
 		if err != nil {
 			return Outcome{}, err
 		}
+		out.NoVideo = noVideo
 		if err := env.Evidence.Commit(items); err != nil {
 			return Outcome{}, fmt.Errorf("agent: %w", err)
 		}
@@ -93,8 +94,9 @@ func (ui UI) viewport() contract.Viewport {
 }
 
 // finish takes the photo after the last action, closes the context and
-// records what it saved.
-func finish(ctx context.Context, env *tools.Env, a *browser.Attempt, ui UI, actions int) ([]contract.EvidenceItem, error) {
+// records what it saved. noVideo is true when there is no ffmpeg to make the
+// MP4 and preview: the photo, trace and HAR are still recorded.
+func finish(ctx context.Context, env *tools.Env, a *browser.Attempt, ui UI, actions int) (items []contract.EvidenceItem, noVideo bool, err error) {
 	viewport := ui.viewport()
 	meta := func(kind contract.EvidenceKind, subkind, mediaType, alt string) capture.Meta {
 		return capture.Meta{
@@ -105,12 +107,11 @@ func finish(ctx context.Context, env *tools.Env, a *browser.Attempt, ui UI, acti
 	}
 	dir := env.Dir()
 	w := env.Evidence
-	var items []contract.EvidenceItem
 
 	png, err := a.Page().Screenshot()
 	if err != nil {
 		_, _ = a.Close(ctx)
-		return nil, fmt.Errorf("agent: the photo after the last action: %w", err)
+		return nil, false, fmt.Errorf("agent: the photo after the last action: %w", err)
 	}
 	pm := meta(contract.EvidencePhoto, "", "image/png", "Photo after the last action of "+env.Criterion.ID+", at "+a.Page().URL())
 	after := true
@@ -118,13 +119,13 @@ func finish(ctx context.Context, env *tools.Env, a *browser.Attempt, ui UI, acti
 	photo, err := w.Write(ctx, path.Join(dir, "final-photo.png"), png, pm)
 	if err != nil {
 		_, _ = a.Close(ctx)
-		return nil, fmt.Errorf("agent: %w", err)
+		return nil, false, fmt.Errorf("agent: %w", err)
 	}
 	items = append(items, photo)
 
 	rec, err := a.Close(ctx)
 	if err != nil {
-		return items, fmt.Errorf("agent: stop recording: %w", err)
+		return items, false, fmt.Errorf("agent: stop recording: %w", err)
 	}
 
 	vm := meta(contract.EvidenceVideo, "", "video/mp4", fmt.Sprintf("Recording of attempt %d of %s", env.Attempt, env.Criterion.ID))
@@ -133,8 +134,12 @@ func finish(ctx context.Context, env *tools.Env, a *browser.Attempt, ui UI, acti
 	switch {
 	case errors.Is(err, capture.ErrDropped):
 		// Over its cap: listed as dropped, and the trace still counts.
+	case errors.Is(err, capture.ErrNoFFmpeg):
+		// No MP4 or preview; the verdict stage warns, and the trace still
+		// counts.
+		noVideo = true
 	case err != nil:
-		return items, fmt.Errorf("agent: %w", err)
+		return items, false, fmt.Errorf("agent: %w", err)
 	default:
 		items = append(items, video.Video)
 		if video.Preview != nil {
@@ -144,13 +149,13 @@ func finish(ctx context.Context, env *tools.Env, a *browser.Attempt, ui UI, acti
 
 	n, err := browser.TraceActions(rec.Trace)
 	if err != nil {
-		return items, fmt.Errorf("agent: %w", err)
+		return items, false, fmt.Errorf("agent: %w", err)
 	}
 	tm := meta(contract.EvidenceTrace, "", "application/zip", fmt.Sprintf("Playwright trace of attempt %d of %s", env.Attempt, env.Criterion.ID))
 	tm.Actions = &n
 	trace, err := w.Import(ctx, path.Join(dir, browser.TraceFile), rec.Trace, tm)
 	if err != nil && !errors.Is(err, capture.ErrDropped) {
-		return items, fmt.Errorf("agent: %w", err)
+		return items, false, fmt.Errorf("agent: %w", err)
 	}
 	if err == nil {
 		items = append(items, trace)
@@ -158,16 +163,16 @@ func finish(ctx context.Context, env *tools.Env, a *browser.Attempt, ui UI, acti
 
 	done, err := browser.HARRequestsCompleted(rec.HAR, env.Lock)
 	if err != nil {
-		return items, fmt.Errorf("agent: %w", err)
+		return items, false, fmt.Errorf("agent: %w", err)
 	}
 	hm := meta(contract.EvidenceNetwork, "har", "application/zip", fmt.Sprintf("Requests of attempt %d of %s", env.Attempt, env.Criterion.ID))
 	hm.RequestsCompleted = &done
 	har, err := w.Import(ctx, path.Join(dir, browser.HARFile), rec.HAR, hm)
 	if err != nil && !errors.Is(err, capture.ErrDropped) {
-		return items, fmt.Errorf("agent: %w", err)
+		return items, false, fmt.Errorf("agent: %w", err)
 	}
 	if err == nil {
 		items = append(items, har)
 	}
-	return items, nil
+	return items, noVideo, nil
 }

@@ -242,14 +242,21 @@ needs one. Each mirror's host is added to the allowlist for you.
 ## Videos Are Not Recorded
 
 `fc-runner` needs ffmpeg on its `PATH` to turn browser recordings into
-video. Without it, `runner.log` says:
+video. Without it, the run still goes on. Each `ui` attempt keeps its
+photos, Playwright trace and request log (HAR), but has no MP4 or preview.
+`runner.log` says:
 
 ```text
-fc-runner: ffmpeg is not installed: exec: "ffmpeg": executable file not found in $PATH; ui attempts will fail to record
+fc-runner: ffmpeg is not installed: exec: "ffmpeg": executable file not found in $PATH; ui attempts will record no MP4 video or preview
 ```
 
-Install ffmpeg with your package manager, such as `brew install ffmpeg` or
-`sudo apt-get install ffmpeg`, and run again. `fcx doctor` checks for it.
+The result has an `evidence_dropped` warning that names the criteria with
+no video. The verdict is still honest: a photo and a trace are enough
+evidence for a `ui` criterion. See [Verdict rules](../reference/verdict-rules.md).
+
+To get videos back, install ffmpeg with your package manager, such as
+`brew install ffmpeg` or `sudo apt-get install ffmpeg`, and run again.
+`fcx doctor` reports ffmpeg as failed while it is missing.
 
 ## The Browser Does Not Start
 

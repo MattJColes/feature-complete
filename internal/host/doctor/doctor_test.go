@@ -156,6 +156,14 @@ func TestEachMissingPieceFailsWithItsFix(t *testing.T) {
 	}
 }
 
+func TestMissingFFmpegSaysRunsGoOnWithoutVideo(t *testing.T) {
+	checks := Run(t.Context(), (&fakes{missing: map[string]bool{"ffmpeg": true}}).options(repo(t, validManifest)))
+	c := byName(t, checks, CheckFFmpeg)
+	if c.Status != Fail || c.Detail != "ffmpeg is not on PATH; runs go on without MP4 videos or previews" {
+		t.Errorf("ffmpeg %+v", c)
+	}
+}
+
 func TestAnInvalidManifestNamesTheProblem(t *testing.T) {
 	checks := Run(t.Context(), (&fakes{}).options(repo(t, "version: 1\napp: {}\n")))
 	if c := byName(t, checks, CheckManifest); !strings.Contains(c.Detail, "start") {

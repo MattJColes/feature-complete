@@ -131,7 +131,8 @@ attempt, counts for nothing. `fc-runner` removes it before it writes the
 index, so it never ships.
 
 Browser recordings are transcoded with `ffmpeg`, which must be on your
-`PATH`. `fcx doctor` checks for it.
+`PATH`. `fcx doctor` checks for it. Without ffmpeg, a `ui` attempt has no
+`video` or `preview` item, and the result warns `evidence_dropped`.
 
 | Output | Settings |
 |---|---|

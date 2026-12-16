@@ -31,6 +31,9 @@ type AttemptRun struct {
 	Reasoning string
 	// Interrupted names unsafe tool calls a crash cut off.
 	Interrupted []string
+	// NoVideo is true when the attempt has no MP4 or preview because
+	// ffmpeg is missing.
+	NoVideo bool
 }
 
 // CriterionRun is one criterion as the exercise stage left it.
@@ -94,7 +97,7 @@ func Decide(in Input) (contract.Result, error) {
 	criteria := make([]contract.CriterionResult, 0, len(runs))
 	summaries := make([]rules.Summary, 0, len(runs))
 	warnings := slices.Clone(in.Warnings)
-	var notAttempted []string
+	var notAttempted, noVideo []string
 	for _, cr := range runs {
 		res, err := decideCriterion(root, lock, idx, cr, in.Redact)
 		if err != nil {
@@ -102,6 +105,9 @@ func Decide(in Input) (contract.Result, error) {
 		}
 		criteria = append(criteria, res)
 		summaries = append(summaries, rules.Summary{Status: res.Status, Attempted: cr.Attempt != nil})
+		if cr.Attempt != nil && cr.Attempt.NoVideo {
+			noVideo = append(noVideo, cr.Criterion.ID)
+		}
 		if cr.Attempt == nil {
 			notAttempted = append(notAttempted, cr.Criterion.ID)
 		} else if len(cr.Attempt.Interrupted) > 0 {
@@ -112,6 +118,14 @@ func Decide(in Input) (contract.Result, error) {
 	}
 	if w, ok := redactionWarning(in.Index.Items); ok {
 		warnings = append(warnings, w)
+	}
+	if len(noVideo) > 0 {
+		subject := "the attempt at " + noVideo[0] + " has"
+		if len(noVideo) > 1 {
+			subject = "the attempts at " + andList(noVideo) + " have"
+		}
+		warnings = append(warnings, contract.Warning{Code: "evidence_dropped", Message: "ffmpeg is not installed, so " + subject +
+			" no MP4 video or preview. Their photos, trace and HAR are still evidence."})
 	}
 	if in.BudgetExhausted != "" {
 		msg := sentence(in.BudgetExhausted) + "."

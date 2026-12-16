@@ -84,7 +84,7 @@ nothing from your repository.
 | `manifest` | `.feature-complete.yml` exists and matches the schema | With no file, run `fcx init`. Otherwise the detail lists each problem with its place in the file, such as `at /app: missing property 'health'`. Fix those fields. |
 | `fc-runner` | `fc-runner` is next to `fcx` or on `PATH` | Install `fc-runner` beside `fcx`. |
 | `container runtime` | `docker version` answers | `install Docker` when there is no `docker` command. `start Docker` when the daemon does not answer. |
-| `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, browser recordings cannot become videos. |
+| `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, a run still goes on, but browser recordings do not become videos. |
 | `browser image` | The Playwright server image is on your machine | Run the `docker pull` command the fix line gives. |
 
 Then come the boot checks. They run in the sandbox, in the same order as a

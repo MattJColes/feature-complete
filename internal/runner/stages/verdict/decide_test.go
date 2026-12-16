@@ -493,6 +493,27 @@ func TestInterruptedToolsAreWarned(t *testing.T) {
 	}
 }
 
+func TestAUIAttemptWithoutVideoStillVerifiesAndIsWarned(t *testing.T) {
+	r := newRun(t)
+	start := time.Now().UTC()
+	c1, c2 := criterion(1, contract.SurfaceUI), criterion(2, contract.SurfaceUI)
+	// No MP4 or preview: the photo after the last action, the trace and the
+	// HAR are what the attempts kept.
+	r.ui(c1, 1, nil, 200)
+	r.ui(c2, 1, nil, 200)
+	run1, run2 := attempted(c1, start, contract.StatusVerified), attempted(c2, start, contract.StatusVerified)
+	run1.Attempt.NoVideo, run2.Attempt.NoVideo = true, true
+	res := decide(t, r.input(run1, run2))
+	if got := statuses(res); got != "ac-1:verified/C7/ok ac-2:verified/C7/ok" {
+		t.Errorf("a photo and a trace are enough for a ui criterion without its video: %s", got)
+	}
+	want := []contract.Warning{{Code: "evidence_dropped", Message: "ffmpeg is not installed, so the attempts at ac-1 and ac-2 " +
+		"have no MP4 video or preview. Their photos, trace and HAR are still evidence."}}
+	if !slices.Equal(res.Warnings, want) {
+		t.Errorf("warnings %+v, want %+v", res.Warnings, want)
+	}
+}
+
 func TestReasoningIsRedacted(t *testing.T) {
 	r := newRun(t)
 	start := time.Now().UTC()

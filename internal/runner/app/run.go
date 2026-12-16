@@ -139,7 +139,7 @@ func liveOptions(ctx context.Context, req contract.Request, w *capture.Writer, s
 	if ff, err := capture.FindFFmpeg(); err == nil {
 		o.FFmpeg = ff
 	} else {
-		fmt.Fprintf(stderr, "fc-runner: %v; ui attempts will fail to record\n", err)
+		fmt.Fprintf(stderr, "fc-runner: %v; ui attempts will record no MP4 video or preview\n", err)
 	}
 
 	choice, ok := modelChoice(req)

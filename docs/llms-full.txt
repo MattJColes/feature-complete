@@ -142,7 +142,7 @@ an `fc` builtin that runs before anything on your `PATH`.
 - **git**. `fcx` reads your change from a local repository.
 - **Go 1.26 or later.**
 - **ffmpeg** on your `PATH`. It turns browser recordings into the videos in
-  a report.
+  a report. Without it a run still works, but its report has no videos.
 
 ## Steps
 
@@ -1108,7 +1108,7 @@ nothing from your repository.
 | `manifest` | `.feature-complete.yml` exists and matches the schema | With no file, run `fcx init`. Otherwise the detail lists each problem with its place in the file, such as `at /app: missing property 'health'`. Fix those fields. |
 | `fc-runner` | `fc-runner` is next to `fcx` or on `PATH` | Install `fc-runner` beside `fcx`. |
 | `container runtime` | `docker version` answers | `install Docker` when there is no `docker` command. `start Docker` when the daemon does not answer. |
-| `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, browser recordings cannot become videos. |
+| `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, a run still goes on, but browser recordings do not become videos. |
 | `browser image` | The Playwright server image is on your machine | Run the `docker pull` command the fix line gives. |
 
 Then come the boot checks. They run in the sandbox, in the same order as a
@@ -2840,14 +2840,21 @@ needs one. Each mirror's host is added to the allowlist for you.
 ## Videos Are Not Recorded
 
 `fc-runner` needs ffmpeg on its `PATH` to turn browser recordings into
-video. Without it, `runner.log` says:
+video. Without it, the run still goes on. Each `ui` attempt keeps its
+photos, Playwright trace and request log (HAR), but has no MP4 or preview.
+`runner.log` says:
 
 ```text
-fc-runner: ffmpeg is not installed: exec: "ffmpeg": executable file not found in $PATH; ui attempts will fail to record
+fc-runner: ffmpeg is not installed: exec: "ffmpeg": executable file not found in $PATH; ui attempts will record no MP4 video or preview
 ```
 
-Install ffmpeg with your package manager, such as `brew install ffmpeg` or
-`sudo apt-get install ffmpeg`, and run again. `fcx doctor` checks for it.
+The result has an `evidence_dropped` warning that names the criteria with
+no video. The verdict is still honest: a photo and a trace are enough
+evidence for a `ui` criterion. See [Verdict rules](../reference/verdict-rules.md).
+
+To get videos back, install ffmpeg with your package manager, such as
+`brew install ffmpeg` or `sudo apt-get install ffmpeg`, and run again.
+`fcx doctor` reports ffmpeg as failed while it is missing.
 
 ## The Browser Does Not Start
 
@@ -3292,6 +3299,10 @@ The agent has four tools:
 - `shell` runs one command in an app container, with no shell to parse it.
 - `check` asserts a condition over what the attempt recorded, such as a
   response status or text on the page.
+
+A `ui` attempt's recording becomes an MP4 video and a short preview through
+ffmpeg. Without ffmpeg the attempt still runs. It keeps its photos, trace and
+request log, has no video, and the result warns `evidence_dropped`.
 
 Each tool refuses any origin but your app's. That
 [target lock](../reference/glossary.md#target-lock) lives in code, so nothing
@@ -4264,7 +4275,9 @@ its [surface](glossary.md#surface) needs.
 
 A `ui` attempt records the photo, video, trace and request log itself. A
 video over its [size cap](report-format.md#size-caps) is dropped, and the
-trace still counts.
+trace still counts. Without ffmpeg there is no video at all. The trace
+still counts then too, and the result warns `evidence_dropped`. The rules
+do not change: a photo and a trace with an action are still enough.
 
 ## Criterion Rules
 
@@ -4744,6 +4757,7 @@ not do, or did differently.
 | `criterion_dropped` | A criterion was dropped because its surface is turned off in the manifest | Turn the surface on under `surfaces` in the [manifest](manifest.md), or ignore it |
 | `infra_not_verified` | Infrastructure files got no criteria, because the [sandbox](glossary.md#sandbox) cannot deploy them | Review those files yourself |
 | `budget_exhausted` | The run hit its time, spend or turn budget and started no more work. The message names the criteria it skipped | See [Set a budget](../how-to/set-a-budget.md) |
+| `evidence_dropped` | ffmpeg is not installed, so the named criteria's `ui` attempts have no MP4 video or preview. Their photos, trace and HAR still count | Install ffmpeg and run again. See [Troubleshoot a run](../how-to/troubleshoot-a-run.md#videos-are-not-recorded) |
 | `interrupted_tool` | A crash cut off a tool call that is not [replay-safe](glossary.md#replay-safe), so it was not repeated | Rerun to check the criterion again |
 
 ## Size Caps
@@ -4903,7 +4917,8 @@ attempt, counts for nothing. `fc-runner` removes it before it writes the
 index, so it never ships.
 
 Browser recordings are transcoded with `ffmpeg`, which must be on your
-`PATH`. `fcx doctor` checks for it.
+`PATH`. `fcx doctor` checks for it. Without ffmpeg, a `ui` attempt has no
+`video` or `preview` item, and the result warns `evidence_dropped`.
 
 | Output | Settings |
 |---|---|
