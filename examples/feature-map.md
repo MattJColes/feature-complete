@@ -5,9 +5,9 @@ feature-complete agent reads it before it drives the app, and uses the
 matching feature entry as its recipe. Keep it at
 `.feature-complete/feature-map.md`. In CI it is read from the base branch.
 
-`fcx map init` drafts it by crawling the running app. `fcx map refresh` runs on
-`main` after merges and opens a pull request with changes. Edit it by hand
-whenever a gotcha costs a run.
+`fcx map init` drafts it by crawling the running app, and `fcx map lint`
+checks it against the entry contract below. Edit it by hand whenever a
+gotcha costs a run.
 
 ## Baseline Preconditions
 
@@ -113,17 +113,19 @@ Preconditions:
 - Logged in as `member`.
 - On `/invoices`.
 
-- **Export.** Choose `Export CSV`. A download named `invoices.csv` starts;
-  the file has a header and 24 data rows.
+- **Export.** Choose `Export CSV`. A status reads `Exported 24 invoices to
+  invoices.csv`.
 - **Export filtered.** Apply a March 2026 date filter, then choose `Export
-  CSV`. The file has only March rows.
+  CSV`. The status reads `Exported 4 invoices to invoices.csv`.
+- **File contents.** Call `GET /api/invoices/export?from=2026-03-01&to=2026-03-31`.
+  The response is `text/csv` with a header and only March rows.
 - **Cross-account check.** As `member`, call
   `GET /api/invoices/export?account_id=<Globex id>`. The response is 403.
 
 ### Gotchas
 
-- The download is a `blob:` URL; read it from the browser tool's download
-  record, not by fetching the link.
+- The download is a `blob:` URL the browser tool cannot open. Check the
+  file's rows through the API with the `http` tool.
 - The button is disabled while the table loads.
 
 ## Team Invites
@@ -140,6 +142,7 @@ accepted.
 
 - Choose `Settings`, then `Team`, then `Invite member`.
 - API: `POST /api/invites` with `{"email": "..."}`.
+- API: `DELETE /api/invites/<id>` revokes one.
 
 ### Driving It with feature-complete
 
@@ -151,11 +154,12 @@ Preconditions:
 - **Send.** Choose `Invite member`, fill `Email` with `new.person@fc.test`,
   choose `Send invite`. A status reads `Invite sent` and the `Pending
   invites` list has `new.person@fc.test`.
-- **Revoke.** Choose `Revoke` on that row and confirm. The row is gone.
+- **Revoke.** Call `DELETE /api/invites/<id>` for that invite. The response
+  is 204, and after a reload the `Pending invites` list no longer has it.
 
 ### Gotchas
 
-- Sending an invite is not replay-safe: it sends mail through the sandbox's
-  fake mail server. Check `Pending invites` before sending again.
-- The confirm dialog is a native `confirm()`; accept it through the browser
-  tool's dialog handler.
+- Sending an invite is not replay-safe: it sends an email. Check `Pending
+  invites` before sending again.
+- The `Revoke` button opens a native `confirm()`. The browser tool dismisses
+  every dialog, so revoke through the API instead.

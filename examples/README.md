@@ -6,10 +6,11 @@ schemas in [`schemas/`](../schemas/). Change a schema and an example together.
 
 | Path | What it shows |
 |---|---|
-| `manifests/` | `.feature-complete.yml` for Next.js with Postgres, FastAPI with Postgres and Redis, and Rails |
-| `feature-map.md` | A Feature Map in pstack's entry format, for a stand-in invoices app called Ledgerly |
-| `github/verify.yml`, `github/post.yml` | The two GitHub workflows: verify with no write token, post from `workflow_run` |
-| `gitlab/.gitlab-ci.yml` | The GitLab merge request pipeline, verify and post stages |
+| `manifests/` | `.feature-complete.yml` for Next.js with Postgres, FastAPI with Postgres and Redis, and Rails, using only keys that work today |
+| `manifests/full-schema.reference.yml` | Every key the schema accepts, planned ones included. A reference, not a file to copy |
+| `feature-map.md` | A Feature Map in pstack's entry format, for a stand-in invoices app called Ledgerly. `fcx map lint` passes on it |
+| `github/verify.yml`, `github/post.yml` | The two GitHub workflows: verify with no write token, post from `workflow_run`. Planned: the action they use and the CI commands behind it are not built yet |
+| `gitlab/.gitlab-ci.yml` | The GitLab merge request pipeline, verify and post stages. Planned, like the GitHub workflows |
 | `contract/` | A `run-request.json` and an excerpt of the NDJSON event stream |
 | `report/` | A complete sample run: `report.md`, `report.json` (the run result), `report.html` and `evidence/` |
 

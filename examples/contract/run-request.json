@@ -95,20 +95,12 @@
     },
     "surfaces": {
       "ui": true,
-      "api": {
-        "openapi": "./openapi.yaml"
-      },
+      "api": true,
       "cli": false
     },
     "tests": {
       "command": "docker compose -f compose.fc.yml exec -T app npm test --",
       "revert_check": true
-    },
-    "security": {
-      "level": "baseline",
-      "exclude_paths": [
-        "/admin/billing/*"
-      ]
     },
     "budget": {
       "max_minutes": 25,
@@ -119,17 +111,13 @@
       "model": "claude-sonnet-5-5",
       "triage_model": "claude-haiku-5-5"
     },
-    "triggers": {
-      "labels": [
-        "verify"
-      ],
-      "paths": [
-        "src/**",
-        "app/**"
-      ]
-    },
     "egress": {
       "build": [
+        "registry-1.docker.io",
+        "auth.docker.io",
+        "production.cloudflare.docker.com",
+        "production.cloudfront.docker.com",
+        "docker-images-prod.s3.dualstack.us-east-1.amazonaws.com",
         "registry.npmjs.org",
         "binaries.prisma.sh"
       ]

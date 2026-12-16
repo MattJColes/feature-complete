@@ -28,9 +28,6 @@ surfaces:
 tests:
   command: docker compose -f compose.fc.yml exec -T web bin/rails test
   revert_check: true
-security:
-  level: baseline
-  exclude_paths: [/rails/*, /admin/jobs/*]
 budget:
   max_minutes: 20
   max_usd: 4
@@ -38,9 +35,6 @@ model:
   provider: openrouter
   # Use the model slug OpenRouter lists.
   model: anthropic/claude-sonnet-5.5
-triggers:
-  labels: [verify]
-  paths: [app/**, config/routes.rb, db/migrate/**]
 egress:
   # Base image pulls go through the build proxy too, so Docker Hub is listed.
   build:

@@ -22,16 +22,11 @@ auth:
       password_env: FC_VIEWER_PW
 surfaces:
   ui: true
-  api:
-    # FastAPI serves its schema; a committed copy keeps the probe's seeds
-    # stable between runs.
-    openapi: ./openapi.json
+  api: true
 tests:
   command: docker compose -f compose.fc.yml exec -T api pytest -q
   revert_check: true
   timeout: 15m
-security:
-  level: standard
 budget:
   max_minutes: 30
   max_usd: 6
@@ -39,9 +34,6 @@ model:
   provider: bedrock
   # Use the inference profile ID Bedrock lists for your region.
   model: us.anthropic.claude-sonnet-5-5-v1:0
-triggers:
-  labels: [verify]
-  paths: [app/**, migrations/**]
 egress:
   # Base image pulls go through the build proxy too, so Docker Hub is listed.
   build:
@@ -51,12 +43,3 @@ egress:
 gate:
   fail_on: high
   partial: fail
-evidence:
-  store:
-    kind: s3
-    bucket: acme-fc-evidence
-    region: ap-southeast-2
-    prefix: fc
-    public_base_url: https://evidence.example.com
-    ttl_days: 30
-    private_repo_ack: capability_urls
