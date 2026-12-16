@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/render"
@@ -272,7 +274,9 @@ func TestVerifyWritesTheRunFolder(t *testing.T) {
 	if err := json.Unmarshal(raw, &idx); err != nil {
 		t.Fatal(err)
 	}
-	if want := render.Markdown(r, idx, render.MarkdownOptions{}); string(md) != want {
+	if want := render.Markdown(r, idx, render.MarkdownOptions{
+		ReportPath: filepath.Join(".fc", "runs", filepath.Base(dir), "report.html"),
+	}); string(md) != want {
 		t.Errorf("report.md is not the rendered summary:\n%s", md)
 	}
 	html, err := os.ReadFile(filepath.Join(dir, "report.html"))
@@ -556,6 +560,91 @@ func TestVerifyReusesAFinishedRun(t *testing.T) {
 	}
 }
 
+// A not_runnable run is not reused: what stopped it, such as a missing key
+// or Docker being down, is usually fixed without a new commit. The next run
+// starts from scratch, so the runner's durable state goes too: it would
+// otherwise replay the recorded not_runnable result.
+func TestVerifyRunsANotRunnableRunAgain(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: not_runnable", "")
+	if out := fcx(t, "verify"); out.code != 2 {
+		t.Fatalf("exit %d, want 2\n%s", out.code, out.stderr)
+	}
+	dir := runDir(t, root)
+	state := filepath.Join(dir, ".fc", "state", "fc.db")
+	stale := filepath.Join(dir, "evidence", "ac-9", "a1", "old.json")
+	writeFile(t, state, "recorded run\n")
+	writeFile(t, stale, "{}\n")
+
+	out := fcx(t, "verify")
+	if out.code != 2 || strings.Contains(out.stderr, "reusing") || !strings.Contains(out.stderr, "running it again") {
+		t.Errorf("exit %d, want a fresh run that says why\n%s", out.code, out.stderr)
+	}
+	runs, err := os.ReadFile(filepath.Join(dir, "runs"))
+	if err != nil || string(runs) != "2" {
+		t.Errorf("the runner ran %q times, want twice", runs)
+	}
+	for _, p := range []string{state, stale} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("%s survived the fresh run: %v", p, err)
+		}
+	}
+}
+
+// A not_runnable result fcx wrote itself is not reused either: naming the
+// model is enough for the next run to go ahead.
+func TestVerifyRunsAgainOnceAModelIsNamed(t *testing.T) {
+	root := repo(t, strings.Split(manifestYAML, "model:")[0], "fake: verified", "")
+	notRunnable(t, root, "no_model_credentials", fcx(t, "verify"))
+	for _, kv := range [][]string{{"model.provider", "anthropic"}, {"model.model", "claude-sonnet-5-5"}} {
+		if out := fcx(t, "config", "set", kv[0], kv[1]); out.code != 0 {
+			t.Fatalf("config set %s: exit %d\n%s", kv[0], out.code, out.stderr)
+		}
+	}
+	if out := fcx(t, "verify"); out.code != 0 {
+		t.Errorf("exit %d, want the run to go ahead\n%s", out.code, out.stderr)
+	}
+}
+
+// The run key names the head, not the base. The same head against another
+// base is another diff, read with another manifest and Feature Map, so a
+// result or resume state from the old base is not used.
+func TestVerifyRunsAgainWhenTheBaseChanges(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: failed", "")
+	gitIn(t, root, "branch", "older", "main")
+	gitIn(t, root, "checkout", "-q", "main")
+	writeFile(t, filepath.Join(root, "more.txt"), "more\n")
+	gitIn(t, root, "add", "-A")
+	gitIn(t, root, "commit", "-q", "-m", "more")
+	gitIn(t, root, "checkout", "-q", "feat")
+	gitIn(t, root, "rebase", "-q", "main")
+	// Detached, so the title stays the head's subject with two commits.
+	gitIn(t, root, "checkout", "-q", "--detach")
+
+	if out := fcx(t, "verify", "--base", "main"); out.code != 1 {
+		t.Fatalf("exit %d, want 1\n%s", out.code, out.stderr)
+	}
+	dir := runDir(t, root)
+	state := filepath.Join(dir, ".fc", "state", "fc.db")
+	writeFile(t, state, "recorded run\n")
+
+	out := fcx(t, "verify", "--base", "older")
+	if out.code != 1 || strings.Contains(out.stderr, "reusing") || !strings.Contains(out.stderr, "running it again") {
+		t.Errorf("exit %d, want a fresh run that says why\n%s", out.code, out.stderr)
+	}
+	if runs, err := os.ReadFile(filepath.Join(dir, "runs")); err != nil || string(runs) != "2" {
+		t.Errorf("the runner ran %q times, want twice", runs)
+	}
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Errorf("the old base's state survived: %v", err)
+	}
+	if req := readRequest(t, dir); req.Base.Ref != "older" {
+		t.Errorf("request base %+v, want older", req.Base)
+	}
+	if out := fcx(t, "verify", "--base", "older"); !strings.Contains(out.stderr, "reusing") {
+		t.Errorf("the same base again did not reuse the run\n%s", out.stderr)
+	}
+}
+
 func TestVerifyHeadManifest(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: verified", "")
 	writeFile(t, filepath.Join(root, ".feature-complete.yml"), strings.Replace(manifestYAML, "app:8080", "web:8080", 2))
@@ -651,6 +740,37 @@ func TestVerifyWhenTheRunnerCrashes(t *testing.T) {
 	}
 	if r := readResult(t, runDir(t, root)); r.Reason != "sandbox_unavailable" {
 		t.Errorf("reason %q", r.Reason)
+	}
+}
+
+// One Ctrl-C cancels fcx's context. fcx must not write a not_runnable
+// result for the run it stopped: that would stand in for the run, and the
+// next fcx verify could not resume it.
+func TestVerifyWhenInterrupted(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: interrupt once", "")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		for ctx.Err() == nil {
+			if started, _ := filepath.Glob(filepath.Join(root, ".fc", "runs", "*", "started")); len(started) > 0 {
+				cancel()
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	var stdout, stderr bytes.Buffer
+	code := Execute(ctx, []string{"verify"}, &stdout, &stderr)
+	if code != 3 || !strings.Contains(stderr.String(), "interrupted") ||
+		!strings.Contains(stderr.String(), "run fcx verify again to resume it") {
+		t.Fatalf("exit %d, want 3 saying the run was interrupted\n%s", code, stderr.String())
+	}
+	dir := runDir(t, root)
+	if _, err := os.Stat(filepath.Join(dir, "run-result.json")); !os.IsNotExist(err) {
+		t.Fatalf("an interrupted run left a result: %v", err)
+	}
+	if out := fcx(t, "verify"); out.code != 0 || strings.Contains(out.stderr, "reusing") {
+		t.Errorf("exit %d, want the next run to go ahead\n%s", out.code, out.stderr)
 	}
 }
 

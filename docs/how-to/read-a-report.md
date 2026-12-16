@@ -29,7 +29,7 @@ The examples on this page come from a sample run with made-up data.
     | File | What it is |
     |---|---|
     | `report.html` | The full report, with photos and videos inline. Open this one |
-    | `report.md` | A short Markdown summary |
+    | `report.md` | A short Markdown summary. Its evidence line names this folder's `report.html` |
     | `run-result.json` | The result as data: verdict, criteria, findings, usage |
     | `evidence/` | Every file the run recorded, listed in `evidence/evidence.json` |
     | `runner.log` | `fc-runner`'s log, for when something went wrong |
@@ -168,8 +168,10 @@ The examples on this page come from a sample run with made-up data.
     `no sweep.` means the sweep did not run, usually because the run
     stopped before it.
 
-8. **Read the Security line.** It reads `not probed.` fcx does not probe
-   the app for security problems, so you can skip this line.
+8. **There is no Security line yet.** This version of fcx does not probe
+   the app for security problems, so the summary, `report.md` and
+   `report.html` leave security out. A report gets a Security line only
+   when a probe ran.
 
 9. **Read the warnings.** A warning does not change the verdict. It tells
    you the run had less to go on than it should. Each one starts with its
@@ -222,7 +224,8 @@ The examples on this page come from a sample run with made-up data.
 A new commit gets a new run key and a new run folder. If you run
 `fcx verify` again on the same commit, fcx prints
 `reusing the finished run in .fc/runs/<run id>; delete that folder to run again`
-and shows the old result. Delete the folder to run it again.
+and shows the old result. Delete the folder to run it again. A
+`not_runnable` run is the exception: fcx runs it again from scratch.
 
 ## Re-Render a Report
 

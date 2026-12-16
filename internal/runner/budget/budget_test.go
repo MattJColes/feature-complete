@@ -2,6 +2,7 @@ package budget_test
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +24,22 @@ func TestPricesFollowTheModelWhateverThePlatformCallsIt(t *testing.T) {
 			t.Errorf("PriceOf(%q) = %+v, %v; want 4/20, known", name, p, known)
 		}
 	}
+	// Bedrock model IDs end in an API version, with or without a revision,
+	// and may carry a region or global prefix and a date as well.
+	for _, name := range []string{
+		"anthropic.claude-opus-5-5-v1:0", "us.anthropic.claude-opus-5-5-v1:0",
+		"global.anthropic.claude-opus-5-5-v1:0", "eu.anthropic.claude-opus-5-5-20260401-v1:0",
+		"anthropic.claude-opus-5-5-v1", "apac.anthropic.claude-opus-5-5-v2:1",
+		"arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.claude-opus-5-5-v1:0",
+	} {
+		p, known := budget.PriceOf(name)
+		if !known || p.Input != 4 || p.Output != 20 {
+			t.Errorf("PriceOf(%q) = %+v, %v; want 4/20, known", name, p, known)
+		}
+	}
+	if p, known := budget.PriceOf("us.anthropic.claude-sonnet-4-6-v1:0"); !known || p.Input != 3 || p.Output != 15 {
+		t.Errorf("a Bedrock Sonnet 4.6 = %+v, %v", p, known)
+	}
 	if p, _ := budget.PriceOf("claude-sonnet-4-6"); p.Input != 3 || p.Output != 15 {
 		t.Errorf("claude-sonnet-4-6 = %+v", p)
 	}
@@ -38,17 +55,11 @@ func TestPricesFollowTheModelWhateverThePlatformCallsIt(t *testing.T) {
 	// A name that only starts like a known one is not that model.
 	for _, name := range []string{
 		"claude-opus-5-55", "claude-opus-5-5-2026abcd", "claude-opus-5-5-202604011", "claude-opus-5-20260401-5", "gpt-5", "deepseek/deepseek-chat", "",
+		"anthropic.claude-opus-5-55-v1:0", "anthropic.claude-opus-5-5-v1:0-extra", "anthropic.claude-opus-5-5v1:0", "anthropic.claude-opus-5-v1:0-5",
 	} {
 		p, known := budget.PriceOf(name)
-		if known || p != budget.UnknownPrice() {
-			t.Errorf("PriceOf(%q) = %+v, %v; want the unknown price", name, p, known)
-		}
-	}
-	// An unknown model costs at least as much as any known one, so the
-	// budget stops it early rather than late.
-	for _, name := range []string{"claude-fable-5-1", "claude-opus-4-8", "claude-sonnet-5-5"} {
-		if p, _ := budget.PriceOf(name); p.Input > budget.UnknownPrice().Input || p.Output > budget.UnknownPrice().Output {
-			t.Errorf("%s costs more than an unknown model", name)
+		if known || p != (budget.Price{}) {
+			t.Errorf("PriceOf(%q) = %+v, %v; want no price, unknown", name, p, known)
 		}
 	}
 }
@@ -67,12 +78,12 @@ func TestPricesMatchOpenRouterNamesForClaude(t *testing.T) {
 		{"anthropic/claude-sonnet-5", 2, 10, true},
 		{"anthropic/claude-sonnet-4.6", 3, 15, true},
 		{"claude-sonnet-5.5", 2, 10, true},
-		{"anthropic/claude-sonnet-5.55", 15, 75, false},
-		{"anthropic/claude-3.5-sonnet", 15, 75, false},
-		{"deepseek/deepseek-v4.1-flash", 15, 75, false},
-		{"deepseek/deepseek-chat", 15, 75, false},
-		{"anthropic/", 15, 75, false},
-		{"anthropic/gpt-5", 15, 75, false},
+		{"anthropic/claude-sonnet-5.55", 0, 0, false},
+		{"anthropic/claude-3.5-sonnet", 0, 0, false},
+		{"deepseek/deepseek-v4.1-flash", 0, 0, false},
+		{"deepseek/deepseek-chat", 0, 0, false},
+		{"anthropic/", 0, 0, false},
+		{"anthropic/gpt-5", 0, 0, false},
 	} {
 		p, known := budget.PriceOf(tc.name)
 		if known != tc.known || p.Input != tc.input || p.Output != tc.output {
@@ -94,9 +105,38 @@ func TestCostUsesTheProvidersReportedCost(t *testing.T) {
 	if u := budget.Cost("deepseek/deepseek-v4.1-flash", model.Usage{InputTokens: 10, CostReported: true}, 1); u.CostUSD != 0 {
 		t.Errorf("a reported zero cost became %v", u.CostUSD)
 	}
-	// Without a report the table, or the unknown price, still applies.
-	if u := budget.Cost("deepseek/deepseek-v4.1-flash", model.Usage{InputTokens: 1_000_000, CostUSD: 0.01}, 1); !near(u.CostUSD, 15) {
-		t.Errorf("an unreported cost = %v, want the unknown price's 15", u.CostUSD)
+	if u := budget.Cost("deepseek/deepseek-v4.1-flash", model.Usage{InputTokens: 10, CostReported: true}, 1); u.UnpricedCalls != 0 {
+		t.Errorf("a reported cost left %d calls unpriced", u.UnpricedCalls)
+	}
+	// Without a report the table still applies.
+	if u := budget.Cost("anthropic/claude-sonnet-5.5", model.Usage{InputTokens: 1_000_000, CostUSD: 0.01}, 1); !near(u.CostUSD, 2) || u.UnpricedCalls != 0 {
+		t.Errorf("an unreported cost = %+v, want the table's 2", u)
+	}
+}
+
+// A model with no price and no reported cost is not given an invented
+// one. Its tokens and calls are counted, its spend is not, and the calls
+// are marked unpriced so the run can say max_usd cannot be enforced.
+func TestCostLeavesAnUnknownModelUnpriced(t *testing.T) {
+	u := budget.Cost("gpt-5", model.Usage{InputTokens: 1_000_000, OutputTokens: 200_000, CacheReadTokens: 5}, 3)
+	want := runtime.Usage{InputTokens: 1_000_005, OutputTokens: 200_000, ModelCalls: 3, UnpricedCalls: 3}
+	if u != want {
+		t.Errorf("Cost = %+v, want %+v", u, want)
+	}
+	if u := budget.Cost("claude-opus-5-5", model.Usage{InputTokens: 1}, 1); u.UnpricedCalls != 0 {
+		t.Errorf("a known model left %d calls unpriced", u.UnpricedCalls)
+	}
+}
+
+func TestUnpricedWarningSaysMaxUSDCannotBeEnforced(t *testing.T) {
+	if msg := budget.UnpricedWarning(runtime.Usage{CostUSD: 1, ModelCalls: 4}); msg != "" {
+		t.Errorf("a fully priced run warned %q", msg)
+	}
+	msg := budget.UnpricedWarning(runtime.Usage{ModelCalls: 4, UnpricedCalls: 1})
+	for _, want := range []string{"no known price", "budget.max_usd", "budget.max_minutes", "budget.max_turns", "estimated_usd"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("warning %q does not mention %q", msg, want)
+		}
 	}
 }
 
@@ -147,6 +187,35 @@ func TestCheckStopsAtEitherLimit(t *testing.T) {
 	}
 	if _, stop := (budget.Budget{}).Check(1e6, runtime.Usage{CostUSD: 1e6}); stop != "" {
 		t.Errorf("a zero budget has no limit, got %q", stop)
+	}
+}
+
+// Spend on priced calls still counts against max_usd when other calls had
+// no price: what is known to be spent is a floor.
+func TestCheckCountsPricedSpendWhenSomeCallsAreUnpriced(t *testing.T) {
+	b := budget.Budget{MaxMinutes: 25, MaxUSD: 5}
+	used, stop := b.Check(1, runtime.Usage{CostUSD: 0.5, ModelCalls: 9, UnpricedCalls: 8})
+	if stop != "" || used.USDUsed != 0.5 {
+		t.Errorf("under: %+v, %q", used, stop)
+	}
+	if _, stop := b.Check(1, runtime.Usage{CostUSD: 5, ModelCalls: 9, UnpricedCalls: 8}); stop == "" {
+		t.Error("priced spend at max_usd did not stop the run")
+	}
+	if _, stop := b.Check(25, runtime.Usage{ModelCalls: 9, UnpricedCalls: 9}); stop == "" {
+		t.Error("an unpriced run was not stopped by max_minutes")
+	}
+}
+
+// A run with unpriced calls has no honest dollar figure, so the result
+// leaves estimated_usd out rather than under-report it. Tokens and calls
+// are still recorded.
+func TestResultUsageLeavesOutTheCostWhenACallWasUnpriced(t *testing.T) {
+	u := budget.ResultUsage(time.Minute, runtime.Usage{InputTokens: 10, OutputTokens: 4, CostUSD: 0.25, ModelCalls: 2, UnpricedCalls: 1})
+	if u.EstimatedUSD != nil {
+		t.Errorf("estimated_usd = %v, want it left out", *u.EstimatedUSD)
+	}
+	if *u.ModelCalls != 2 || *u.InputTokens != 10 || *u.OutputTokens != 4 {
+		t.Errorf("ResultUsage = %+v", u)
 	}
 }
 

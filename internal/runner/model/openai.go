@@ -92,8 +92,12 @@ func (c *openaiClient) Complete(ctx context.Context, req Request) (Response, err
 			CacheReadTokens: cc.Usage.PromptTokensDetails.CachedTokens,
 		},
 	}
-	if c.provider == ProviderOpenRouter {
+	switch c.provider {
+	case ProviderOpenRouter:
 		resp.Usage.CostUSD, resp.Usage.CostReported = reportedCost(cc.Usage)
+	case ProviderOllama:
+		// A local model costs nothing per call, so ollama reports that.
+		resp.Usage.CostReported = true
 	}
 	switch ch.FinishReason {
 	case "stop":

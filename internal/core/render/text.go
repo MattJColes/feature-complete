@@ -141,7 +141,9 @@ func Human(r contract.Result, idx contract.EvidenceIndex, o HumanOptions) string
 	}
 	b.WriteString("\n")
 	fmt.Fprintf(&b, "Tests     %s\n", plainTests(r))
-	fmt.Fprintf(&b, "Security  %s\n", plainSecurity(r))
+	if r.Security != nil {
+		fmt.Fprintf(&b, "Security  %s\n", plainSecurity(r))
+	}
 	fmt.Fprintf(&b, "Runtime   %s\n", runtimeLine(r.Sweep))
 	b.WriteString("\n")
 	if r.Model != nil && r.Model.Model != "" {
@@ -282,11 +284,9 @@ func plainTests(r contract.Result) string {
 	return s
 }
 
+// plainSecurity summarises the probe. Human calls it only when a probe ran.
 func plainSecurity(r contract.Result) string {
 	s := r.Security
-	if s == nil {
-		return "not probed."
-	}
 	label := plain(s.Level) + ": "
 	var hits []contract.Finding
 	for _, f := range sortedFindings(r.Findings) {

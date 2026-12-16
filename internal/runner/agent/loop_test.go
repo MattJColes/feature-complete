@@ -168,10 +168,10 @@ func TestAnAPICriterionEndsWithAProposalAndAnExchange(t *testing.T) {
 	if out.Usage.InputTokens != 300 {
 		t.Errorf("usage = %+v", out.Usage)
 	}
-	// main-model has no list price, so each turn is priced at the unknown
-	// rate: spend must never read as free.
-	if got, want := rt.Usage(), 3*(100*15+10*75)/1e6; got.ModelCalls != 3 || got.CostUSD < want-1e-12 || got.CostUSD > want+1e-12 {
-		t.Errorf("recorded spend = %+v, want $%g over 3 calls", got, want)
+	// main-model has no list price, so each turn is recorded as unpriced
+	// rather than given a made-up cost: spend must never read as known.
+	if got := rt.Usage(); got.ModelCalls != 3 || got.UnpricedCalls != 3 || got.CostUSD != 0 || got.InputTokens != 300 {
+		t.Errorf("recorded spend = %+v, want 3 unpriced calls", got)
 	}
 
 	want := []string{

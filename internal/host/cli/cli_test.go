@@ -52,6 +52,29 @@ func TestConfigSetRefusesAnAPIKey(t *testing.T) {
 	}
 }
 
+func TestConfigSetRefusesAValueTheSchemaDoesNotAllow(t *testing.T) {
+	for name, c := range map[string]struct{ key, value, want string }{
+		"a provider the enum lacks": {"model.provider", "nope", "'anthropic', 'openai'"},
+		"a gate the enum lacks":     {"gate.partial", "nope", "'fail', 'pass'"},
+		"a string for an integer":   {"budget.max_minutes", "lots", "want integer"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yml")
+			var stdout, stderr bytes.Buffer
+			code := Execute(t.Context(), []string{"--config", path, "config", "set", c.key, c.value}, &stdout, &stderr)
+			if code != 3 {
+				t.Fatalf("exit code %d, want 3; stderr %q", code, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), "invalid value for "+c.key) || !strings.Contains(stderr.String(), c.want) {
+				t.Errorf("stderr %q does not name %s and %s", stderr.String(), c.key, c.want)
+			}
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Errorf("the config file was written: %v", err)
+			}
+		})
+	}
+}
+
 func TestConfigSetThenGetNamesTheLayer(t *testing.T) {
 	t.Chdir(t.TempDir())
 	path := filepath.Join(t.TempDir(), "config.yml")

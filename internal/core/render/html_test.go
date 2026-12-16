@@ -196,13 +196,12 @@ func TestNotRunnableHTMLNamesTheReason(t *testing.T) {
 		`<title>feature-complete report</title>`,
 		`No sweep ran.`,
 		`Not run.`,
-		`Not probed.`,
 	} {
 		if !strings.Contains(html, s) {
 			t.Errorf("missing %q", s)
 		}
 	}
-	for _, s := range []string{"<h2>Criteria</h2>", "<h2>Findings</h2>", "head <code>", "class=\"notice\""} {
+	for _, s := range []string{"<h2>Criteria</h2>", "<h2>Findings</h2>", "<h2>Security</h2>", "Not probed", "head <code>", "class=\"notice\""} {
 		if strings.Contains(html, s) {
 			t.Errorf("an empty result shows %q", s)
 		}

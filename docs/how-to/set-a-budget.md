@@ -105,22 +105,31 @@ your model provider.
     |---|---|
     | `openrouter` | The cost OpenRouter reports for the call. A call with no reported cost is priced as one of the rows below |
     | `anthropic`, `bedrock`, `vertex` | Tokens times Anthropic's published list price for that Claude model, which is built into `fc-runner` |
-    | `openai`, `azure`, `zai`, `ollama`, `openai-compatible` | Tokens times US$15 per million input tokens and US$75 per million output tokens |
+    | `ollama` | Nothing. A local model costs no money per call |
+    | `openai`, `azure`, `zai`, `openai-compatible` | Not priced, unless the model is a Claude model the table knows. `fc-runner` does not guess a price |
 
     The built-in prices are defaults to tune. Bedrock and Vertex bill
     Claude separately, and your contract may differ. Cache reads count at a
     tenth of the input price, and cache writes at 1.25 times it. That is an
     estimate too.
 
-    Any model `fc-runner` has no price for gets the US$15 and US$75 rate,
-    the highest it knows. A run on such a model stops early rather than
-    late. On a local ollama model that spend is not real money, so raise
-    `max_usd` to suit.
+    A call `fc-runner` cannot price still counts its tokens, but adds
+    nothing to the spend. So `max_usd` cannot stop a run on such a model.
+    `max_minutes` and `max_turns` still apply, so set them to cap the run.
+    The runner prints this warning once:
+
+    ```text
+    fc-runner: warning: a model call had no known price and its provider reported no cost, so budget.max_usd does not count it and cannot stop the run; budget.max_minutes and budget.max_turns still apply, and run-result.json leaves out usage.estimated_usd
+    ```
+
+    If a run mixes priced and unpriced calls, the priced spend still
+    counts against `max_usd`.
 
     A Claude model gets its list price under any of its names. That
-    includes a Bedrock name such as `us.anthropic.claude-sonnet-5-5`, a
-    date suffix such as `-20261101`, and the OpenRouter form
-    `anthropic/claude-sonnet-5.5`. The triage model is priced as itself.
+    includes a Bedrock model ID such as
+    `us.anthropic.claude-sonnet-5-5-v1:0`, a date suffix such as
+    `-20261101`, and the OpenRouter form `anthropic/claude-sonnet-5.5`.
+    The triage model is priced as itself.
 
 6. **See what a run spent.** No report shows a cost. They name the model
    only. The spend is in the `usage` block of `run-result.json`:
@@ -140,7 +149,8 @@ your model provider.
     ```
 
     `estimated_usd` is the figure the budget counts. It is not a bill.
-    `input_tokens` includes cached tokens. A run that resumed after a crash
+    It is left out when any call had no price, because the true figure is
+    unknown. `input_tokens` includes cached tokens. A run that resumed after a crash
     still counts what it spent before the crash.
 
 ## Check It Worked
@@ -148,7 +158,9 @@ your model provider.
 - `fcx config get budget.max_usd`, run in your repository, prints the
   value you set and where it came from.
 - After a run, `run-result.json` has a `usage` block, and
-  `estimated_usd` is below `max_usd` or close to it.
+  `estimated_usd` is below `max_usd` or close to it. On an unpriced
+  model, `estimated_usd` is missing and the run log has the warning
+  above.
 - A run that reaches a limit still writes a full report, with a
   `budget_exhausted` warning.
 

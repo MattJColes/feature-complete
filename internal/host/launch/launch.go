@@ -56,6 +56,12 @@ func stopGently(cmd *exec.Cmd) {
 	cmd.WaitDelay = cleanupGrace
 }
 
+// ErrInterrupted is Launch's error when its context was cancelled, as one
+// Ctrl-C cancels fcx's, and the runner stopped without writing a result.
+// Nothing is synthesised: the run's durable state is left as it is, so the
+// next launch with the same request resumes it.
+var ErrInterrupted = errors.New("the run was interrupted before fc-runner wrote a result")
+
 // Options configures one launch.
 type Options struct {
 	// Runner is the fc-runner binary. Empty finds it with FindRunner.
@@ -97,8 +103,9 @@ func FindRunner() (string, error) {
 // Launch writes the request into req.Workspace.Dir, starts fc-runner with an
 // allowlisted environment, checks every event it streams and reads its
 // result. A runner that fails without a result gives a synthesised
-// not_runnable result with reason sandbox_unavailable. A broken stream or an
-// invalid result is an error: fcx cannot trust that run.
+// not_runnable result with reason sandbox_unavailable, unless ctx was
+// cancelled: then the error is ErrInterrupted and nothing is written. A
+// broken stream or an invalid result is an error: fcx cannot trust that run.
 func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, error) {
 	v, err := contract.NewValidator()
 	if err != nil {
@@ -108,6 +115,9 @@ func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, 
 	ran, err := start(ctx, v, req, opts, "run")
 	var unavailable *unavailableError
 	if errors.As(err, &unavailable) {
+		if ctx.Err() != nil {
+			return nil, ErrInterrupted
+		}
 		return synthesise(v, req, started, unavailable.detail)
 	}
 	if err != nil {
@@ -119,6 +129,8 @@ func Launch(ctx context.Context, req contract.Request, opts Options) (*Outcome, 
 	dir := req.Workspace.Dir
 	raw, readErr := os.ReadFile(filepath.Join(dir, ResultFile)) //nolint:gosec // inside the run directory fcx made
 	switch {
+	case errors.Is(readErr, os.ErrNotExist) && ctx.Err() != nil:
+		return nil, ErrInterrupted
 	case errors.Is(readErr, os.ErrNotExist) && ran.waitErr != nil:
 		return synthesise(v, req, started,
 			fmt.Sprintf("fc-runner failed without a result (%v): %s", ran.waitErr, ran.tail))
@@ -149,7 +161,9 @@ type CriteriaOutcome struct {
 // criteria` with the same allowlisted environment as a run. It checks every
 // event as Launch does and collects the intent stage's answer from them.
 // Nothing is synthesised: a runner that fails, or ends without finishing
-// the stage, is an error naming the end of its stderr, redacted.
+// the stage, is an error naming the end of its stderr, redacted. A runner
+// fcx could not find or start is an error that matches
+// ErrRunnerUnavailable.
 func Criteria(ctx context.Context, req contract.Request, opts Options) (*CriteriaOutcome, error) {
 	v, err := contract.NewValidator()
 	if err != nil {
@@ -176,7 +190,7 @@ func Criteria(ctx context.Context, req contract.Request, opts Options) (*Criteri
 	ran, err := start(ctx, v, req, opts, "criteria")
 	var unavailable *unavailableError
 	if errors.As(err, &unavailable) {
-		return nil, errors.New(redact.Redact(unavailable.detail, nil))
+		return nil, &unavailableError{detail: redact.Redact(unavailable.detail, nil)}
 	}
 	if err != nil {
 		return nil, err
@@ -204,10 +218,17 @@ type ran struct {
 	tail string
 }
 
+// ErrRunnerUnavailable matches the error Criteria returns when fcx could not
+// find or start fc-runner. A run in that state ends not_runnable with reason
+// sandbox_unavailable, so fcx criteria exits as fcx verify does.
+var ErrRunnerUnavailable = errors.New("fc-runner is unavailable")
+
 // unavailableError is a runner fcx could not find or start.
 type unavailableError struct{ detail string }
 
 func (e *unavailableError) Error() string { return e.detail }
+
+func (e *unavailableError) Is(target error) bool { return target == ErrRunnerUnavailable }
 
 // start writes the request, starts `fc-runner <sub> --request` with the
 // allowlisted environment, checks every event it streams and waits for it.

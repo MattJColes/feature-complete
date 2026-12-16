@@ -42,9 +42,9 @@ fcx: reusing the finished run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14; delete 
 ```
 
 A run belongs to your head commit, plus your uncommitted edits with
-`--working`. fcx never runs the same commit twice. That holds even when
-the old result was `not_runnable`. Delete the folder it names, then run
-again:
+`--working`. fcx does not run the same commit twice once a run has ended
+`verified`, `partially_verified`, `failed` or `not_applicable`. To run it
+again anyway, delete the folder it names, then run again:
 
 ```bash
 rm -rf .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14
@@ -52,7 +52,17 @@ fcx verify
 ```
 
 A new commit gets a new folder, so you do not need to delete anything
-after you commit a code fix.
+after you commit a code fix. A run against another base, such as with
+`--base`, runs again by itself.
+
+A run that ended `not_runnable` is never reused. Its cause, such as a
+missing key or Docker being stopped, is usually fixed without a new
+commit. Fix it and run `fcx verify` again. fcx says it is starting
+afresh:
+
+```text
+fcx: the last run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14 was not_runnable (sandbox_unavailable); running it again
+```
 
 ## fc verify Prints Nothing
 
@@ -79,6 +89,12 @@ fcx: fc-runner failed without a result: fc-runner not found next to fcx or on PA
 fcx: its log is in /home/you/app/.fc/runs/b2ffb04db1f5-e3b0c44298fc1c14/runner.log
 feature-complete: not_runnable (0 of 0 criteria verified)
 Reason: sandbox unavailable.
+```
+
+`fcx criteria` says the same in one line and also exits 2:
+
+```text
+fcx: the change cannot run (sandbox_unavailable), so it has no criteria: fc-runner not found next to fcx or on PATH: exec: "fc-runner": executable file not found in $PATH
 ```
 
 fcx looks for `fc-runner` in the folder `fcx` is in, then on your `PATH`.
@@ -124,7 +140,7 @@ line for that stage names the cause, such as
 Then fcx prints `fc-runner failed without a result`, and the run ends
 `not_runnable` with reason `sandbox_unavailable`.
 
-In each case, fix the key, delete the run folder, and run again. See
+In each case, fix the key and run again. See
 [Connect a model](connect-a-model.md) for each provider's variables.
 
 ## Every not_runnable Reason
@@ -260,6 +276,7 @@ with a [verdict](../reference/glossary.md#verdict), and the line starting
 | `not a git repository (run fcx from inside one)` | Run `fcx verify` inside your repository |
 | `base ref "nope" not found; check the name, or run git fetch and name the remote branch, such as --base origin/main` | Fetch, then pass `--base` with a branch that exists |
 | `fc-runner stdout line 3 is not a valid event` or `run-result.json is invalid` | `fcx` and `fc-runner` disagree. Rebuild both from the same commit |
+| `the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it` | You pressed Ctrl-C. Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
 
 A code 3 is worth retrying once. If it repeats, read `runner.log` in the
 run folder. See [Exit codes](../reference/exit-codes.md).
@@ -268,18 +285,19 @@ run folder. See [Exit codes](../reference/exit-codes.md).
 
 **One Ctrl-C** stops the run cleanly. `fcx` asks `fc-runner` to stop,
 and the runner removes its sandbox before it exits. `fcx` waits up to two
-minutes for that, a default to tune. The run then ends `not_runnable` with
-reason `sandbox_unavailable`, and `fcx` prints
-`fc-runner failed without a result`. To try again, delete the run folder,
-as in [The Same Result Comes Back After a Fix](#the-same-result-comes-back-after-a-fix).
+minutes for that, a default to tune. The run has no verdict, so `fcx`
+writes no result and exits 3:
+
+```text
+fcx: the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it
+```
 
 **A second Ctrl-C** quits `fcx` at once. It does not wait for the
 sandbox to be removed, so containers may be left behind. The next section
 says what happens to them.
 
-If `fcx` or `fc-runner` stops before it writes a result, run
-`fcx verify` again. This happens after a second Ctrl-C, a crash or a
-killed process. The run picks up where it stopped:
+After either one, or after a crash or a killed process, run
+`fcx verify` again. The run picks up where it stopped:
 
 - Stages and model calls that finished are not repeated, and their spend
   still counts toward the budget.
@@ -287,10 +305,15 @@ killed process. The run picks up where it stopped:
 - An attempt that was cut off is not continued. The criterion gets a new
   attempt, with its own evidence folder, such as `a2`.
 
+If `fc-runner` itself fails while `fcx` waits, `fcx` prints
+`fc-runner failed without a result`. The run ends `not_runnable` with
+reason `sandbox_unavailable`. That run is not reused, so the next
+`fcx verify` runs it again from scratch.
+
 A run that crashes, then crashes again on each of 5 restarts, ends
 `not_runnable` with reason `sandbox_unavailable`. `runner.log` says
 `the run crashed too often to finish`. The limit of 5 is a default to
-tune. Delete the run folder to start from scratch.
+tune. The next `fcx verify` starts the run again from scratch.
 
 ## Sandbox Containers Are Left Behind
 

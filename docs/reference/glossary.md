@@ -258,7 +258,8 @@ The ID that names one run. On your machine it is
 `fc/1/local/<repo id>/<head commit>/<worktree digest>`. The repo ID is the
 same in every clone of the repo. The worktree digest covers the uncommitted
 files `--working` adds. The same key resumes the same run, so a retry never
-repeats finished work. If `fc-runner` changed version since an unfinished
+repeats finished work. The key leaves out the base, so `fcx` checks it too:
+the same head against another base starts afresh. If `fc-runner` changed version since an unfinished
 run, it starts afresh with `/r/1`, `/r/2` and so on after the key.
 
 ## Sandbox
@@ -276,7 +277,7 @@ it.
 ## Security Probe
 
 A scan of an app for security problems. This version of `fcx` does not run
-one, so reports read "not probed".
+one, so reports have no Security line.
 
 ## SHA
 

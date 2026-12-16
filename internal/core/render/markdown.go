@@ -21,10 +21,15 @@ type MarkdownOptions struct {
 	// ReportURL links the full report, when the evidence store gives it
 	// one. It comes from fcx's own configuration, never from the result.
 	ReportURL string
+	// ReportPath is where report.html is on this machine, for a report fcx
+	// rendered for a local run. The evidence line then points at it. Empty,
+	// as for a posted report, it says to open report.html from the run's
+	// artifact. ReportURL wins when both are set.
+	ReportPath string
 }
 
 // Markdown renders report.md: the verdict, a criteria table, one line each
-// for tests, security and runtime, the warnings, the findings in a collapsed
+// for tests, security (only when a probe ran) and runtime, the warnings, the findings in a collapsed
 // block, the model and rules, and the run marker. Every string from the
 // result is made safe with comment.Prose or comment.CodeSpan. It never shows
 // a cost. Over the limit, findings are dropped from the end first, the least
@@ -32,7 +37,7 @@ type MarkdownOptions struct {
 func Markdown(r contract.Result, idx contract.EvidenceIndex, o MarkdownOptions) string {
 	link := reportLink(o.ReportURL)
 	head := summaryHead(r, idx)
-	tail := summaryTail(r, link)
+	tail := summaryTail(r, link, o.ReportPath)
 	findings := sortedFindings(r.Findings)
 	bullets := make([]string, len(findings))
 	for i, f := range findings {
@@ -90,7 +95,9 @@ func summaryHead(r contract.Result, idx contract.EvidenceIndex) string {
 		b.WriteString("\n")
 	}
 	fmt.Fprintf(&b, "**Tests:** %s\n\n", testsLine(r))
-	b.WriteString(securityLine(r) + "\n\n")
+	if r.Security != nil {
+		b.WriteString(securityLine(r) + "\n\n")
+	}
 	fmt.Fprintf(&b, "**Runtime:** %s\n\n", runtimeLine(r.Sweep))
 	for _, w := range r.Warnings {
 		fmt.Fprintf(&b, "**Warning (%s):** %s\n\n", comment.Prose(w.Code), comment.Prose(w.Message))
@@ -99,12 +106,17 @@ func summaryHead(r contract.Result, idx contract.EvidenceIndex) string {
 }
 
 // summaryTail is the evidence link, the model and rules, and the marker.
-func summaryTail(r contract.Result, link string) string {
+// The link is the store's URL, else the local report.html at path, else the
+// run's artifact, where a posted report's evidence is.
+func summaryTail(r contract.Result, link, path string) string {
 	var b strings.Builder
 	b.WriteString("Evidence: ")
-	if strings.HasPrefix(link, "[") {
+	switch {
+	case strings.HasPrefix(link, "["):
 		b.WriteString(link + ".")
-	} else {
+	case path != "":
+		b.WriteString("open " + comment.CodeSpan(path, false) + ".")
+	default:
 		b.WriteString("open `report.html` from the run's artifact.")
 	}
 	if r.Model != nil && r.Model.Model != "" {
@@ -321,11 +333,10 @@ func criterionNames(r contract.Result, ids []string) string {
 	return strings.Join(names, ", ")
 }
 
+// securityLine summarises the probe. Markdown calls it only when a probe
+// ran: this version has no probe, so most reports have no security line.
 func securityLine(r contract.Result) string {
 	s := r.Security
-	if s == nil {
-		return "**Security:** not probed."
-	}
 	label := fmt.Sprintf("**Security (%s):** ", comment.Prose(s.Level))
 	var hits []contract.Finding
 	for _, f := range sortedFindings(r.Findings) {

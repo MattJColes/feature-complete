@@ -88,7 +88,6 @@ anywhere and writes its report to disk.
       2  failed      The CSV lists only the March invoice - check failed
 
     Tests     docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./... passed: 2 passed, 0 failed, 0 skipped. The revert check did not run: the tree without the change does not build: invoices.
-    Security  not probed.
     Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 0 axe violations.
 
     Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
@@ -137,14 +136,22 @@ A finished run is not run twice. If the run key matches a finished run,
 fcx: reusing the finished run in .fc/runs/338884913aa9-e3b0c44298fc1c14; delete that folder to run again
 ```
 
-This includes a run that ended `not_runnable`, such as one started before
-you set your model key. Delete the folder it names, or make a new commit,
-to run again.
+Delete the folder it names, or make a new commit, to run again.
+
+A run that ended `not_runnable` is the exception. Its cause, such as a
+model key you had not set yet, is usually fixed without a new commit. So
+`fcx` does not reuse it. It says so and runs again from scratch.
+
+A run against another base is not reused either. The run key names your
+head commit, not the base, so `--base` with a branch that gives another
+base commit uses the same folder. `fcx` notices, says so, and runs again
+from scratch.
 
 A run that stopped part way is different. Press Ctrl-C once and `fcx`
 asks `fc-runner` to remove the [sandbox](../reference/glossary.md#sandbox)
-before it exits; a second Ctrl-C quits at once. Run the same command again
-and the run picks up from the steps that finished.
+before it exits; a second Ctrl-C quits at once. Either way `fcx` writes
+no result and exits 3. Run the same command again and the run picks up
+from the steps that finished.
 
 ## Where Things Are
 

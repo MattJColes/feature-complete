@@ -191,7 +191,6 @@ func TestANotRunnableSummaryNamesTheReason(t *testing.T) {
 		"## feature-complete: not_runnable (0 of 0 criteria verified)",
 		"**Reason:** boot failed.",
 		"**Tests:** not run.",
-		"**Security:** not probed.",
 		"**Runtime:** no sweep.",
 		"**Warning (budget\\_exhausted):** The \\<b\\>budget\\</b\\> ran out.",
 		"Evidence: open `report.html` from the run's artifact.",
@@ -203,6 +202,33 @@ func TestANotRunnableSummaryNamesTheReason(t *testing.T) {
 	}
 	if strings.Contains(md, "| # |") || strings.Contains(md, "<details>") || strings.Contains(md, "Model:") {
 		t.Errorf("no table, findings or model when there are none:\n%s", md)
+	}
+	if strings.Contains(md, "Security") {
+		t.Errorf("a security line when no probe ran:\n%s", md)
+	}
+}
+
+func TestTheEvidenceLinePointsAtTheReport(t *testing.T) {
+	r := contract.Result{RulesVersion: 1, RunKey: "fc/1/local/abc", Verdict: contract.VerdictNotRunnable, VerdictRule: "V1"}
+	for name, c := range map[string]struct {
+		o    MarkdownOptions
+		want string
+	}{
+		"a posted report": {MarkdownOptions{}, "Evidence: open `report.html` from the run's artifact."},
+		"a local run": {
+			MarkdownOptions{ReportPath: ".fc/runs/9f3c2a71d4e8-e3b0c44298fc1c14/report.html"},
+			"Evidence: open `.fc/runs/9f3c2a71d4e8-e3b0c44298fc1c14/report.html`.",
+		},
+		"a store's URL wins": {
+			MarkdownOptions{ReportURL: "https://evidence.example/r/abc/report.html", ReportPath: ".fc/runs/x/report.html"},
+			"Evidence: [full report](https://evidence.example/r/abc/report.html).",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if md := Markdown(r, contract.EvidenceIndex{}, c.o); !strings.Contains(md, c.want) {
+				t.Errorf("missing %q in:\n%s", c.want, md)
+			}
+		})
 	}
 }
 

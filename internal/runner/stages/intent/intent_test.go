@@ -236,11 +236,13 @@ func TestAUIFeatureBecomesNumberedCriteria(t *testing.T) {
 	}
 	if got := out.Usage; got.InputTokens != 200 || got.OutputTokens != 40 {
 		t.Errorf("usage = %+v, want both calls summed", got)
-	} // Each call is priced for the model that answered it: the triage
-	// model's list price is unknown here, the main model's is not.
-	if got, want := out.Spend.CostUSD, (100*15+20*75+100*4+20*20)/1e6; got < want-1e-12 || got > want+1e-12 ||
-		out.Spend.ModelCalls != 2 || out.Spend.InputTokens != 200 {
-		t.Errorf("spend = %+v, want $%g over 2 calls", out.Spend, want)
+	}
+	// Each call is priced for the model that answered it: the triage
+	// model's list price is unknown here, so its call is unpriced, and the
+	// main model's is not.
+	if got, want := out.Spend.CostUSD, (100*4+20*20)/1e6; got < want-1e-12 || got > want+1e-12 ||
+		out.Spend.ModelCalls != 2 || out.Spend.UnpricedCalls != 1 || out.Spend.InputTokens != 200 {
+		t.Errorf("spend = %+v, want $%g over 2 calls, 1 unpriced", out.Spend, want)
 	}
 }
 

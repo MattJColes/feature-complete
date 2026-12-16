@@ -81,6 +81,18 @@ func main() {
 		cleanUpOn(dir, stop)
 	case "no-result":
 		replay(dir, req.RunKey, nil)
+	case "wait-then-clean-up":
+		// Like fc-runner told to stop mid-run: it cleans up and exits
+		// without a result.
+		stop := signals()
+		replay(dir, req.RunKey, func(i int, line string) string {
+			if i > 1 {
+				return ""
+			}
+			return line
+		})
+		must(os.WriteFile(filepath.Join(dir, "started"), nil, 0o600))
+		cleanUpOn(dir, stop)
 	case "major-3":
 		replay(dir, req.RunKey, nil)
 		writeResultWith(dir, req.RunKey, func(r map[string]any) { r["contract_version"] = "3.0" })

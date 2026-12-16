@@ -127,9 +127,10 @@ A `not_runnable` or `not_applicable` verdict always names its reason.
 | `infra_only` | `not_applicable` | The change touches infrastructure as code only | Nothing. The sandbox cannot deploy it |
 | `library_internal` | `not_applicable` | The triage model found no effect a user or API client could see | Nothing. If it is wrong, describe the visible change in your commit message |
 
-A finished run is kept and reused for the same [run key](glossary.md#run-key).
-After you fix something outside the change, such as starting Docker, delete
-the run folder under `.fc/runs/` before you run `fcx verify` again.
+A finished run is kept and reused for the same [run key](glossary.md#run-key),
+unless it ended `not_runnable`. After you fix something outside the change,
+such as starting Docker, run `fcx verify` again. It starts that run again
+from scratch.
 
 ## Worked Example
 

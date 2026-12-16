@@ -13,12 +13,13 @@ verdict are on [Verdict rules](verdict-rules.md).
 | 0 | Pass | `verified`, `not_applicable`, and `partially_verified` when `gate.partial` is `pass` |
 | 1 | The change failed | `failed`, and `partially_verified` when `gate.partial` is `fail` (the default) |
 | 2 | The change could not be run | `not_runnable` |
-| 3 | `fcx` or `fc-runner` itself failed, or the command was used wrongly | None. Code 3 is never a verdict |
+| 3 | `fcx` or `fc-runner` itself failed, the run was interrupted, or the command was used wrongly | None. Code 3 is never a verdict |
 
 `fcx report` re-renders a finished run and exits with the same code the run
 did. A finished run is reused for the same [run key](glossary.md#run-key),
 so running `fcx verify` again on the same commit gives the same code. Delete
-the run folder under `.fc/runs/` to run it afresh.
+the run folder under `.fc/runs/` to run it afresh. A `not_runnable` run, code
+2, is never reused: the next `fcx verify` runs it again.
 
 ## Code 0
 
@@ -61,16 +62,18 @@ after `fcx:`. Common causes are:
 - an unknown flag, or a `--format` that is not `human`, `json`, `markdown` or `agent`;
 - `--use-head-manifest` when the `CI` environment variable is set;
 - `fc-runner` sent a broken event stream, or a result that fails its schema;
-- `fcx report` given a folder whose files are missing, invalid or from different runs.
+- `fcx report` given a folder whose files are missing, invalid or from different runs;
+- one Ctrl-C stopped the run before `fc-runner` wrote a result. `fcx verify` writes no result then, so running it again resumes the run.
 
 Code 3 is kept apart from 1 and 2, so you can tell "the tool broke" from "the
 change failed". Retrying a code 3 is reasonable once you fix the cause.
 Retrying a code 1 without a change is not.
 
 `fcx verify` does not exit 3 when `fc-runner` is missing, cannot start, or
-stops without writing a result. It writes a `not_runnable` result with reason
-`sandbox_unavailable` and exits 2. stderr says what happened and where
-`runner.log` is.
+stops without writing a result, unless you stopped it. It writes a
+`not_runnable` result with reason `sandbox_unavailable` and exits 2. stderr
+says what happened and where `runner.log` is. `fcx criteria` also exits 2 when
+`fc-runner` is missing or cannot start, and stderr names `sandbox_unavailable`.
 
 ## Other Commands
 
@@ -78,11 +81,14 @@ stops without writing a result. It writes a `not_runnable` result with reason
 |---|---|
 | `fcx verify` | 0, 1 or 2 from the verdict, as above. 3 when `fcx` itself failed |
 | `fcx report <run folder>` | The code the run's verdict gives. 3 when the folder cannot be read |
-| `fcx criteria` | 0 with the criteria, or when the change has nothing to run. 2 when the change cannot run. 3 when `fcx` or `fc-runner` failed |
+| `fcx criteria` | 0 with the criteria, or when the change has nothing to run. 2 when the change cannot run, or `fc-runner` is missing or cannot start. 3 when `fcx` or `fc-runner` failed |
 | `fcx doctor` | 0 when every check passes. 2 when any check fails. 3 when `fcx` itself failed |
 | `fcx map lint` | 0 when the [Feature Map](glossary.md#feature-map) has no problems. 1 when it has any. 3 when the file cannot be read |
 | `fcx init`, `fcx map init`, `fcx config`, `fcx version` | 0 on success. 3 on any error |
 
 `fcx config set` exits 3 when you give it a key that holds an API key or
 token. Keys come from the environment or your cloud sign-in, never the
-config file.
+config file. It also exits 3, and leaves the file as it was, for a setting
+the [manifest](glossary.md#manifest) does not have, or for a value its
+schema does not allow. For a setting with a fixed list of values, such as
+`model.provider`, stderr lists the values it allows.

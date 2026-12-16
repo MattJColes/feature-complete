@@ -40,6 +40,15 @@ fcx config set model.provider anthropic
 fcx config set model.model claude-sonnet-5-5
 ```
 
+`fcx config set` checks each value against the manifest schema before it
+writes it. A value the schema does not allow exits 3, and stderr lists the
+values it allows:
+
+```console
+$ fcx config set model.provider nope
+fcx: invalid value for model.provider: at /model/provider: value must be one of 'anthropic', 'openai', 'openrouter', 'zai', 'bedrock', 'vertex', 'azure', 'ollama', 'openai-compatible'
+```
+
 Settings resolve in this order, the later winning: defaults, your user config
 file, the manifest, then flags such as `--model`. `fcx config get` shows the
 value in use and where it came from:
@@ -285,8 +294,8 @@ HTTP works because no key is sent.
 
 `qwen3:8b` is the model in fc-runner's recorded ollama test, which checks the
 message format only. How well local models drive a run has not been measured.
-A small model may leave many criteria unverified. Local runs are also priced
-at the highest rate in the spend limit, so raise `budget.max_usd`. See
+A small model may leave many criteria unverified. A local call costs
+nothing, so it adds nothing to the spend limit, `budget.max_usd`. See
 [Choose a model](choose-a-model.md#the-spend-limit).
 
 If ollama is not running, the run stops with:

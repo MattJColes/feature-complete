@@ -124,7 +124,10 @@ func requestHTMLOptions(dir, key string) (render.HTMLOptions, error) {
 // present writes report.md and report.html into the run folder dir, writes
 // --sarif and prints the chosen format on stdout.
 func present(dir, wd string, res *contract.Result, idx contract.EvidenceIndex, h render.HTMLOptions, o outputOptions, stdout io.Writer) error {
-	md := render.Markdown(*res, idx, render.MarkdownOptions{})
+	// A report fcx renders on this machine points at its own report.html. A
+	// posted report keeps the default, which names the run's artifact.
+	reportPath := relative(wd, filepath.Join(dir, reportHTML))
+	md := render.Markdown(*res, idx, render.MarkdownOptions{ReportPath: reportPath})
 	html, err := render.HTML(*res, idx, h)
 	if err != nil {
 		return err
@@ -147,7 +150,7 @@ func present(dir, wd string, res *contract.Result, idx contract.EvidenceIndex, h
 		out = []byte(render.Agent(*res, idx))
 	default:
 		out = []byte(render.Human(*res, idx, render.HumanOptions{
-			Colour: o.colour, ReportPath: relative(wd, filepath.Join(dir, reportHTML)),
+			Colour: o.colour, ReportPath: reportPath,
 		}))
 	}
 	if o.sarif != "" {

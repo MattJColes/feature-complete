@@ -34,7 +34,7 @@ func openRouterUsage(t *testing.T, p Provider, usage string) Usage {
 
 // OpenRouter reports what each call cost, in US dollars, as usage.cost.
 // The adapter keeps it when it is a number it can trust, and only from
-// OpenRouter.
+// OpenRouter. A local ollama model costs nothing, whatever it says.
 func TestOpenRouterReportsWhatACallCost(t *testing.T) {
 	counts := `"prompt_tokens":100,"completion_tokens":20,"total_tokens":120`
 	for _, tc := range []struct {
@@ -52,6 +52,8 @@ func TestOpenRouterReportsWhatACallCost(t *testing.T) {
 		{"a negative cost", ProviderOpenRouter, `{` + counts + `,"cost":-1}`, 0, false},
 		{"another provider's cost", ProviderOpenAICompatible, `{` + counts + `,"cost":0.00042}`, 0, false},
 		{"OpenAI's cost", ProviderOpenAI, `{` + counts + `,"cost":0.00042}`, 0, false},
+		{"ollama", ProviderOllama, `{` + counts + `}`, 0, true},
+		{"ollama ignores a cost", ProviderOllama, `{` + counts + `,"cost":0.00042}`, 0, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			u := openRouterUsage(t, tc.provider, tc.usage)

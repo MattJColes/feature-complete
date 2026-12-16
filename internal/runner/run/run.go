@@ -157,6 +157,9 @@ type state struct {
 	in        verdict.Input
 	criteria  []contract.Criterion
 	exhausted string
+	// unpricedWarned is set once the operator has been told max_usd
+	// cannot hold a model with no price.
+	unpricedWarned bool
 }
 
 // workflow is the run's body. Each stage that is not tied to this process
@@ -293,7 +296,7 @@ func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, s
 		return err
 	}
 	for i := range s.in.Criteria {
-		if stop, err := r.checkBudget(ctx, b, started); err != nil || stop != "" {
+		if stop, err := r.checkBudget(ctx, s, b, started); err != nil || stop != "" {
 			s.exhausted = stop
 			if err != nil {
 				return err
@@ -310,7 +313,7 @@ func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, s
 	if s.exhausted == "" {
 		// Check once more, so a run that spent its budget on the last
 		// criterion still says so and skips the test audit.
-		stop, err := r.checkBudget(ctx, b, started)
+		stop, err := r.checkBudget(ctx, s, b, started)
 		if err != nil {
 			return err
 		}
@@ -326,9 +329,23 @@ func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, s
 
 // checkBudget emits a budget event and returns why the run must stop, if
 // it must.
-func (r *Runner) checkBudget(ctx context.Context, b budget.Budget, started time.Time) (string, error) {
-	used, stop := b.Check(r.d.Now().Sub(started).Minutes(), r.runtime().Usage())
+func (r *Runner) checkBudget(ctx context.Context, s *state, b budget.Budget, started time.Time) (string, error) {
+	spent := r.runtime().Usage()
+	r.warnUnpriced(s, spent)
+	used, stop := b.Check(r.d.Now().Sub(started).Minutes(), spent)
 	return stop, r.emit(ctx, &used)
+}
+
+// warnUnpriced tells the operator, once per run, that a model call had no
+// price, so max_usd cannot hold the run.
+func (r *Runner) warnUnpriced(s *state, spent runtime.Usage) {
+	if s.unpricedWarned {
+		return
+	}
+	if msg := budget.UnpricedWarning(spent); msg != "" {
+		fmt.Fprintf(r.d.Log, "fc-runner: warning: %s\n", msg)
+		s.unpricedWarned = true
+	}
 }
 
 // criterion runs one criterion's attempts as child workflows, between
@@ -437,6 +454,7 @@ func (r *Runner) verdictStage(ctx context.Context, s *state, started time.Time) 
 		return nil, err
 	}
 	rt := r.runtime()
+	r.warnUnpriced(s, rt.Usage())
 	raw, err := r.stepped(ctx, "verdict", func(ctx context.Context) ([]byte, runtime.Usage, error) {
 		finished := r.d.Now()
 		in := s.in

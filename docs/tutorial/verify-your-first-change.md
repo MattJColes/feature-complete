@@ -208,7 +208,6 @@ Criteria
   2  failed      The CSV lists only the March invoice - check failed
 
 Tests     docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./... passed: 2 passed, 0 failed, 0 skipped. The revert check did not run: the tree without the change does not build: invoices.
-Security  not probed.
 Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 0 axe violations.
 
 Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
@@ -263,7 +262,7 @@ The three lines below the criteria cover more than the change's claims:
   change's new tests without the change, to see whether they would catch
   its removal. Here the new test cannot compile without the change, so the
   check could not judge it.
-- **Security** reads `not probed.`: `fcx` runs no security checks.
+- There is no **Security** line: `fcx` runs no security checks yet.
 - **Runtime** is the [baseline sweep](../reference/glossary.md#baseline-sweep).
   It found no errors.
 
@@ -305,9 +304,8 @@ prints the finished run's result and the folder to delete to run again.
 ## If Something Goes Wrong
 
 - **`not_runnable` with `Reason: no model credentials.`** The key was not
-  set when the run started. Set it, delete the run folder named in the
-  summary, and run again. `fcx` reuses a finished run, even a failed one,
-  until you delete its folder.
+  set when the run started. Set it and run again. `fcx` never reuses a
+  `not_runnable` run, so the next run starts afresh.
 - **`Reason: no manifest.`** The manifest is not committed on `main`. Go
   back to step 3.
 - Anything else: see [Troubleshoot a run](../how-to/troubleshoot-a-run.md).

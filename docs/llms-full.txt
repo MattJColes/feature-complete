@@ -468,7 +468,6 @@ Criteria
   2  failed      The CSV lists only the March invoice - check failed
 
 Tests     docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./... passed: 2 passed, 0 failed, 0 skipped. The revert check did not run: the tree without the change does not build: invoices.
-Security  not probed.
 Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 0 axe violations.
 
 Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
@@ -523,7 +522,7 @@ The three lines below the criteria cover more than the change's claims:
   change's new tests without the change, to see whether they would catch
   its removal. Here the new test cannot compile without the change, so the
   check could not judge it.
-- **Security** reads `not probed.`: `fcx` runs no security checks.
+- There is no **Security** line: `fcx` runs no security checks yet.
 - **Runtime** is the [baseline sweep](../reference/glossary.md#baseline-sweep).
   It found no errors.
 
@@ -565,9 +564,8 @@ prints the finished run's result and the folder to delete to run again.
 ## If Something Goes Wrong
 
 - **`not_runnable` with `Reason: no model credentials.`** The key was not
-  set when the run started. Set it, delete the run folder named in the
-  summary, and run again. `fcx` reuses a finished run, even a failed one,
-  until you delete its folder.
+  set when the run started. Set it and run again. `fcx` never reuses a
+  `not_runnable` run, so the next run starts afresh.
 - **`Reason: no manifest.`** The manifest is not committed on `main`. Go
   back to step 3.
 - Anything else: see [Troubleshoot a run](../how-to/troubleshoot-a-run.md).
@@ -1334,16 +1332,17 @@ model:
 | Model | How spend is counted |
 |---|---|
 | Any model through OpenRouter | The cost OpenRouter reports for each call. |
-| A Claude model on Anthropic or Vertex | Tokens priced from a list-price table. |
-| Any other model, including a local ollama model | Tokens priced at the highest rate the table knows: $15 in and $75 out per million tokens. |
+| A Claude model on Anthropic, Bedrock or Vertex | Tokens priced from a list-price table. |
+| A local model through ollama | Nothing. A local call costs no money. |
+| Any other model | Not counted. The runner has no price for it and does not guess one. |
 
-On Bedrock, a model ID that ends in a version, such as `-v1:0`, is not
-matched to the table yet, so it falls in the last row.
+A Bedrock model ID such as `us.anthropic.claude-sonnet-5-5-v1:0` gets the
+list price of the Claude model it names.
 
-The last row is deliberately pessimistic, so it overstates the cost of most
-models. With such a model, the default limit can stop a run after one or two
-criteria. Raise `budget.max_usd` to match what you are willing to spend. See
-[Set a budget](set-a-budget.md).
+With a model in the last row, `budget.max_usd` cannot stop the run. The
+runner prints a warning once, and `budget.max_minutes` and `budget.max_turns`
+still apply. Set those to cap the run, or use the model through OpenRouter,
+which reports each call's cost. See [Set a budget](set-a-budget.md).
 
 ## Compare Candidates
 
@@ -1439,6 +1438,15 @@ config file at `~/.config/feature-complete/config.yml`:
 ```bash
 fcx config set model.provider anthropic
 fcx config set model.model claude-sonnet-5-5
+```
+
+`fcx config set` checks each value against the manifest schema before it
+writes it. A value the schema does not allow exits 3, and stderr lists the
+values it allows:
+
+```console
+$ fcx config set model.provider nope
+fcx: invalid value for model.provider: at /model/provider: value must be one of 'anthropic', 'openai', 'openrouter', 'zai', 'bedrock', 'vertex', 'azure', 'ollama', 'openai-compatible'
 ```
 
 Settings resolve in this order, the later winning: defaults, your user config
@@ -1686,8 +1694,8 @@ HTTP works because no key is sent.
 
 `qwen3:8b` is the model in fc-runner's recorded ollama test, which checks the
 message format only. How well local models drive a run has not been measured.
-A small model may leave many criteria unverified. Local runs are also priced
-at the highest rate in the spend limit, so raise `budget.max_usd`. See
+A small model may leave many criteria unverified. A local call costs
+nothing, so it adds nothing to the spend limit, `budget.max_usd`. See
 [Choose a model](choose-a-model.md#the-spend-limit).
 
 If ollama is not running, the run stops with:
@@ -1859,7 +1867,6 @@ anywhere and writes its report to disk.
       2  failed      The CSV lists only the March invoice - check failed
 
     Tests     docker compose -f compose.fc.yml run --rm --no-deps tests go test -json ./... passed: 2 passed, 0 failed, 0 skipped. The revert check did not run: the tree without the change does not build: invoices.
-    Security  not probed.
     Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 0 axe violations.
 
     Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
@@ -1908,14 +1915,22 @@ A finished run is not run twice. If the run key matches a finished run,
 fcx: reusing the finished run in .fc/runs/338884913aa9-e3b0c44298fc1c14; delete that folder to run again
 ```
 
-This includes a run that ended `not_runnable`, such as one started before
-you set your model key. Delete the folder it names, or make a new commit,
-to run again.
+Delete the folder it names, or make a new commit, to run again.
+
+A run that ended `not_runnable` is the exception. Its cause, such as a
+model key you had not set yet, is usually fixed without a new commit. So
+`fcx` does not reuse it. It says so and runs again from scratch.
+
+A run against another base is not reused either. The run key names your
+head commit, not the base, so `--base` with a branch that gives another
+base commit uses the same folder. `fcx` notices, says so, and runs again
+from scratch.
 
 A run that stopped part way is different. Press Ctrl-C once and `fcx`
 asks `fc-runner` to remove the [sandbox](../reference/glossary.md#sandbox)
-before it exits; a second Ctrl-C quits at once. Run the same command again
-and the run picks up from the steps that finished.
+before it exits; a second Ctrl-C quits at once. Either way `fcx` writes
+no result and exits 3. Run the same command again and the run picks up
+from the steps that finished.
 
 ## Where Things Are
 
@@ -2014,7 +2029,7 @@ The examples on this page come from a sample run with made-up data.
     | File | What it is |
     |---|---|
     | `report.html` | The full report, with photos and videos inline. Open this one |
-    | `report.md` | A short Markdown summary |
+    | `report.md` | A short Markdown summary. Its evidence line names this folder's `report.html` |
     | `run-result.json` | The result as data: verdict, criteria, findings, usage |
     | `evidence/` | Every file the run recorded, listed in `evidence/evidence.json` |
     | `runner.log` | `fc-runner`'s log, for when something went wrong |
@@ -2153,8 +2168,10 @@ The examples on this page come from a sample run with made-up data.
     `no sweep.` means the sweep did not run, usually because the run
     stopped before it.
 
-8. **Read the Security line.** It reads `not probed.` fcx does not probe
-   the app for security problems, so you can skip this line.
+8. **There is no Security line yet.** This version of fcx does not probe
+   the app for security problems, so the summary, `report.md` and
+   `report.html` leave security out. A report gets a Security line only
+   when a probe ran.
 
 9. **Read the warnings.** A warning does not change the verdict. It tells
    you the run had less to go on than it should. Each one starts with its
@@ -2207,7 +2224,8 @@ The examples on this page come from a sample run with made-up data.
 A new commit gets a new run key and a new run folder. If you run
 `fcx verify` again on the same commit, fcx prints
 `reusing the finished run in .fc/runs/<run id>; delete that folder to run again`
-and shows the old result. Delete the folder to run it again.
+and shows the old result. Delete the folder to run it again. A
+`not_runnable` run is the exception: fcx runs it again from scratch.
 
 ## Re-Render a Report
 
@@ -2510,22 +2528,31 @@ your model provider.
     |---|---|
     | `openrouter` | The cost OpenRouter reports for the call. A call with no reported cost is priced as one of the rows below |
     | `anthropic`, `bedrock`, `vertex` | Tokens times Anthropic's published list price for that Claude model, which is built into `fc-runner` |
-    | `openai`, `azure`, `zai`, `ollama`, `openai-compatible` | Tokens times US$15 per million input tokens and US$75 per million output tokens |
+    | `ollama` | Nothing. A local model costs no money per call |
+    | `openai`, `azure`, `zai`, `openai-compatible` | Not priced, unless the model is a Claude model the table knows. `fc-runner` does not guess a price |
 
     The built-in prices are defaults to tune. Bedrock and Vertex bill
     Claude separately, and your contract may differ. Cache reads count at a
     tenth of the input price, and cache writes at 1.25 times it. That is an
     estimate too.
 
-    Any model `fc-runner` has no price for gets the US$15 and US$75 rate,
-    the highest it knows. A run on such a model stops early rather than
-    late. On a local ollama model that spend is not real money, so raise
-    `max_usd` to suit.
+    A call `fc-runner` cannot price still counts its tokens, but adds
+    nothing to the spend. So `max_usd` cannot stop a run on such a model.
+    `max_minutes` and `max_turns` still apply, so set them to cap the run.
+    The runner prints this warning once:
+
+    ```text
+    fc-runner: warning: a model call had no known price and its provider reported no cost, so budget.max_usd does not count it and cannot stop the run; budget.max_minutes and budget.max_turns still apply, and run-result.json leaves out usage.estimated_usd
+    ```
+
+    If a run mixes priced and unpriced calls, the priced spend still
+    counts against `max_usd`.
 
     A Claude model gets its list price under any of its names. That
-    includes a Bedrock name such as `us.anthropic.claude-sonnet-5-5`, a
-    date suffix such as `-20261101`, and the OpenRouter form
-    `anthropic/claude-sonnet-5.5`. The triage model is priced as itself.
+    includes a Bedrock model ID such as
+    `us.anthropic.claude-sonnet-5-5-v1:0`, a date suffix such as
+    `-20261101`, and the OpenRouter form `anthropic/claude-sonnet-5.5`.
+    The triage model is priced as itself.
 
 6. **See what a run spent.** No report shows a cost. They name the model
    only. The spend is in the `usage` block of `run-result.json`:
@@ -2545,7 +2572,8 @@ your model provider.
     ```
 
     `estimated_usd` is the figure the budget counts. It is not a bill.
-    `input_tokens` includes cached tokens. A run that resumed after a crash
+    It is left out when any call had no price, because the true figure is
+    unknown. `input_tokens` includes cached tokens. A run that resumed after a crash
     still counts what it spent before the crash.
 
 ## Check It Worked
@@ -2553,7 +2581,9 @@ your model provider.
 - `fcx config get budget.max_usd`, run in your repository, prints the
   value you set and where it came from.
 - After a run, `run-result.json` has a `usage` block, and
-  `estimated_usd` is below `max_usd` or close to it.
+  `estimated_usd` is below `max_usd` or close to it. On an unpriced
+  model, `estimated_usd` is missing and the run log has the warning
+  above.
 - A run that reaches a limit still writes a full report, with a
   `budget_exhausted` warning.
 
@@ -2609,9 +2639,9 @@ fcx: reusing the finished run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14; delete 
 ```
 
 A run belongs to your head commit, plus your uncommitted edits with
-`--working`. fcx never runs the same commit twice. That holds even when
-the old result was `not_runnable`. Delete the folder it names, then run
-again:
+`--working`. fcx does not run the same commit twice once a run has ended
+`verified`, `partially_verified`, `failed` or `not_applicable`. To run it
+again anyway, delete the folder it names, then run again:
 
 ```bash
 rm -rf .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14
@@ -2619,7 +2649,17 @@ fcx verify
 ```
 
 A new commit gets a new folder, so you do not need to delete anything
-after you commit a code fix.
+after you commit a code fix. A run against another base, such as with
+`--base`, runs again by itself.
+
+A run that ended `not_runnable` is never reused. Its cause, such as a
+missing key or Docker being stopped, is usually fixed without a new
+commit. Fix it and run `fcx verify` again. fcx says it is starting
+afresh:
+
+```text
+fcx: the last run in .fc/runs/b2ffb04db1f5-e3b0c44298fc1c14 was not_runnable (sandbox_unavailable); running it again
+```
 
 ## fc verify Prints Nothing
 
@@ -2646,6 +2686,12 @@ fcx: fc-runner failed without a result: fc-runner not found next to fcx or on PA
 fcx: its log is in /home/you/app/.fc/runs/b2ffb04db1f5-e3b0c44298fc1c14/runner.log
 feature-complete: not_runnable (0 of 0 criteria verified)
 Reason: sandbox unavailable.
+```
+
+`fcx criteria` says the same in one line and also exits 2:
+
+```text
+fcx: the change cannot run (sandbox_unavailable), so it has no criteria: fc-runner not found next to fcx or on PATH: exec: "fc-runner": executable file not found in $PATH
 ```
 
 fcx looks for `fc-runner` in the folder `fcx` is in, then on your `PATH`.
@@ -2691,7 +2737,7 @@ line for that stage names the cause, such as
 Then fcx prints `fc-runner failed without a result`, and the run ends
 `not_runnable` with reason `sandbox_unavailable`.
 
-In each case, fix the key, delete the run folder, and run again. See
+In each case, fix the key and run again. See
 [Connect a model](connect-a-model.md) for each provider's variables.
 
 ## Every not_runnable Reason
@@ -2827,6 +2873,7 @@ with a [verdict](../reference/glossary.md#verdict), and the line starting
 | `not a git repository (run fcx from inside one)` | Run `fcx verify` inside your repository |
 | `base ref "nope" not found; check the name, or run git fetch and name the remote branch, such as --base origin/main` | Fetch, then pass `--base` with a branch that exists |
 | `fc-runner stdout line 3 is not a valid event` or `run-result.json is invalid` | `fcx` and `fc-runner` disagree. Rebuild both from the same commit |
+| `the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it` | You pressed Ctrl-C. Run `fcx verify` again. See [A Run Was Interrupted](#a-run-was-interrupted) |
 
 A code 3 is worth retrying once. If it repeats, read `runner.log` in the
 run folder. See [Exit codes](../reference/exit-codes.md).
@@ -2835,18 +2882,19 @@ run folder. See [Exit codes](../reference/exit-codes.md).
 
 **One Ctrl-C** stops the run cleanly. `fcx` asks `fc-runner` to stop,
 and the runner removes its sandbox before it exits. `fcx` waits up to two
-minutes for that, a default to tune. The run then ends `not_runnable` with
-reason `sandbox_unavailable`, and `fcx` prints
-`fc-runner failed without a result`. To try again, delete the run folder,
-as in [The Same Result Comes Back After a Fix](#the-same-result-comes-back-after-a-fix).
+minutes for that, a default to tune. The run has no verdict, so `fcx`
+writes no result and exits 3:
+
+```text
+fcx: the run was interrupted before fc-runner wrote a result; run fcx verify again to resume it
+```
 
 **A second Ctrl-C** quits `fcx` at once. It does not wait for the
 sandbox to be removed, so containers may be left behind. The next section
 says what happens to them.
 
-If `fcx` or `fc-runner` stops before it writes a result, run
-`fcx verify` again. This happens after a second Ctrl-C, a crash or a
-killed process. The run picks up where it stopped:
+After either one, or after a crash or a killed process, run
+`fcx verify` again. The run picks up where it stopped:
 
 - Stages and model calls that finished are not repeated, and their spend
   still counts toward the budget.
@@ -2854,10 +2902,15 @@ killed process. The run picks up where it stopped:
 - An attempt that was cut off is not continued. The criterion gets a new
   attempt, with its own evidence folder, such as `a2`.
 
+If `fc-runner` itself fails while `fcx` waits, `fcx` prints
+`fc-runner failed without a result`. The run ends `not_runnable` with
+reason `sandbox_unavailable`. That run is not reused, so the next
+`fcx verify` runs it again from scratch.
+
 A run that crashes, then crashes again on each of 5 restarts, ends
 `not_runnable` with reason `sandbox_unavailable`. `runner.log` says
 `the run crashed too often to finish`. The limit of 5 is a default to
-tune. Delete the run folder to start from scratch.
+tune. The next `fcx verify` starts the run again from scratch.
 
 ## Sandbox Containers Are Left Behind
 
@@ -3274,6 +3327,8 @@ covers the limits.
 Press Ctrl-C once and `fcx` asks the runner to stop. The runner removes the
 sandbox's containers, volumes, images and networks, then exits. `fcx` waits up
 to two minutes for that, a default to tune. A second Ctrl-C quits at once.
+Either way the run has no verdict, so `fcx` writes no result. It exits 3 and
+says the run was interrupted.
 
 A run that is killed outright leaves its sandbox behind. Every resource the
 sandbox makes is labelled with when it was made and how long it may live. The
@@ -3295,7 +3350,10 @@ Each run keeps its resume state inside its run folder. Run the same
 
 A run that already finished returns its recorded result. A new commit, or an
 edit with `--working`, is a new run. To run the same commit again from
-scratch, delete its run folder.
+scratch, delete its run folder. A run that ended `not_runnable` is the
+exception. Its cause, such as a missing key, is usually fixed without a new
+commit, so `fcx` clears its result, evidence and resume state and runs it
+again.
 
 ## Next
 
@@ -3833,10 +3891,11 @@ below are defaults to tune, not measurements:
 When the provider reports what a call cost, as OpenRouter does, the runner
 counts that. Otherwise it estimates spend from each call's tokens and the
 model's list price. The prices are Anthropic's first-party list prices, a
-default to tune; Bedrock, Vertex and your own contract may differ. A model
-the runner has no price for is priced at the highest price it knows. So
-`max_usd` stops an unknown model early, never late. Raise `max_usd` if that
-stops your runs too soon.
+default to tune; Bedrock, Vertex and your own contract may differ. A local
+ollama model costs nothing. For any other model the runner has no price
+for, it does not make one up. It counts the tokens, warns once that
+`max_usd` cannot hold the run, and leaves the cost out of the result.
+`max_minutes` and `max_turns` still cap that run.
 
 When time or money runs out, the runner stops starting new criteria and skips
 the test audit. It finishes the verdict with the evidence it has. Criteria it
@@ -3954,7 +4013,7 @@ Set a value in the user config file.
 fcx config set <key> <value>
 ```
 
-Set a value in the user config file. Refuses any key that holds an API key or token, and exits 3. Secrets come from the environment or the credential chain only.
+Set a value in the user config file. Refuses any key that holds an API key or token, and exits 3. Secrets come from the environment or the credential chain only. Also exits 3 for a setting the manifest does not have, or a value its schema does not allow, and names the values it allows.
 
 ## `fcx criteria`
 
@@ -3964,7 +4023,7 @@ Print the acceptance criteria for a change without running it.
 fcx criteria [flags]
 ```
 
-Criteria runs only the intent stage: fc-runner reads the change's description, its diff and the Feature Map and asks the model for the criteria. It boots nothing and starts no container, so it is a cheap look at what feature-complete thinks a change does before a full run. It writes its request and fc-runner's log under .fc/criteria/&lt;run id&gt;/. It exits 0 with the criteria, 2 when the change cannot run, and 3 when fcx or fc-runner failed.
+Criteria runs only the intent stage: fc-runner reads the change's description, its diff and the Feature Map and asks the model for the criteria. It boots nothing and starts no container, so it is a cheap look at what feature-complete thinks a change does before a full run. It writes its request and fc-runner's log under .fc/criteria/&lt;run id&gt;/. It exits 0 with the criteria, 2 when the change cannot run or fc-runner is missing or will not start, and 3 when fcx or fc-runner failed.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
@@ -4267,9 +4326,10 @@ A `not_runnable` or `not_applicable` verdict always names its reason.
 | `infra_only` | `not_applicable` | The change touches infrastructure as code only | Nothing. The sandbox cannot deploy it |
 | `library_internal` | `not_applicable` | The triage model found no effect a user or API client could see | Nothing. If it is wrong, describe the visible change in your commit message |
 
-A finished run is kept and reused for the same [run key](glossary.md#run-key).
-After you fix something outside the change, such as starting Docker, delete
-the run folder under `.fc/runs/` before you run `fcx verify` again.
+A finished run is kept and reused for the same [run key](glossary.md#run-key),
+unless it ended `not_runnable`. After you fix something outside the change,
+such as starting Docker, run `fcx verify` again. It starts that run again
+from scratch.
 
 ## Worked Example
 
@@ -4328,12 +4388,13 @@ verdict are on [Verdict rules](verdict-rules.md).
 | 0 | Pass | `verified`, `not_applicable`, and `partially_verified` when `gate.partial` is `pass` |
 | 1 | The change failed | `failed`, and `partially_verified` when `gate.partial` is `fail` (the default) |
 | 2 | The change could not be run | `not_runnable` |
-| 3 | `fcx` or `fc-runner` itself failed, or the command was used wrongly | None. Code 3 is never a verdict |
+| 3 | `fcx` or `fc-runner` itself failed, the run was interrupted, or the command was used wrongly | None. Code 3 is never a verdict |
 
 `fcx report` re-renders a finished run and exits with the same code the run
 did. A finished run is reused for the same [run key](glossary.md#run-key),
 so running `fcx verify` again on the same commit gives the same code. Delete
-the run folder under `.fc/runs/` to run it afresh.
+the run folder under `.fc/runs/` to run it afresh. A `not_runnable` run, code
+2, is never reused: the next `fcx verify` runs it again.
 
 ## Code 0
 
@@ -4376,16 +4437,18 @@ after `fcx:`. Common causes are:
 - an unknown flag, or a `--format` that is not `human`, `json`, `markdown` or `agent`;
 - `--use-head-manifest` when the `CI` environment variable is set;
 - `fc-runner` sent a broken event stream, or a result that fails its schema;
-- `fcx report` given a folder whose files are missing, invalid or from different runs.
+- `fcx report` given a folder whose files are missing, invalid or from different runs;
+- one Ctrl-C stopped the run before `fc-runner` wrote a result. `fcx verify` writes no result then, so running it again resumes the run.
 
 Code 3 is kept apart from 1 and 2, so you can tell "the tool broke" from "the
 change failed". Retrying a code 3 is reasonable once you fix the cause.
 Retrying a code 1 without a change is not.
 
 `fcx verify` does not exit 3 when `fc-runner` is missing, cannot start, or
-stops without writing a result. It writes a `not_runnable` result with reason
-`sandbox_unavailable` and exits 2. stderr says what happened and where
-`runner.log` is.
+stops without writing a result, unless you stopped it. It writes a
+`not_runnable` result with reason `sandbox_unavailable` and exits 2. stderr
+says what happened and where `runner.log` is. `fcx criteria` also exits 2 when
+`fc-runner` is missing or cannot start, and stderr names `sandbox_unavailable`.
 
 ## Other Commands
 
@@ -4393,14 +4456,17 @@ stops without writing a result. It writes a `not_runnable` result with reason
 |---|---|
 | `fcx verify` | 0, 1 or 2 from the verdict, as above. 3 when `fcx` itself failed |
 | `fcx report <run folder>` | The code the run's verdict gives. 3 when the folder cannot be read |
-| `fcx criteria` | 0 with the criteria, or when the change has nothing to run. 2 when the change cannot run. 3 when `fcx` or `fc-runner` failed |
+| `fcx criteria` | 0 with the criteria, or when the change has nothing to run. 2 when the change cannot run, or `fc-runner` is missing or cannot start. 3 when `fcx` or `fc-runner` failed |
 | `fcx doctor` | 0 when every check passes. 2 when any check fails. 3 when `fcx` itself failed |
 | `fcx map lint` | 0 when the [Feature Map](glossary.md#feature-map) has no problems. 1 when it has any. 3 when the file cannot be read |
 | `fcx init`, `fcx map init`, `fcx config`, `fcx version` | 0 on success. 3 on any error |
 
 `fcx config set` exits 3 when you give it a key that holds an API key or
 token. Keys come from the environment or your cloud sign-in, never the
-config file.
+config file. It also exits 3, and leaves the file as it was, for a setting
+the [manifest](glossary.md#manifest) does not have, or for a value its
+schema does not allow. For a setting with a fixed list of values, such as
+`model.provider`, stderr lists the values it allows.
 
 ---
 
@@ -4436,7 +4502,8 @@ commit, a dash, and a digest of the uncommitted files `--working` adds. `fcx` wr
 folder also holds `.fc/state/`, where `fc-runner` keeps what it needs to
 resume an interrupted run. A run folder stays until you delete it. A finished
 run is reused for the same [run key](glossary.md#run-key), so delete its
-folder to run the same commit again.
+folder to run the same commit again. A `not_runnable` run is never reused:
+`fcx` clears its result, evidence and `.fc/state/` and runs again.
 
 ## Outputs
 
@@ -4460,7 +4527,7 @@ The summary has a fixed shape, in this order:
 2. For a `not_runnable` or `not_applicable` run, a `**Reason:**` line, such as `boot failed`.
 3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(assumed)` for an [assumed criterion](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
 4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), and any criterion no new test covers. It reads `not run.` when there was no test audit.
-5. A `**Security:**` line. It reads `not probed.`, since this version of `fcx` does not probe.
+5. A `**Security:**` line, only when a [security probe](glossary.md#security-probe) ran. This version of `fcx` does not probe, so its reports have no Security line.
 6. A `**Runtime:**` line with the [baseline sweep](glossary.md#baseline-sweep) counts: pages, console errors, failed requests, server log errors, axe violations and visual changes.
 7. One `**Warning (<code>):**` line per [warning](#warnings).
 8. The [findings](glossary.md#finding), worst first, in a collapsed `<details>` block. Each reads `[SEVERITY · category] Title (location). Body`, with `· unconfirmed` added to the tag of an unconfirmed finding.
@@ -4472,8 +4539,12 @@ In the `Evidence` column, the kinds are `video`, `photo`, `trace`,
 failed shows as `failed check`. A criterion with no valid evidence shows
 `none`.
 
-The evidence line reads "open `report.html` from the run's artifact". For a
-run on your machine, that is `report.html` in the run folder.
+The evidence line says where the full report is. For a run on your machine,
+it names `report.html` in the run folder, such as
+"open `.fc/runs/9f3c2a71d4e8-e3b0c44298fc1c14/report.html`". The path is
+relative to the folder you ran `fcx` in. A report posted from CI reads
+"open `report.html` from the run's artifact", or links the full report when
+an [evidence store](glossary.md#evidence-store) hosts it.
 
 Text from your change, the model or your app is escaped, so it shows as plain
 text. A link, image, HTML tag or `@` mention in a criterion or finding cannot
@@ -4505,7 +4576,8 @@ The page has these parts, in order:
    cites.
 5. The [baseline sweep](glossary.md#baseline-sweep) counts, then base, head
    and diff photos of each page that looks different on your branch.
-6. The test audit, then a Security section that reads "Not probed."
+6. The test audit, then a Security section when a security probe ran. This
+   version does not probe, so the page has no Security section.
 7. The [evidence index](evidence-index.md): every file with its kind, stage,
    criterion, size, the start of its SHA-256 and its
    [redaction](glossary.md#redaction) status. Hover over the short hash to
@@ -4534,7 +4606,6 @@ Findings
                          GET /invoices
 
 Tests     npm test -- passed: 3 passed, 0 failed, 0 skipped. 2 of 3 new tests fail without the change. tests/export.test.ts::test_export_headers passes without it. No new test covers criterion 5.
-Security  not probed.
 Runtime   1 page, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 0 visual changes.
 
 Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
@@ -5091,7 +5162,8 @@ The ID that names one run. On your machine it is
 `fc/1/local/<repo id>/<head commit>/<worktree digest>`. The repo ID is the
 same in every clone of the repo. The worktree digest covers the uncommitted
 files `--working` adds. The same key resumes the same run, so a retry never
-repeats finished work. If `fc-runner` changed version since an unfinished
+repeats finished work. The key leaves out the base, so `fcx` checks it too:
+the same head against another base starts afresh. If `fc-runner` changed version since an unfinished
 run, it starts afresh with `/r/1`, `/r/2` and so on after the key.
 
 ## Sandbox
@@ -5109,7 +5181,7 @@ it.
 ## Security Probe
 
 A scan of an app for security problems. This version of `fcx` does not run
-one, so reports read "not probed".
+one, so reports have no Security line.
 
 ## SHA
 

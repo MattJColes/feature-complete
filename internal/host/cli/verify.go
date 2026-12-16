@@ -146,34 +146,89 @@ func verify(ctx context.Context, o verifyOptions, configPath string, stdout, std
 		return fmt.Errorf("make the run folder: %w", err)
 	}
 
-	res, reused, err := r.finished()
+	if err := r.checkBase(wd); err != nil {
+		return err
+	}
+	res, err := r.finished()
 	if err != nil {
 		return err
 	}
-	if reused {
+	switch {
+	case res == nil:
+	case res.Verdict == contract.VerdictNotRunnable:
+		// What stopped it, such as a missing key or Docker being down, is
+		// usually fixed without a new commit, so it is run again.
+		fmt.Fprintf(progressOut, "fcx: the last run in %s was not_runnable (%s); running it again\n",
+			relative(wd, r.dir), terminal(res.Reason))
+		if err := r.discard(); err != nil {
+			return err
+		}
+		res = nil
+	default:
 		fmt.Fprintf(progressOut, "fcx: reusing the finished run in %s; delete that folder to run again\n", relative(wd, r.dir))
-	} else if res, err = r.execute(ctx, configPath, ci); err != nil {
-		return err
+	}
+	if res == nil {
+		if res, err = r.execute(ctx, configPath, ci); err != nil {
+			return err
+		}
 	}
 	return r.report(res, wd)
 }
 
 // finished returns the result already in the run folder for this run key,
-// if there is one: a finished run is not run twice.
-func (r *run) finished() (*contract.Result, bool, error) {
+// if there is one: a finished run is not run twice, unless it was
+// not_runnable.
+func (r *run) finished() (*contract.Result, error) {
 	raw, err := os.ReadFile(filepath.Join(r.dir, launch.ResultFile))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, false, nil
+		return nil, nil
 	}
 	if err != nil {
-		return nil, false, fmt.Errorf("read %s: %w", launch.ResultFile, err)
+		return nil, fmt.Errorf("read %s: %w", launch.ResultFile, err)
 	}
 	res, err := validResult(raw)
 	if err != nil || res.RunKey != r.key {
 		// Not this run's, or not valid: run again over it.
-		return nil, false, nil //nolint:nilerr // a stale or broken result is replaced, not reported
+		return nil, nil //nolint:nilerr // a stale or broken result is replaced, not reported
 	}
-	return res, true, nil
+	return res, nil
+}
+
+// checkBase starts the run again when the run folder holds this run key's
+// request for another base. The run key names the head, not the base, and
+// the same head against another base is another diff, read with another
+// manifest and Feature Map: neither its result nor its resume state fits.
+// A request that is missing or unreadable says nothing about the base.
+func (r *run) checkBase(wd string) error {
+	raw, err := os.ReadFile(filepath.Join(r.dir, requestFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read %s: %w", requestFile, err)
+	}
+	var last struct {
+		RunKey string            `json:"run_key"`
+		Base   contract.Revision `json:"base"`
+	}
+	if err := json.Unmarshal(raw, &last); err != nil || last.RunKey != r.key || last.Base.SHA == r.pr.Base.SHA {
+		return nil //nolint:nilerr // a broken request is rewritten, not reported
+	}
+	fmt.Fprintf(r.progress, "fcx: the last run in %s used base %s, not %s; running it again\n",
+		relative(wd, r.dir), terminal(short(last.Base.SHA)), short(r.pr.Base.SHA))
+	return r.discard()
+}
+
+// discard removes a finished run's result, evidence and durable state from
+// the run folder, so the next run starts from scratch. The state must go:
+// fc-runner returns the recorded result of a workflow that finished.
+func (r *run) discard() error {
+	for _, name := range []string{launch.ResultFile, evidenceDir, stateDir()} {
+		if err := os.RemoveAll(filepath.Join(r.dir, name)); err != nil {
+			return fmt.Errorf("clear the last run: %w", err)
+		}
+	}
+	return nil
 }
 
 func validResult(raw []byte) (*contract.Result, error) {
@@ -210,6 +265,10 @@ func (r *run) execute(ctx context.Context, configPath string, ci bool) (*contrac
 		return nil, err
 	}
 	out, err := launchRunner(ctx, req, progress(r.progress), r.stderr)
+	if errors.Is(err, launch.ErrInterrupted) {
+		// No result is written, so the next run resumes this one.
+		return nil, fmt.Errorf("%w; run fcx verify again to resume it", err)
+	}
 	if err != nil {
 		return nil, err
 	}

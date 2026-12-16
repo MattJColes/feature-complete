@@ -3,7 +3,8 @@
 // "broken" fails the health step, "crash" makes the tool fail. For run and
 // criteria it reads the request and behaves as the change's title says:
 // "fake: <verdict>" writes a result with that verdict, "fake: crash" exits
-// without one. Started as `criteria`, it runs only a fake intent stage, and
+// without one, and "fake: interrupt once" waits to be stopped on its first
+// run and verifies on the next. Started as `criteria`, it runs only a fake intent stage, and
 // "fake: docs" skips the change. It records what it saw of the checkouts in
 // seen.json, and counts its runs in runs, so a test can check what fcx
 // prepared.
@@ -16,10 +17,12 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
@@ -61,6 +64,22 @@ func main() {
 	if mode == "crash" {
 		fmt.Fprintln(os.Stderr, "panic: docker: permission denied while trying to connect to the socket")
 		os.Exit(2)
+	}
+	if mode == "interrupt once" {
+		// The first run waits to be stopped, as one Ctrl-C stops fc-runner,
+		// and exits without a result. The next one verifies.
+		if b, _ := os.ReadFile(filepath.Join(dir, "runs")); string(b) == "1" {
+			stop := make(chan os.Signal, 1)
+			signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+			must(os.WriteFile(filepath.Join(dir, "started"), nil, 0o600))
+			select {
+			case <-stop:
+				os.Exit(1)
+			case <-time.After(time.Minute):
+				fmt.Fprintln(os.Stderr, "fakerunner: never told to stop")
+				os.Exit(70)
+			}
+		}
 	}
 	v := contract.Verdict(mode)
 	if mode == "" || strings.Contains(mode, " ") {

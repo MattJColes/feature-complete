@@ -393,6 +393,22 @@ func TestProblemsNameEachLeafAndSkipGenericLines(t *testing.T) {
 	}
 }
 
+func TestProblemsNameALeafBehindAReference(t *testing.T) {
+	v := newValidator(t)
+	raw := []byte(`{"version":1,"app":{"start":"docker compose up","health":"http://app/","base_url":"http://app"},` +
+		`"model":{"provider":"nope","model":"m"}}`)
+	err := v.Validate(KindManifest, raw)
+	if err == nil {
+		t.Fatal("accepted a provider the schema does not list")
+	}
+	got := Problems(err)
+	want := "at /model/provider: value must be one of 'anthropic', 'openai', 'openrouter', 'zai', " +
+		"'bedrock', 'vertex', 'azure', 'ollama', 'openai-compatible'"
+	if !slices.Equal(got, []string{want}) {
+		t.Errorf("problems %q, want [%q]", got, want)
+	}
+}
+
 func TestTriageWorkGoesToTheTriageModel(t *testing.T) {
 	cases := map[string]struct {
 		m    *ModelChoice

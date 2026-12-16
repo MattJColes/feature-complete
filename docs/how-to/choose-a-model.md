@@ -113,16 +113,17 @@ model:
 | Model | How spend is counted |
 |---|---|
 | Any model through OpenRouter | The cost OpenRouter reports for each call. |
-| A Claude model on Anthropic or Vertex | Tokens priced from a list-price table. |
-| Any other model, including a local ollama model | Tokens priced at the highest rate the table knows: $15 in and $75 out per million tokens. |
+| A Claude model on Anthropic, Bedrock or Vertex | Tokens priced from a list-price table. |
+| A local model through ollama | Nothing. A local call costs no money. |
+| Any other model | Not counted. The runner has no price for it and does not guess one. |
 
-On Bedrock, a model ID that ends in a version, such as `-v1:0`, is not
-matched to the table yet, so it falls in the last row.
+A Bedrock model ID such as `us.anthropic.claude-sonnet-5-5-v1:0` gets the
+list price of the Claude model it names.
 
-The last row is deliberately pessimistic, so it overstates the cost of most
-models. With such a model, the default limit can stop a run after one or two
-criteria. Raise `budget.max_usd` to match what you are willing to spend. See
-[Set a budget](set-a-budget.md).
+With a model in the last row, `budget.max_usd` cannot stop the run. The
+runner prints a warning once, and `budget.max_minutes` and `budget.max_turns`
+still apply. Set those to cap the run, or use the model through OpenRouter,
+which reports each call's cost. See [Set a budget](set-a-budget.md).
 
 ## Compare Candidates
 

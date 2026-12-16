@@ -174,6 +174,8 @@ covers the limits.
 Press Ctrl-C once and `fcx` asks the runner to stop. The runner removes the
 sandbox's containers, volumes, images and networks, then exits. `fcx` waits up
 to two minutes for that, a default to tune. A second Ctrl-C quits at once.
+Either way the run has no verdict, so `fcx` writes no result. It exits 3 and
+says the run was interrupted.
 
 A run that is killed outright leaves its sandbox behind. Every resource the
 sandbox makes is labelled with when it was made and how long it may live. The
@@ -195,7 +197,10 @@ Each run keeps its resume state inside its run folder. Run the same
 
 A run that already finished returns its recorded result. A new commit, or an
 edit with `--working`, is a new run. To run the same commit again from
-scratch, delete its run folder.
+scratch, delete its run folder. A run that ended `not_runnable` is the
+exception. Its cause, such as a missing key, is usually fixed without a new
+commit, so `fcx` clears its result, evidence and resume state and runs it
+again.
 
 ## Next
 

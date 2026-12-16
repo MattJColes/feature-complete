@@ -31,7 +31,7 @@ func newCriteriaCmd(configPath *string, quiet *bool) *cobra.Command {
 			"Feature Map and asks the model for the criteria. It boots nothing and starts no container, so it " +
 			"is a cheap look at what feature-complete thinks a change does before a full run. It writes its " +
 			"request and fc-runner's log under .fc/criteria/<run id>/. It exits 0 with the criteria, 2 when " +
-			"the change cannot run, and 3 when fcx or fc-runner failed.",
+			"the change cannot run or fc-runner is missing or will not start, and 3 when fcx or fc-runner failed.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			progressOut := cmd.ErrOrStderr()
@@ -108,6 +108,10 @@ func criteria(ctx context.Context, o verifyOptions, configPath string, stdout, s
 	}
 	out, err := launch.Criteria(ctx, req, launch.Options{OnEvent: progress(progressOut), Stderr: logs})
 	err = errors.Join(err, logs.Close())
+	if errors.Is(err, launch.ErrRunnerUnavailable) {
+		// fcx verify ends this not_runnable, so criteria exits as it does.
+		return &exitError{code: exitNotRunnable, err: fmt.Errorf("the change cannot run (sandbox_unavailable), so it has no criteria: %w", err)}
+	}
 	if err != nil {
 		return fmt.Errorf("%w\nfc-runner's log is in %s", err, filepath.Join(r.dir, runnerLog))
 	}
