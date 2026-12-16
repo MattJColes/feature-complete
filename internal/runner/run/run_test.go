@@ -52,6 +52,9 @@ type fake struct {
 	// budgetStops names the criterion whose attempt the budget stops
 	// before it can propose.
 	budgetStops string
+	// blockTests, when set, is a file the test audit writes before it
+	// blocks for good, so a test can kill the process there.
+	blockTests string
 
 	limits []budget.Limit
 
@@ -182,6 +185,10 @@ func (f *fake) Tests(ctx context.Context, criteria []contract.Criterion) (testau
 	f.given = append(f.given, len(criteria))
 	none := f.noTests
 	f.mu.Unlock()
+	if f.blockTests != "" {
+		_ = os.WriteFile(f.blockTests, nil, 0o600)
+		select {} // wait to be killed
+	}
 	if none {
 		return testaudit.Result{}, run.ErrNoTests
 	}

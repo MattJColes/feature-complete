@@ -113,6 +113,11 @@ type Runner struct {
 	rt      runtime.Runtime
 	session Session
 	boots   int
+	// ready is closed once Run has the runtime. DBOS can resume an
+	// unfinished run while it is still starting, before Run is called, so
+	// the workflows wait for it.
+	ready     chan struct{}
+	readyOnce sync.Once
 }
 
 // New returns a runner for d.
@@ -126,7 +131,7 @@ func New(d Deps) *Runner {
 	if d.Log == nil {
 		d.Log = io.Discard
 	}
-	return &Runner{d: d}
+	return &Runner{d: d, ready: make(chan struct{})}
 }
 
 // Workflows are the run and attempt bodies the runtime must be built with.
@@ -154,6 +159,7 @@ func (r *Runner) Run(ctx context.Context, rt runtime.Runtime) (contract.Result, 
 	r.mu.Lock()
 	r.rt = rt
 	r.mu.Unlock()
+	r.readyOnce.Do(func() { close(r.ready) })
 	out, err := rt.Start(ctx, r.d.Request.RunKey, nil)
 	if err != nil {
 		return contract.Result{}, fmt.Errorf("run: %w", err)
@@ -197,6 +203,9 @@ type state struct {
 // workflow is the run's body. Each stage that is not tied to this process
 // is a recorded step, so a resumed run picks up where it stopped.
 func (r *Runner) workflow(ctx context.Context, _ []byte) ([]byte, error) {
+	if err := r.waitReady(ctx); err != nil {
+		return nil, err
+	}
 	req := r.d.Request
 	started, err := r.clockStep(ctx, "started")
 	if err != nil {
@@ -451,6 +460,9 @@ func (r *Runner) criterion(ctx context.Context, c contract.Criterion, session Se
 
 // attempt is the body of one attempt's child workflow.
 func (r *Runner) attempt(ctx context.Context, input []byte) ([]byte, error) {
+	if err := r.waitReady(ctx); err != nil {
+		return nil, err
+	}
 	var in attemptInput
 	if err := json.Unmarshal(input, &in); err != nil {
 		return nil, fmt.Errorf("run: attempt input: %w", err)
@@ -617,6 +629,16 @@ func (r *Runner) bootCount() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.boots
+}
+
+// waitReady waits until Run has handed the runner its runtime.
+func (r *Runner) waitReady(ctx context.Context) error {
+	select {
+	case <-r.ready:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("run: wait for the runtime: %w", ctx.Err())
+	}
 }
 
 func (r *Runner) runtime() runtime.Runtime {
