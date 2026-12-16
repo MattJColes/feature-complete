@@ -21,7 +21,8 @@ const (
 var ErrInterrupted = errors.New("interrupted: an unsafe step began in a process that died and is never repeated")
 
 // ErrRecoveryLimit means the run crashed more times than the recovery limit
-// allows. The runner ends it not_runnable with reason sandbox_unavailable.
+// allows. fc-runner exits 3 naming the limit on stderr, and fcx ends the run
+// not_runnable with reason sandbox_unavailable.
 var ErrRecoveryLimit = errors.New("the run passed its recovery limit")
 
 // MaxRecoveryAttempts is how many times a crashed run is resumed before it

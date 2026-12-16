@@ -86,7 +86,7 @@ func main() {
 		}
 		// fc-runner reports its own failure, such as the recovery limit,
 		// with exit 3.
-		fmt.Fprintln(os.Stderr, "fc-runner: the run crashed too often to finish: the run passed its recovery limit")
+		fmt.Fprintln(os.Stderr, "fc-runner: the run crashed too often to finish: it passed its recovery limit of 5 recoveries, a default to tune: the run passed its recovery limit")
 		os.Exit(3)
 	case "bad-line-then-clean-up":
 		// Like fc-runner with a sandbox up: a signal stops it, and it

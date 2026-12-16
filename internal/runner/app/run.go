@@ -107,7 +107,10 @@ func runRequest(ctx context.Context, path string, stdout, stderr io.Writer, deps
 	defer func() { _ = rt.Close(context.WithoutCancel(ctx)) }()
 	if _, err := runner.Run(ctx, rt); err != nil {
 		if errors.Is(err, runtime.ErrRecoveryLimit) {
-			return fmt.Errorf("the run crashed too often to finish: %w", err)
+			// The result has no field for why, so the reason goes on
+			// stderr, where fcx shows it beside the not_runnable result.
+			return fmt.Errorf("the run crashed too often to finish: it passed its recovery limit of %d recoveries, "+
+				"a default to tune: %w", runtime.MaxRecoveryAttempts, err)
 		}
 		return fmt.Errorf("run: %w", err)
 	}

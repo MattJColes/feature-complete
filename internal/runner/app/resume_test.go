@@ -275,3 +275,56 @@ func types(events []contract.Event) []contract.EventType {
 	}
 	return out
 }
+
+// A run that crashes on every start reaches the recovery limit. The run
+// result has no field for why, so the runner says it on stderr, naming the
+// limit, and exits 3 without a result: fcx turns that into not_runnable
+// with reason sandbox_unavailable and shows the line.
+func TestARunPastTheRecoveryLimitNamesIt(t *testing.T) {
+	path, dir := request(t, nil)
+	for start := 1; start <= runtime.MaxRecoveryAttempts+3; start++ {
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		cmd := runnerProc(ctx, path, 1000)
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		if err := cmd.Start(); err != nil {
+			cancel()
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		var exited, killed bool
+		var err error
+		for !exited {
+			select {
+			case err = <-done:
+				exited = true
+			case <-time.After(10 * time.Millisecond):
+				if raw, _ := os.ReadFile(filepath.Join(dir, "intent-starts")); len(raw) >= start {
+					_ = cmd.Process.Signal(syscall.SIGKILL)
+					err, exited, killed = <-done, true, true
+				}
+			}
+		}
+		cancel()
+		if killed {
+			continue // in its intent stage
+		}
+		t.Logf("start %d ended: %v", start, err)
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 3 {
+			t.Fatalf("start %d: %v, want exit 3\n%s", start, err, stderr.String())
+		}
+		want := fmt.Sprintf("recovery limit of %d", runtime.MaxRecoveryAttempts)
+		last := strings.TrimSpace(stderr.String())
+		last = last[strings.LastIndex(last, "\n")+1:]
+		if !strings.Contains(last, "crashed too often") || !strings.Contains(last, want) {
+			t.Errorf("last stderr line %q, want it to say the run crashed too often and name the %s", last, want)
+		}
+		if _, err := os.Stat(filepath.Join(dir, run.ResultFile)); !os.IsNotExist(err) {
+			t.Errorf("the runner wrote a result: %v", err)
+		}
+		return
+	}
+	t.Fatal("the run never reached its recovery limit")
+}

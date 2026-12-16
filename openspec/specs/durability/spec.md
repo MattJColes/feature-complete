@@ -110,9 +110,10 @@ be kept, outside the new attempt's window.
 The CI integrations SHALL cache the whole `.fc/state/` directory, including
 SQLite's `-wal` and `-shm` files, keyed by pull request and head SHA, so a
 retried job resumes the run. A run past its recovery limit SHALL
-end `not_runnable` with reason `sandbox_unavailable` and a warning naming the
-limit.
+end `not_runnable` with reason `sandbox_unavailable`. The result has no
+field for why, so `fc-runner` SHALL say on stderr that the run crashed too
+often, naming the limit, and `fcx` SHALL show that line.
 
 #### Scenario: a crash loop
 - **WHEN** the runner crashes on the same step six times: the first run and five recoveries
-- **THEN** the seventh start ends the run `not_runnable` instead of trying again
+- **THEN** the seventh start ends the run `not_runnable` instead of trying again, and stderr says it passed its recovery limit of 5

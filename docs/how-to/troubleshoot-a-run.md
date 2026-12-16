@@ -372,11 +372,16 @@ fcx: resumed after a crash (recovery 1)
 
 A run that crashes, then crashes again on each of 5 restarts, ends
 `not_runnable` with reason `sandbox_unavailable`. Each Ctrl-C counts as a
-restart too. `fcx` prints
-`fc-runner failed without a result`, and `runner.log` says
-`the run crashed too often to finish`. The limit of 5 is a default to
-tune. That run is not reused, so the next `fcx verify` starts it again
-from scratch.
+restart too. `fcx` prints `fc-runner failed without a result`, then the
+end of the runner's log. Its last line, also in `runner.log`, names the
+limit. It starts:
+
+```text
+fc-runner: the run crashed too often to finish: it passed its recovery limit of 5 recoveries, a default to tune
+```
+
+That run is not reused, so the next `fcx verify` starts it again from
+scratch.
 
 `fcx` also prints `fc-runner failed without a result`, and ends the run
 `not_runnable` with reason `sandbox_unavailable`, when `fc-runner` fails

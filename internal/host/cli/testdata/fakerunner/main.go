@@ -115,7 +115,7 @@ func main() {
 	case mode == "crash once":
 		emit(&contract.RunResumed{RecoveryAttempt: 1})
 	case mode == "crash too often":
-		fmt.Fprintln(os.Stderr, "fc-runner: the run crashed too often to finish: the run passed its recovery limit")
+		fmt.Fprintln(os.Stderr, "fc-runner: the run crashed too often to finish: it passed its recovery limit of 5 recoveries, a default to tune: the run passed its recovery limit")
 		os.Exit(3)
 	}
 	emit(&contract.StageStarted{Stage: contract.StageIntent})

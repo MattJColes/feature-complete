@@ -946,7 +946,8 @@ func TestVerifyResumesAfterTheRunnerCrashes(t *testing.T) {
 func TestVerifyEndsARunThatCrashesTooOften(t *testing.T) {
 	root := repo(t, manifestYAML, "fake: crash too often", "")
 	out := fcx(t, "verify")
-	if out.code != 2 || !strings.Contains(out.stderr, "crashed too often") {
+	if out.code != 2 || !strings.Contains(out.stderr, "crashed too often") ||
+		!strings.Contains(out.stderr, "recovery limit of 5") {
 		t.Fatalf("exit %d, want 2 naming the recovery limit\n%s", out.code, out.stderr)
 	}
 	if r := readResult(t, runDir(t, root)); r.Reason != "sandbox_unavailable" {
