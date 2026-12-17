@@ -4,7 +4,7 @@ description: How fc-runner drives a browser from Go with playwright-go, where th
 
 # 0012: Browser Automation With playwright-go
 
-- **Status:** accepted; checked by the [spike](https://github.com/MattJColes/feature-complete/blob/main/spikes/durable-evidence/FINDINGS.md)
+- **Status:** accepted; checked by the [spike](https://github.com/MattJColes/feature-complete/blob/main/spikes/durable-evidence/FINDINGS.md); on macOS the runner runs in the release image ([0015](0015-runner-in-a-container-on-macos.md))
 - **Date:** 2026-12-14
 
 ## Context
@@ -105,6 +105,9 @@ written, so nothing unindexed ships in the bundle.
   `nodejs.org`, and Chromium and its ffmpeg from `cdn.playwright.dev` on first
   run. Images pre-install them; offline machines set `PLAYWRIGHT_DRIVER_PATH`
   and `PLAYWRIGHT_NODEJS_PATH`.
+- On macOS the runner, and so the driver, run inside the release image, so
+  a Mac needs no local Node or browser
+  ([0015](0015-runner-in-a-container-on-macos.md)).
 - Playwright's newer `page.screencast` API (since 1.59) can start and stop
   video mid-context. It is not needed while one context maps to one criterion.
 

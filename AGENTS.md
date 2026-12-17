@@ -8,8 +8,11 @@ to look. For how a feature behaves, follow its pointer (`docs/explanation/`,
 
 ## Current Stage
 
-The MVP (phase 1, the local CLI) is done and released. Phase 2, CI and
-GitHub, follows the task list in
+The MVP (phase 1, the local CLI) is done and released. Before phase 2, the
+tasks in
+[`openspec/changes/0003-dependencies/tasks.md`](openspec/changes/0003-dependencies/tasks.md)
+(43 to 47) close phase 1's gate for apps that call outside services and for
+Macs. Then phase 2, CI and GitHub, follows the task list in
 [`openspec/changes/0002-ci-and-github/tasks.md`](openspec/changes/0002-ci-and-github/tasks.md),
 one task per pull request, in order; the ticked boxes there show how far it
 has got. Its tasks carry on the MVP's numbering from 25. Each task names its spec requirement,
@@ -97,6 +100,12 @@ Each one has an ADR in [`docs/decisions/`](docs/decisions/).
   makes the MP4 and the preview ([0012](docs/decisions/0012-browser-automation.md)).
 - **Security probe:** native Go baseline; ZAP and nuclei at `standard`, both
   against the sandbox only ([0013](docs/decisions/0013-security-probe-tooling.md)).
+- **Outside calls** go to a gateway in the run network that answers from
+  committed fake files, then with model-written answers, then refuses. No
+  real credential enters the run; sign-in uses tokens minted per run
+  ([0014](docs/decisions/0014-fakes-for-outside-calls.md)).
+- **On macOS** `fc-runner` runs in the release image and joins each run
+  network ([0015](docs/decisions/0015-runner-in-a-container-on-macos.md)).
 - **CLI:** Cobra. **Posted output names the model, never a cost.**
 
 Open questions and their defaults live in

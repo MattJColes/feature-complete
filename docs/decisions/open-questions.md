@@ -138,6 +138,12 @@ the maintainer's call.
     keyed by the whole build context, measured against the build time it
     saves.
 25. **Where does `fcx drive`'s headed browser run?** Closed, see below.
+26. **Is data reset between [criteria](../reference/glossary.md#criterion)?**
+    A run seeds the database once at boot. Each criterion then adds its own
+    data through the app, so one criterion can see another's rows.
+    **Default:** no reset; criteria make their own data and do not assume an
+    empty table. A reset per criterion (a snapshot of each data volume,
+    restored before each attempt) waits for a run that a leftover row broke.
 
 ## Closed
 

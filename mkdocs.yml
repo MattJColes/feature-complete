@@ -151,3 +151,5 @@ nav:
           - 0011 Model access: decisions/0011-model-access.md
           - 0012 Browser automation: decisions/0012-browser-automation.md
           - 0013 Security probe tooling: decisions/0013-security-probe-tooling.md
+          - 0014 Fakes for outside calls: decisions/0014-fakes-for-outside-calls.md
+          - 0015 The runner in a container on macOS: decisions/0015-runner-in-a-container-on-macos.md
