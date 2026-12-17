@@ -64,14 +64,14 @@ the diff. feature-complete runs it. See
 
 ## What You Need
 
-- Linux with Docker. On macOS you can build `fcx` and run `fcx doctor --no-boot`, but a run needs Linux. See [Install fcx](how-to/install-the-cli.md).
-- git, and `fcx` from a [release](how-to/install-the-cli.md). Go 1.26 or later only if you build from source.
+- Linux with Docker. On macOS you can install `fcx` and run `fcx doctor --no-boot`, but a run needs Linux. See [Install fcx](how-to/install-the-cli.md).
+- git, and `fcx` from a [release or Homebrew](how-to/install-the-cli.md). Go 1.26 or later only if you build from source.
 - An app that starts with `docker compose`. See [What it works with](explanation/what-it-works-with.md).
 - A key for a model provider, or a local model. See [Choose a model](how-to/choose-a-model.md).
 
 ## Quick Start
 
-Build both binaries and put them on your `PATH`, as
+Install both binaries and put them on your `PATH`, as
 [Install fcx](how-to/install-the-cli.md) shows. Then, in your app's
 repository:
 
