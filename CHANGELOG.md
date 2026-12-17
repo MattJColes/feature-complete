@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2](https://github.com/MattJColes/feature-complete/compare/v0.2.1...v0.2.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* write the cask quarantine hook in the install steps dsl ([b4287b0](https://github.com/MattJColes/feature-complete/commit/b4287b004264465f2cf8603c9924afcafd85e351c764611132a6f7823380de15))
+* write the cask quarantine hook in the install steps dsl ([3a58182](https://github.com/MattJColes/feature-complete/commit/3a58182ec7230af693d47c0be4e66fdc3fe481e8262eea9a66f5a222c8054449))
+
 ## [0.2.1](https://github.com/MattJColes/feature-complete/compare/v0.2.0...v0.2.1) (2026-12-17)
 
 
