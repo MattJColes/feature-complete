@@ -65,7 +65,8 @@ def _conn(request: Request) -> Iterator[Connection]:
         yield conn
 
 
-Conn = Annotated[Connection, Depends(_conn)]
+# Commit writes before a browser can follow a redirect on another connection.
+Conn = Annotated[Connection, Depends(_conn, scope="function")]
 
 
 def _user(request: Request, conn: Conn) -> dict[str, Any] | None:

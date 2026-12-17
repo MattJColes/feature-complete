@@ -104,3 +104,12 @@ func lookup(environ []string) func(string) string {
 		return ""
 	}
 }
+
+// PlaceWithoutBoot selects the native runner for commands that need no
+// sandbox network. An explicit mode still goes through normal validation.
+func PlaceWithoutBoot(goos, version string, getenv func(string) string) (Placement, error) {
+	if strings.TrimSpace(getenv(ModeEnv)) == "" {
+		return Placement{Mode: ModeHost}, nil
+	}
+	return Place(goos, version, getenv)
+}

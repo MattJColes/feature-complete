@@ -205,6 +205,8 @@ func readyMachine(t *testing.T) {
 // Docker, ffmpeg, the browser image and fc-runner.
 func TestDoctorPassesOnTheInvoicesApp(t *testing.T) {
 	readyMachine(t)
+	// Use the platform default: the native Mac binary cannot serve as a Linux helper.
+	t.Setenv("FC_RUNNER", "")
 	t.Chdir(filepath.Join(repoRoot(t), "testdata", "apps", "invoices"))
 	out := t.TempDir()
 	code, stdout, stderr := runFC(t, "doctor", "--output", out)
@@ -242,6 +244,8 @@ var noBootLine = regexp.MustCompile(`(?m)^skip  boot and login +--no-boot$`)
 // the boot is skipped and named, nothing is booted and fcx exits 0.
 func TestDoctorNoBootChecksTheToolsWithoutARepo(t *testing.T) {
 	readyMachine(t)
+	t.Setenv("FC_RUNNER", "")
+	t.Setenv("FC_RUNNER_IMAGE", "")
 	t.Chdir(copyDir(t, filepath.Join(repoRoot(t), "testdata", "apps", "invoices")))
 	out := t.TempDir()
 	code, stdout, stderr := runFC(t, "doctor", "--no-boot", "--output", out)
@@ -249,7 +253,7 @@ func TestDoctorNoBootChecksTheToolsWithoutARepo(t *testing.T) {
 		t.Fatalf("exit %d, want 0\nstdout:\n%s\nstderr: %s", code, stdout, stderr)
 	}
 	for _, want := range []string{
-		"pass  manifest", "pass  fc-runner", "pass  container runtime", "pass  ffmpeg", "pass  browser image",
+		"pass  manifest", "host mode:", "pass  container runtime", "pass  ffmpeg", "pass  browser image",
 		"fcx doctor: 5 passed, 0 failed, 1 skipped",
 	} {
 		if !strings.Contains(stdout, want) {
