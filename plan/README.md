@@ -57,6 +57,12 @@ resume in CI, test revert check.
 
 **Gate:** catches seeded bugs that pass CI and lgtmaybe.
 
+The change proposal is
+[`openspec/changes/0002-ci-and-github/`](../openspec/changes/0002-ci-and-github/proposal.md),
+and its [task list](../openspec/changes/0002-ci-and-github/tasks.md)
+carries on from MVP task 24, one task per pull request. The gate runs its
+cases in `MattJColes/feature-complete-bench`.
+
 ## Phase 3: Security and GitLab
 
 Scoped security probe, GitLab MR adapter with uploaded media, Feature Map

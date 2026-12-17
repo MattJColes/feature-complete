@@ -56,11 +56,17 @@ post jobs. Both SHALL call `fcx` and add no logic of their own.
 
 ### Requirement: Homebrew installs both binaries
 
-`homebrew.yml` SHALL update the cask in `MattJColes/homebrew-tap` with the
-one GoReleaser generates from the release archives, and install it as a gate
-before committing, as lgtmaybe's does. GoReleaser generates a cask, not a
+The `homebrew` job in `release.yml` SHALL update the cask in
+`MattJColes/homebrew-tap` with the one GoReleaser generates from the release
+archives, and install it on macOS as a gate before committing, as lgtmaybe's
+does. The gate passes only when `fcx version` and `fc-runner version` print
+the release. GoReleaser generates a cask, not a
 formula, because it has deprecated formulas for prebuilt binaries.
 
 #### Scenario: a broken cask
 - **WHEN** the generated cask fails `brew install --cask`
 - **THEN** the tap is not updated and the workflow fails
+
+#### Scenario: no tap token
+- **WHEN** the repo secret `HOMEBREW_TAP_TOKEN` is not set
+- **THEN** the `homebrew` job fails saying so, and the release itself stays published

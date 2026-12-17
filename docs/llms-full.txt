@@ -5694,7 +5694,7 @@ path, a `..` segment, or a symlink that leaves `evidence/`.
 **Goal.** This page is for a maintainer cutting a release. At the end a new
 `vX.Y.Z` is tagged. Both binaries are on GitHub Releases with checksums and
 attestations, the image is on GHCR with its own attestation, and the
-Homebrew cask is generated. The pipeline is copied from
+Homebrew cask is in the tap. The pipeline is copied from
 lgtmaybe's, with GoReleaser in place of PyPI
 ([ADR 0010](../decisions/0010-go-for-both-binaries.md)).
 
@@ -5702,9 +5702,10 @@ lgtmaybe's, with GoReleaser in place of PyPI
 
 - Write access to the repo.
 - Merged changes on `main` with conventional commit messages.
-- No secret to set up. The release uses only the job's own
-  `GITHUB_TOKEN`, which can upload to the release and push to GHCR. Nothing
-  pushes to the Homebrew tap yet, so it needs no token.
+- The repo secret `HOMEBREW_TAP_TOKEN`. It is a fine-grained token with
+  only `Contents: Read and write` on `MattJColes/homebrew-tap`, the tap
+  lgtmaybe uses too. Everything else uses the job's own `GITHUB_TOKEN`,
+  which can upload to the release and push to GHCR.
 
 ## Steps
 
@@ -5745,7 +5746,11 @@ lgtmaybe's, with GoReleaser in place of PyPI
       `checksums.txt` to the release and pushes the image;
     - attests `checksums.txt`, which covers every archive, and the image by
       its digest;
-    - keeps the generated Homebrew cask as the `homebrew-cask` artifact.
+    - keeps the generated Homebrew cask as the `homebrew-cask` artifact;
+    - then, on macOS, installs that cask from a local copy of the tap and
+      checks `fcx version` and `fc-runner version` print the release. Only
+      then does it push `Casks/feature-complete.rb` to the tap. A cask that
+      does not install never reaches users.
 
     If the publish fails, fix it on `main`, then run `release.yml` by hand
     from the Actions tab with the same tag. GoReleaser keeps the existing
@@ -5785,11 +5790,10 @@ lgtmaybe's, with GoReleaser in place of PyPI
    moves. It arrives in phase 2, with a workflow that moves `v1` to each
    release.
 
-8. **Publish the Homebrew cask by hand.** Publishing to the tap, with an
-   install gate, is not automated yet. To publish a release's cask, download
-   the `homebrew-cask` artifact from its `release` run, commit it to
-   `Casks/feature-complete.rb` in `MattJColes/homebrew-tap`, and check it
-   installs:
+8. **Check the Homebrew cask.** The `homebrew` job in `release.yml` pushes
+   it. If that job fails because `HOMEBREW_TAP_TOKEN` is missing or has
+   expired, set a new one, then run `release.yml` by hand with the same tag.
+   To check it as a user would:
 
     ```bash
     brew install --cask MattJColes/tap/feature-complete
@@ -6248,22 +6252,47 @@ the maintainer's call.
     for a second pull request on the same base. Image reuse may come back
     keyed by the whole build context, measured against the build time it
     saves.
-25. **Where does `fcx drive`'s headed browser run?** `fcx drive` hands a
-    developer a browser on the booted app. [ADR 0012](0012-browser-automation.md)
-    dropped the host browser and keeps the browser in the closed run network,
-    so the app's own pages never run on the host. There are three ways to
-    show a browser from the run network on a host display. Mounting the
-    host's X or Wayland socket into the browser container lets that
-    container read and type into every window on the desktop. A VNC or
-    noVNC server in the image, published on loopback, needs a new image
-    layer. A host browser behind a loopback proxy locked to the sandbox
-    origin runs the pull request's page code on the host, inside Chromium's
-    own sandbox.
-    **Default:** none yet. `fcx drive` is hidden; it checks the display, the
-    manifest and `--role`, then says it cannot open the browser.
+25. **Where does `fcx drive`'s headed browser run?** Closed, see below.
 
 ## Closed
 
+The maintainer handed the next five to the lead on 2026-12-17 to decide.
+
+- **Gate fields on local runs.** Keep `gate.check_conclusion` and
+  `gate.commit_status` in every result, local runs included, as contract 2.0
+  has them. They follow from the verdict and the gate settings alone, so a
+  local run fills them at no cost. Dropping them from local runs would make
+  a required field optional, which is a major contract change, for no gain.
+  The phase 2 post job recomputes all three gate fields and refuses a result
+  whose gate disagrees.
+- **Missing base photos.** A base branch that will not boot, or a base page
+  that will not load, never throws away the head sweep. The visual
+  comparison skips the shots it has no base photo for, the pre-existing 5xx
+  check leaves its findings as they were, and the result warns
+  `base_photos_missing` with the reason. A finding that base could not
+  clear stays able to fail the gate, because the rules only move a result
+  away from `verified`.
+- **Where does `fcx drive`'s headed browser run (question 25)?** In the
+  run network, never on the host. A VNC server runs with the headed browser
+  inside the run network. A relay container on that network publishes only
+  the VNC port on the host's loopback, the way the allowlist proxy bridges
+  the build phase. The developer opens it with any VNC viewer or a
+  noVNC page from the same relay. Mounting the host's display socket and a
+  host browser are both ruled out: the first hands the container the whole
+  desktop, the second runs the pull request's page code on the host. It is
+  built in phase 4; until then `fcx drive` stays hidden.
+- **A benchmark repo.** Yes: `MattJColes/feature-complete-bench`, shaped
+  like lgtmaybe-bench. It holds runnable apps with seeded changes and their
+  expected verdicts, runs released `fcx` against several models with
+  repeats, and keeps a leaderboard of verdict accuracy, model calls and run
+  time. The demo apps in `testdata/apps/` stay here as the smoke test that
+  `demo.yml` runs; the bench copies them as its first cases. The phase 2
+  gate cases run there.
+- **Homebrew.** Now, through the tap `MattJColes/homebrew-tap` that
+  lgtmaybe already publishes to, so users run `brew install --cask
+  MattJColes/tap/feature-complete`. The release workflow installs the cask
+  GoReleaser builds on macOS and pushes it only if `fcx version` prints the
+  release. It needs the repo secret `HOMEBREW_TAP_TOKEN`.
 - **GoatCounter site (question 9).** None. The maintainer dropped analytics,
   so the docs site counts nothing.
 - **Verdict by rules, model, or both?** Both, with the rules holding a veto

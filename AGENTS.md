@@ -8,10 +8,11 @@ to look. For how a feature behaves, follow its pointer (`docs/explanation/`,
 
 ## Current Stage
 
-Specification is done. Implementation follows the MVP task list in
-[`openspec/changes/0001-mvp/tasks.md`](openspec/changes/0001-mvp/tasks.md),
+The MVP (phase 1, the local CLI) is done and released. Phase 2, CI and
+GitHub, follows the task list in
+[`openspec/changes/0002-ci-and-github/tasks.md`](openspec/changes/0002-ci-and-github/tasks.md),
 one task per pull request, in order; the ticked boxes there show how far it
-has got. Each task names its spec requirement,
+has got. Its tasks carry on the MVP's numbering from 25. Each task names its spec requirement,
 its side (`fcx` or `fc-runner`), its acceptance test and the docs pages it
 completes. [`plan/README.md`](plan/README.md) tracks phases and gates.
 

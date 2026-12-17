@@ -8,7 +8,12 @@ name: release
 # Windows on amd64 and arm64, uploads the archives and checksums.txt to the
 # release, and pushes ghcr.io/mattjcoles/feature-complete for linux/amd64
 # and linux/arm64. The job then attests the archives and the image, and keeps
-# the generated Homebrew cask as an artifact. Nothing here pushes to the tap.
+# the generated Homebrew cask as an artifact.
+#
+# The homebrew job then installs that cask on macOS the way a user would and,
+# only if `fcx version` prints the release, pushes it to MattJColes/homebrew-tap
+# (the tap MattJColes/tap, shared with lgtmaybe). It needs the repo secret
+# HOMEBREW_TAP_TOKEN: a fine-grained token with contents: write on the tap.
 on:
   workflow_call:
     inputs:
@@ -29,6 +34,8 @@ permissions:
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
+    outputs:
+      cask: ${{ steps.cask.outputs.rb }}
     permissions:
       contents: write # upload the archives to the release
       packages: write # push the image to GHCR
@@ -79,3 +86,70 @@ jobs:
           name: homebrew-cask
           path: dist/homebrew/Casks/feature-complete.rb
           if-no-files-found: error
+      # The cask is a small text file, so it goes to the homebrew job as an
+      # output rather than through another artifact action.
+      - name: Pass the cask on
+        id: cask
+        run: echo "rb=$(base64 -w0 dist/homebrew/Casks/feature-complete.rb)" >> "$GITHUB_OUTPUT"
+
+  homebrew:
+    needs: goreleaser
+    runs-on: macos-latest
+    steps:
+      - name: Check the tap token
+        env:
+          TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN is not set, so the cask was not published. See docs/how-to/releasing.md."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: MattJColes/homebrew-tap
+          # Without a ref, checkout asks the API for the default branch.
+          ref: main
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+          persist-credentials: false
+      - name: Write the cask
+        id: write
+        env:
+          CASK: ${{ needs.goreleaser.outputs.cask }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          version="${TAG#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          mkdir -p tap/Casks
+          printf '%s' "$CASK" | base64 -d > tap/Casks/feature-complete.rb
+          grep -q "version \"$version\"" tap/Casks/feature-complete.rb
+      # Install exactly as a user would, so a cask that does not install or
+      # run is never pushed.
+      - name: Install the cask and run it
+        env:
+          VERSION: ${{ steps.write.outputs.version }}
+        run: |
+          tap_link="$(brew --repository)/Library/Taps/local/homebrew-tap"
+          mkdir -p "$(dirname "$tap_link")"
+          ln -sfn "$GITHUB_WORKSPACE/tap" "$tap_link"
+          brew trust local/tap
+          brew install --cask local/tap/feature-complete
+          fcx version | grep -qx "fcx $VERSION"
+          fc-runner version | grep -qx "fc-runner $VERSION"
+      - name: Push the cask
+        working-directory: tap
+        env:
+          TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          VERSION: ${{ steps.write.outputs.version }}
+        run: |
+          git add Casks/feature-complete.rb
+          if git diff --cached --quiet; then
+            echo "The tap already has feature-complete $VERSION."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "feature-complete $VERSION"
+          auth="$(printf 'x-access-token:%s' "$TOKEN" | base64)"
+          echo "::add-mask::$auth"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" push origin HEAD:main
