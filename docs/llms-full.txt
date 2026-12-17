@@ -877,7 +877,7 @@ The last answer repeats. Each attempt starts from the first answer.
 
 ## Diagnose a Refusal
 
-A missing match returns HTTP 502 with `X-FC-Refused`. Check the host in
+A refused call returns HTTP 502 with `X-FC-Refused`. Check the host in
 `dependency_refused` and compare the logged request with your file.
 A failed TLS handshake means the client did not accept the connection.
 Check that it uses the supplied CA bundle and proxy variables.
@@ -887,6 +887,43 @@ cannot log a call it never sees. Never put real credentials in a fake file.
 
 See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
 and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
+
+## Review a Draft
+
+During `fcx verify`, a missing match gives the runner a chance to ask your
+model for a [synthesised answer](../reference/glossary.md#synthesised-answer).
+The app receives the reply through the gateway. The real service sees nothing.
+Doctor uses committed fakes only.
+
+1. Look for `dependency_synthesised` in the report. Open the draft under
+   `fc/fakes/<host>.yml` inside the run folder.
+2. Check the method, path, status and response against the provider's API.
+   A plausible reply can still be wrong. Remove sensitive data and narrow
+   the matching fields to the ones the app relies on.
+3. Copy the reviewed pairs into the repository's file for that host.
+   Keep any existing pairs. Commit the file and run the check again.
+
+For a streamed Bedrock response, `body_base64` preserves the event stream
+bytes. Use only one of `body`, `body_text` and `body_base64`.
+
+To require committed replies, add this to the
+[manifest](../reference/glossary.md#manifest).
+
+```yaml
+dependencies:
+  synthesise: false
+```
+
+The runner reuses matching requests during the run. It tries up to 12 new
+requests per run, a default to tune. An invalid answer, an exhausted limit
+or disabled synthesis leaves a missing match as a refusal.
+
+## Start an SDK Without a Real Key
+
+When unset, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY` and `STRIPE_SECRET_KEY` get a
+[placeholder](../reference/glossary.md#placeholder). These values let the
+SDK start and are [redacted](../reference/glossary.md#redaction) from the evidence. Never supply a real key.
 
 ---
 
@@ -1190,6 +1227,12 @@ A refused key stops the boot and names the key. Keep a separate
 
 See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
 and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
+
+## Require Committed Replies
+
+Set `dependencies: {synthesise: false}` to refuse an outside call when no
+[fake file](../reference/glossary.md#fake-file) matches. The default is
+`true`. See [Fake Outside Calls](fake-outside-calls.md) to review the drafts.
 
 ---
 
@@ -1778,6 +1821,12 @@ as they are. To try another provider, change `model.provider` too:
 - [Write a Feature Map](write-a-feature-map.md)
 - [Evidence and verdicts](../explanation/evidence-and-verdicts.md)
 - [Verdict rules](../reference/verdict-rules.md)
+
+## Allow for Outside Calls
+
+The main model also drafts replies to unmatched HTTP calls. These requests
+add to usage. To avoid that cost, turn off synthesis and
+[write fake files](fake-outside-calls.md) for the services your app calls.
 
 ---
 
@@ -3667,12 +3716,12 @@ machine and boot your app once
 | If you need to… | What to do today |
 |---|---|
 | Route a host to a local emulator | Run the emulator as a Compose service. Set `AWS_ENDPOINT_URL` or the equivalent in the app. |
-| Record traffic or import a HAR | Write a [fake file](../how-to/fake-outside-calls.md) for the calls the app makes. |
+| Record traffic or import a HAR | Let a run [draft fakes](../how-to/fake-outside-calls.md#review-a-draft) and review them. |
 | Ignore a host | Add a small fake that returns the status the app expects. |
 | Use a magic link, a hosted sign-in page or a UI login that follows redirects | Give test users a local sign-in path that accepts a seeded password. |
 | Let the agent choose the next reply or check replies against OpenAPI | Put the expected replies in order in the fake file and check the schema in your own tests. |
-| Make a gate reject synthesised answers | Supply committed fake files for each call. |
-| Have `fcx init` write seeds or fakes | Seed the app in `setup` and add files under `fc/fakes/`. |
+| Make a gate reject synthesised answers | Set `dependencies.synthesise: false`. |
+| Have `fcx init` write seeds or fakes | Seed the app in `setup` and let a run draft the fakes. |
 
 ## Out of Scope
 
@@ -4173,6 +4222,13 @@ not merge unseen. Set `gate.partial: pass` to make it 0. Exit code 3 means the
 tool itself broke and is never a verdict. [Exit codes](../reference/exit-codes.md)
 has the full mapping.
 
+## When the Model Answers an Outside Call
+
+A [synthesised answer](../reference/glossary.md#synthesised-answer) marks
+the affected [criterion](../reference/glossary.md#criterion) with
+`synthesised: true`. The warning names the host. The evidence rules still
+apply. Review the reply before relying on the integration.
+
 ---
 
 <!-- Source: https://feature-complete.coles.codes/explanation/security-model/ -->
@@ -4502,6 +4558,15 @@ its input, so a hostile log cannot stall a run.
 | `.fc/doctor/` | `fcx doctor` logs and photos | until you delete it |
 
 Add `.fc/` to your `.gitignore`. Evidence does not belong in the repository.
+
+## What the Model Sees for an Outside Call
+
+For a [synthesised answer](../reference/glossary.md#synthesised-answer),
+the runner sends the redacted request, recent calls to that host in the
+attempt, the criterion and excerpts from matching source and seed files.
+It looks at changed files first. Set `dependencies.synthesise: false`
+to prevent these calls. Check [drafts](../how-to/fake-outside-calls.md)
+for sensitive data before sharing them.
 
 ---
 
@@ -4836,6 +4901,8 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
+| `dependencies` | object | no |  | How to answer outside calls. |
+| `dependencies.synthesise` | boolean | no | `true` | Ask the model to draft a reply when no fake matches. |
 | `version` | `1` | yes |  | Manifest format version. Only 1 exists. |
 | `app` | object | yes |  | How to build and start the app inside the sandbox. |
 | `app.build` | string | no |  | A `docker compose ... build` command that builds the app's images. fc-runner runs it itself, without a shell, through a builder that may reach only the hosts in `egress.build`. |
@@ -5804,7 +5871,7 @@ severity that fails. See [Exit codes](exit-codes.md).
 ## Gateway
 
 The helper inside the [sandbox](#sandbox) that answers HTTP and HTTPS
-requests from a [fake file](#fake-file) or refuses them. It records each call.
+requests from a [fake file](#fake-file), returns a [synthesised answer](#synthesised-answer) or refuses them. It records each call.
 
 ## HAR
 
@@ -6005,6 +6072,16 @@ login` does the same job.
 
 An open-source web app scanner. `fcx` does not run it.
 
+## Placeholder
+
+A value the runner sets when an SDK needs a credential to start.
+It has no authority outside the sandbox.
+
+## Synthesised Answer
+
+A reply the model drafts when no [fake file](#fake-file) matches. Review the
+draft before copying it into your repository.
+
 ---
 
 <!-- Source: https://feature-complete.coles.codes/reference/run-contract/ -->
@@ -6199,7 +6276,7 @@ the `check_disputed` reason code, which a 1.x reader would refuse.
 
 Version 3.0 adds `outside_calls` and two warning codes. `dependency_refused`
 names hosts the [gateway](glossary.md#gateway) could not answer.
-`dependency_synthesised` is reserved for model responses. A 3.0 reader
+`dependency_synthesised` names hosts answered by the model. Affected criteria carry `synthesised: true`. A 3.0 reader
 rejects 2.0 results.
 
 Both binaries do this through the Go package

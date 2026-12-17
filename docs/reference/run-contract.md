@@ -192,7 +192,7 @@ the `check_disputed` reason code, which a 1.x reader would refuse.
 
 Version 3.0 adds `outside_calls` and two warning codes. `dependency_refused`
 names hosts the [gateway](glossary.md#gateway) could not answer.
-`dependency_synthesised` is reserved for model responses. A 3.0 reader
+`dependency_synthesised` names hosts answered by the model. Affected criteria carry `synthesised: true`. A 3.0 reader
 rejects 2.0 results.
 
 Both binaries do this through the Go package

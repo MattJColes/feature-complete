@@ -98,6 +98,16 @@ func runRequest(ctx context.Context, path string, stdout, stderr io.Writer, deps
 	if stages == nil {
 		stages = func(o live.Options) run.Stages { return live.New(o) }
 	}
+	var rt *dbos.Runtime
+	ready := make(chan struct{})
+	opts.Draft = func(ctx context.Context, prompt string) ([]byte, error) {
+		select {
+		case <-ready:
+			return rt.Synthesise(ctx, req.RunKey, prompt)
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 	var st run.Stages
 	if reason == "" {
 		st = stages(opts)
@@ -106,14 +116,16 @@ func runRequest(ctx context.Context, path string, stdout, stderr io.Writer, deps
 		Request: req, Stages: st, Events: stream, Evidence: w,
 		RunnerVersion: buildinfo.Version(), Reason: reason, Log: stderr,
 	})
-	rt, err := dbos.New(ctx, dbos.Options{
-		StateDir: inRunDir(req.Workspace.Dir, req.Workspace.StateDir),
-		Version:  buildinfo.Version() + "+contract." + strings.SplitN(contract.Version, ".", 2)[0],
-		Logs:     stderr,
+	rt, err = dbos.New(ctx, dbos.Options{
+		Synthesis: opts.SynthesisStep,
+		StateDir:  inRunDir(req.Workspace.Dir, req.Workspace.StateDir),
+		Version:   buildinfo.Version() + "+contract." + strings.SplitN(contract.Version, ".", 2)[0],
+		Logs:      stderr,
 	}, runner.Workflows())
 	if err != nil {
 		return fmt.Errorf("start the durable runtime: %w", err)
 	}
+	close(ready)
 	defer func() {
 		// Closing the runtime cancels a run still going, as a SIGTERM
 		// leaves it, and its workflow then removes its sandbox. That

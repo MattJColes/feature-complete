@@ -178,3 +178,9 @@ as they are. To try another provider, change `model.provider` too:
 - [Write a Feature Map](write-a-feature-map.md)
 - [Evidence and verdicts](../explanation/evidence-and-verdicts.md)
 - [Verdict rules](../reference/verdict-rules.md)
+
+## Allow for Outside Calls
+
+The main model also drafts replies to unmatched HTTP calls. These requests
+add to usage. To avoid that cost, turn off synthesis and
+[write fake files](fake-outside-calls.md) for the services your app calls.

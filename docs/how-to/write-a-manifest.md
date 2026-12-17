@@ -300,3 +300,9 @@ A refused key stops the boot and names the key. Keep a separate
 
 See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
 and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
+
+## Require Committed Replies
+
+Set `dependencies: {synthesise: false}` to refuse an outside call when no
+[fake file](../reference/glossary.md#fake-file) matches. The default is
+`true`. See [Fake Outside Calls](fake-outside-calls.md) to review the drafts.

@@ -36,9 +36,9 @@ Task 46 does not depend on 43 to 45, so it may land first.
 - **Acceptance test:** with a fake model client: a schema-invalid answer is refused; the cap refuses the call after it; a repeated request hits the cache; a draft fake file is written and, committed, answers the next run; call-site files are found from the diff. Each encoder's output reads back through that vendor's own decoder. Placeholders are set only when unset and never appear in evidence. The live notes test synthesises an answer on its first run and answers from the committed draft on its second.
 - **Docs:** `docs/how-to/fake-outside-calls.md` (synthesis, drafts, placeholders); `docs/explanation/evidence-and-verdicts.md` (synthesised marks); `docs/explanation/data-and-privacy.md` (what synthesis sends to the model); `docs/how-to/choose-a-model.md`; `docs/how-to/write-a-manifest.md`; the glossary (synthesised answer, placeholder).
 
-- [ ] 44.1 Red
-- [ ] 44.2 Green
-- [ ] 44.3 Docs
+- [x] 44.1 Red
+- [x] 44.2 Green
+- [x] 44.3 Docs
 
 ## 45. Wider Fit: the Browser, CLI-Only Apps and Dockerfiles
 
@@ -49,9 +49,9 @@ Task 46 does not depend on 43 to 45, so it may land first.
 - **Acceptance test:** new rows in the target lock table test (a faked host is fulfilled, an unknown host is still aborted, a WebSocket to a faked host is refused). A CLI-only manifest validates and a CLI criterion verifies against a test CLI app. `fcx init` on each fixture repo writes a Dockerfile that builds.
 - **Docs:** `docs/explanation/what-it-works-with.md` (fit table, "Not Supported Yet", "Out of Scope"); `docs/how-to/write-a-manifest.md`; `docs/explanation/security-model.md` (the target lock).
 
-- [ ] 45.1 Red
-- [ ] 45.2 Green
-- [ ] 45.3 Docs
+- [x] 45.1 Red
+- [x] 45.2 Green
+- [x] 45.3 Docs
 
 ## 46. Runs on a Mac
 

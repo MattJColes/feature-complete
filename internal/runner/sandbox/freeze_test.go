@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/MattJColes/feature-complete/internal/core/redact"
 )
 
 // workspace makes a checkout with a data directory, an env file, and a link
@@ -366,5 +368,24 @@ func TestFreezeRefusesNamesTheGatewayUses(t *testing.T) {
 				t.Fatalf("Freeze error %v, want a policy error naming the gateway", err)
 			}
 		})
+	}
+}
+
+func TestSDKPlaceholdersAreRedactedAndRespectConfiguredValues(t *testing.T) {
+	ws := workspace(t)
+	m := model(ws, `{"services":{"app":{"image":"busybox","environment":{"OPENAI_API_KEY":"from-fixture","AWS_ACCESS_KEY_ID":null}}}}`)
+	frozen, _, err := Freeze(m, m, gatewayOpts(ws))
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := frozenService(t, frozen, "app")["environment"].(map[string]any)
+	if env["OPENAI_API_KEY"] != "from-fixture" {
+		t.Fatal("overwrote the configured value")
+	}
+	for _, name := range []string{"ANTHROPIC_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "STRIPE_SECRET_KEY"} {
+		value, _ := env[name].(string)
+		if value == "" || redact.Redact("output "+value, nil) != "output "+redact.Placeholder {
+			t.Errorf("%s missing or visible in evidence", name)
+		}
 	}
 }

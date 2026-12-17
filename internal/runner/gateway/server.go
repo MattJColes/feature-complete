@@ -61,6 +61,9 @@ type Server struct {
 	calls   []deps.Call
 	next    int
 	dropped int
+	serial  uint64
+	pending chan Pending
+	waiting map[uint64]chan deps.Answer
 }
 
 // BootScope tags the calls before the runner names a scope: those the app
@@ -80,7 +83,7 @@ func New(token string) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("gateway: %w", err)
 	}
-	return &Server{token: token, ca: ca, now: time.Now, book: book, scope: BootScope}, nil
+	return &Server{pending: make(chan Pending), token: token, ca: ca, now: time.Now, book: book, scope: BootScope}, nil
 }
 
 // CACert is the CA certificate, PEM encoded.
@@ -126,6 +129,24 @@ func (s *Server) control(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case action == "browser" && r.Method == http.MethodPost:
 		s.browser(w, r)
+	case action == "synthesis" && r.Method == http.MethodPut:
+		s.mu.Lock()
+		if s.waiting == nil {
+			s.waiting = make(map[uint64]chan deps.Answer)
+		}
+		s.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+	case action == "pending" && r.Method == http.MethodGet:
+		select {
+		case p := <-s.pending:
+			writeJSON(w, http.StatusOK, p)
+		case <-time.After(2 * time.Second):
+			writeJSON(w, http.StatusOK, Pending{})
+		case <-r.Context().Done():
+			return
+		}
+	case action == "resolve" && r.Method == http.MethodPost:
+		s.resolve(w, r)
 	case action == "fakes" && r.Method == http.MethodPut:
 		var files []deps.FakeFile
 		if err := json.NewDecoder(io.LimitReader(r.Body, 64<<20)).Decode(&files); err != nil {
@@ -196,7 +217,10 @@ func (s *Server) record(c deps.Call) {
 		s.dropped++
 		return
 	}
-	c.Index, c.Scope, c.At = s.next, s.scope, s.now().UTC()
+	c.Index, c.At = s.next, s.now().UTC()
+	if c.Scope == "" {
+		c.Scope = s.scope
+	}
 	s.next++
 	s.calls = append(s.calls, c)
 }
@@ -225,6 +249,14 @@ func (s *Server) answer(scheme, host string, r *http.Request) outgoing {
 		Scheme: scheme, Host: host, Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery,
 		Request: deps.Record(r.Header, body),
 	}
+	call.AnsweredBy = deps.AnsweredFake
+	if refused != "" {
+		ans = s.park(r.Context(), call)
+		if ans.Status >= 200 && ans.Status <= 599 {
+			refused = ""
+			call.AnsweredBy = deps.AnsweredSynthesised
+		}
+	}
 	var out outgoing
 	if refused != "" {
 		out = refusal(host, refused)
@@ -234,7 +266,7 @@ func (s *Server) answer(scheme, host string, r *http.Request) outgoing {
 		for k, v := range ans.Headers {
 			out.headers.Set(k, v)
 		}
-		call.AnsweredBy, call.FakeFile = deps.AnsweredFake, ans.File
+		call.FakeFile = ans.File
 	}
 	if r.Method == http.MethodHead {
 		out.body = nil

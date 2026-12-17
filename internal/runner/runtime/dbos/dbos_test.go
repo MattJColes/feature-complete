@@ -517,3 +517,25 @@ func equal(a, b map[string]int) bool {
 	}
 	return true
 }
+
+func TestSynthesisReplaysWithoutCallingTheModelTwice(t *testing.T) {
+	count := 0
+	unused := func(context.Context, []byte) ([]byte, error) { return nil, nil }
+	rt, err := New(t.Context(), Options{StateDir: t.TempDir(), Version: "test", Synthesis: func(_ context.Context, prompt string) ([]byte, runtime.Usage, error) {
+		count++
+		return []byte(prompt + " reply"), runtime.Usage{ModelCalls: 1}, nil
+	}}, runtime.Workflows{Run: unused, Attempt: unused})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rt.Close(t.Context()) }()
+	for range 2 {
+		data, err := rt.Synthesise(t.Context(), "run", "create")
+		if err != nil || string(data) != "create reply" {
+			t.Fatalf("%q: %v", data, err)
+		}
+	}
+	if count != 1 || rt.Usage().ModelCalls != 1 {
+		t.Fatalf("calls %d usage %+v", count, rt.Usage())
+	}
+}

@@ -351,9 +351,10 @@
           "maximum": 599
         },
         "answered_by": {
-          "description": "fake: a pair in a fake file. refused: nothing answered, so the gateway sent a 502. handshake_failed: the client gave up on TLS with the gateway, most likely because it does not trust the run's CA.",
+          "description": "fake: a pair in a fake file. synthesised: a model answer. refused: nothing answered, so the gateway sent a 502. handshake_failed: the client gave up on TLS with the gateway, most likely because it does not trust the run's CA.",
           "enum": [
             "fake",
+            "synthesised",
             "refused",
             "handshake_failed"
           ]
@@ -417,6 +418,7 @@
         "evidence_ids"
       ],
       "properties": {
+        "synthesised": {"type": "boolean", "description": "An attempt used an answer drafted by the model."},
         "criterion": {
           "$ref": "criterion.schema.json"
         },

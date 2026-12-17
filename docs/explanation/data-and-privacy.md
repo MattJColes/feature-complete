@@ -132,3 +132,12 @@ its input, so a hostile log cannot stall a run.
 | `.fc/doctor/` | `fcx doctor` logs and photos | until you delete it |
 
 Add `.fc/` to your `.gitignore`. Evidence does not belong in the repository.
+
+## What the Model Sees for an Outside Call
+
+For a [synthesised answer](../reference/glossary.md#synthesised-answer),
+the runner sends the redacted request, recent calls to that host in the
+attempt, the criterion and excerpts from matching source and seed files.
+It looks at changed files first. Set `dependencies.synthesise: false`
+to prevent these calls. Check [drafts](../how-to/fake-outside-calls.md)
+for sensitive data before sharing them.

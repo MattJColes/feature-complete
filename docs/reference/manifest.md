@@ -14,6 +14,8 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
+| `dependencies` | object | no |  | How to answer outside calls. |
+| `dependencies.synthesise` | boolean | no | `true` | Ask the model to draft a reply when no fake matches. |
 | `version` | `1` | yes |  | Manifest format version. Only 1 exists. |
 | `app` | object | yes |  | How to build and start the app inside the sandbox. |
 | `app.build` | string | no |  | A `docker compose ... build` command that builds the app's images. fc-runner runs it itself, without a shell, through a builder that may reach only the hosts in `egress.build`. |

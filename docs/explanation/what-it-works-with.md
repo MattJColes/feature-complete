@@ -62,12 +62,12 @@ machine and boot your app once
 | If you need to… | What to do today |
 |---|---|
 | Route a host to a local emulator | Run the emulator as a Compose service. Set `AWS_ENDPOINT_URL` or the equivalent in the app. |
-| Record traffic or import a HAR | Write a [fake file](../how-to/fake-outside-calls.md) for the calls the app makes. |
+| Record traffic or import a HAR | Let a run [draft fakes](../how-to/fake-outside-calls.md#review-a-draft) and review them. |
 | Ignore a host | Add a small fake that returns the status the app expects. |
 | Use a magic link, a hosted sign-in page or a UI login that follows redirects | Give test users a local sign-in path that accepts a seeded password. |
 | Let the agent choose the next reply or check replies against OpenAPI | Put the expected replies in order in the fake file and check the schema in your own tests. |
-| Make a gate reject synthesised answers | Supply committed fake files for each call. |
-| Have `fcx init` write seeds or fakes | Seed the app in `setup` and add files under `fc/fakes/`. |
+| Make a gate reject synthesised answers | Set `dependencies.synthesise: false`. |
+| Have `fcx init` write seeds or fakes | Seed the app in `setup` and let a run draft the fakes. |
 
 ## Out of Scope
 

@@ -9,6 +9,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/MattJColes/feature-complete/internal/core/redact"
 )
 
 // nonRootUser is the uid:gid a service runs as when its model names no user
@@ -336,6 +338,11 @@ func (f *freezer) gateway(name string, out map[string]any, services []string) {
 		env = map[string]any{}
 	}
 	set := func(k string) bool { v, ok := env[k]; return ok && v != nil }
+	for _, key := range []string{"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "STRIPE_SECRET_KEY"} {
+		if !set(key) {
+			env[key] = redact.SDKPlaceholder
+		}
+	}
 	proxy := f.opts.Gateway.Proxy
 	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
 		if set(k) && env[k] != proxy {

@@ -60,7 +60,7 @@ func TestNotesPaymentGateway(t *testing.T) {
 
 func verifyPayment(t *testing.T, extra map[string]string, exit int) *exportRun {
 	t.Helper()
-	options := exportOptions{extra: extra, container: os.Getenv("FC_RUNNER") == "container" ||
+	options := exportOptions{extra: extra, disableSynthesis: exit == 1, container: os.Getenv("FC_RUNNER") == "container" ||
 		(runtime.GOOS == "darwin" && os.Getenv("FC_RUNNER") == "")}
 	return verifyFixture(t, options, fixtureChange{
 		app: "notes", change: "payment", message: "Upgrades return a payment receipt", exit: exit,
@@ -103,4 +103,21 @@ func paymentEvidence(t *testing.T, dir string, result contract.Result) deps.Call
 	}
 	t.Fatalf("no payment call linked to gateway evidence: %+v", result.OutsideCalls)
 	return deps.Call{}
+}
+
+func TestNotesDraftBecomesAPaymentFake(t *testing.T) {
+	first := verifyPayment(t, nil, 0)
+	result := first.result(t)
+	if c := paymentEvidence(t, first.dir, result); c.AnsweredBy != deps.AnsweredSynthesised || !result.Criteria[0].Synthesised {
+		t.Fatalf("want a synthesised payment: %+v", c)
+	}
+	draft, err := os.ReadFile(filepath.Join(first.dir, paymentFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := verifyPayment(t, map[string]string{paymentFile: string(draft)}, 0)
+	replay := next.result(t)
+	if c := paymentEvidence(t, next.dir, replay); c.AnsweredBy != deps.AnsweredFake || replay.Criteria[0].Synthesised {
+		t.Fatalf("want a committed response: %+v", c)
+	}
 }

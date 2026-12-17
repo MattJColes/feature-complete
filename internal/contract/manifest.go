@@ -13,21 +13,22 @@ import (
 // file leaves them out, so it encodes back the way it was written; the
 // accessors return the documented defaults.
 type Manifest struct {
-	Version    int             `json:"version"`
-	App        App             `json:"app"`
-	Setup      []string        `json:"setup,omitzero"`
-	Auth       *Auth           `json:"auth,omitempty"`
-	Surfaces   *Surfaces       `json:"surfaces,omitempty"`
-	Tests      *TestsConfig    `json:"tests,omitempty"`
-	Security   *SecurityConfig `json:"security,omitempty"`
-	Budget     *BudgetConfig   `json:"budget,omitempty"`
-	Model      *ModelConfig    `json:"model,omitempty"`
-	Triggers   *Triggers       `json:"triggers,omitempty"`
-	Egress     *Egress         `json:"egress,omitempty"`
-	Gate       *GateConfig     `json:"gate,omitempty"`
-	Evidence   *EvidenceConfig `json:"evidence,omitempty"`
-	FeatureMap string          `json:"feature_map,omitempty"`
-	Viewports  []Viewport      `json:"viewports,omitzero"`
+	Dependencies *Dependencies   `json:"dependencies,omitempty"`
+	Version      int             `json:"version"`
+	App          App             `json:"app"`
+	Setup        []string        `json:"setup,omitzero"`
+	Auth         *Auth           `json:"auth,omitempty"`
+	Surfaces     *Surfaces       `json:"surfaces,omitempty"`
+	Tests        *TestsConfig    `json:"tests,omitempty"`
+	Security     *SecurityConfig `json:"security,omitempty"`
+	Budget       *BudgetConfig   `json:"budget,omitempty"`
+	Model        *ModelConfig    `json:"model,omitempty"`
+	Triggers     *Triggers       `json:"triggers,omitempty"`
+	Egress       *Egress         `json:"egress,omitempty"`
+	Gate         *GateConfig     `json:"gate,omitempty"`
+	Evidence     *EvidenceConfig `json:"evidence,omitempty"`
+	FeatureMap   string          `json:"feature_map,omitempty"`
+	Viewports    []Viewport      `json:"viewports,omitzero"`
 }
 
 // App is how to build, start and reach the app.
@@ -297,4 +298,14 @@ func (m *Manifest) SurfaceOn(s Surface) bool {
 // CLIOnly reports whether every enabled criterion runs through the shell.
 func (m *Manifest) CLIOnly() bool {
 	return m.SurfaceOn(SurfaceCLI) && !m.SurfaceOn(SurfaceUI) && !m.SurfaceOn(SurfaceAPI)
+}
+
+// Dependencies controls how the gateway handles a missing fake.
+type Dependencies struct {
+	Synthesise *bool `json:"synthesise,omitempty"`
+}
+
+// Synthesise is on unless the manifest explicitly switches it off.
+func (m *Manifest) Synthesise() bool {
+	return m.Dependencies == nil || m.Dependencies.Synthesise == nil || *m.Dependencies.Synthesise
 }
