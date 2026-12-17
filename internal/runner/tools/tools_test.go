@@ -42,9 +42,6 @@ func newApp(t *testing.T) *app {
 		w.WriteHeader(http.StatusForbidden)
 		fmt.Fprint(w, `{"error": "admins only"}`)
 	})
-	mux.HandleFunc("GET /out", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "https://example.com/steal", http.StatusFound)
-	})
 	mux.HandleFunc("GET /big", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, strings.Repeat("x", 70<<10))
 	})
@@ -134,14 +131,63 @@ func TestHTTPRecordsTheExchangeWithCredentialsRedacted(t *testing.T) {
 func TestHTTPRefusesOtherOrigins(t *testing.T) {
 	a := newApp(t)
 	env := newEnv(t, a.srv.URL)
+	// A redirect off the origin is never followed: see
+	// TestHTTPRecordsARedirectWithoutFollowingIt.
 	for _, input := range []string{
 		`{"url": "https://example.com/api"}`,
-		`{"url": "/out"}`,
+		`{"url": "//example.com/api"}`,
 	} {
 		r := call(t, tools.HTTP{}, env, "t01-c1", input)
 		if !r.IsError || !strings.HasPrefix(r.Content, "blocked_origin") || len(r.Items) != 0 {
 			t.Errorf("%s: result = %+v", input, r)
 		}
+	}
+}
+
+// A redirect is evidence in itself: the tool records the 3xx and its
+// Location and sends nothing more, so a criterion about a redirect can be
+// checked, and a redirect off the app's origin is never followed.
+func TestHTTPRecordsARedirectWithoutFollowingIt(t *testing.T) {
+	var elsewhere atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { elsewhere.Add(1) }))
+	t.Cleanup(other.Close)
+	var logins atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /archived", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	})
+	mux.HandleFunc("GET /login", func(w http.ResponseWriter, _ *http.Request) {
+		logins.Add(1)
+		fmt.Fprint(w, "sign in")
+	})
+	mux.HandleFunc("GET /away", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/steal", http.StatusFound)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	env := newEnv(t, srv.URL)
+
+	r := call(t, tools.HTTP{}, env, "t01-c1", `{"url": "/archived"}`)
+	if r.IsError || len(r.Items) != 1 {
+		t.Fatalf("result = %+v", r)
+	}
+	ex := read(t, env, r.Items[0].ID)
+	if !strings.Contains(ex, `"status": 303`) || !strings.Contains(ex, `"location": "/login"`) {
+		t.Errorf("exchange = %s, want the 303 and its Location", ex)
+	}
+	if !strings.Contains(r.Content, "303") || !strings.Contains(r.Content, "/login") {
+		t.Errorf("the model must see the 303 and where it points:\n%s", r.Content)
+	}
+	if logins.Load() != 0 {
+		t.Errorf("the redirect was followed to /login %d times", logins.Load())
+	}
+
+	r = call(t, tools.HTTP{}, env, "t01-c2", `{"url": "/away"}`)
+	if r.IsError || len(r.Items) != 1 || !strings.Contains(read(t, env, r.Items[0].ID), `"status": 302`) {
+		t.Errorf("result = %+v, want the 302 recorded", r)
+	}
+	if elsewhere.Load() != 0 {
+		t.Errorf("a redirect off the app's origin was followed %d times", elsewhere.Load())
 	}
 }
 

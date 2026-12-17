@@ -13,7 +13,7 @@ ADR 0005 (target lock), ADR 0012 (browser and media). Schema:
 
 The exercise loop SHALL offer only these tools: `browser` (navigate, click,
 fill, select, press, upload a fixture, read ARIA snapshot, screenshot),
-`http` (one request to an allowed origin), `shell` (a command in a fresh
+`http` (one request to an allowed origin, whose redirect it records and does not follow), `shell` (a command in a fresh
 container of a named sandbox service, never in a running one) and `check` (assert a condition over recorded data). Each
 tool MUST refuse any origin other than `app.base_url` and
 `app.extra_origins`, and each tool SHALL declare its replay class. `check`
@@ -24,6 +24,10 @@ lacks. Its text conditions SHALL NOT read headers.
 #### Scenario: the page links out
 - **WHEN** the agent clicks a link to `https://example.com`
 - **THEN** the browser route handler aborts the request and the tool returns `blocked_origin`
+
+#### Scenario: the app answers with a redirect
+- **WHEN** the agent's `http` request gets a 303 to `/login`
+- **THEN** the exchange records the 303 and its `Location`, and no request goes to `/login` until the agent sends one
 
 #### Scenario: the page opens a WebSocket out
 - **WHEN** a page from the app opens a WebSocket to `wss://example.com`

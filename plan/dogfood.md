@@ -36,6 +36,11 @@ the Actions tab, or open a pull request that changes the demos.
   default to tune.
 - **Both notes changes ran this time**, so on pull request 72 they most
   likely hit the same failure.
+- **`notes/archive` failed on a bug in the HTTP tool, not in the app.** Its
+  two failed criteria say a signed-out request answers 303 to `/login`. The
+  app does that, but the HTTP tool followed the redirect and recorded only
+  the sign-in page's 200, so no 303 could ever be seen. The tool now records
+  a redirect without following it.
 - **`notes/search` failed for the right reason**, 12 of 14 verified in 4
   minutes, against 0 of 19 in 25 minutes before the maps.
 
