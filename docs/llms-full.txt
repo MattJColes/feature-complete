@@ -957,6 +957,8 @@ sessions, have a setup command print one per role.
 The [gateway](../reference/glossary.md#gateway) answers discovery, public
 key requests, the token endpoint and Cognito `InitiateAuth`. The issuer host
 is covered automatically. For another host, list it under `auth.provider.hosts`.
+For Cognito the runner supplies an access token with `client_id` and the
+`openid` scope. Other issuers supply an ID token with an audience by default.
 The test token lasts one hour and a fresh run has a different signing key.
 
 ## Use the App's Own Sessions
