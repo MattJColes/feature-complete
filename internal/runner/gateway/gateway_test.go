@@ -90,7 +90,13 @@ func (g *gw) calls(t *testing.T) []deps.Call {
 	return calls
 }
 
-func post(t *testing.T, c *http.Client, target, body string) (*http.Response, string) {
+// answer is what a test reads from a response once post has closed it.
+type answer struct {
+	StatusCode int
+	Header     http.Header
+}
+
+func post(t *testing.T, c *http.Client, target, body string) (answer, string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, target, strings.NewReader(body))
 	if err != nil {
@@ -104,7 +110,7 @@ func post(t *testing.T, c *http.Client, target, body string) (*http.Response, st
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(resp.Body)
-	return resp, string(b)
+	return answer{StatusCode: resp.StatusCode, Header: resp.Header}, string(b)
 }
 
 // TestFakeFileAnswersOverHTTPSAndHTTP is a call to a real host name, made
@@ -124,7 +130,11 @@ func TestFakeFileAnswersOverHTTPSAndHTTP(t *testing.T) {
 	if want := []int{200, 402, 402}; !equal(got, want) {
 		t.Errorf("statuses %v, want %v", got, want)
 	}
-	resp, err := g.app.Get("http://api.payments.test/status")
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://api.payments.test/status", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := g.app.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +305,12 @@ func TestHandshakeFailureIsLogged(t *testing.T) {
 	g := start(t)
 	proxy, _ := url.Parse(g.ts.URL)
 	distrust := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(proxy)}}
-	if _, err := distrust.Get("https://pinned.example.test/"); err == nil {
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://pinned.example.test/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp, err := distrust.Do(req); err == nil {
+		_ = resp.Body.Close()
 		t.Fatal("a client without the run's CA completed TLS")
 	}
 	deadline := time.Now().Add(2 * time.Second)

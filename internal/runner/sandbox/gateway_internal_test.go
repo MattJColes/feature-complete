@@ -148,7 +148,11 @@ func TestRefusedDuringBootNamesTheHosts(t *testing.T) {
 	proxy, _ := url.Parse(ts.URL)
 	app := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxy)}}
 	for _, u := range []string{"http://api.payments.test/v1/charges", "http://api.maps.test/", "http://api.payments.test/again"} {
-		resp, err := app.Get(u)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, u, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := app.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}

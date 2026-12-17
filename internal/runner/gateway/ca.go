@@ -53,7 +53,7 @@ func newAuthority(now time.Time) (*authority, error) {
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: "feature-complete gateway CA, this run only", Organization: []string{"feature-complete"}},
+		Subject:               pkix.Name{CommonName: "feature-complete gateway CA, this run only", Organization: []string{"feature-complete"}}, //nolint:misspell // the x509 field name
 		NotBefore:             now.Add(-time.Hour),
 		NotAfter:              now.Add(certLife),
 		IsCA:                  true,
