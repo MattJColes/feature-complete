@@ -1,12 +1,13 @@
 ---
-description: Download fcx and fc-runner from a release, or build them from source, put them on your PATH, and check them with fcx version and fcx doctor.
+description: Install fcx and fc-runner with Homebrew, download them from a release, or build them from source, then check them with fcx version and fcx doctor.
 ---
 
 # Install the CLI
 
 **Goal.** At the end you have `fcx` and `fc-runner` on your `PATH`, built
 from the same release, and `fcx doctor` passes its tool checks. You
-download both from a GitHub release, or build them from source.
+install both with Homebrew on macOS, download them from a GitHub release,
+or build them from source.
 
 You use `fcx` for every command. It starts `fc-runner`, which boots your app
 in the [sandbox](../reference/glossary.md#sandbox) and drives it. `fcx
@@ -25,6 +26,20 @@ an `fc` builtin that runs before anything on your `PATH`.
 - **Go 1.26 or later**, only if you build from source.
 - **ffmpeg** on your `PATH`. It turns browser recordings into the videos in
   a report. Without it a run still works, but its report has no videos.
+
+## Install With Homebrew
+
+On macOS, the Homebrew cask installs both binaries from the newest release,
+side by side:
+
+```bash
+brew install --cask MattJColes/tap/feature-complete
+```
+
+It adds the `MattJColes/tap` tap if you do not have it yet. Every release
+updates the cask, so `brew upgrade --cask feature-complete` moves you to the
+newest one. Then carry on from step 4 below. On Linux, use the release
+download.
 
 ## Steps
 
