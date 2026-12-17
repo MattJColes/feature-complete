@@ -4,7 +4,9 @@ Usage: demo_annotate.py <output folder> <app> <change> <expected verdict> <exit 
 
 Prints one workflow command for the run and one per criterion, failures
 first as errors, so the verdicts show on the run's page and through the
-check run annotations API. Then it appends report.md to
+check run annotations API. A not_runnable run also gets its reason and the
+last lines of fcx's stderr and the runner's log, because nothing else on
+the run's page says why. Then it appends report.md to
 $GITHUB_STEP_SUMMARY when that is set. It exits 1 when the run did not
 produce a result, and 0 otherwise: a verdict that differs from the
 expected one is a warning, because a model run is not deterministic and
@@ -32,6 +34,14 @@ def command(kind: str, title: str, message: str) -> str:
     return f"::{kind} title={escape_property(title)}::{escape(message)}"
 
 
+def log_tail(path: Path, lines: int = 15) -> str:
+    """The last lines of a log, cut to fit one annotation, or empty."""
+    if not path.is_file():
+        return ""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return "\n".join(text.splitlines()[-lines:])[-2000:]
+
+
 def main(argv: list[str]) -> int:
     out, app, change, expected, exit_code = argv[1:6]
     name = f"{app}/{change}"
@@ -51,7 +61,14 @@ def main(argv: list[str]) -> int:
         f"model {model.get('model', '?')}, {usage.get('model_calls', '?')} calls, "
         f"{usage.get('minutes', 0):.1f} min"
     )
+    if result.get("reason"):
+        line += f", reason {result['reason']}"
     print(command("notice" if verdict == expected else "warning", f"demo {name}", line))
+    if verdict == "not_runnable":
+        for log in ("fcx.stderr.log", "runner.log"):
+            tail = log_tail(Path(out) / log)
+            if tail:
+                print(command("warning", f"demo {name} {log}", tail))
     # GitHub keeps 10 annotations of each level per step, so failures are
     # errors and the rest warnings, each listed before any verified notice.
     level = {"failed": "error", "verified": "notice"}
