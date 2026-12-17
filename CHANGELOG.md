@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.1](https://github.com/MattJColes/feature-complete/compare/v0.4.0...v0.4.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* commit notes sessions before sending the login redirect ([8288fbd](https://github.com/MattJColes/feature-complete/commit/8288fbd1715f44cd0c615ad2858f57106f9daac9c21498a588e3b7de980ed3e8))
+* use native tools on macos when no sandbox is needed ([3170806](https://github.com/MattJColes/feature-complete/commit/317080666dd2e0b3b63da6756531ebdd7c11f0622f13423fe1ee16b31ca3955d))
+* use native tools on macos when the sandbox is not needed ([4d589ba](https://github.com/MattJColes/feature-complete/commit/4d589bac0a00a5c4e0ce2bf127ed8a8f41b57b2ae72ef9b9ef73c5f1f821967b))
+
 ## [0.4.0](https://github.com/MattJColes/feature-complete/compare/v0.3.0...v0.4.0) (2026-12-17)
 
 
