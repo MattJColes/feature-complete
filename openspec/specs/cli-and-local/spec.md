@@ -32,7 +32,9 @@ and `evidence/` under `--output` (default `.fc/runs/<run id>/`).
 
 `fcx` SHALL start `fc-runner` in the release image of its own version when
 `FC_RUNNER` is `container`, the default on macOS, and as a process beside it
-when `FC_RUNNER` is `host`, the default elsewhere. `FC_RUNNER_IMAGE` SHALL
+when `FC_RUNNER` is `host`, the default elsewhere. Without an explicit mode,
+`criteria` and the `doctor --no-boot` runner check SHALL use the host on
+every platform. `FC_RUNNER_IMAGE` SHALL
 override the image. In container mode the container MUST get the Docker
 socket, the run folder at its host path and only the allowlisted
 environment, passed by name, and no credential file. For `bedrock`, `fcx`
@@ -41,6 +43,10 @@ container with `docker stop` and the cleanup grace. `fcx doctor` names the
 mode in its `fc-runner` check.
 
 <!-- anchor: cli-and-local.runner-mode -->
+
+#### Scenario: a Mac without Docker
+- **WHEN** a developer runs `fcx criteria` with no `FC_RUNNER` set
+- **THEN** fcx uses the native runner without resolving an image
 
 #### Scenario: a Mac with Docker Desktop
 - **WHEN** a developer runs `fcx verify` on macOS with no `FC_RUNNER` set

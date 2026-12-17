@@ -11,8 +11,11 @@ description: Every fcx command and flag, generated from fcx's own command tree.
 This page comes from `fcx`'s own command tree, so it matches
 `fcx <command> --help`.
 
-Every command that produces a verdict exits with the gate's code, listed in
+A command with a [verdict](glossary.md#verdict) exits with the gate's code, listed in
 [Exit codes](exit-codes.md).
+
+See [criteria](glossary.md#criterion), [Feature Map](glossary.md#feature-map)
+and [run key](glossary.md#run-key).
 
 ## Global Flags
 
@@ -67,7 +70,7 @@ Check this repo and machine are ready to verify a change.
 fcx doctor [flags]
 ```
 
-Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass, warn or fail for each with a fix, and exits 2 when a check fails. A browser image not pulled yet is a warning, since the first run pulls it. Nothing from the repo runs outside the sandbox. The fc-runner check says where fc-runner runs: on the host, or in the release image (container mode, the default on a Mac; set FC_RUNNER). --no-boot checks only the tools, for a machine that cannot boot the app (it needs no git repo).
+Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass, warn or fail for each with a fix, and exits 2 when a check fails. A browser image not pulled yet is a warning, since the first run pulls it. Nothing from the repo runs outside the sandbox. The fc-runner check shows the host binary or release image. On a Mac, booting uses the image by default. --no-boot checks the host binary by default. Set FC_RUNNER to override the mode. --no-boot checks only the tools, for a machine that cannot boot the app (it needs no git repo).
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
