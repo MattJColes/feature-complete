@@ -10,6 +10,18 @@
     "app"
   ],
   "properties": {
+    "dependencies": {
+      "description": "How to answer outside calls.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "synthesise": {
+          "description": "Ask the model to draft a reply when no fake matches.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
     "version": {
       "description": "Manifest format version. Only 1 exists.",
       "const": 1

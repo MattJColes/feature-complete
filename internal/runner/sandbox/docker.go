@@ -44,6 +44,7 @@ func helperArgs(runtime string) []string {
 
 // Options configure a sandbox boot.
 type Options struct {
+	ServeMisses func(context.Context, *gateway.Client) error
 	// Workspace is the pull request checkout.
 	Workspace string
 	// Manifest is the base branch's manifest.
@@ -133,18 +134,20 @@ func (e *UnavailableError) Reason() string { return "sandbox_unavailable" }
 
 // Sandbox is a booted app: its containers on the internal run network.
 type Sandbox struct {
-	opts     Options
-	project  string
-	created  time.Time
-	stateDir string
-	frozen   string
-	docker   *dockerCLI
-	runtime  string
-	helper   string
-	app      string
-	networks []string
-	proxy    string
-	builder  string
+	stopMisses context.CancelFunc
+	missesDone chan error
+	opts       Options
+	project    string
+	created    time.Time
+	stateDir   string
+	frozen     string
+	docker     *dockerCLI
+	runtime    string
+	helper     string
+	app        string
+	networks   []string
+	proxy      string
+	builder    string
 	// joined is the networks fc-runner's own container was connected to.
 	joined []string
 	// browser and browserImage are the Playwright server container and

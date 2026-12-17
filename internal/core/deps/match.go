@@ -106,6 +106,8 @@ func answerOf(file string, r Response) Answer {
 	}
 	ctype := ""
 	switch {
+	case r.BodyBase64 != nil:
+		a.Body, ctype = r.BodyBase64, "application/octet-stream"
 	case r.BodyText != nil:
 		a.Body, ctype = []byte(*r.BodyText), "text/plain; charset=utf-8"
 	case len(r.Body) > 0:

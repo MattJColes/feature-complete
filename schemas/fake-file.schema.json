@@ -94,15 +94,17 @@
         "body": {
           "description": "A JSON value."
         },
+        "body_base64": {"type": "string", "contentEncoding": "base64", "maxLength": 1048576},
         "body_text": {
           "type": "string",
           "maxLength": 1048576
         }
       },
       "not": {
-        "required": [
-          "body",
-          "body_text"
+        "anyOf": [
+          {"required": ["body", "body_text"]},
+          {"required": ["body", "body_base64"]},
+          {"required": ["body_text", "body_base64"]}
         ]
       }
     }

@@ -165,3 +165,10 @@ nothing ran.
 not merge unseen. Set `gate.partial: pass` to make it 0. Exit code 3 means the
 tool itself broke and is never a verdict. [Exit codes](../reference/exit-codes.md)
 has the full mapping.
+
+## When the Model Answers an Outside Call
+
+A [synthesised answer](../reference/glossary.md#synthesised-answer) marks
+the affected [criterion](../reference/glossary.md#criterion) with
+`synthesised: true`. The warning names the host. The evidence rules still
+apply. Review the reply before relying on the integration.

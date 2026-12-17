@@ -113,6 +113,8 @@ func (m *exportModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			{"given": "invoices dated in January and March", "when": "a member exports with from=2026-03-01 and to=2026-03-31",
 			 "then": "the CSV lists only the March invoice", "surface": "api", "risk": "high",
 			 "source": "stated", "quote": "to export only the invoices dated in that range", "route": "/api/invoices/export", "role": "member"}]}`
+	case "synthesised_answer":
+		input = `{"status":201,"content_type":"application/json","body":"{\"receipt\":\"paid-500\"}"}`
 	case "audit_tests":
 		input = `{"tests": []}`
 	case "judge_visual_change":
@@ -231,6 +233,7 @@ func verifyExport(t *testing.T, extra map[string]string) *exportRun {
 
 // exportOptions vary the export run.
 type exportOptions struct {
+	disableSynthesis bool
 	// extra are files committed with the change.
 	extra map[string]string
 	// container is set when fc-runner runs in a container, which reaches
@@ -284,6 +287,9 @@ func verifyFixture(t *testing.T, o exportOptions, fixture fixtureChange) *export
 	manifest, err := os.ReadFile(filepath.Join(app, ".feature-complete.yml"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if o.disableSynthesis {
+		manifest = append(manifest, "dependencies: {synthesise: false}\n"...)
 	}
 	manifest = append(manifest, "model:\n  provider: anthropic\n  model: claude-sonnet-5-5\n  triage_model: claude-haiku-5-5\n"...)
 	if err := os.WriteFile(filepath.Join(repo, ".feature-complete.yml"), manifest, 0o600); err != nil { //nolint:gosec // a temp folder this test made

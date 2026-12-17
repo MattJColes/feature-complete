@@ -116,10 +116,12 @@ func Decide(in Input) (contract.Result, error) {
 				cr.Criterion.ID, andList(cr.Attempt.Interrupted))})
 		}
 	}
-	outside, refusedHosts, err := outsideCalls(root, in.Index.Items, files, in.Request.Change)
+	var marks synthesisMarks
+	outside, refusedHosts, err := outsideCalls(root, in.Index.Items, files, in.Request.Change, &marks)
 	if err != nil {
 		return contract.Result{}, fmt.Errorf("verdict: %w", err)
 	}
+	warnings = marks.apply(criteria, warnings)
 	if w, ok := RefusedWarning(refusedHosts); ok {
 		warnings = append(warnings, w)
 	}

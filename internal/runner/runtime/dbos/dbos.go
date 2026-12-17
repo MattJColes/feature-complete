@@ -3,6 +3,7 @@ package dbos
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -40,6 +41,7 @@ const (
 
 // Options configures the DBOS runtime.
 type Options struct {
+	Synthesis func(context.Context, string) ([]byte, runtime.Usage, error)
 	// StateDir holds the SQLite database: workspace.state_dir.
 	StateDir string
 	// Version is the application version, <runner version>+contract.<major>.
@@ -53,9 +55,10 @@ type Options struct {
 // Runtime is the DBOS Transact adapter for runtime.Runtime: one workflow per
 // run key, on SQLite.
 type Runtime struct {
-	ctx     transact.Context
-	version string
-	epoch   string
+	synthesis func(transact.Context, []byte) ([]byte, error)
+	ctx       transact.Context
+	version   string
+	epoch     string
 	// run and attempt are the registered functions; DBOS finds a workflow
 	// by its function, so these exact values start them.
 	run     func(transact.Context, []byte) ([]byte, error)
@@ -132,6 +135,12 @@ func New(ctx context.Context, opts Options, wf runtime.Workflows) (*Runtime, err
 		transact.WithMaxRecoveryAttempts(runtime.MaxRecoveryAttempts))
 	transact.RegisterWorkflow(dctx, r.attempt, transact.WithWorkflowName(attemptName),
 		transact.WithMaxRecoveryAttempts(runtime.MaxRecoveryAttempts))
+	if opts.Synthesis != nil {
+		r.synthesis = func(c transact.Context, in []byte) ([]byte, error) { //nolint:contextcheck // c is the workflow context, as for run and attempt.
+			return r.Step(c, "synthesise", runtime.Safe, func(ctx context.Context) ([]byte, runtime.Usage, error) { return opts.Synthesis(ctx, string(in)) })
+		}
+		transact.RegisterWorkflow(dctx, r.synthesis, transact.WithWorkflowName("fc.synthesis"), transact.WithMaxRecoveryAttempts(runtime.MaxRecoveryAttempts))
+	}
 	if err := transact.Launch(dctx); err != nil {
 		_ = transact.Shutdown(dctx, shutdownTimeout)
 		return nil, fmt.Errorf("dbos runtime: launch: %w", err)
@@ -361,4 +370,22 @@ func (r *Runtime) Close(context.Context) error {
 		return fmt.Errorf("dbos runtime: shutdown: %w", err)
 	}
 	return nil
+}
+
+// Synthesise uses an independent workflow because the app may be waiting
+// inside a tool step. A nested step would disrupt the tool's replay order.
+func (r *Runtime) Synthesise(ctx context.Context, key, prompt string) ([]byte, error) {
+	if r.synthesis == nil {
+		return nil, errors.New("synthesis unavailable")
+	}
+	id := fmt.Sprintf("%s/synthesis/%x", key, sha256.Sum256([]byte(prompt)))
+	h, err := transact.RunWorkflow(r.ctx, r.synthesis, []byte(prompt), transact.WithWorkflowID(id))
+	if err != nil {
+		return nil, fmt.Errorf("start synthesis: %w", err)
+	}
+	outcome, err := r.wait(ctx, h, 0, false)
+	if err != nil {
+		return nil, err
+	}
+	return outcome.Output, nil
 }

@@ -49,10 +49,11 @@ type Request struct {
 // Response is a pair's answer. Body is JSON; BodyText is text. At most one
 // is set.
 type Response struct {
-	Status   int               `json:"status"`
-	Headers  map[string]string `json:"headers,omitempty"`
-	Body     json.RawMessage   `json:"body,omitempty"`
-	BodyText *string           `json:"body_text,omitempty"`
+	Status     int               `json:"status"`
+	Headers    map[string]string `json:"headers,omitempty"`
+	Body       json.RawMessage   `json:"body,omitempty"`
+	BodyText   *string           `json:"body_text,omitempty"`
+	BodyBase64 []byte            `json:"body_base64,omitempty"`
 }
 
 // HostOf is the host a fake file answers for: its file name without .yml,

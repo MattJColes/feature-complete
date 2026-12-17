@@ -156,7 +156,7 @@ severity that fails. See [Exit codes](exit-codes.md).
 ## Gateway
 
 The helper inside the [sandbox](#sandbox) that answers HTTP and HTTPS
-requests from a [fake file](#fake-file) or refuses them. It records each call.
+requests from a [fake file](#fake-file), returns a [synthesised answer](#synthesised-answer) or refuses them. It records each call.
 
 ## HAR
 
@@ -356,3 +356,13 @@ login` does the same job.
 ## ZAP
 
 An open-source web app scanner. `fcx` does not run it.
+
+## Placeholder
+
+A value the runner sets when an SDK needs a credential to start.
+It has no authority outside the sandbox.
+
+## Synthesised Answer
+
+A reply the model drafts when no [fake file](#fake-file) matches. Review the
+draft before copying it into your repository.

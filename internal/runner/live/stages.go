@@ -147,6 +147,10 @@ func (s *session) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Cr
 	limit budget.Limit,
 ) (agent.AttemptResult, error) {
 	dir := fmt.Sprintf("%s/a%d", c.ID, attempt)
+	if synth := s.st.synth; synth != nil {
+		synth.setCriterion(c)
+		defer synth.setCriterion(contract.Criterion{})
+	}
 	if err := s.out.begin(ctx, dir); err != nil {
 		return agent.AttemptResult{}, err
 	}

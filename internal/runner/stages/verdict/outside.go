@@ -39,7 +39,7 @@ const (
 // outsideCalls reads the gateway's network items, in index order, into the
 // result's list of outside calls, and names the hosts nothing answered.
 // It returns nil when the app made no outside call.
-func outsideCalls(root *os.Root, items []contract.EvidenceItem, files map[string]rules.File, change contract.Change) (*contract.OutsideCalls, []string, error) {
+func outsideCalls(root *os.Root, items []contract.EvidenceItem, files map[string]rules.File, change contract.Change, marks *synthesisMarks) (*contract.OutsideCalls, []string, error) {
 	out := &contract.OutsideCalls{Calls: []contract.OutsideCall{}}
 	var refusedHosts []string
 	used := map[string]bool{}
@@ -58,7 +58,9 @@ func outsideCalls(root *os.Root, items []contract.EvidenceItem, files map[string
 		}
 		for _, c := range log.Calls {
 			total++
-			if c.AnsweredBy != deps.AnsweredFake && !slices.Contains(refusedHosts, c.Host) {
+			if c.AnsweredBy == deps.AnsweredSynthesised {
+				marks.add(it.CriterionID, c.Host)
+			} else if c.AnsweredBy != deps.AnsweredFake && !slices.Contains(refusedHosts, c.Host) {
 				refusedHosts = append(refusedHosts, c.Host)
 			}
 			fake := ""
@@ -163,4 +165,30 @@ func RefusedWarning(hosts []string) (contract.Warning, bool) {
 		msg += " Add " + strings.Join(files, ", ") + " to answer them."
 	}
 	return contract.Warning{Code: "dependency_refused", Message: msg}, true
+}
+
+// Collect marks before the report's display cap, so omitted calls count too.
+type synthesisMarks struct {
+	hosts    []string
+	criteria map[string]bool
+}
+
+func (m *synthesisMarks) add(id, host string) {
+	if !slices.Contains(m.hosts, host) {
+		m.hosts = append(m.hosts, host)
+	}
+	if m.criteria == nil {
+		m.criteria = map[string]bool{}
+	}
+	m.criteria[id] = true
+}
+func (m *synthesisMarks) apply(criteria []contract.CriterionResult, warnings []contract.Warning) []contract.Warning {
+	if len(m.hosts) == 0 {
+		return warnings
+	}
+	for i := range criteria {
+		criteria[i].Synthesised = m.criteria[criteria[i].Criterion.ID]
+	}
+	slices.Sort(m.hosts)
+	return append(warnings, contract.Warning{Code: "dependency_synthesised", Message: "The model drafted answers for " + andList(m.hosts) + "."})
 }

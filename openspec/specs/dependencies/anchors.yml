@@ -25,3 +25,17 @@ dependencies.evidence:
     kind: function_declaration
     has: { field: name, regex: '^outsideCalls$' }
   files: [internal/runner/stages/verdict/outside.go]
+
+dependencies.synthesis:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^synthesise$' }
+  files: [internal/runner/live/synthesis.go]
+
+dependencies.placeholders:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^gateway$' }
+  files: [internal/runner/sandbox/freeze.go]

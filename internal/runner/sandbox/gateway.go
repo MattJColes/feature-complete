@@ -172,6 +172,15 @@ func (s *Sandbox) startGateway(ctx context.Context) error {
 	if err := s.gw.LoadFakes(ctx, files); err != nil {
 		return unavailable("load the fake files", err)
 	}
+	if serve := s.opts.ServeMisses; serve != nil {
+		if err := s.gw.EnableSynthesis(ctx); err != nil {
+			return unavailable("enable synthesis", err)
+		}
+		poll, cancel := context.WithCancel(context.WithoutCancel(ctx))
+		s.stopMisses = cancel
+		s.missesDone = make(chan error, 1)
+		go func(gw *gateway.Client) { s.missesDone <- serve(poll, gw) }(s.gw)
+	}
 	if len(files) > 0 {
 		fmt.Fprintf(s.opts.Log, "fc-sandbox: the gateway answers from %d fake files\n", len(files))
 	}
@@ -181,6 +190,12 @@ func (s *Sandbox) startGateway(ctx context.Context) error {
 // stopGatewayContainer removes the gateway. Its volume goes later, once
 // the services that mount it are gone.
 func (s *Sandbox) stopGatewayContainer(ctx context.Context) error {
+	var pollErr error
+	if s.stopMisses != nil {
+		s.stopMisses()
+		pollErr = <-s.missesDone
+		s.stopMisses = nil
+	}
 	if s.gateway == "" {
 		return nil
 	}
@@ -188,7 +203,7 @@ func (s *Sandbox) stopGatewayContainer(ctx context.Context) error {
 		return err
 	}
 	s.gateway, s.gw = "", nil
-	return nil
+	return pollErr
 }
 
 // removeGatewayVolume removes the CA volume.
