@@ -23,9 +23,9 @@ Task 46 does not depend on 43 to 45, so it may land first.
 - **Acceptance test:** table tests for fake file matching, refusal, the control path refusing a request without its token, redaction of logged bodies, `DEPS` neutralising, and the CA key never written outside the gateway. A live Docker test: the notes app calls a payments host; with a fake file the call is answered and logged as evidence; without one it is refused and the run warns `dependency_refused` naming the host.
 - **Docs:** new `docs/how-to/fake-outside-calls.md`; `docs/explanation/how-a-run-works.md`; `docs/explanation/security-model.md`; `docs/explanation/data-and-privacy.md`; `docs/how-to/read-a-report.md`; `docs/how-to/troubleshoot-a-run.md`; `docs/how-to/check-your-setup-with-fcx-doctor.md`; the glossary (gateway, fake file).
 
-- [ ] 43.1 Red
-- [ ] 43.2 Green
-- [ ] 43.3 Docs; fold the requirements into `openspec/specs/dependencies/`
+- [x] 43.1 Red
+- [x] 43.2 Green
+- [x] 43.3 Docs; fold the requirements into `openspec/specs/dependencies/`
 
 ## 44. Synthesised Answers and Placeholders
 
