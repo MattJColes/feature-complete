@@ -70,14 +70,14 @@ the diff. feature-complete runs it. See
 
 ## What You Need
 
-- Linux with Docker. On macOS you can build `fcx` and run `fcx doctor --no-boot`, but a run needs Linux. See [Install fcx](how-to/install-the-cli.md).
-- git, and `fcx` from a [release](how-to/install-the-cli.md). Go 1.26 or later only if you build from source.
+- Linux with Docker. On macOS you can install `fcx` and run `fcx doctor --no-boot`, but a run needs Linux. See [Install fcx](how-to/install-the-cli.md).
+- git, and `fcx` from a [release or Homebrew](how-to/install-the-cli.md). Go 1.26 or later only if you build from source.
 - An app that starts with `docker compose`. See [What it works with](explanation/what-it-works-with.md).
 - A key for a model provider, or a local model. See [Choose a model](how-to/choose-a-model.md).
 
 ## Quick Start
 
-Build both binaries and put them on your `PATH`, as
+Install both binaries and put them on your `PATH`, as
 [Install fcx](how-to/install-the-cli.md) shows. Then, in your app's
 repository:
 
@@ -125,7 +125,8 @@ See the [Changelog](https://feature-complete.coles.codes/changelog/) for every r
 
 **Goal.** At the end you have `fcx` and `fc-runner` on your `PATH`, built
 from the same release, and `fcx doctor` passes its tool checks. You
-download both from a GitHub release, or build them from source.
+install both with Homebrew on macOS, download them from a GitHub release,
+or build them from source.
 
 You use `fcx` for every command. It starts `fc-runner`, which boots your app
 in the [sandbox](../reference/glossary.md#sandbox) and drives it. `fcx
@@ -144,6 +145,20 @@ an `fc` builtin that runs before anything on your `PATH`.
 - **Go 1.26 or later**, only if you build from source.
 - **ffmpeg** on your `PATH`. It turns browser recordings into the videos in
   a report. Without it a run still works, but its report has no videos.
+
+## Install With Homebrew
+
+On macOS, the Homebrew cask installs both binaries from the newest release,
+side by side:
+
+```bash
+brew install --cask MattJColes/tap/feature-complete
+```
+
+It adds the `MattJColes/tap` tap if you do not have it yet. Every release
+updates the cask, so `brew upgrade --cask feature-complete` moves you to the
+newest one. Then carry on from step 4 below. On Linux, use the release
+download.
 
 ## Steps
 

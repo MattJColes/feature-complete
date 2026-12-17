@@ -64,7 +64,8 @@ Every result links to proof you can open:
 You need Linux with Docker, Go 1.26 or later, an app that starts with
 `docker compose`, and a key for a model provider or a local model. The
 [docs](https://feature-complete.coles.codes/) walk you through installing
-`fcx`, writing a manifest and verifying your first change.
+`fcx`, writing a manifest and verifying your first change. On macOS,
+`brew install --cask MattJColes/tap/feature-complete` installs both binaries.
 
 ## Contributing
 
