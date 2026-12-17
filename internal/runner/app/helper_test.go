@@ -6,10 +6,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/MattJColes/feature-complete/internal/runner/gateway"
 )
 
 // syncWriter is an output the command and the test read and write at once.
@@ -110,5 +113,42 @@ func TestSandboxProxyRefusesAnUnlistedHost(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the proxy did not stop with its context")
+	}
+}
+
+// TestSandboxGatewayServesWithTheTokenFromItsEnvironment is the gateway
+// helper as its container runs it: the token from the environment, the CA
+// certificate written to the volume, then the control path open.
+func TestSandboxGatewayServesWithTheTokenFromItsEnvironment(t *testing.T) {
+	const token = "0123456789abcdef0123456789abcdef"
+	t.Setenv(gateway.TokenEnv, token)
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(t.Context())
+	var stdout, stderr syncWriter
+	done := make(chan int, 1)
+	go func() {
+		done <- Execute(ctx, []string{"sandbox-gateway", "--listen", "127.0.0.1:0", "--ca-dir", dir}, &stdout, &stderr)
+	}()
+	addr := waitFor(t, &stdout, "fc-gateway: listening on ")
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 || entries[0].Name() != gateway.CAFile {
+		t.Errorf("the CA folder holds %v (%v), want only %s", entries, err, gateway.CAFile)
+	}
+	c := &gateway.Client{Base: "http://" + addr, Token: token}
+	if _, _, err := c.Calls(t.Context(), 0); err != nil {
+		t.Errorf("Calls: %v", err)
+	}
+	cancel()
+	if code := <-done; code != 0 {
+		t.Errorf("exit %d after cancel, stderr %q", code, stderr.String())
+	}
+}
+
+func TestSandboxGatewayRefusesToStartWithoutAToken(t *testing.T) {
+	t.Setenv(gateway.TokenEnv, "")
+	var stdout, stderr bytes.Buffer
+	code := Execute(t.Context(), []string{"sandbox-gateway", "--listen", "127.0.0.1:0", "--ca-dir", t.TempDir()}, &stdout, &stderr)
+	if code == 0 || !strings.Contains(stderr.String(), gateway.TokenEnv) {
+		t.Errorf("exit %d, stderr %q", code, stderr.String())
 	}
 }

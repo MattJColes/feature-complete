@@ -216,6 +216,9 @@
         }
       }
     },
+    "outside_calls": {
+      "$ref": "#/$defs/outside_calls"
+    },
     "warnings": {
       "type": "array",
       "items": {
@@ -257,6 +260,120 @@
         "not_applicable"
       ]
     },
+    "outside_calls": {
+      "description": "The app's calls to hosts outside the sandbox, which the gateway answered from a fake file or refused, and the fake files that answered. Read from the gateway's network evidence items. Absent when the app made no outside call.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "calls"
+      ],
+      "properties": {
+        "calls": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/outside_call"
+          }
+        },
+        "omitted": {
+          "description": "Calls left out of `calls` past its cap of 200. The evidence items still hold them.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "fake_files": {
+          "description": "The fake files that answered at least one call.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "changed"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^fc/fakes/[a-z0-9.-]+\\.yml$"
+              },
+              "changed": {
+                "description": "The pull request adds or changes this file, so the change wrote the answers it is judged with.",
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "outside_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "host",
+        "answered_by",
+        "evidence_id"
+      ],
+      "properties": {
+        "criterion_id": {
+          "description": "The criterion whose attempt made the call. Absent for calls during boot, the sweep or the test audit.",
+          "type": "string",
+          "pattern": "^ac-[1-9][0-9]*$"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stage": {
+          "enum": [
+            "boot",
+            "sweep",
+            "exercise",
+            "test_audit"
+          ]
+        },
+        "host": {
+          "type": "string",
+          "maxLength": 253
+        },
+        "method": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "path": {
+          "description": "Untrusted: the app chose it.",
+          "type": "string",
+          "maxLength": 2048
+        },
+        "status": {
+          "description": "What the app got back. Absent when the handshake failed.",
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "answered_by": {
+          "description": "fake: a pair in a fake file. refused: nothing answered, so the gateway sent a 502. handshake_failed: the client gave up on TLS with the gateway, most likely because it does not trust the run's CA.",
+          "enum": [
+            "fake",
+            "refused",
+            "handshake_failed"
+          ]
+        },
+        "fake_file": {
+          "type": "string",
+          "pattern": "^fc/fakes/[a-z0-9.-]+\\.yml$"
+        },
+        "reason": {
+          "description": "Why a call was refused (no-fake, no-match) or its handshake failed.",
+          "type": "string",
+          "maxLength": 300
+        },
+        "evidence_id": {
+          "description": "The network evidence item that logs the call.",
+          "type": "string",
+          "pattern": "^ev-[0-9]{4,}$"
+        }
+      }
+    },
     "warning": {
       "type": "object",
       "additionalProperties": false,
@@ -278,7 +395,9 @@
             "feature_map_invalid",
             "criterion_dropped",
             "infra_not_verified",
-            "store_fallback"
+            "store_fallback",
+            "dependency_refused",
+            "dependency_synthesised"
           ]
         },
         "message": {

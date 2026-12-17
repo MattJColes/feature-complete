@@ -170,7 +170,7 @@ func emit(runKey string, events ...string) {
 	for i, e := range events {
 		var ev map[string]any
 		must(json.Unmarshal([]byte(e), &ev))
-		ev["contract_version"] = "2.0"
+		ev["contract_version"] = "3.0"
 		ev["run_key"] = runKey
 		ev["seq"] = i
 		ev["ts"] = "2026-12-15T10:00:00Z"

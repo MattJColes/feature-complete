@@ -28,10 +28,12 @@ const (
 	KindManifest Kind = "manifest"
 	// KindDoctorReport is fc-runner doctor's doctor.json.
 	KindDoctorReport Kind = "doctor-report"
+	// KindFakeFile is fc/fakes/<host>.yml, converted from YAML to JSON.
+	KindFakeFile Kind = "fake-file"
 )
 
 func kinds() []Kind {
-	return []Kind{KindRequest, KindEvent, KindResult, KindEvidenceIndex, KindCriterion, KindFinding, KindManifest, KindDoctorReport}
+	return []Kind{KindRequest, KindEvent, KindResult, KindEvidenceIndex, KindCriterion, KindFinding, KindManifest, KindDoctorReport, KindFakeFile}
 }
 
 // versioned reports whether a kind carries contract_version. The evidence
