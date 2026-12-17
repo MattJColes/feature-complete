@@ -1,8 +1,9 @@
 """The release pipeline is wired the way docs/how-to/releasing.md says.
 
 release-please tags vX.Y.Z and calls release.yml, which runs GoReleaser,
-attests what it built and keeps the generated Homebrew cask. ci.yml runs the
-same GoReleaser config as a snapshot on every pull request, so a broken
+attests what it built and keeps the generated Homebrew cask. Its homebrew
+job installs that cask on macOS before it pushes it to the tap. ci.yml runs
+the same GoReleaser config as a snapshot on every pull request, so a broken
 config fails before a release does.
 """
 
@@ -49,7 +50,8 @@ def test_release_publishes_and_attests() -> None:
     assert data["permissions"] == {"contents": "read"}
     assert data["on"]["workflow_call"]["inputs"]["tag"]["required"] is True
     assert "workflow_dispatch" in data["on"]
-    (job,) = data["jobs"].values()
+    assert set(data["jobs"]) == {"goreleaser", "homebrew"}
+    job = data["jobs"]["goreleaser"]
     (checkout,) = _steps(job, "actions/checkout")
     assert checkout["with"]["ref"] == "${{ inputs.tag }}"
     (release,) = _steps(job, "goreleaser/goreleaser-action")
@@ -62,9 +64,26 @@ def test_release_publishes_and_attests() -> None:
     assert cask["with"]["path"] == "dist/homebrew/Casks/feature-complete.rb"
 
 
-def test_release_uses_no_secret_but_the_job_token() -> None:
-    text = (_WORKFLOWS / "release.yml").read_text(encoding="utf-8")
-    assert set(re.findall(r"secrets\.(\w+)", text)) == {"GITHUB_TOKEN"}
+def test_only_the_homebrew_job_holds_the_tap_token() -> None:
+    """GoReleaser runs with the job token alone; the tap token never meets it."""
+    jobs = _load("release.yml")["jobs"]
+    used = {
+        name: set(re.findall(r"secrets\.(\w+)", yaml.safe_dump(job))) for name, job in jobs.items()
+    }
+    assert used == {"goreleaser": {"GITHUB_TOKEN"}, "homebrew": {"HOMEBREW_TAP_TOKEN"}}
+
+
+def test_the_cask_is_installed_before_it_is_pushed() -> None:
+    job = _load("release.yml")["jobs"]["homebrew"]
+    assert job["needs"] == "goreleaser"
+    assert job["runs-on"].startswith("macos")
+    runs = [s.get("run", "") for s in job["steps"]]
+    install = next(i for i, r in enumerate(runs) if "brew install --cask" in r)
+    push = next(i for i, r in enumerate(runs) if "git" in r and "push" in r)
+    assert install < push, "the cask is pushed before it is installed"
+    assert 'fcx version | grep -qx "fcx $VERSION"' in runs[install]
+    (tap,) = _steps(job, "actions/checkout")
+    assert tap["with"]["repository"] == "MattJColes/homebrew-tap"
 
 
 def test_ci_builds_every_target_as_a_snapshot() -> None:
