@@ -16,16 +16,18 @@ an `fc` builtin that runs before anything on your `PATH`.
 
 ## Before You Start
 
-- **Linux** to verify a change. `fc-runner` reaches the app's containers by
-  their addresses on a Docker network, and Docker Desktop on macOS does not
-  route to them. On macOS you can still build both binaries and run `fcx
-  init`, `fcx map lint`, `fcx criteria` and `fcx doctor --no-boot`.
-- **Docker**, running, with the `compose` and `buildx` plugins. The app
-  always runs in Linux containers, never on your machine.
+- **Linux or macOS.** On Linux, `fcx` starts `fc-runner` beside it. On a
+  Mac, `fcx` runs `fc-runner` in the release image instead, because a Mac
+  cannot reach the app's containers by their addresses. See
+  [Run on a Mac](run-on-a-mac.md).
+- **Docker**, running, with the `compose` and `buildx` plugins. On a Mac,
+  that is Docker Desktop, OrbStack or Colima. The app always runs in Linux
+  containers, never on your machine.
 - **git**. `fcx` reads your change from a local repository.
 - **Go 1.26 or later**, only if you build from source.
-- **ffmpeg** on your `PATH`. It turns browser recordings into the videos in
-  a report. Without it a run still works, but its report has no videos.
+- **ffmpeg** on your `PATH`, on Linux. It turns browser recordings into the
+  videos in a report. Without it a run still works, but its report has no
+  videos. On a Mac the release image carries its own.
 
 ## Install With Homebrew
 
@@ -38,8 +40,8 @@ brew install --cask MattJColes/tap/feature-complete
 
 It adds the `MattJColes/tap` tap if you do not have it yet. Every release
 updates the cask, so `brew upgrade --cask feature-complete` moves you to the
-newest one. Then carry on from step 4 below. On Linux, use the release
-download.
+newest one. Then carry on from step 4 below, and read
+[Run on a Mac](run-on-a-mac.md). On Linux, use the release download.
 
 ## Steps
 
@@ -47,7 +49,7 @@ download.
    [release](https://github.com/MattJColes/feature-complete/releases) has
    one archive per system, holding both binaries, and a `checksums.txt`.
    Pick yours: `linux` or `darwin`, then `amd64` or `arm64`. Windows gets a
-   zip, but a run needs Linux.
+   zip, but a run needs Linux or macOS.
 
     ```bash
     VERSION=0.1.0
@@ -107,7 +109,8 @@ download.
 
     The image is pinned by digest in each release, so a newer release may
     pin a different one. If the image is missing, `fcx doctor` warns and prints
-    the exact `docker pull` command for your build.
+    the exact `docker pull` command for your build. On a Mac, the first boot
+    also pulls the release image `fc-runner` runs in.
 
 6. **Run the tool checks.** From any folder, run:
 
@@ -123,7 +126,7 @@ download.
     ```text
     fail  manifest           no .feature-complete.yml here
           fix: run fcx init to draft one
-    pass  fc-runner          /home/you/.local/bin/fc-runner
+    pass  fc-runner          host mode: /home/you/.local/bin/fc-runner
     pass  container runtime  Docker 29.9.3
     pass  ffmpeg             /usr/bin/ffmpeg
     pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
@@ -131,6 +134,9 @@ download.
     fcx doctor: 4 passed, 1 failed, 1 skipped
     fcx: doctor: 1 check failed
     ```
+
+    On a Mac the `fc-runner` line reads `container mode` and names the
+    image, and the `ffmpeg` line says it is in that image.
 
     Once your repository has a manifest, run `fcx doctor` there without
     `--no-boot`. It also boots your app. See
@@ -162,8 +168,8 @@ clone had uncommitted edits when you built it. Then carry on from step 5.
 
 ## The Browser Driver
 
-`fc-runner` also needs Playwright's driver, a copy of Node and the
-Playwright package. It downloads them on its first run into your user cache
+On Linux, `fc-runner` also needs Playwright's driver, a copy of Node and the
+Playwright package. On a Mac the release image carries them. It downloads them on its first run into your user cache
 folder, such as `~/.cache/ms-playwright-go/1.64.1`. To download them ahead
 of time, run `fc-runner driver`. It prints where the driver is:
 
@@ -180,12 +186,13 @@ On a machine with no internet access, copy a driver folder over and set
 - `fcx version` and `fc-runner version` print the same version and the same
   contract version.
 - `fcx doctor --no-boot` passes the `fc-runner`, `container runtime`,
-  `ffmpeg` and `browser image` checks. A `warn` on `browser image` only
-  means the first run will pull it.
+  `ffmpeg` and `browser image` checks. A `warn` on `browser image`, or on
+  `fc-runner` on a Mac, only means the first run will pull that image.
 
 ## Related
 
 - [Verify your first change](../tutorial/verify-your-first-change.md)
+- [Run on a Mac](run-on-a-mac.md)
 - [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)
 - [Connect a model](connect-a-model.md)
 - [CLI reference](../reference/cli.md)

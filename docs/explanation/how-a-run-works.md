@@ -37,6 +37,32 @@ provider you chose and the basics a process needs, such as `PATH`, `HOME`,
 proxy settings and `DOCKER_HOST`. Every other token and key in your shell is
 dropped. [Security model](security-model.md) explains why.
 
+## Where fc-runner Runs
+
+`fc-runner` reaches the app and the browser at their addresses on the
+sandbox's internal Docker network. Where it runs depends on whether your
+machine can route to that network:
+
+- **On Linux, beside `fcx`.** The host can reach a container on an
+  internal network, so `fcx` starts `fc-runner` as a process.
+- **On a Mac, in the release image.** Docker Desktop, OrbStack and Colima
+  run containers in a VM the Mac cannot route into. So `fcx` starts
+  `fc-runner` in a container of `ghcr.io/mattjcoles/feature-complete`, at
+  `fcx`'s own version. That container joins each run network the sandbox
+  makes, and leaves it before the network is removed.
+
+In the container, `fc-runner` gets the Docker socket and the run folder,
+mounted at the same path as on the host. So every path it hands Docker,
+such as the checkout a compose file builds from, means the same to the
+engine. It publishes no port. `FC_RUNNER=host` or `FC_RUNNER=container`
+picks the mode by hand. See [Run on a Mac](../how-to/run-on-a-mac.md).
+
+CI that runs `fcx` itself in the release image works the same way:
+`FC_SELF_CONTAINER` names that container, and `fc-runner` beside `fcx`
+joins it to each run network.
+
+## Progress and the Result
+
 While it runs, `fc-runner` reports progress to `fcx` one line at a time.
 `fcx` checks each line, and stops the run with an error that quotes any line
 that breaks the format. When the runner finishes, `fcx` checks its result

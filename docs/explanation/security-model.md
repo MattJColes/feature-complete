@@ -33,6 +33,18 @@ Docker, it uses an empty Docker configuration of its own.
 The two programs are built from separate code, and a test checks that
 neither links the other's packages.
 
+On a Mac, `fc-runner` runs in a container of the release image
+([Run on a Mac](../how-to/run-on-a-mac.md)). That container gets the same
+allowlisted environment, passed by name so no value shows on a command
+line. It mounts no credential file. For `bedrock`, `fcx` resolves your AWS
+profile or SSO login on the host and passes short-lived keys instead.
+
+The runner's container holds the Docker socket. A runner on the host can
+already reach the same daemon, so the container adds no power the runner
+did not have. It joins each run network so it can reach the app and the
+browser, and publishes no port there or anywhere. On Linux it runs as your
+user with no capabilities.
+
 ## The Sandbox
 
 **No secrets inside.** Each container's environment comes from your compose
@@ -59,7 +71,9 @@ can change it.
 **Container hardening.** Every container runs as a non-root user with
 `--cap-drop ALL`, `no-new-privileges` and a read-only root filesystem. Each
 gets memory, CPU and PID limits: 4 GB, 2 CPUs and 512 PIDs, defaults to tune.
-No container can mount the Docker socket. The runner uses gVisor (`runsc`)
+No sandbox container can mount the Docker socket: only the runner's own
+container gets it, never the app, its services, the browser or a helper.
+The runner uses gVisor (`runsc`)
 when Docker has it. Set `FC_REQUIRE_GVISOR=1` in `fcx`'s environment to make a
 run without gVisor end `not_runnable` with reason `sandbox_unavailable`.
 

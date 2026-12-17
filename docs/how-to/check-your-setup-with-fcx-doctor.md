@@ -38,7 +38,7 @@ scripts.
 
     ```text
     pass  manifest           .feature-complete.yml is valid
-    pass  fc-runner          /home/you/.local/bin/fc-runner
+    pass  fc-runner          host mode: /home/you/.local/bin/fc-runner
     pass  container runtime  Docker 29.9.3
     pass  ffmpeg             /usr/bin/ffmpeg
     pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
@@ -54,6 +54,15 @@ scripts.
     ```
 
     It exits 0 when nothing failed and 2 when any check failed.
+
+    On a Mac, `fc-runner` runs in the release image, so two lines differ:
+
+    ```text
+    pass  fc-runner          container mode: ghcr.io/mattjcoles/feature-complete:0.3.0
+    pass  ffmpeg             container mode: in fc-runner's image
+    ```
+
+    See [Run on a Mac](run-on-a-mac.md).
 
 3. **Look at the photos.** `fcx doctor` writes its output to `.fc/doctor/`,
    or to the folder you pass with `--output`. The `.fc` folder has its own
@@ -82,9 +91,9 @@ nothing from your repository.
 | Check | Passes when | When it fails |
 |---|---|---|
 | `manifest` | `.feature-complete.yml` exists and matches the schema | With no file, run `fcx init`. Otherwise the detail lists each problem with its place in the file, such as `at /app: missing property 'health'`. Fix those fields. |
-| `fc-runner` | `fc-runner` is next to `fcx` or on `PATH` | Install `fc-runner` beside `fcx`. |
+| `fc-runner` | In host mode, `fc-runner` is next to `fcx` or on `PATH`. In container mode, the default on a Mac, its image is in Docker's image list. | Install `fc-runner` beside `fcx`. In container mode it warns `not pulled yet`, and the boot pulls the image. A bad `FC_RUNNER` fails, naming the value. |
 | `container runtime` | `docker version` answers | `install Docker` when there is no `docker` command. `start Docker` when the daemon does not answer. |
-| `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, a run still goes on, but browser recordings do not become videos. |
+| `ffmpeg` | `ffmpeg` is on `PATH`, or in container mode always | Install ffmpeg. Without it, a run still goes on, but browser recordings do not become videos. |
 | `browser image` | The Playwright server image is in Docker's image list or its build cache | It never fails. It warns `not pulled yet` when the image is in neither. The first run pulls it, which needs network access to `mcr.microsoft.com`. To pull it now, run the `docker pull` command the fix line gives. |
 
 A `warn` line does not fail `fcx doctor`. The last line counts warnings
@@ -173,8 +182,7 @@ make a first commit, or move to the repository root.
 ## Check Only the Tools
 
 `--no-boot` runs the first five checks and skips the boot. It needs no git
-repository, so it suits a fresh install or a macOS machine, where the boot
-cannot run:
+repository, so it suits a fresh install:
 
 ```bash
 fcx doctor --no-boot

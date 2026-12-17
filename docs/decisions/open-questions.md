@@ -66,13 +66,7 @@ the maintainer's call.
    printed nothing and exited 0. The runner keeps the name `fc-runner`.
 9. **GoatCounter site.** Closed, see below. The number stays so links to the
    questions after it still hold.
-10. **Local browser on macOS and Windows.** Docker Desktop hosts cannot reach a
-    container on an `--internal` network. **Default:** on those hosts `fcx
-    verify` runs `fc-runner` inside the release image, next to the Playwright
-    server container. On Linux it may run on the host
-    ([0012](0012-browser-automation.md)). `fcx doctor`'s boot from the
-    release image depends on this too, so until it is built the image runs
-    `fcx doctor --no-boot`.
+10. **Local browser on macOS and Windows.** Closed, see below.
 11. **Playwright version lag.** playwright-go v0.6401.0 pins driver 1.64.1;
     Playwright's latest is 1.66.0. **Default:** follow playwright-go; do not
     patch the driver version.
@@ -184,6 +178,16 @@ The maintainer handed the next five to the lead on 2026-12-17 to decide.
   MattJColes/tap/feature-complete`. The release workflow installs the cask
   GoReleaser builds on macOS and pushes it only if `fcx version` prints the
   release. It needs the repo secret `HOMEBREW_TAP_TOKEN`.
+- **Local browser on macOS and Windows (question 10).** On a Mac, `fcx`
+  runs `fc-runner` in the release image at its own version, and that
+  container joins each run network the sandbox makes. It gets the Docker
+  socket, the run folder at its host path and the allowlisted environment
+  by name, and publishes no port. `FC_RUNNER` picks `host` or `container`,
+  with `container` the default on macOS and `host` elsewhere, and
+  `FC_RUNNER_IMAGE` overrides the image. Linux CI tests the container path,
+  since GitHub's macOS runners have no Docker. Windows stays unsupported for
+  runs: its paths cannot be mounted at their own path in a Linux container.
+  See [Run on a Mac](../how-to/run-on-a-mac.md).
 - **GoatCounter site (question 9).** None. The maintainer dropped analytics,
   so the docs site counts nothing.
 - **Verdict by rules, model, or both?** Both, with the rules holding a veto
