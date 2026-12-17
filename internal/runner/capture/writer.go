@@ -21,6 +21,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/evidencelimits"
 	"github.com/MattJColes/feature-complete/internal/core/redact"
 )
 
@@ -51,37 +52,11 @@ func (e *DropError) Error() string {
 // Unwrap makes errors.Is(err, ErrDropped) hold.
 func (e *DropError) Unwrap() error { return ErrDropped }
 
-const mb = 1 << 20
+// Caps limits capture and publication to the same sizes.
+type Caps = evidencelimits.Caps
 
-// Caps are the size caps in bytes, per kind and for the whole bundle. The
-// defaults are defaults to tune, not measured limits.
-type Caps struct {
-	Video, Preview, Photo, Trace, Network, Log, Other, Bundle int64
-}
-
-// DefaultCaps returns the caps the evidence-delivery spec names.
-func DefaultCaps() Caps {
-	return Caps{Video: 50 * mb, Preview: 5 * mb, Photo: 5 * mb, Trace: 50 * mb, Network: 25 * mb, Log: 5 * mb, Other: 5 * mb, Bundle: 500 * mb}
-}
-
-func (c Caps) of(kind contract.EvidenceKind) int64 {
-	switch kind {
-	case contract.EvidenceVideo:
-		return c.Video
-	case contract.EvidencePreview:
-		return c.Preview
-	case contract.EvidencePhoto:
-		return c.Photo
-	case contract.EvidenceTrace:
-		return c.Trace
-	case contract.EvidenceNetwork:
-		return c.Network
-	case contract.EvidenceLog:
-		return c.Log
-	default:
-		return c.Other
-	}
-}
+// DefaultCaps returns the shared evidence limits.
+func DefaultCaps() Caps { return evidencelimits.DefaultCaps() }
 
 // Meta describes an evidence file. The writer fills in the ID, path, hash,
 // size, capture time and redaction state.
@@ -493,7 +468,7 @@ func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contrac
 		return contract.EvidenceItem{}, fmt.Errorf("hash evidence %s: %w", rel, err)
 	}
 	w.mu.Lock()
-	limit := w.caps.of(meta.Kind)
+	limit := w.caps.For(meta.Kind)
 	switch {
 	case size > limit:
 	case w.total+size > w.caps.Bundle:
@@ -523,7 +498,7 @@ func (w *Writer) index(rel string, meta Meta, state contract.Redaction) (contrac
 // secret they hold.
 func (w *Writer) indexFailed(rel string, meta Meta, data []byte) (contract.EvidenceItem, error) {
 	size := int64(len(data))
-	if limit := w.caps.of(meta.Kind); size > limit {
+	if limit := w.caps.For(meta.Kind); size > limit {
 		return contract.EvidenceItem{}, w.drop(rel, size, limit)
 	}
 	w.mu.Lock()

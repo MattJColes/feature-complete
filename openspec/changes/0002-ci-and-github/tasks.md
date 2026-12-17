@@ -25,9 +25,9 @@ nothing.
 - **Acceptance test:** `artifact_test.go` is a table with one row per hostile variant, each refused with its reason; the sample report opens with no error; `go test -fuzz` runs each target for a short time in CI with its corpus checked in.
 - **Docs:** `docs/explanation/security-model.md` (the post job section).
 
-- [ ] 25.1 Red: hostile bundle table and fuzz targets
-- [ ] 25.2 Green
-- [ ] 25.3 Docs
+- [x] 25.1 Red: hostile bundle table and fuzz targets
+- [x] 25.2 Green
+- [x] 25.3 Docs
 
 ## 26. Attempt Windows and Shared Runtime Facts
 

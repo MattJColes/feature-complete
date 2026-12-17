@@ -4363,6 +4363,30 @@ did not have. It joins each run network so it can reach the app and the
 browser, and publishes no port there or anywhere. On Linux it runs as your
 user with no capabilities.
 
+## The Post Job
+
+The planned GitHub post job holds a write token. Its input comes from a
+different job that runs the change. Even a passing run could hand over a
+forged file. The [artifact validator](../decisions/0003-fork-safety-inverts-lgtmaybe.md)
+checks the downloaded folder before any report can be posted.
+
+1. Count every file, including the original reports, before reading the
+   contents. Refuse links, special files and bundles over 500 MB.
+2. Check `run-result.json` and `evidence/evidence.json` against their schemas.
+   Both must name the same run. The result must use a compatible
+   [contract version](../reference/run-contract.md#versioning).
+3. Match each file in the [evidence](../reference/glossary.md#evidence)
+   folder to a single index entry. Check its size, SHA-256 hash and content
+   type. Refuse files marked as having failed redaction. A file called `photo.png` that contains HTML fails this check.
+
+The bundle limit and the 16 MB limit on each JSON document are defaults
+to tune. The validator names the failed check and file. It ignores the
+original reports, including HTML, even when all the checks pass.
+
+Someone who controls both a file and its index can change both. A matching
+hash alone cannot prove a [verdict](../reference/glossary.md#verdict).
+The post job must still check the verdict and build fresh reports.
+
 ## Outside Calls
 
 The [gateway](../reference/glossary.md#gateway) has no route out. Services

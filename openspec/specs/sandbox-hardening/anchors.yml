@@ -29,3 +29,10 @@ sandbox-hardening.gvisor:
     kind: function_declaration
     has: { field: name, regex: '^detectRuntime$' }
   files: [internal/runner/sandbox/*.go]
+
+sandbox-hardening.artifact:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Open$' }
+  files: [internal/host/artifact/open.go]
