@@ -10,6 +10,37 @@ sample app change listed in its matrix, puts each verdict in an annotation
 and the job summary, and uploads the evidence as an artifact. Run it from
 the Actions tab, or open a pull request that changes the demos.
 
+## 2026-12-17: Demo Runs on Pull Request 72, With Feature Maps
+
+**Setup.** The `demo` workflow on pull request 72, with
+`deepseek/deepseek-v4.1-flash` through OpenRouter. This was the first run
+with a Feature Map in each demo app, the sharper descriptions, and the
+criteria prompt that asks for one criterion per stated behaviour and only
+named routes.
+
+| App | Change | Expected | Verdict | Criteria verified | Calls | Time |
+|---|---|---|---|---|---|---|
+| invoices | `export` (seeded bug) | `failed` | `failed` | 7 of 12 | 75 | 4.2 min |
+| notes | `search` (seeded bug) | `failed` | `not_runnable` | none | none | none |
+| notes | `archive` (correct) | `verified` | `not_runnable` | none | none | none |
+| shop | `discount-codes` (seeded bug) | `failed` | `failed` | 7 of 10 | 136 | 4.7 min |
+| shop | `sort-products` (correct) | `verified` | `not_runnable` | none | none | none |
+
+### What It Found
+
+- **Both seeded bugs that ran were caught, for the right reason.** On
+  `invoices/export` the four criteria that failed are the four that filter
+  by date (`from`, `to`, both, and both on the range's ends). On
+  `shop/discount-codes` the two that failed are the charge on the order,
+  in the browser and over HTTP. No criterion used an invented route.
+- **`shop/discount-codes` took 136 calls in 4.7 minutes**, against 228 calls
+  in 8.2 minutes before the maps.
+- **Three runs were `not_runnable` with no model named and no calls**, so
+  they ended before the runner reached the model. The same changes reach
+  the model when run locally with `scripts/demo.sh`. The annotations did
+  not say why, so they now carry the reason and the end of fcx's stderr
+  and the runner's log, to find out on the next run.
+
 ## 2026-12-16: Demo Runs on Pull Request 65, Then Feature Maps
 
 **Setup.** The `demo` workflow on pull request 65, one run per change, with
