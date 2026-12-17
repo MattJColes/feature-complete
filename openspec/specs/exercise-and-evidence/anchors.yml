@@ -64,3 +64,10 @@ exercise-and-evidence.gateway:
     kind: method_declaration
     has: { field: name, regex: '^flush$' }
   files: [internal/runner/live/outside.go]
+
+exercise-and-evidence.browser-fakes:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^fulfil$' }
+  files: [internal/runner/browser/browser.go]

@@ -178,3 +178,6 @@ paths, so they must be in a shared folder too.
 - [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)
 - [Troubleshoot a run](troubleshoot-a-run.md)
 - [Security model](../explanation/security-model.md)
+
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.

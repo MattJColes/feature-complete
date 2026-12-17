@@ -66,9 +66,11 @@ runtime fails to connect, and the sweep records the failure.
 
 **Target lock.** The [target lock](../reference/glossary.md#target-lock)
 stops a page from steering the agent's tools at a real system. The browser
-checks every request and aborts any origin that is not the app's
-`app.base_url` or one of its `app.extra_origins`. Service workers are blocked,
-because they bypass that check. WebSockets go through the same check. The
+lets requests reach `app.base_url` and `app.extra_origins`. For a page request
+to a host with a [fake file](../how-to/fake-outside-calls.md), the runner asks
+the gateway for the reply. It never connects to that host. The browser aborts
+other requests. Service workers are blocked,
+because they bypass that check. A fake file never enables a WebSocket. The
 HTTP tool checks the origin before every request and never follows a
 redirect. It records the redirect and where it points, and the agent can
 request that page itself, through the same check. All of this is code, not a prompt, so nothing the model reads

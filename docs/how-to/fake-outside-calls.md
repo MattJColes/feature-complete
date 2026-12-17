@@ -56,3 +56,6 @@ Check that it uses the supplied CA bundle and proxy variables.
 
 A client that ignores the proxy cannot reach the internet. The gateway
 cannot log a call it never sees. Never put real credentials in a fake file.
+
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.

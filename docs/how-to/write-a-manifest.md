@@ -227,6 +227,24 @@ its tests. Every key is listed in the [manifest reference](../reference/manifest
     The [design decision](../decisions/0004-manifest-and-feature-map-from-base.md)
     explains why.
 
+## Command Line Apps Without a Server
+
+Leave out `app.health` and `app.base_url` and name just the command line
+[surface](../reference/glossary.md#surface).
+
+```yaml
+version: 1
+app:
+  build: docker compose build
+  start: docker compose up -d tool
+surfaces:
+  cli: {container: tool}
+```
+
+Keep the `tool` service running. The shell tool runs each command in a fresh
+container of that service. The run skips the health check, browser and
+[baseline sweep](../reference/glossary.md#baseline-sweep). A web app that also has a CLI still needs both URLs.
+
 ## Other Settings
 
 Each of these has a default. Set one only when you need it.
@@ -279,3 +297,6 @@ A refused key stops the boot and names the key. Keep a separate
 - [Connect a model](connect-a-model.md)
 - [Write a Feature Map](write-a-feature-map.md)
 - [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)
+
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
