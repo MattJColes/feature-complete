@@ -73,9 +73,8 @@ dockers_v2:
       org.opencontainers.image.licenses: MIT
 
 homebrew_casks:
-  # Generated into dist/homebrew/ and kept as a release workflow artifact.
-  # It is never pushed: this repo holds no token for the tap, and the gated
-  # tap update (homebrew.yml) is later work.
+  # Generated into dist/homebrew/, never pushed by GoReleaser. The homebrew
+  # job in release.yml installs it on macOS, then pushes it to the tap.
   - name: feature-complete
     ids: [feature-complete]
     binaries: [fcx, fc-runner]
@@ -89,7 +88,9 @@ homebrew_casks:
     hooks:
       post:
         # The binaries are not notarised, so macOS would quarantine them.
+        # install_steps is Homebrew's install steps DSL, not Ruby: it has no
+        # staged_path or system_command, so GoReleaser fills in StagedPath.
         install_steps: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/fcx", "#{staged_path}/fc-runner"]
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/fcx", "{{ .StagedPath }}/fc-runner"]
           end
