@@ -10,6 +10,35 @@ sample app change listed in its matrix, puts each verdict in an annotation
 and the job summary, and uploads the evidence as an artifact. Run it from
 the Actions tab, or open a pull request that changes the demos.
 
+## 2026-12-17: Demo Runs on Pull Request 74, and Why Runs Were not_runnable
+
+**Setup.** As on pull request 72, with the annotations now naming a
+`not_runnable` run's reason and quoting the end of its logs.
+
+| App | Change | Expected | Verdict | Criteria verified | Calls | Time |
+|---|---|---|---|---|---|---|
+| invoices | `export` (seeded bug) | `failed` | `failed` | 10 of 13 | 73 | 4.1 min |
+| notes | `search` (seeded bug) | `failed` | `failed` | 12 of 14 | 106 | 4.0 min |
+| notes | `archive` (correct) | `verified` | `failed` | 20 of 22 | 232 | 11.0 min |
+| shop | `discount-codes` (seeded bug) | `failed` | `failed` | 11 of 13 | 145 | 6.1 min |
+| shop | `sort-products` (correct) | `verified` | `not_runnable` | none | none | none |
+
+### What It Found
+
+- **The `not_runnable` runs were a bug in the test audit.** The model's
+  answer to the test mapping, which says which criteria the new tests
+  cover, came back cut off ("the reply is not JSON: unexpected EOF") twice.
+  That error failed the whole run, so the runner wrote no result and `fcx`
+  reported `sandbox_unavailable`. Now a mapping answer that never fits its
+  schema loses only the mapping: the suite and the revert check stand, and
+  a `mapping-failed` finding says the tests were not mapped. The mapping's
+  4096 output tokens may be too few for a large test file. That cap is a
+  default to tune.
+- **Both notes changes ran this time**, so on pull request 72 they most
+  likely hit the same failure.
+- **`notes/search` failed for the right reason**, 12 of 14 verified in 4
+  minutes, against 0 of 19 in 25 minutes before the maps.
+
 ## 2026-12-17: Demo Runs on Pull Request 72, With Feature Maps
 
 **Setup.** The `demo` workflow on pull request 72, with
