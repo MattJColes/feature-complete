@@ -914,7 +914,7 @@ or disabled synthesis leaves a missing match as a refusal.
 When unset, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AWS_ACCESS_KEY_ID`,
 `AWS_SECRET_ACCESS_KEY` and `STRIPE_SECRET_KEY` get a
 [placeholder](../reference/glossary.md#placeholder). These values let the
-SDK start and are redacted from the evidence. Never supply a real key.
+SDK start and are [redacted](../reference/glossary.md#redaction) from the evidence. Never supply a real key.
 
 ---
 
