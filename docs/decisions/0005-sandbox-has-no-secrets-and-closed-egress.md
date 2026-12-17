@@ -4,7 +4,7 @@ description: Why the sandbox holds no secrets, why its network closes once the a
 
 # 0005: The Sandbox Has No Secrets and Closed Egress
 
-- **Status:** accepted
+- **Status:** accepted; amended by [0014](0014-fakes-for-outside-calls.md)
 - **Date:** 2026-12-14
 
 ## Context
@@ -65,9 +65,12 @@ fork runs ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 
 ## Consequences
 
-- Apps that call third-party APIs at runtime will see those calls fail. The
-  manifest must point them at stubs inside the sandbox. `fcx doctor` reports
-  refused egress during boot so authors can see what to stub.
+- Apps that call third-party APIs at runtime would see those calls fail.
+  Since [0014](0014-fakes-for-outside-calls.md), a gateway inside the run
+  network answers them from fake files or with model-written answers, or
+  refuses them and names the host. Nothing leaves the sandbox. The browser's
+  route handler fulfils requests to faked hosts from that gateway; every
+  other origin is still aborted.
 - The two-phase network means a build that downloads at start-up (not build
   time) fails. That is reported as a boot failure with the refused host named.
 - The browser's route handler sees every request, which costs a little speed.
