@@ -297,3 +297,21 @@ func TestExampleManifestsLoad(t *testing.T) {
 		})
 	}
 }
+
+func TestTokenLoginNeedsASourceAndOneDestination(t *testing.T) {
+	prefix := "version: 1\napp: {start: docker compose up -d app, health: 'http://app/health', base_url: 'http://app'}\nauth:\n  login: token\n  users: [{role: admin, email: admin@fc.test}]\n"
+	for _, tc := range []struct {
+		extra string
+		want  bool
+	}{
+		{"", false},
+		{"  token_in: {cookie: login}", false},
+		{"  provider: {issuer: 'https://auth.test/pool', client_id: test}\n  token_in: {local_storage: session}", true},
+		{"  command: docker compose exec -T app sessions\n  token_in: {header: Authorization}", true},
+		{"  command: docker compose exec -T app sessions\n  token_in: {cookie: sid, header: X-Session}", false},
+	} {
+		if _, err := ParseManifest([]byte(prefix + tc.extra)); (err == nil) != tc.want {
+			t.Errorf("%s: %v", tc.extra, err)
+		}
+	}
+}

@@ -190,3 +190,12 @@ What it can still do: waste a run, make a criterion `unverified`, hide a bug
 the criteria never asked about, or reach a service on your host that listens
 on every interface. Your own review covers the first three. Binding services
 to `127.0.0.1` covers the last.
+
+## Test Sign-In
+
+The [gateway](../reference/glossary.md#gateway) signs tokens for the configured
+test users and publishes the public key inside the run. It discards the
+private key after signing. It hides the request and reply bodies for sign-in
+calls. The runner adds the session values to
+[redaction](../reference/glossary.md#redaction) before it opens a page.
+Use [test identities](../how-to/sign-in.md) with no access to a real account.

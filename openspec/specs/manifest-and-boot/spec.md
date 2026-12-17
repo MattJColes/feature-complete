@@ -161,3 +161,23 @@ as skipped, and exit 0 when every check it ran passed.
 #### Scenario: checking the tools without a boot
 - **WHEN** `fcx doctor --no-boot` runs where every tool check passes
 - **THEN** it prints the boot as skipped for `--no-boot`, starts no fc-runner, and exits 0
+
+### Requirement: Test users sign in without a real provider
+
+The runner SHALL sign test users in without a real provider. For hosts named
+in `auth.provider`, the gateway SHALL answer OIDC discovery, the JWKS, the
+token endpoint and Cognito `InitiateAuth` with a key pair made for the run,
+and the runner SHALL mint a token per test user with the claims in
+`auth.users`. A `token` login SHALL take sessions a setup command prints as
+JSON. `auth.token_in` SHALL put a token into the browser. Tokens MUST be
+redacted.
+
+#### Scenario: an app behind Cognito
+- **WHEN** the app verifies tokens against a Cognito user pool's JWKS
+- **THEN** the minted token for the `admin` user passes and the app signs it in
+
+#### Scenario: a UI the browser cannot fill in
+- **WHEN** `auth.token_in` names local storage key `session`
+- **THEN** the browser starts each attempt with the token there and no login page is used
+
+<!-- anchor: manifest-and-boot.test-provider -->

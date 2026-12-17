@@ -208,3 +208,10 @@ unknown fields are let through.
 Every evidence path in a result or evidence index is relative and resolves inside the
 run directory's `evidence/` folder. `fcx` refuses a result with an absolute
 path, a `..` segment, or a symlink that leaves `evidence/`.
+
+## Test Sessions
+
+A `token` login reads one session per role from the simulated provider or
+from the output of `auth.command`. The latter must match
+`schemas/sessions.schema.json`. The result records the answer as `provider`
+for simulated sign-in calls. It carries no session values.

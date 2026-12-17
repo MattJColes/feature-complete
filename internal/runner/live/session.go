@@ -95,7 +95,32 @@ func (s *session) login(ctx context.Context, sb *sandbox.Sandbox, br *browser.Br
 		path = "/login"
 	}
 	for _, u := range auth.Users {
-		pw, err := sb.Password(ctx, u)
+		token := sb.Token(u.Role)
+		if token != "" {
+			s.secrets = append(s.secrets, token)
+			if s.st.o.Evidence != nil {
+				s.st.o.Evidence.AddSecrets(token)
+			}
+		}
+		if auth.Login == "token" {
+			if auth.TokenIn == nil {
+				return &sandbox.BootError{Step: "login", ExitCode: -1, Err: errors.New("missing auth.token_in")}
+			}
+			state, err := br.TokenState(s.base, *auth.TokenIn, token)
+			if err != nil {
+				return &sandbox.BootError{Step: "login", ExitCode: -1, Err: err}
+			}
+			s.states[u.Role] = state
+			if s.firstUI == "" {
+				s.firstUI = u.Role
+			}
+			continue
+		}
+		var pw string
+		var err error
+		if u.PasswordEnv != "" {
+			pw, err = sb.Password(ctx, u)
+		}
 		if err != nil {
 			return &sandbox.BootError{Step: "login", ExitCode: -1, Err: fmt.Errorf("read %s's password: %w", u.Role, err)}
 		}
@@ -122,6 +147,16 @@ func (s *session) Epoch() string { return s.sb.Project() }
 // cookieHeader is the role's session cookies for the app, for the HTTP
 // tool. An unknown role or no cookies gives no header.
 func (s *session) cookieHeader(role string) http.Header {
+	if a := s.st.o.Request.Manifest.Auth; a != nil && a.Login == "token" && a.TokenIn != nil && a.TokenIn.Header != "" {
+		token := s.sb.Token(role)
+		if token == "" {
+			return nil
+		}
+		if strings.EqualFold(a.TokenIn.Header, "Authorization") {
+			token = "Bearer " + token
+		}
+		return http.Header{a.TokenIn.Header: {token}}
+	}
 	state := s.states[role]
 	if state == nil {
 		return nil

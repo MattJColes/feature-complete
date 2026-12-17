@@ -144,6 +144,28 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 	})
 
 	dir := t.TempDir()
+	t.Run("a local storage token starts a signed-in session", func(t *testing.T) {
+		state, err := b.TokenState(base, contract.TokenIn{LocalStorage: "session"}, "test-admin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		session, err := b.NewAttempt(t.Context(), browser.AttemptOptions{Dir: t.TempDir(), State: state})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if _, err := session.Close(t.Context()); err != nil {
+				t.Error(err)
+			}
+		}()
+		if err := session.Goto(t.Context(), base+"/token-test"); err != nil {
+			t.Fatal(err)
+		}
+		got, err := session.Page().Locator("body").InnerText()
+		if err != nil || strings.TrimSpace(got) != "Signed in as admin" {
+			t.Fatalf("token page %q: %v", got, err)
+		}
+	})
 	attempt, err := b.NewAttempt(t.Context(), browser.AttemptOptions{Dir: dir, State: admin})
 	if err != nil {
 		t.Fatal(err)

@@ -103,6 +103,7 @@ nav:
   - Guides:
       - Set up a repository:
           - Fake outside calls: how-to/fake-outside-calls.md
+          - Sign in: how-to/sign-in.md
           - Write a manifest: how-to/write-a-manifest.md
           - Write a Feature Map: how-to/write-a-feature-map.md
           - Check your setup with fcx doctor: how-to/check-your-setup-with-fcx-doctor.md

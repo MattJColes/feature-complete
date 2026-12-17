@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/core/deps"
+	"github.com/MattJColes/feature-complete/internal/runner/auth"
 )
 
 const (
@@ -51,9 +52,10 @@ const controlPrefix = "/_fc/"
 
 // Server is the gateway. It is safe for concurrent use.
 type Server struct {
-	token string
-	ca    *authority
-	now   func() time.Time
+	provider *auth.Provider
+	token    string
+	ca       *authority
+	now      func() time.Time
 
 	mu      sync.Mutex
 	book    *deps.Book
@@ -127,6 +129,8 @@ func (s *Server) control(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case action == "provider" && r.Method == http.MethodPut:
+		s.startProvider(w, r)
 	case action == "synthesis" && r.Method == http.MethodPut:
 		s.mu.Lock()
 		if s.waiting == nil {
@@ -241,11 +245,19 @@ func (s *Server) answer(scheme, host string, r *http.Request) outgoing {
 		ContentType: r.Header.Get("Content-Type"), Body: body,
 	}
 	s.mu.Lock()
+	provider := s.provider
 	ans, refused := s.book.Answer(in)
 	s.mu.Unlock()
 	call := deps.Call{
 		Scheme: scheme, Host: host, Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery,
 		Request: deps.Record(r.Header, body),
+	}
+	if status, value := provider.Answer(host, r.Method, r.URL.Path, r.Header.Get("X-Amz-Target"), body); status != 0 {
+		data, _ := json.Marshal(value)
+		call.Status, call.AnsweredBy = status, "provider"
+		call.Request.Body, call.Response.Body = deps.Hidden, deps.Hidden
+		s.record(call)
+		return outgoing{status: status, headers: http.Header{"Content-Type": {"application/json"}}, body: data}
 	}
 	call.AnsweredBy = deps.AnsweredFake
 	if refused != "" {

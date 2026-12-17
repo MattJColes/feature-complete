@@ -172,6 +172,12 @@ func (s *Sandbox) startGateway(ctx context.Context) error {
 	if err := s.gw.LoadFakes(ctx, files); err != nil {
 		return unavailable("load the fake files", err)
 	}
+	if a := s.opts.Manifest.Auth; a != nil && a.Provider != nil {
+		s.tokens, err = s.gw.Provider(ctx, *a)
+		if err != nil {
+			return unavailable("configure the test provider", err)
+		}
+	}
 	if serve := s.opts.ServeMisses; serve != nil {
 		if err := s.gw.EnableSynthesis(ctx); err != nil {
 			return unavailable("enable synthesis", err)

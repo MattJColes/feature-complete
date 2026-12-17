@@ -57,3 +57,10 @@ manifest-and-boot.doctor:
     kind: function_declaration
     has: { field: name, regex: '^Run$' }
   files: [internal/host/doctor/*.go]
+
+manifest-and-boot.test-provider:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^New$' }
+  files: [internal/runner/auth/provider.go]

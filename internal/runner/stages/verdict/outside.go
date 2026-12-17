@@ -60,7 +60,7 @@ func outsideCalls(root *os.Root, items []contract.EvidenceItem, files map[string
 			total++
 			if c.AnsweredBy == deps.AnsweredSynthesised {
 				marks.add(it.CriterionID, c.Host)
-			} else if c.AnsweredBy != deps.AnsweredFake && !slices.Contains(refusedHosts, c.Host) {
+			} else if c.AnsweredBy != "provider" && c.AnsweredBy != deps.AnsweredFake && !slices.Contains(refusedHosts, c.Host) {
 				refusedHosts = append(refusedHosts, c.Host)
 			}
 			fake := ""

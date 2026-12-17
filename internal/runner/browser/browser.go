@@ -73,6 +73,7 @@ func runOptions(driverDir string, log io.Writer) *playwright.RunOptions {
 // Browser is a connection to the sandbox's Playwright server with the
 // target lock applied to every context it opens.
 type Browser struct {
+	headers map[*playwright.StorageState]map[string]string
 	pw      *playwright.Playwright
 	browser playwright.Browser
 	lock    *Lock
@@ -214,7 +215,7 @@ func (b *Browser) NewAttempt(_ context.Context, opts AttemptOptions) (*Attempt, 
 		RecordHarMode:    playwright.HarModeFull,
 	}
 	if opts.State != nil {
-		copts.StorageState = opts.State.ToOptionalStorageState()
+		b.applyState(&copts, opts.State)
 	}
 	bctx, blocked, err := b.newContext(copts)
 	if err != nil {
