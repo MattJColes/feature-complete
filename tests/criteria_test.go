@@ -80,9 +80,8 @@ func TestCriteriaForACSVExportStartsNoContainer(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-scripted")
 	t.Setenv("ANTHROPIC_BASE_URL", srv.URL)
 	t.Setenv("DOCKER_HOST", "unix://"+filepath.Join(t.TempDir(), "no-docker.sock"))
-	// The test runs the native fc-runner, so it pins host mode: on macOS
-	// the default is container mode, which needs Docker.
-	t.Setenv("FC_RUNNER", "host")
+	t.Setenv("FC_RUNNER", "")
+	t.Setenv("FC_RUNNER_IMAGE", "")
 	t.Setenv("CI", "")
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 

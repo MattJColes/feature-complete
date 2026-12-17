@@ -404,11 +404,19 @@ See [How a run works](../explanation/how-a-run-works.md) and the
 
 ## Choose Where fc-runner Runs
 
+For `fcx criteria`, install the native `fc-runner` next to `fcx` or on
+`PATH`. The command needs no Docker engine or release image by default.
+`fcx doctor --no-boot` checks the same binary. It still reports Docker
+and browser image problems so you can fix them before a full run.
+
+To use the image for either command, prefix it with `FC_RUNNER=container`.
+For example, run `FC_RUNNER=container fcx criteria`.
+
 Two variables change the defaults:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `FC_RUNNER` | `container` on a Mac, `host` elsewhere | `host` runs `fc-runner` as a process beside `fcx`. `container` runs it in the image, on Linux too. |
+| `FC_RUNNER` | `container` for sandbox runs on a Mac, `host` otherwise | `host` runs `fc-runner` as a process beside `fcx`. `container` runs it in the image, on Linux too. |
 | `FC_RUNNER_IMAGE` | `ghcr.io/mattjcoles/feature-complete:<fcx version>` | The image to run `fc-runner` from. |
 
 A build from source has no release image of its own version. Build the
@@ -462,7 +470,8 @@ and switch to your local engine with `docker context use`, such as
 
 `fcx` mounts `/var/run/docker.sock` from inside the engine's VM, not the
 socket your context names on your Mac. Docker Desktop, OrbStack and Colima
-all serve the engine there.
+use that path. On Apple silicon with OrbStack, a file written as root in
+the shared run folder was readable from the Mac account that started the run.
 
 ### The Image Cannot Be Pulled
 
@@ -1446,7 +1455,7 @@ nothing from your repository.
 | Check | Passes when | When it fails |
 |---|---|---|
 | `manifest` | `.feature-complete.yml` exists and matches the schema | With no file, run `fcx init`. Otherwise the detail lists each problem with its place in the file, such as `at /app: missing property 'health'`. Fix those fields. |
-| `fc-runner` | In host mode, `fc-runner` is next to `fcx` or on `PATH`. In container mode, the default on a Mac, its image is in Docker's image list. | Install `fc-runner` beside `fcx`. In container mode it warns `not pulled yet`, and the boot pulls the image. A bad `FC_RUNNER` fails, naming the value. |
+| `fc-runner` | In host mode, `fc-runner` is next to `fcx` or on `PATH`. With `--no-boot`, the default is host mode. In container mode, the default for a full boot on a Mac, its image is in Docker's image list. | Install `fc-runner` beside `fcx`. In container mode it warns `not pulled yet`, and the boot pulls the image. A bad `FC_RUNNER` fails, naming the value. |
 | `container runtime` | `docker version` answers | `install Docker` when there is no `docker` command. `start Docker` when the daemon does not answer. |
 | `ffmpeg` | `ffmpeg` is on `PATH`, or in container mode always | Install ffmpeg. Without it, a run still goes on, but browser recordings do not become videos. |
 | `browser image` | The Playwright server image is in Docker's image list or its build cache | It never fails. It warns `not pulled yet` when the image is in neither. The first run pulls it, which needs network access to `mcr.microsoft.com`. To pull it now, run the `docker pull` command the fix line gives. |
@@ -4613,8 +4622,11 @@ its behaviour matters to you:
 This page comes from `fcx`'s own command tree, so it matches
 `fcx <command> --help`.
 
-Every command that produces a verdict exits with the gate's code, listed in
+A command with a [verdict](glossary.md#verdict) exits with the gate's code, listed in
 [Exit codes](exit-codes.md).
+
+See [criteria](glossary.md#criterion), [Feature Map](glossary.md#feature-map)
+and [run key](glossary.md#run-key).
 
 ## Global Flags
 
@@ -4669,7 +4681,7 @@ Check this repo and machine are ready to verify a change.
 fcx doctor [flags]
 ```
 
-Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass, warn or fail for each with a fix, and exits 2 when a check fails. A browser image not pulled yet is a warning, since the first run pulls it. Nothing from the repo runs outside the sandbox. The fc-runner check says where fc-runner runs: on the host, or in the release image (container mode, the default on a Mac; set FC_RUNNER). --no-boot checks only the tools, for a machine that cannot boot the app (it needs no git repo).
+Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass, warn or fail for each with a fix, and exits 2 when a check fails. A browser image not pulled yet is a warning, since the first run pulls it. Nothing from the repo runs outside the sandbox. The fc-runner check shows the host binary or release image. On a Mac, booting uses the image by default. --no-boot checks the host binary by default. Set FC_RUNNER to override the mode. --no-boot checks only the tools, for a machine that cannot boot the app (it needs no git repo).
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
@@ -8250,7 +8262,23 @@ host and passes them in. No credential file is mounted. Vertex AI, which
 reads a credential file, does not work on a Mac yet.
 
 **The switch.** `FC_RUNNER=container` or `FC_RUNNER=host` sets the mode.
-The default is `container` on macOS and `host` elsewhere. Linux CI runs the
+Runs that boot the app default to `container` on macOS and `host` elsewhere.
+The maintainer chose native defaults for `fcx criteria` and the runner check
+in `fcx doctor --no-boot`. Neither needs the run network. The latter still
+checks the Docker engine and browser image to diagnose setup problems.
+An explicit `FC_RUNNER` takes precedence for both commands.
+
+**Mac check.** On Apple silicon with OrbStack, a root process in the image
+reached the engine through the VM's `/var/run/docker.sock`. A file it wrote
+with mode 0600 under the shared home folder was readable by the Mac user.
+The invoices app passed all 13 doctor checks. A scripted model drove one
+Notes archive API check. The first run missed the base photos because
+Notes sent its redirect before committing the session. After the fix,
+both logins and all four visual comparisons ran. The API check verified
+and the sandbox left no containers or networks for that run.
+These checks did not cover Docker Desktop or Colima.
+
+Linux CI runs the
 container mode too, because GitHub's macOS runners have no Docker. This is
 also phase 2 task 35, done early: CI uses the same image.
 

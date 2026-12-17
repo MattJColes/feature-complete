@@ -61,7 +61,23 @@ host and passes them in. No credential file is mounted. Vertex AI, which
 reads a credential file, does not work on a Mac yet.
 
 **The switch.** `FC_RUNNER=container` or `FC_RUNNER=host` sets the mode.
-The default is `container` on macOS and `host` elsewhere. Linux CI runs the
+Runs that boot the app default to `container` on macOS and `host` elsewhere.
+The maintainer chose native defaults for `fcx criteria` and the runner check
+in `fcx doctor --no-boot`. Neither needs the run network. The latter still
+checks the Docker engine and browser image to diagnose setup problems.
+An explicit `FC_RUNNER` takes precedence for both commands.
+
+**Mac check.** On Apple silicon with OrbStack, a root process in the image
+reached the engine through the VM's `/var/run/docker.sock`. A file it wrote
+with mode 0600 under the shared home folder was readable by the Mac user.
+The invoices app passed all 13 doctor checks. A scripted model drove one
+Notes archive API check. The first run missed the base photos because
+Notes sent its redirect before committing the session. After the fix,
+both logins and all four visual comparisons ran. The API check verified
+and the sandbox left no containers or networks for that run.
+These checks did not cover Docker Desktop or Colima.
+
+Linux CI runs the
 container mode too, because GitHub's macOS runners have no Docker. This is
 also phase 2 task 35, done early: CI uses the same image.
 
