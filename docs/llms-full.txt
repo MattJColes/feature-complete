@@ -8091,17 +8091,29 @@ push to CI to see a run.
 
 **On macOS, `fcx` runs `fc-runner` in the release image.** The image is
 built for `linux/arm64` and `linux/amd64`, so Apple silicon runs it natively.
-`fcx` starts the image of its own version. `FC_RUNNER_IMAGE` names another
-image, for development.
+`fcx` starts the image of its own version. Only a release version maps to
+an image, so a development build needs `FC_RUNNER_IMAGE` to name one.
 
 The container gets:
 
-- the Docker socket of the current Docker context;
-- the repository and the run folder, mounted at the same absolute paths, so
-  every path `fc-runner` hands Docker is valid inside the virtual machine;
+- the Docker socket. On macOS the mount source is `/var/run/docker.sock`,
+  because bind sources resolve inside the virtual machine. On Linux it is
+  the current context's socket path. A `tcp` or `ssh` context is refused;
+- the run folder, any tool output folders and any CA bundle the host
+  names, mounted at the same absolute paths, so every path `fc-runner`
+  hands Docker is valid inside the virtual machine. The repository root is
+  not mounted;
 - only the allowlisted environment `fcx` already builds
-  ([0001](0001-split-along-the-trust-boundary.md));
-- its own name in `FC_SELF_CONTAINER`.
+  ([0001](0001-split-along-the-trust-boundary.md)), less the variables that
+  only mean something on the host (`PATH`, `HOME`, the `DOCKER_*` ones) and
+  any variable that points at a credential file;
+- its own name in `FC_SELF_CONTAINER`, `--init` and `no-new-privileges`.
+
+**Who it runs as.** On Linux the runner runs as the host user, with the
+socket's group and every capability dropped. On macOS it runs as root
+inside the container, because Docker Desktop's shared folders need that to
+read and write the run folder. The container is still the only thing with
+the socket, and it runs no pull request code.
 
 **The runner joins each run network.** After it creates a run network,
 `fc-runner` connects its own container to it. It then reaches the app, the
@@ -8114,7 +8126,8 @@ runner's own cleanup runs.
 
 **Model credentials pass as environment values.** Keys pass as today. For
 an AWS profile or SSO login, `fcx` resolves short-lived credentials on the
-host and passes them in. No credential file is mounted.
+host and passes them in. No credential file is mounted. Vertex AI, which
+reads a credential file, does not work on a Mac yet.
 
 **The switch.** `FC_RUNNER=container` or `FC_RUNNER=host` sets the mode.
 The default is `container` on macOS and `host` elsewhere. Linux CI runs the
