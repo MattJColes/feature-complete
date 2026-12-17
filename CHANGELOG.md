@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.3](https://github.com/MattJColes/feature-complete/compare/v0.2.2...v0.2.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* never draft a data store as the app in fcx init ([c8b90ce](https://github.com/MattJColes/feature-complete/commit/c8b90ce3ec5d83762760a99430348e5eddc0a0dd040c63c7bd2028a6bf9afe13))
+* never draft a data store as the app in fcx init ([8dbc1fd](https://github.com/MattJColes/feature-complete/commit/8dbc1fd6adc8b7941d2ae615e087608db8e547b58b043cec45def1aa145b0cb3))
+
 ## [0.2.2](https://github.com/MattJColes/feature-complete/compare/v0.2.1...v0.2.2) (2026-12-17)
 
 
