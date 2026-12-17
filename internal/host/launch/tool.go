@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
@@ -14,8 +13,18 @@ import (
 
 // ToolOptions configures a tool launch.
 type ToolOptions struct {
-	// Runner is the fc-runner binary. Empty finds it with FindRunner.
+	// Runner is the fc-runner binary in host mode. Empty finds it with
+	// FindRunner.
 	Runner string
+	// Placement says where fc-runner runs. Nil works it out with Place
+	// from Environ.
+	Placement *Placement
+	// Docker is the docker CLI container mode runs. Empty means "docker".
+	Docker string
+	// Mounts are folders outside the run folder the tool writes in, such
+	// as fcx doctor's output folder. Container mode mounts them at their
+	// own paths.
+	Mounts []string
 	// Environ is fcx's environment, filtered by BaseEnviron. Nil means
 	// os.Environ().
 	Environ []string
@@ -26,7 +35,7 @@ type ToolOptions struct {
 }
 
 // Tool writes the request into req.Workspace.Dir and runs fc-runner with
-// opts.Args and --request. The runner gets the base environment only: no
+// opts.Args and --request, on the host or in the release image. The runner gets the base environment only: no
 // model credential, forge token or store credential, since a tool boots the
 // app but calls no model. map init and doctor are tools. A runner that
 // exits non-zero is an error that ends with its last words.
@@ -43,23 +52,29 @@ func Tool(ctx context.Context, req contract.Request, opts ToolOptions) error {
 	if environ == nil {
 		environ = os.Environ()
 	}
-	runner := opts.Runner
-	if runner == "" {
-		if runner, err = FindRunner(); err != nil {
-			return err
-		}
+	placement, err := placementOf(opts.Placement, environ)
+	if err != nil {
+		return err
+	}
+	env := BaseEnviron(environ)
+	if placement.Mode == ModeContainer {
+		env = containerEnviron(env)
+	}
+	tail := &tailBuffer{max: stderrTail}
+	var logs io.Writer = tail
+	if opts.Stderr != nil {
+		logs = io.MultiWriter(opts.Stderr, tail)
 	}
 	args := append(append([]string{}, opts.Args...), "--request", reqPath)
-	cmd := exec.CommandContext(ctx, runner, args...) //nolint:gosec // our own runner binary, arguments fcx built
-	cmd.Env = BaseEnviron(environ)
-	cmd.Dir = req.Workspace.Dir
-	stopGently(cmd)
-	cmd.Stdout = opts.Stdout
-	tail := &tailBuffer{max: stderrTail}
-	cmd.Stderr = tail
-	if opts.Stderr != nil {
-		cmd.Stderr = io.MultiWriter(opts.Stderr, tail)
+	cmd, err := command(ctx, commandSpec{
+		placement: placement, runner: opts.Runner, docker: opts.Docker,
+		environ: environ, env: env, dir: req.Workspace.Dir, mounts: opts.Mounts, args: args, log: logs,
+	})
+	if err != nil {
+		return err
 	}
+	cmd.Stdout = opts.Stdout
+	cmd.Stderr = logs
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("fc-runner %s failed (%w): %s", args[0], err, lastWords(tail.String()))
 	}

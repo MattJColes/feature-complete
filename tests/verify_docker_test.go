@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -215,10 +216,40 @@ type exportRun struct {
 // fcx exits 1.
 func verifyExport(t *testing.T, extra map[string]string) *exportRun {
 	t.Helper()
+	return verifyExportWith(t, exportOptions{extra: extra})
+}
+
+// exportOptions vary the export run.
+type exportOptions struct {
+	// extra are files committed with the change.
+	extra map[string]string
+	// container is set when fc-runner runs in a container, which reaches
+	// the scripted model through host.docker.internal rather than the
+	// host's loopback.
+	container bool
+}
+
+// verifyExportWith is verifyExport with options.
+func verifyExportWith(t *testing.T, o exportOptions) *exportRun {
+	t.Helper()
 	sandboxtest.RequireDocker(t)
 	runner := sandboxtest.HelperBinary(t)
 	r := &exportRun{model: &exportModel{t: t}}
-	srv := httptest.NewServer(r.model)
+	srv := httptest.NewUnstartedServer(r.model)
+	modelURL := ""
+	if o.container {
+		// Every interface, since the runner's container must reach the scripted model.
+		ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "0.0.0.0:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv.Listener = ln
+		srv.Start()
+		modelURL = fmt.Sprintf("http://host.docker.internal:%d", ln.Addr().(*net.TCPAddr).Port)
+	} else {
+		srv.Start()
+		modelURL = srv.URL
+	}
 	t.Cleanup(srv.Close)
 
 	app := sandboxtest.InvoicesDir(t)
@@ -238,7 +269,7 @@ func verifyExport(t *testing.T, extra map[string]string) *exportRun {
 	gitRun(t, repo, "commit", "-q", "-m", "The invoices app")
 	gitRun(t, repo, "checkout", "-q", "-b", "export")
 	gitRun(t, repo, "apply", filepath.Join(change, "change.diff"))
-	for name, body := range extra {
+	for name, body := range o.extra {
 		if err := os.WriteFile(filepath.Join(repo, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -252,7 +283,7 @@ func verifyExport(t *testing.T, extra map[string]string) *exportRun {
 		t.Setenv(k, "")
 	}
 	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-scripted")
-	t.Setenv("ANTHROPIC_BASE_URL", srv.URL)
+	t.Setenv("ANTHROPIC_BASE_URL", modelURL)
 	t.Setenv("FC_REGISTRY_MIRRORS", os.Getenv("FC_TEST_REGISTRY_MIRROR"))
 	t.Setenv("FC_REGISTRY_CA", os.Getenv("FC_TEST_REGISTRY_CA"))
 	t.Setenv("CI", "")
