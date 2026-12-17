@@ -108,9 +108,9 @@ func main() {
 		})
 		must(os.WriteFile(filepath.Join(dir, "started"), nil, 0o600))
 		cleanUpOn(dir, stop)
-	case "major-3":
+	case "major-2":
 		replay(dir, req.RunKey, nil)
-		writeResultWith(dir, req.RunKey, func(r map[string]any) { r["contract_version"] = "3.0" })
+		writeResultWith(dir, req.RunKey, func(r map[string]any) { r["contract_version"] = "2.0" })
 	case "criteria-ok":
 		emit(req.RunKey, `{"type": "stage_started", "data": {"stage": "intent"}}`,
 			`{"type": "criteria_proposed", "data": {"criteria": `+criteria(dir)+`}}`,

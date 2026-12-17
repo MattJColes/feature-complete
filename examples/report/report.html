@@ -37,6 +37,11 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 <h1>feature-complete: <span class="badge failed">failed</span> <span style="font-weight:400;color:var(--muted)">3 of 5 criteria verified</span></h1>
 <div class="meta">acme/ledgerly #482, "Export invoices as CSV" · head <code>9f3c2a71d4e8</code> · model <code>claude-sonnet-5-5</code> · rules v2, rule V4 · exit 1</div>
 </div></header><main class="wrap">
+<h2>Warnings</h2><div class="card">
+<p style="margin:0 0 6px"><span class="tag">dependency_refused</span> The gateway refused metrics.test.</p>
+</div>
+<h2>Outside calls</h2><ul class="card"><li>payments.test - fake file fc/fakes/payments.test.yml (HTTP 200) [ev-0035]</li><li>metrics.test - refused (HTTP 502) [ev-0035]</li><li>Fake file changed in this PR: fc/fakes/payments.test.yml</li>
+</ul>
 <h2>Criteria</h2><div class="crits" role="list">
 <div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-1" data-target="d-ac-1"><div class="num">1</div><div class="gwt"><div><b>Given</b>a member of Acme on the Invoices page</div><div><b>When</b>they choose Export CSV</div><div><b>Then</b>a CSV of every invoice they can see downloads</div><div style="margin-top:4px"><span class="tag">ui</span><span class="tag">risk medium</span><span class="tag">stated</span></div></div><div><span class="badge verified">verified</span><div class="rule">C7 · ok</div></div></div>
 <div class="detail" id="d-ac-1">
@@ -159,6 +164,7 @@ See https://dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI</p
 <tr id="ev-0032"><td><a href="evidence/test_audit/suite.xml">ev-0032</a></td><td>test_result/junit</td><td>test_audit</td><td>-</td><td>1,941</td><td><code title="a232ab38a8aecca4e0846847563dd53a8d139eff9628556777034454e806266e">a232ab38a8aecca4…</code></td><td>applied</td></tr>
 <tr id="ev-0033"><td><a href="evidence/test_audit/revert-check.log">ev-0033</a></td><td>log/transcript</td><td>test_audit</td><td>-</td><td>1,663</td><td><code title="a1c05b046be7c7810fd22dc96bd39d63f5b30807273a80ee652377e9e321cb11">a1c05b046be7c781…</code></td><td>applied</td></tr>
 <tr id="ev-0034"><td><a href="evidence/test_audit/revert-check.xml">ev-0034</a></td><td>test_result/junit</td><td>test_audit</td><td>-</td><td>1,395</td><td><code title="ed920e5c8ac56a7e2db21a4f7e6312e89c0a512715792b793a432cd40ff39bf5">ed920e5c8ac56a7e…</code></td><td>applied</td></tr>
+<tr id="ev-0035"><td><a href="evidence/sweep/outside-calls.json">ev-0035</a></td><td>network/gateway</td><td>sweep</td><td>-</td><td>772</td><td><code title="dcbb9f16585e1e425c3a8645247ad6a7c2c0931b944c2fc8659d73b1fec02e00">dcbb9f16585e1e42…</code></td><td>applied</td></tr>
 </tbody></table>
 </div>
 <p class="meta" style="margin-top:24px">Run key <code>fc/1/github/github.com/acme/ledgerly/482/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253</code>. Started 2026-12-14T09:00:04Z, finished 2026-12-14T09:12:44Z. Check a file with <code>sha256sum evidence/&lt;path&gt;</code> against its full SHA-256, shown when you hover the short one. This page loads nothing from the network.</p></main>

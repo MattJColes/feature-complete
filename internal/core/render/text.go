@@ -47,6 +47,7 @@ func Agent(r contract.Result, idx contract.EvidenceIndex) string {
 	for _, w := range r.Warnings {
 		fmt.Fprintf(&b, "warning %s: %s\n", plain(w.Code), plain(w.Message))
 	}
+	writeOutside(&b, r.OutsideCalls)
 	if len(r.Criteria) > 0 || len(r.Findings) > 0 {
 		b.WriteString("\n")
 	}
@@ -111,6 +112,7 @@ func Human(r contract.Result, idx contract.EvidenceIndex, o HumanOptions) string
 	for _, w := range r.Warnings {
 		fmt.Fprintf(&b, "Warning (%s): %s\n", plain(w.Code), plain(w.Message))
 	}
+	writeOutside(&b, r.OutsideCalls)
 	if len(r.Criteria) > 0 {
 		b.WriteString("\nCriteria\n")
 		for _, c := range r.Criteria {
@@ -340,4 +342,45 @@ func plain(s string) string {
 // plainWords turns a reason code such as boot_failed into "boot failed".
 func plainWords(code string) string {
 	return plain(strings.ReplaceAll(code, "_", " "))
+}
+
+// outsideLines keeps the terminal, posted and offline summaries in step.
+// The host and path are app output. Each renderer also escapes its markup.
+func outsideLines(out *contract.OutsideCalls) []string {
+	if out == nil {
+		return nil
+	}
+	var lines []string
+	for _, c := range out.Calls {
+		answer := plainWords(c.AnsweredBy)
+		if c.AnsweredBy == contract.AnsweredByFake {
+			answer = "fake file " + plain(c.FakeFile)
+		}
+		line := plain(c.Host) + " - " + answer
+		if c.Status != 0 {
+			line += fmt.Sprintf(" (HTTP %d)", c.Status)
+		}
+		if c.EvidenceID != "" {
+			line += " [" + plain(c.EvidenceID) + "]"
+		}
+		lines = append(lines, line)
+	}
+	if out.Omitted > 0 {
+		lines = append(lines, fmt.Sprintf("%d more in the network evidence", out.Omitted))
+	}
+	for _, f := range out.FakeFiles {
+		if f.Changed {
+			lines = append(lines, "Fake file changed in this PR: "+plain(f.Path))
+		}
+	}
+	return lines
+}
+
+func writeOutside(b *strings.Builder, out *contract.OutsideCalls) {
+	if lines := outsideLines(out); len(lines) > 0 {
+		b.WriteString("\nOutside calls\n")
+		for _, line := range lines {
+			fmt.Fprintf(b, "  %s\n", line)
+		}
+	}
 }

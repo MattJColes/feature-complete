@@ -102,6 +102,13 @@ func summaryHead(r contract.Result, idx contract.EvidenceIndex) string {
 	for _, w := range r.Warnings {
 		fmt.Fprintf(&b, "**Warning (%s):** %s\n\n", comment.Prose(w.Code), comment.Prose(w.Message))
 	}
+	if lines := outsideLines(r.OutsideCalls); len(lines) > 0 {
+		b.WriteString("### Outside calls\n\n")
+		for _, line := range lines {
+			fmt.Fprintf(&b, "- %s\n", comment.Prose(line))
+		}
+		b.WriteString("\n")
+	}
 	return b.String()
 }
 

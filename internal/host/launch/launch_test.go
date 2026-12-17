@@ -398,10 +398,10 @@ func TestExitZeroWithoutAResultIsAnError(t *testing.T) {
 }
 
 func TestAResultFromAnotherMajorIsRefused(t *testing.T) {
-	req, _ := setup(t, "major-3", "anthropic")
+	req, _ := setup(t, "major-2", "anthropic")
 	_, _, err := run(t, req)
-	if err == nil || !strings.Contains(err.Error(), "3.0") {
-		t.Fatalf("err = %v, want one naming 3.0", err)
+	if err == nil || !strings.Contains(err.Error(), "2.0") {
+		t.Fatalf("err = %v, want one naming 2.0", err)
 	}
 }
 

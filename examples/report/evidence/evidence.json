@@ -660,6 +660,22 @@
       "tool": "tests",
       "redaction": "applied",
       "alt": "Test report of the new tests without the change: 3 cases, exit 1"
+    },
+    {
+      "id": "ev-0035",
+      "kind": "network",
+      "subkind": "gateway",
+      "path": "sweep/outside-calls.json",
+      "media_type": "application/json",
+      "sha256": "dcbb9f16585e1e425c3a8645247ad6a7c2c0931b944c2fc8659d73b1fec02e00",
+      "size": 772,
+      "stage": "sweep",
+      "captured_at": "2026-12-14T09:01:07Z",
+      "source": "tool",
+      "tool": "gateway",
+      "redaction": "applied",
+      "alt": "Two outside calls during the sweep",
+      "requests_completed": 0
     }
   ]
 }

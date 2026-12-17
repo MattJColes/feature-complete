@@ -1,4 +1,10 @@
 feature-complete: failed (3 of 5 criteria verified)
+Warning (dependency_refused): The gateway refused metrics.test.
+
+Outside calls
+  payments.test - fake file fc/fakes/payments.test.yml (HTTP 200) [ev-0035]
+  metrics.test - refused (HTTP 502) [ev-0035]
+  Fake file changed in this PR: fc/fakes/payments.test.yml
 
 Criteria
   1  verified    A CSV of every invoice they can see downloads

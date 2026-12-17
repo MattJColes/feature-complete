@@ -220,5 +220,41 @@
     "output_tokens": 9960,
     "estimated_usd": 0.5809449999999999
   },
+  "outside_calls": {
+    "calls": [
+      {
+        "stage": "sweep",
+        "host": "payments.test",
+        "method": "GET",
+        "path": "/v1/balance",
+        "status": 200,
+        "answered_by": "fake",
+        "fake_file": "fc/fakes/payments.test.yml",
+        "evidence_id": "ev-0035"
+      },
+      {
+        "stage": "sweep",
+        "host": "metrics.test",
+        "method": "POST",
+        "path": "/visit",
+        "status": 502,
+        "answered_by": "refused",
+        "reason": "no-fake",
+        "evidence_id": "ev-0035"
+      }
+    ],
+    "fake_files": [
+      {
+        "path": "fc/fakes/payments.test.yml",
+        "changed": true
+      }
+    ]
+  },
+  "warnings": [
+    {
+      "code": "dependency_refused",
+      "message": "The gateway refused metrics.test."
+    }
+  ],
   "evidence_index": "evidence/evidence.json"
 }
