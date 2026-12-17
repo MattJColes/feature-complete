@@ -1,1 +1,7 @@
-{"scripts": {"build": "tsc", "start": "node dist/server.js", "test": "jest"}}
+{
+  "scripts": {
+    "build": "node --check server.js",
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}
