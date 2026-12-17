@@ -83,6 +83,9 @@ func Recheck(b *Bundle, gate Gate) (*Trusted, error) {
 	if err != nil {
 		return nil, fmt.Errorf("check run verdict: %w", err)
 	}
+	if run.Verdict == contract.VerdictNotApplicable && slices.ContainsFunc(in.Criteria, func(c verdict.Summary) bool { return c.Attempted }) {
+		return nil, fmt.Errorf("not_applicable conflicts with attempted criteria")
+	}
 	if run.Verdict != r.Verdict || string(run.Rule) != r.VerdictRule || run.Reason != r.Reason {
 		return nil, fmt.Errorf("verdict mismatch: expected %s by %s", run.Verdict, run.Rule)
 	}
@@ -129,11 +132,13 @@ func measure(b *Bundle, gate Gate) (measured, error) {
 		if err := checkRedaction(data, it.MediaType); err != nil {
 			return m, fmt.Errorf("%s: %w", it.ID, err)
 		}
+		if it.CriterionID != "" {
+			if err := checkFacts(it, data, gate); err != nil {
+				return m, fmt.Errorf("%s: %w", it.ID, err)
+			}
+		}
 		if it.CriterionID == "" || !evidencefacts.RecordsRuntime(it) {
 			continue
-		}
-		if it.Subkind == "har" && gate.Allows == nil {
-			return m, fmt.Errorf("%s: missing sandbox origins", it.ID)
 		}
 		failures, err := evidencefacts.RuntimeErrors(bytes.NewReader(data), it, gate.Allows)
 		if err != nil {

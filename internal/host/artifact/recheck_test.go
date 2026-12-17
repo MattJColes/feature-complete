@@ -90,6 +90,9 @@ func hiddenPageError(t *testing.T, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := io.WriteString(w, strings.Repeat("{\"type\":\"before\"}\n", 7)); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := io.WriteString(w, `{"type":"event","class":"BrowserContext","method":"pageError","params":{"error":{"error":{"message":"boom","name":"Error"}}}}`); err != nil {
 		t.Fatal(err)
 	}
@@ -189,5 +192,31 @@ func TestTrustedReportIsIndependentOfTheInput(t *testing.T) {
 	b.Result.Criteria[0].Criterion.Then = "unvalidated replacement"
 	if strings.Contains(strings.ToLower(safe.Markdown(render.MarkdownOptions{})), "unvalidated replacement") {
 		t.Fatal("report changed after validation")
+	}
+}
+
+func TestRecheckRefusesContradictoryEvidence(t *testing.T) {
+	for _, tc := range []struct{ path, body string }{
+		{"ac-1/a1/t04-c1-check.json", `{"outcome":"fail"}`},
+		{"ac-3/a1/t01-c1-http.json", `{"response":{}}`},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			dir := sampleBundle(t)
+			replaceEvidence(t, dir, tc.path, []byte(tc.body))
+			if _, err := Recheck(openedSample(t, dir), sampleGate()); err == nil {
+				t.Error("accepted index inconsistent with evidence")
+			}
+		})
+	}
+}
+
+func TestAttemptedFailureCannotBecomeDocsOnly(t *testing.T) {
+	b := openedSample(t, sampleBundle(t))
+	b.Result.Reason = "docs_only"
+	b.Result.Verdict = contract.VerdictNotApplicable
+	b.Result.VerdictRule = "V2"
+	b.Result.Gate = contract.Gate{ExitCode: 0, CheckConclusion: "neutral", CommitStatus: "success"}
+	if _, err := Recheck(b, sampleGate()); err == nil {
+		t.Fatal("accepted skipped run after exercise")
 	}
 }

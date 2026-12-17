@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/MattJColes/feature-complete/internal/core/redact"
@@ -54,7 +55,7 @@ func checkArchive(raw []byte) error {
 		if remaining < 0 {
 			return errors.New("archive exceeds redaction limit")
 		}
-		if utf8.Valid(data) {
+		if utf8.Valid(data) || entry.Name == "trace.trace" || strings.HasSuffix(entry.Name, ".har") {
 			if err := checkText(data); err != nil {
 				return err
 			}
