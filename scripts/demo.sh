@@ -44,6 +44,7 @@ git -C "$repo" -c user.name=fcx-demo -c user.email=demo@fc.invalid commit -q -F 
 
 mkdir -p "$out"
 code=0
-(cd "$repo" && fcx verify --base main --format json --output "$out") > "$out/result.stdout.json" || code=$?
+(cd "$repo" && fcx verify --base main --format json --output "$out") \
+  > "$out/result.stdout.json" 2> >(tee "$out/fcx.stderr.log" >&2) || code=$?
 echo "demo: $app/$change exited $code" >&2
 exit "$code"
