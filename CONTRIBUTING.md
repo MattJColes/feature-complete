@@ -1,8 +1,8 @@
 # Contributing
 
-Thanks for looking. The specification is done and the MVP is being built one
-task at a time, in the order of
-[`openspec/changes/0001-mvp/tasks.md`](openspec/changes/0001-mvp/tasks.md).
+Thanks for looking. The MVP, the local CLI, is done and released. Phase 2, CI
+and GitHub, is being built one task at a time, in the order of
+[`openspec/changes/0002-ci-and-github/tasks.md`](openspec/changes/0002-ci-and-github/tasks.md).
 Issues that challenge a design decision are welcome; the decisions and their
 reasons are in [`docs/decisions/`](docs/decisions/).
 
