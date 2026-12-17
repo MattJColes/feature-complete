@@ -43,6 +43,25 @@ Playwright server image pinned by digest.
 - **WHEN** the Action runs `fcx verify`
 - **THEN** no download from npm or nodejs.org happens at run time
 
+### Requirement: fc-runner in the image joins each run network
+
+When `fc-runner` runs in a container, named by `FC_SELF_CONTAINER`, it SHALL
+connect that container to each run network it creates and disconnect it
+before removing the network. The container MUST publish no port. The
+workspace is mounted at its host path, so every path the runner hands
+Docker resolves on the host. A runner on the host joins nothing. Decision:
+open question 10.
+
+<!-- anchor: distribution.runner-joins-run-network -->
+
+#### Scenario: fcx doctor boots from the image
+- **WHEN** `fcx doctor` runs in the image with the Docker socket and the repo mounted at its host path
+- **THEN** the boot, login and photos pass, a probe from the app container finds no open port on the runner's container, and no network or container labelled with the sandbox is left
+
+#### Scenario: the runner on the host
+- **WHEN** `FC_SELF_CONTAINER` is not set
+- **THEN** the sandbox makes no `docker network connect` call
+
 ### Requirement: CI integrations wrap the same CLI
 
 The composite Action (`uses: MattJColes/feature-complete@v1`) SHALL take a

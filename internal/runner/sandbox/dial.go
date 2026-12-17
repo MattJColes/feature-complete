@@ -13,9 +13,10 @@ import (
 var serviceName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 // DialContext dials addr the way a container on the run network would, for
-// the runner's HTTP tool. The runner is not on that network, so the host is
-// looked up as one of the app's compose services and dialled at its
-// container's address there. Any other host is refused: there is no route
+// the runner's HTTP tool. The runner does not use the network's name
+// server, whether it runs on the host or in a container that joined the
+// network, so the host is looked up as one of the app's compose services
+// and dialled at its container's address there. Any other host is refused: there is no route
 // from this dialer to anything but the app's own services.
 func (s *Sandbox) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(addr)
