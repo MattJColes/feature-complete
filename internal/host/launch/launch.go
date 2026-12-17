@@ -287,7 +287,7 @@ func start(ctx context.Context, v *contract.Validator, req contract.Request, opt
 	if environ == nil {
 		environ = os.Environ()
 	}
-	placement, err := placementOf(opts.Placement, environ)
+	placement, err := placementOf(opts.Placement, environ, sub == "criteria")
 	if err != nil {
 		return ran{}, err
 	}
@@ -350,9 +350,12 @@ func start(ctx context.Context, v *contract.Validator, req contract.Request, opt
 }
 
 // placementOf is p, or the placement Place works out from environ.
-func placementOf(p *Placement, environ []string) (Placement, error) {
+func placementOf(p *Placement, environ []string, noBoot bool) (Placement, error) {
 	if p != nil {
 		return *p, nil
+	}
+	if noBoot {
+		return PlaceWithoutBoot(runtime.GOOS, buildinfo.Version(), lookup(environ))
 	}
 	return Place(runtime.GOOS, buildinfo.Version(), lookup(environ))
 }

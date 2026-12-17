@@ -560,6 +560,17 @@ func TestAMappingReplyThatNeverFitsKeepsTheSuiteAndTheRevertCheck(t *testing.T) 
 		t.Fatalf("findings = %+v, want the revert check's and the mapping's", out.Findings)
 	}
 	rev, mapped := out.Findings[0], out.Findings[1]
+	v, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(mapped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Validate(contract.KindFinding, raw); err != nil {
+		t.Errorf("invalid mapping finding: %v", err)
+	}
 	if rev.Rule != "revert-check-pass" || rev.ID != "f-1" {
 		t.Errorf("first finding = %+v, want the revert check's", rev)
 	}

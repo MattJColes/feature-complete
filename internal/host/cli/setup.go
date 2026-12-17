@@ -64,7 +64,8 @@ func newDoctorCmd() *cobra.Command {
 			"boots the app in the sandbox: build, start, health, each setup command, login as each test " +
 			"user and one photo per role. It prints pass, warn or fail for each with a fix, and exits 2 when " +
 			"a check fails. A browser image not pulled yet is a warning, since the first run pulls it. Nothing from the repo runs outside the sandbox. " +
-			"The fc-runner check says where fc-runner runs: on the host, or in the release image (container mode, the default on a Mac; set FC_RUNNER). " +
+			"The fc-runner check shows the host binary or release image. On a Mac, booting uses the image by default. " +
+			"--no-boot checks the host binary by default. Set FC_RUNNER to override the mode. " +
 			"--no-boot checks only the tools, for a machine that cannot boot the app (it needs no git repo).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
