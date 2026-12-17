@@ -1,0 +1,179 @@
+package artifact
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/comment"
+	"github.com/MattJColes/feature-complete/internal/core/evidencefacts"
+	"github.com/MattJColes/feature-complete/internal/core/evidencelimits"
+	"github.com/MattJColes/feature-complete/internal/core/redact"
+	"github.com/MattJColes/feature-complete/internal/core/render"
+	"github.com/MattJColes/feature-complete/internal/core/verdict"
+)
+
+// Gate comes from the base branch. Allows checks the sandbox origins.
+type Gate struct {
+	FailOn  contract.Severity
+	Partial verdict.Partial
+	Allows  func(string) bool
+}
+
+// Trusted renders the independently checked verdict, never the supplied reports.
+type Trusted struct {
+	result contract.Result
+	index  contract.EvidenceIndex
+}
+
+// Markdown builds the summary with the host's links and size limit.
+func (t *Trusted) Markdown(o render.MarkdownOptions) string {
+	return render.Markdown(t.result, t.index, o)
+}
+
+// HTML builds a fresh offline report.
+func (t *Trusted) HTML(o render.HTMLOptions) ([]byte, error) {
+	return render.HTML(t.result, t.index, o)
+}
+
+// ValidationNotice is the only comment allowed on a refusal.
+func ValidationNotice(err error) string {
+	if err == nil {
+		return ""
+	}
+	msg := comment.Prose(comment.DefangFences(comment.StripMarkers(redact.Redact(err.Error(), nil))))
+	if len(msg) > 256 {
+		msg = strings.ToValidUTF8(msg[:256], "") + "…"
+	}
+	return "feature-complete could not validate the run. " + msg
+}
+
+// Recheck replays the criterion, run and gate rules over measured evidence.
+func Recheck(b *Bundle, gate Gate) (*Trusted, error) {
+	if b == nil || b.dir == "" {
+		return nil, fmt.Errorf("missing opened bundle")
+	}
+	r := b.Result
+	if r.RulesVersion != verdict.RulesVersion {
+		return nil, fmt.Errorf("unsupported rules_version %d", r.RulesVersion)
+	}
+	facts, err := measure(b, gate)
+	if err != nil {
+		return nil, err
+	}
+	in := verdict.RunInput{Reason: r.Reason, Findings: r.Findings, FailOn: gate.FailOn}
+	seen := make(map[string]bool)
+	for _, cr := range r.Criteria {
+		id := cr.Criterion.ID
+		if seen[id] {
+			return nil, fmt.Errorf("duplicate criterion %s", id)
+		}
+		seen[id] = true
+		if err := facts.check(cr); err != nil {
+			return nil, fmt.Errorf("runner %s, %s: %w", r.RunnerVersion, id, err)
+		}
+		in.Criteria = append(in.Criteria, verdict.Summary{Status: cr.Status, Attempted: cr.Attempts > 0})
+	}
+	run, err := verdict.RunRule(in)
+	if err != nil {
+		return nil, fmt.Errorf("check run verdict: %w", err)
+	}
+	if run.Verdict != r.Verdict || string(run.Rule) != r.VerdictRule || run.Reason != r.Reason {
+		return nil, fmt.Errorf("verdict mismatch: expected %s by %s", run.Verdict, run.Rule)
+	}
+	want, err := verdict.Gate(run.Verdict, gate.Partial)
+	if err != nil {
+		return nil, fmt.Errorf("check gate: %w", err)
+	}
+	if want != r.Gate {
+		return nil, fmt.Errorf("gate mismatch for %s", run.Verdict)
+	}
+	return trustedCopy(r, b.Index)
+}
+
+type measured struct {
+	index   verdict.Index
+	runtime map[string]bool
+}
+
+func measure(b *Bundle, gate Gate) (measured, error) {
+	var m measured
+	root, err := os.OpenRoot(b.dir)
+	if err != nil {
+		return m, fmt.Errorf("open evidence: %w", err)
+	}
+	defer root.Close()
+	caps := evidencelimits.DefaultCaps()
+	files, err := inventory(root, caps.Bundle)
+	if err != nil {
+		return m, err
+	}
+	m.index = verdict.Index{Items: b.Index.Items, Files: make(map[string]verdict.File)}
+	m.runtime = make(map[string]bool)
+	for _, it := range b.Index.Items {
+		data, err := read(root, files, "evidence/"+it.Path, caps.For(it.Kind))
+		if err != nil {
+			return m, err
+		}
+		sum := sha256.Sum256(data)
+		file := verdict.File{SHA256: hex.EncodeToString(sum[:]), Size: int64(len(data))}
+		if file.SHA256 != it.SHA256 || file.Size != it.Size {
+			return m, fmt.Errorf("%s: evidence changed after validation", it.ID)
+		}
+		m.index.Files[it.Path] = file
+		if err := checkRedaction(data, it.MediaType); err != nil {
+			return m, fmt.Errorf("%s: %w", it.ID, err)
+		}
+		if it.CriterionID == "" || !evidencefacts.RecordsRuntime(it) {
+			continue
+		}
+		if it.Subkind == "har" && gate.Allows == nil {
+			return m, fmt.Errorf("%s: missing sandbox origins", it.ID)
+		}
+		failures, err := evidencefacts.RuntimeErrors(bytes.NewReader(data), it, gate.Allows)
+		if err != nil {
+			return m, fmt.Errorf("%s: %w", it.ID, err)
+		}
+		m.runtime[it.ID] = len(failures) > 0
+	}
+	return m, nil
+}
+
+func (m measured) check(cr contract.CriterionResult) error {
+	var attempts []verdict.Attempt
+	if cr.Attempts > 0 {
+		if len(cr.AttemptWindows) != 1 {
+			return fmt.Errorf("expected one standing attempt in attempt_windows")
+		}
+		w := cr.AttemptWindows[0]
+		if w.Number != cr.Attempts || w.StartedAt.After(w.FinishedAt) {
+			return fmt.Errorf("invalid standing attempt window")
+		}
+		a := verdict.Attempt{Number: w.Number, Start: w.StartedAt, End: w.FinishedAt}
+		for _, it := range m.index.Items {
+			if it.CriterionID == cr.Criterion.ID && it.Attempt == a.Number && m.runtime[it.ID] {
+				a.RuntimeErrors = true
+			}
+		}
+		attempts = []verdict.Attempt{a}
+	} else if len(cr.AttemptWindows) != 0 {
+		return fmt.Errorf("unexpected attempt_windows")
+	}
+	out := verdict.CriterionRule(verdict.CriterionInput{Criterion: cr.Criterion, Proposed: cr.ProposedStatus, Attempts: attempts}, m.index)
+	if out.Status != cr.Status || string(out.Rule) != cr.Rule || out.ReasonCode != cr.ReasonCode {
+		return fmt.Errorf("expected %s by %s (%s)", out.Status, out.Rule, out.ReasonCode)
+	}
+	var ids []string
+	for _, it := range verdict.ValidEvidence(cr.Criterion, attempts, m.index) {
+		ids = append(ids, it.ID)
+	}
+	if !slices.Equal(ids, cr.EvidenceIDs) {
+		return fmt.Errorf("evidence IDs differ from the attempt")
+	}
+	return nil
+}

@@ -4250,6 +4250,20 @@ The worst a hostile page can do is turn a pass into `unverified`, which you
 then look at. It cannot invent a pass. Every criterion records the rule that
 fired, so you can see why it ended where it did.
 
+## How the Post Job Checks a Verdict
+
+The planned GitHub post job checks the result independently before it can
+publish anything. It starts with the recorded [attempt](../reference/glossary.md#attempt)
+window. It measures the evidence files and reads page errors, request logs
+and HTTP statuses again. A server error can overturn a passing proposal
+even if the report leaves that error out.
+
+The host applies the same [rules](../reference/verdict-rules.md) as the runner.
+It checks each criterion, the overall verdict and all three gate fields
+using the base branch settings. If they disagree, it refuses the report.
+It also refuses an unknown rules version or a missing window for an attempted
+criterion. Only a validation notice can be posted in those cases.
+
 ## The Five Verdicts
 
 A criterion ends `verified`, `failed` or `unverified`. The run as a whole gets
@@ -4385,7 +4399,15 @@ original reports, including HTML, even when all the checks pass.
 
 Someone who controls both a file and its index can change both. A matching
 hash alone cannot prove a [verdict](../reference/glossary.md#verdict).
-The post job must still check the verdict and build fresh reports.
+The post job's [independent check](evidence-and-verdicts.md#how-the-post-job-checks-a-verdict)
+measures the files again. It repeats redaction on text, including text
+inside traces and request logs. If redaction changes anything, the job
+refuses the bundle. The limit on expanded entries is 128 MiB per archive,
+a default to tune.
+
+The host builds fresh HTML and Markdown from a copy of the checked data.
+It strips hidden markers, breaks code fences and escapes the text for its
+destination. A failed check allows only a short validation notice.
 
 ## Outside Calls
 

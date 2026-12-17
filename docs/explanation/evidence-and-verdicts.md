@@ -107,6 +107,20 @@ The worst a hostile page can do is turn a pass into `unverified`, which you
 then look at. It cannot invent a pass. Every criterion records the rule that
 fired, so you can see why it ended where it did.
 
+## How the Post Job Checks a Verdict
+
+The planned GitHub post job checks the result independently before it can
+publish anything. It starts with the recorded [attempt](../reference/glossary.md#attempt)
+window. It measures the evidence files and reads page errors, request logs
+and HTTP statuses again. A server error can overturn a passing proposal
+even if the report leaves that error out.
+
+The host applies the same [rules](../reference/verdict-rules.md) as the runner.
+It checks each criterion, the overall verdict and all three gate fields
+using the base branch settings. If they disagree, it refuses the report.
+It also refuses an unknown rules version or a missing window for an attempted
+criterion. Only a validation notice can be posted in those cases.
+
 ## The Five Verdicts
 
 A criterion ends `verified`, `failed` or `unverified`. The run as a whole gets
