@@ -61,6 +61,23 @@ its tests. Every key is listed in the [manifest reference](../reference/manifest
     or a service under a profile, stay out of `start`. If a manifest is
     already there, `fcx init` stops; pass `--force` to replace it.
 
+    If the repository root has no Dockerfile, `fcx init` also drafts one for
+    a Rails, Go, Python or Node app, and says so:
+
+    ```text
+    Wrote Dockerfile, because the repo had none. Review it before you rely on it.
+    ```
+
+    It tries Rails first, then Go, Python and Node, and picks the package
+    tool from your lockfile. The first line is a `# TODO:` comment. Review
+    the whole file. The start command and the port are guesses, and the draft
+    does not know your system packages. The draft pins base images by tag,
+    installs packages only at build time, runs as a non-root user and listens
+    on `0.0.0.0`, so it fits the [sandbox](../reference/glossary.md#sandbox)'s
+    read-only filesystem. `fcx init` never overwrites a Dockerfile you have,
+    and it adds the registries the draft needs to `egress.build`. The compose
+    service it suggests uses `build: .` to find it.
+
 2. **Check the app block.** These four keys are required:
 
     | Key | What it is |

@@ -91,6 +91,33 @@ func TestInitWritesADraftAndKeepsAnExistingManifest(t *testing.T) {
 	}
 }
 
+func TestInitReportsTheDockerfileItDrafts(t *testing.T) {
+	dir := copyDir(t, filepath.Join(repoRoot(t), "testdata", "init", "go-nodocker"))
+	t.Chdir(dir)
+	code, stdout, stderr := runFC(t, "init")
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	if !strings.Contains(stdout, "Wrote Dockerfile") || !strings.Contains(stdout, "Review it") {
+		t.Errorf("stdout %q does not report the Dockerfile", stdout)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "Dockerfile")); err != nil {
+		t.Error(err)
+	}
+
+	// A Dockerfile that is there is left alone and not reported.
+	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("FROM scratch\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr = runFC(t, "init", "--force")
+	if code != 0 || strings.Contains(stdout, "Dockerfile") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "Dockerfile")); string(got) != "FROM scratch\n" {
+		t.Fatalf("the Dockerfile was changed: %q", got)
+	}
+}
+
 func TestInitWithNothingToDetectExitsThree(t *testing.T) {
 	t.Chdir(t.TempDir())
 	code, _, stderr := runFC(t, "init")

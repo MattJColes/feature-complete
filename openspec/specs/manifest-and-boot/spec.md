@@ -118,6 +118,26 @@ overwrite an existing manifest without `--force`.
 - **WHEN** `fcx init` runs in a repo whose compose file has only a database and an S3 stand-in, such as `pgvector/pgvector` and `adobe/s3mock`
 - **THEN** neither is the app: the draft's commands add `-f compose.fc.yml`, `base_url` names an `app` service, and a `TODO` lists the data stores and shows the app service to add
 
+### Requirement: fcx init drafts a Dockerfile when the repo has none
+
+`fcx init` SHALL draft a Dockerfile at the repo root for a Rails, Go, Python
+or Node repo (checked in that order) that has none, and MUST NOT overwrite
+one. The first line MUST be a `# TODO:` to review it. The draft MUST pin its
+base images by tag, install packages only at build time, run as a non-root
+user, listen on `0.0.0.0` on the port the manifest draft uses, and write
+nothing outside `/tmp`. The manifest's `egress.build` MUST list the
+registries the draft needs. `fcx init` MUST say it wrote the Dockerfile.
+
+<!-- anchor: manifest-and-boot.init-dockerfile -->
+
+#### Scenario: a Python repo with no Dockerfile
+- **WHEN** `fcx init` runs in a repo with `pyproject.toml` and `uv.lock` and no Dockerfile
+- **THEN** it writes a Dockerfile that installs the project with uv, starts as a non-root user, and begins with a `TODO` to review it, and `egress.build` lists `pypi.org` and `files.pythonhosted.org`
+
+#### Scenario: a Dockerfile already exists
+- **WHEN** `fcx init` runs in a repo that has a Dockerfile
+- **THEN** the Dockerfile is unchanged and `fcx init` does not report writing one
+
 ### Requirement: fcx doctor proves the manifest works
 
 `fcx doctor` SHALL validate the manifest, boot the app in the sandbox, hit the

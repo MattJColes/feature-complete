@@ -87,6 +87,14 @@ type project struct {
 	python, fastapi, django      bool
 	alembic, manage              bool
 	rails, goMod                 bool
+
+	// What the Dockerfile draft needs. See dockerfile.go.
+	nodeLock             string
+	nodeBuild, nodeStart bool
+	uvLock, requirements bool
+	goSum                bool
+	fastapiModule        string
+	draftDockerfile      bool
 }
 
 func (p project) detected() bool {
@@ -163,6 +171,8 @@ func detect(fsys fs.FS) (project, error) {
 		}
 		test := pkg.Scripts["test"]
 		p.nodeTest = test != "" && !strings.Contains(test, "no test specified")
+		p.nodeBuild = pkg.Scripts["build"] != ""
+		p.nodeStart = pkg.Scripts["start"] != ""
 		_, p.next = pkg.Dependencies["next"]
 		_, p.prisma = pkg.DevDependencies["prisma"]
 	}
@@ -185,6 +195,7 @@ func detect(fsys fs.FS) (project, error) {
 		p.rails = railsGem().Match(data)
 	}
 	p.goMod = exists(fsys, "go.mod")
+	p.detectDockerfileInputs(fsys)
 	return p, nil
 }
 
@@ -400,7 +411,7 @@ func render(p project) string {
 
 func writeComposeHint(b *strings.Builder, p project, port string) {
 	b.WriteString("# TODO: there is no compose file. fc-runner runs the app with Docker Compose,\n")
-	if p.dockerfile {
+	if p.dockerfile || p.draftDockerfile {
 		b.WriteString("# so add compose.fc.yml next to the Dockerfile, for example:\n")
 	} else {
 		b.WriteString("# so add a Dockerfile and compose.fc.yml, for example:\n")
@@ -494,6 +505,10 @@ func egressHosts(p project) []string {
 	}
 	if p.rails {
 		hosts = append(hosts, "rubygems.org", "index.rubygems.org")
+		if p.draftDockerfile {
+			// The drafted image installs the compilers native gems need.
+			hosts = append(hosts, "deb.debian.org", "security.debian.org")
+		}
 	}
 	if p.goMod {
 		hosts = append(hosts, "proxy.golang.org", "sum.golang.org")

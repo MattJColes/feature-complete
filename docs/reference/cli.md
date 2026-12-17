@@ -82,7 +82,7 @@ Draft a .feature-complete.yml for this repo.
 fcx init [flags]
 ```
 
-Reads the repo's compose file, Dockerfile and package manifests and writes a draft manifest, with a TODO comment on each line it guessed. It never runs the app, and keeps an existing manifest unless --force is given.
+Reads the repo's compose file, Dockerfile and package manifests and writes a draft manifest, with a TODO comment on each line it guessed. When the repo has no Dockerfile, it drafts one for a Node, Python, Go or Rails app, marked TODO for review, and never overwrites one. It never runs the app, and keeps an existing manifest unless --force is given.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|

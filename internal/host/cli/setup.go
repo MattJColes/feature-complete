@@ -23,8 +23,9 @@ func newInitCmd() *cobra.Command {
 		Use:   "init",
 		Short: "Draft a .feature-complete.yml for this repo",
 		Long: "Reads the repo's compose file, Dockerfile and package manifests and writes a draft " +
-			"manifest, with a TODO comment on each line it guessed. It never runs the app, and " +
-			"keeps an existing manifest unless --force is given.",
+			"manifest, with a TODO comment on each line it guessed. When the repo has no Dockerfile, it " +
+			"drafts one for a Node, Python, Go or Rails app, marked TODO for review, and never " +
+			"overwrites one. It never runs the app, and keeps an existing manifest unless --force is given.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dir, err := os.Getwd()
@@ -34,9 +35,17 @@ func newInitCmd() *cobra.Command {
 			if _, err := scaffold.Write(dir, force); err != nil {
 				return fmt.Errorf("init: %w", err)
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Wrote %s. Check each line marked TODO, then run fcx doctor.\n", config.ManifestFile)
+			if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Wrote %s. Check each line marked TODO, then run fcx doctor.\n", config.ManifestFile); err != nil {
+				return fmt.Errorf("init: %w", err)
+			}
+			dockerfile, err := scaffold.WriteDockerfile(dir)
 			if err != nil {
 				return fmt.Errorf("init: %w", err)
+			}
+			if dockerfile != "" {
+				if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Wrote %s, because the repo had none. Review it before you rely on it.\n", filepath.Base(dockerfile)); err != nil {
+					return fmt.Errorf("init: %w", err)
+				}
 			}
 			return nil
 		},
