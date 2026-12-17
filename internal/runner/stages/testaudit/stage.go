@@ -101,7 +101,10 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 		// so, because an empty untested list would read as full coverage.
 		findings = append(findings, contract.Finding{
 			Severity: contract.SeverityInfo,
-			Title:    "The new tests were not mapped to the criteria",
+			// Map only calls the model for non-empty refs. Anchor the
+			// batch failure to the first test submitted for mapping.
+			Path: refs[0].File, Line: max(refs[0].Line, 1),
+			Title: "The new tests were not mapped to the criteria",
 			Body: "The model's answer did not fit its schema, so this result does not say which " +
 				"criteria the new tests cover. The suite and the revert check above still ran. " + err.Error(),
 			Category: "tests",
