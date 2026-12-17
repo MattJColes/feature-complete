@@ -4,7 +4,7 @@
 
 ## Get started
 
-- [Install fcx](https://feature-complete.coles.codes/how-to/install-the-cli/): Install fcx and fc-runner with Homebrew, download them from a release, or build them from source, then check them with fcx version and fcx doctor.
+- [Install fcx](https://feature-complete.coles.codes/how-to/install-the-cli/): Download fcx and fc-runner from a release, or build them from source, put them on your PATH, and check them with fcx version and fcx doctor.
 - [Verify your first change](https://feature-complete.coles.codes/tutorial/verify-your-first-change/): Verify a change to a small sample app from start to finish, read the failed verdict and its evidence, then fix the bug and verify again.
 
 ## Guides
