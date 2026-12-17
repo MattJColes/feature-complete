@@ -85,11 +85,19 @@ See [How a run works](../explanation/how-a-run-works.md) and the
 
 ## Choose Where fc-runner Runs
 
+For `fcx criteria`, install the native `fc-runner` next to `fcx` or on
+`PATH`. The command needs no Docker engine or release image by default.
+`fcx doctor --no-boot` checks the same binary. It still reports Docker
+and browser image problems so you can fix them before a full run.
+
+To use the image for either command, prefix it with `FC_RUNNER=container`.
+For example, run `FC_RUNNER=container fcx criteria`.
+
 Two variables change the defaults:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `FC_RUNNER` | `container` on a Mac, `host` elsewhere | `host` runs `fc-runner` as a process beside `fcx`. `container` runs it in the image, on Linux too. |
+| `FC_RUNNER` | `container` for sandbox runs on a Mac, `host` otherwise | `host` runs `fc-runner` as a process beside `fcx`. `container` runs it in the image, on Linux too. |
 | `FC_RUNNER_IMAGE` | `ghcr.io/mattjcoles/feature-complete:<fcx version>` | The image to run `fc-runner` from. |
 
 A build from source has no release image of its own version. Build the
@@ -143,7 +151,8 @@ and switch to your local engine with `docker context use`, such as
 
 `fcx` mounts `/var/run/docker.sock` from inside the engine's VM, not the
 socket your context names on your Mac. Docker Desktop, OrbStack and Colima
-all serve the engine there.
+use that path. On Apple silicon with OrbStack, a file written as root in
+the shared run folder was readable from the Mac account that started the run.
 
 ### The Image Cannot Be Pulled
 

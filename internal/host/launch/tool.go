@@ -52,7 +52,7 @@ func Tool(ctx context.Context, req contract.Request, opts ToolOptions) error {
 	if environ == nil {
 		environ = os.Environ()
 	}
-	placement, err := placementOf(opts.Placement, environ)
+	placement, err := placementOf(opts.Placement, environ, false)
 	if err != nil {
 		return err
 	}
