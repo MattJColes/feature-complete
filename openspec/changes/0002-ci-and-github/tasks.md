@@ -64,9 +64,9 @@ nothing.
 - **Acceptance test:** recorded fixtures cover each method; a second `UpsertStickyComment` edits, never adds; a comment with an lgtmaybe marker is never touched; a second `SetCheckRun` at one head updates one check run; inline findings posted twice give one comment each; `HasRepoWrite` returns false on an API error (fail closed); parity rows from lgtmaybe's gateway tests where behaviour is shared.
 - **Docs:** `docs/explanation/relation-to-lgtmaybe.md` (what is ported for GitHub).
 
-- [ ] 28.1 Red: fixture tests, parity rows
-- [ ] 28.2 Green
-- [ ] 28.3 Drift workflow and docs
+- [x] 28.1 Red: fixture tests, parity rows
+- [x] 28.2 Green
+- [x] 28.3 Drift workflow and docs
 
 ## 29. fcx verify --pr, --post and --leads
 

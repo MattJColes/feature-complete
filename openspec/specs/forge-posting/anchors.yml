@@ -15,3 +15,17 @@ forge-posting.defang:
     kind: function_declaration
     has: { field: name, regex: '^Prose$' }
   files: [internal/core/comment/*.go]
+
+forge-posting.markers:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^UpsertStickyComment$' }
+  files: [internal/host/github/*.go]
+
+forge-posting.reruns:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^SetCheckRun$' }
+  files: [internal/host/github/*.go]

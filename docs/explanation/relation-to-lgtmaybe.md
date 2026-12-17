@@ -40,3 +40,14 @@ its behaviour matters to you:
 - **Model credentials.** feature-complete reads each provider's credentials
   from the same environment variables as lgtmaybe
   ([Connect a model](../how-to/connect-a-model.md)).
+- **GitHub.** Both tools read the title, body, commits, files and diff
+  through the GitHub API. They check write access before they trust a
+  command. If GitHub cannot confirm access, the check fails.
+- **Repeat runs.** Both tools match inline comments by title and path,
+  or by the code they point to. Each tool edits its own comments.
+  feature-complete uses the `fc-` [marker family](../reference/glossary.md#marker-family)
+  and one `feature-complete` check per head commit.
+
+The GitHub tests replay [recorded replies from lgtmaybe](https://github.com/MattJColes/lgtmaybe/tree/700e63c/tests/github/fixtures).
+A weekly job compares those files and the sources for the other test cases
+with lgtmaybe's main branch. It opens an issue when they change.

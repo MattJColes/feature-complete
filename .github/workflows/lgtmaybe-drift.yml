@@ -1,0 +1,53 @@
+name: lgtmaybe fixture drift
+on:
+  schedule:
+    - cron: '24 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: lgtmaybe-drift
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare recorded replies and generated fixture inputs without running upstream code
+        id: compare
+        shell: bash
+        run: |
+          fixtures=testdata/lgtmaybe/github
+          pin=$(cat "$fixtures/commit")
+          upstream="$RUNNER_TEMP/lgtmaybe.git"
+          git init --bare "$upstream"
+          git -C "$upstream" fetch --depth=1 https://github.com/MattJColes/lgtmaybe.git "$pin" refs/heads/main:refs/heads/main
+          report="$RUNNER_TEMP/drift"
+          git -C "$upstream" diff --name-only "$pin" refs/heads/main -- \
+            src/lgtmaybe/core/{comment,findings,forge}.py src/lgtmaybe/engine/{injection,redact}.py \
+            src/lgtmaybe/cli/render.py src/lgtmaybe/github/rest_gateway.py tests/engine/test_redact.py > "$report"
+          for file in "$fixtures"/*.json "$fixtures"/*.patch; do
+            path="tests/github/fixtures/${file##*/}"
+            if ! git -C "$upstream" show "refs/heads/main:$path" | cmp -s - "$file"; then
+              echo "$path" >> "$report"
+            fi
+          done
+          if [[ -s "$report" ]]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+            cat "$report"
+          fi
+      - name: Open one issue for outstanding drift
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title='Review lgtmaybe fixture drift'
+          existing=$(gh issue list --state open --search "in:title $title" --json title --jq '.[].title')
+          if ! grep -Fxq "$title" <<<"$existing"; then
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/drift"
+          fi

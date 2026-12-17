@@ -14,6 +14,8 @@ with the permission gate ported from lgtmaybe's `execute_comment`.
 repo, checked through the forge API. The check MUST fail closed: an API
 error means no action.
 
+<!-- anchor: slash-commands.write -->
+
 #### Scenario: an edited comment
 - **WHEN** someone edits an old comment to say `/fc verify`
 - **THEN** nothing runs
