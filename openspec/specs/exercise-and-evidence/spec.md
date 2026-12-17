@@ -187,3 +187,15 @@ dead process left that nothing indexed; an indexed file is never replaced.
 #### Scenario: a sweep cut off by a crash
 - **WHEN** the runner dies part-way through the sweep and the run resumes
 - **THEN** the sweep runs again, replaces the files it left at the same paths, and keeps every indexed item as it was
+
+### Requirement: An attempt records the app's outside calls
+
+The runner SHALL write the attempt's redacted gateway calls as a `network`
+item with subkind `gateway`. A gateway refusal alone MUST NOT count as an
+application runtime error.
+
+<!-- anchor: exercise-and-evidence.gateway -->
+
+#### Scenario: a service handles a refusal
+- **WHEN** the app handles a gateway 502 and serves a successful response
+- **THEN** the refusal is visible in evidence without failing the attempt under C6

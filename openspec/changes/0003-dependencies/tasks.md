@@ -66,12 +66,12 @@ Task 46 does not depend on 43 to 45, so it may land first.
 - [ ] 46.2 Green
 - [ ] 46.3 Docs
 
-## 47. Sign-In Without a Real Provider, and Contract 3.0
+## 47. Sign-In Without a Real Provider and the Next Contract Version
 
 - **Side:** fc-runner (`internal/runner/auth`, `internal/runner/gateway`, `internal/runner/browser`), shared (`internal/contract`, schemas)
-- **Spec:** manifest-and-boot, "Test users sign in without a real provider"; run-contract, "Contract 3.0"
+- **Spec:** manifest-and-boot, "Test users sign in without a real provider"; run-contract, "the next contract version"
 - **Inputs:** `auth.users` and the login code in `internal/runner/live/session.go`.
-- **Outputs:** `password_env` optional. The gateway answers OIDC discovery, JWKS and the token endpoint, and Cognito `InitiateAuth`, for hosts named in `auth.provider`, with a key pair made per run. A minted token per test user with its claims from `auth.users`. A `token` login whose setup command prints JSON sessions per role, checked against a schema. `auth.token_in` puts a token into the browser as a cookie, local storage or a header. Tokens are redacted. `contract.Version` becomes `3.0`; examples regenerated.
+- **Outputs:** `password_env` optional. The gateway answers OIDC discovery, JWKS and the token endpoint, and Cognito `InitiateAuth`, for hosts named in `auth.provider`, with a key pair made per run. A minted token per test user with its claims from `auth.users`. A `token` login whose setup command prints JSON sessions per role, checked against a schema. `auth.token_in` puts a token into the browser as a cookie, local storage or a header. Tokens are redacted. Use the next major if 3.0 has shipped, otherwise keep 3.0; examples regenerated.
 - **Acceptance test:** a minted token verifies with go-oidc and with a Cognito-style JWT check, and fails with a foreign key; the `token` login rejects output that fails its schema; a token in local storage signs the browser in on a test app; a 2.0 result is refused by a 3.0 `fcx`; `scripts/validate_examples.py` passes.
 - **Docs:** new `docs/how-to/sign-in.md`; `docs/reference/run-contract.md`; `docs/how-to/write-a-manifest.md`; `docs/explanation/security-model.md`; the regenerated manifest and CLI references and llms files. Last, check every page in the plan's docs list, and retry icarus-ai on a Mac.
 

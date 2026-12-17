@@ -54,6 +54,12 @@ The provider's own terms decide how long it keeps a request. Pick a provider
 whose terms suit your code, as you would for any coding tool.
 [Choose a model](../how-to/choose-a-model.md) lists the options.
 
+## Outside Calls
+
+The [gateway](../reference/glossary.md#gateway) records requests and
+responses as network evidence. It hides secret headers and redacts bodies
+before writing them. Use only test data in [fake files](../how-to/fake-outside-calls.md).
+
 ## What Never Leaves
 
 - **Model credentials** stay in `fc-runner` and never enter a container.

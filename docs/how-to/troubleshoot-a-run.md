@@ -454,6 +454,12 @@ docker rm -f fc-3f9a1c2e-app-1 fc-3f9a1c2e-browser
 docker network rm fc-3f9a1c2e-run
 ```
 
+## Outside Calls
+
+For `dependency_refused`, open the network evidence for that host. Check
+the path and request fields against the [fake file](fake-outside-calls.md).
+For a handshake failure check which CA bundle the client uses.
+
 ## Related
 
 - [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)

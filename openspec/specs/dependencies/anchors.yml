@@ -1,0 +1,27 @@
+dependencies.gateway:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^startGateway$' }
+  files: [internal/runner/sandbox/gateway.go]
+
+dependencies.answer:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^answer$' }
+  files: [internal/runner/gateway/server.go]
+
+dependencies.control:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^tokenMatches$' }
+  files: [internal/runner/gateway/server.go]
+
+dependencies.evidence:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^outsideCalls$' }
+  files: [internal/runner/stages/verdict/outside.go]

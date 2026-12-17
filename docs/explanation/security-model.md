@@ -33,6 +33,12 @@ Docker, it uses an empty Docker configuration of its own.
 The two programs are built from separate code, and a test checks that
 neither links the other's packages.
 
+## Outside Calls
+
+The [gateway](../reference/glossary.md#gateway) has no route out. Services
+receive a certificate for this run. Its private key stays in the gateway.
+Only the runner holds the token to load responses and read the call log.
+
 ## The Sandbox
 
 **No secrets inside.** Each container's environment comes from your compose

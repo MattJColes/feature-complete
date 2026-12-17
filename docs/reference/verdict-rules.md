@@ -186,3 +186,9 @@ rules version.
 
 The design behind these rules is in
 [decision 0009](../decisions/0009-verdict-rules.md).
+
+## Outside Calls
+
+Neither `dependency_refused` nor `dependency_synthesised` changes the
+[verdict](glossary.md#verdict). A 502 from the [gateway](glossary.md#gateway)
+alone does not trigger C6. An error the app returns still counts.
