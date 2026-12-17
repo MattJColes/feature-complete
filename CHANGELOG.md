@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/MattJColes/feature-complete/compare/v0.2.3...v0.3.0) (2026-12-17)
+
+
+### Features
+
+* draft a Dockerfile in fcx init when the repo has none ([d4ecda2](https://github.com/MattJColes/feature-complete/commit/d4ecda2969880e8b92b5f1d920bda93631f91f459f1208a5a7c7e03c0a0da0a2))
+* draft a Dockerfile in fcx init when the repo has none ([b80e4e7](https://github.com/MattJColes/feature-complete/commit/b80e4e7609a5abacb126b7ca3103931fcd98fefdd241b2aacb2062bb56b2e3f5))
+
 ## [0.2.3](https://github.com/MattJColes/feature-complete/compare/v0.2.2...v0.2.3) (2026-12-17)
 
 
