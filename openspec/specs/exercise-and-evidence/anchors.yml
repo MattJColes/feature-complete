@@ -44,6 +44,13 @@ exercise-and-evidence.pre-existing:
     has: { field: name, regex: '^PreExisting$' }
   files: [internal/runner/stages/sweep/base.go]
 
+exercise-and-evidence.base-photos-missing:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Visual$' }
+  files: [internal/runner/stages/sweep/visual.go]
+
 exercise-and-evidence.visual:
   language: go
   rule:

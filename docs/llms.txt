@@ -18,7 +18,7 @@
 - [Read a report](https://feature-complete.coles.codes/how-to/read-a-report/): Read what fcx verify prints, report.md and report.html - the verdict, each criterion and its evidence, the findings, the test audit and warnings - and decide what to do next.
 - [Open a trace](https://feature-complete.coles.codes/how-to/open-a-trace/): Open the Playwright trace, HAR, video and photos a run recorded, to see exactly what the browser did for each criterion.
 - [Set a budget](https://feature-complete.coles.codes/how-to/set-a-budget/): Cap the minutes, model spend and agent turns of each run, know what happens when a limit is reached, and see how spend is counted for each model provider.
-- [Troubleshoot a run](https://feature-complete.coles.codes/how-to/troubleshoot-a-run/): Fix the problems you are most likely to hit with fcx verify, from Docker and fc-runner setup to not_runnable reasons, failed boots, blocked build hosts, interrupted runs and leftover containers.
+- [Troubleshoot a run](https://feature-complete.coles.codes/how-to/troubleshoot-a-run/): Fix the problems you are most likely to hit with fcx verify, from Docker and fc-runner setup to not_runnable reasons, failed boots, a base build that will not boot, blocked build hosts, interrupted runs and leftover containers.
 
 ## Concepts
 

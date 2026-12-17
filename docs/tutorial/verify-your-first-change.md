@@ -201,7 +201,6 @@ report's path:
 
 ```text
 feature-complete: failed (1 of 2 criteria verified)
-Warning (feature_map_missing): There is no Feature Map at .feature-complete/feature-map.md, so the run had no routes, roles or gotchas to go on. Draft one with fcx map init.
 
 Criteria
   1  verified    The reply is CSV with a row for the invoice
@@ -224,9 +223,11 @@ It prints `1`, because the change failed. 0 means verified, 2 means the
 change could not be run, and 3 means `fcx` itself broke. See
 [Exit codes](../reference/exit-codes.md).
 
-The warning is safe to ignore here. A
-[Feature Map](../reference/glossary.md#feature-map) is an optional guide to
-your app for the agent. See [Write a Feature Map](../how-to/write-a-feature-map.md).
+The sample app comes with a
+[Feature Map](../reference/glossary.md#feature-map) at
+`.feature-complete/feature-map.md`. It is an optional guide to your app for
+the agent: its routes, test users and traps. Without one, the summary warns
+`feature_map_missing`. See [Write a Feature Map](../how-to/write-a-feature-map.md).
 
 ### 9. Find Out Why Criterion 2 Failed
 

@@ -132,8 +132,13 @@ type Outcome struct {
 	// Counts summarise what the sweep saw. A problem seen at several
 	// viewports counts once. VisualChanges is the visual comparison's.
 	Counts contract.Sweep
+	// Warnings are for the report, such as a pre-existing check that was
+	// skipped because base did not boot.
+	Warnings []contract.Warning
 	// fiveXXs are the 5xx findings, for PreExisting to check on base.
 	fiveXXs []fiveXX
+	// evidence redacts the base failures a warning quotes.
+	evidence *capture.Writer
 }
 
 // fiveXX is a 5xx the sweep raised a finding for.
@@ -183,6 +188,7 @@ func Run(ctx context.Context, deps Deps, paths []string) (Outcome, error) {
 		}
 	}
 	Renumber(s.out.Findings)
+	s.out.evidence = deps.Evidence
 	n := s.n
 	s.out.Counts = contract.Sweep{Pages: &n.pages, ConsoleErrors: &n.console, FailedRequests: &n.failed,
 		ServerLogErrors: &n.server, AxeViolations: &n.axe}

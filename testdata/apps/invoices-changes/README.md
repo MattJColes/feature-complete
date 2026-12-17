@@ -19,3 +19,7 @@ unified diff.
 `export/description.md` is the change's pull request description. The demo
 workflow (`.github/workflows/demo.yml`, through `scripts/demo.sh`) commits
 the change with it as the message and runs `fcx verify` with a real model.
+
+The base app has a Feature Map, `../invoices/.feature-complete/feature-map.md`,
+so it is on the base branch of every run. It maps only what `main` has; a
+change's new routes, such as the export, come from its description and diff.

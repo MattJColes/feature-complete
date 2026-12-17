@@ -210,10 +210,14 @@ func TestTheSweepFindsTheHeadVariantsSeededProblems(t *testing.T) {
 			return sweep.BaseSession{Browser: base.browser, State: base.state, BaseURL: base.base, Close: base.close}, nil
 		},
 	}
-	changes, err := sweep.Visual(t.Context(), deps, out.Shots)
+	vis, err := sweep.Visual(t.Context(), deps, out.Shots)
 	if err != nil {
 		t.Fatalf("Visual: %v\n%s", err, log)
 	}
+	if len(vis.Warnings) != 0 || vis.Skipped != 0 {
+		t.Fatalf("base booted, so nothing is skipped: %+v", vis.Warnings)
+	}
+	changes := vis.Changes
 	for _, ch := range changes {
 		t.Logf("changed: GET %s at %s, %.1f%% of pixels, %s %s %s", ch.Path, ch.Viewport.Name, ch.Ratio*100, ch.Base.ID, ch.Head.ID, ch.Diff.ID)
 		if ch.Path != "/" || ch.Diff.Variant != "diff" || ch.Diff.Subkind != "visual_diff" {
@@ -251,10 +255,11 @@ func TestTheSweepFindsTheHeadVariantsSeededProblems(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = deps.Evidence.Close() })
-	again, err := sweep.Visual(t.Context(), deps, out.Shots)
+	againVis, err := sweep.Visual(t.Context(), deps, out.Shots)
 	if err != nil {
 		t.Fatal(err)
 	}
+	again := againVis.Changes
 	if len(again) != 2 || boots != 1 {
 		t.Errorf("a second run on the same base reuses the cached photos: %d changes, %d boots", len(again), boots)
 	}

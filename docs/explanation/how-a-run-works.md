@@ -85,6 +85,10 @@ Then form. The model reads the commit messages, the diff and the Feature Map,
 each [redacted](../reference/glossary.md#redaction) first. Each criterion
 names a [surface](../reference/glossary.md#surface) (`ui`, `api` or `cli`), a
 risk and whether your description stated it or the model inferred it.
+The model is asked for one criterion per behaviour your description states,
+so a sentence that names a default and an error case gives two or more. Each
+criterion starts at a page or endpoint that your description, the diff or
+the Feature Map names.
 [Evidence and verdicts](evidence-and-verdicts.md#criteria) shows an example.
 
 `fcx criteria` runs this stage on its own. It boots nothing, so it is a cheap
@@ -120,6 +124,13 @@ than your change. So the sweep asks the base build for the same page or
 request. If base answers 5xx too, the finding is kept as `low`, unconfirmed
 and `pre-existing`, and it cannot fail the run. The base build boots at most
 once for this and the photos together.
+
+A broken base never throws away what the sweep found on your change. If the
+base build does not boot, or cannot show a page, the sweep skips only the
+checks that needed it. A 5xx it could not check stays `high`. A photo it
+could not compare finds no change. A `base_photos_missing`
+[warning](../reference/glossary.md#warning) says how many checks were
+skipped and why. Base photos already in the cache are still compared.
 
 ## Exercise
 

@@ -19,7 +19,9 @@ no cookies. The setup step `node db/seed.mjs` creates the tables and seeds
 six products; running it again resets every cart and order. The tests are
 `node:test` files run by Node's own TypeScript support, so the tests image
 needs no packages, and the JUnit reporter names each test's file for the
-test audit.
+test audit. Its Feature Map, `../shop/.feature-complete/feature-map.md`,
+maps only the base app: the seeded products, the cart's `cart_id` and the
+routes. A change's new features come from its description and diff.
 
 Postgres over an in-memory store: the official `postgres` Alpine image
 boots under the sandbox's hardening (read-only root, every capability

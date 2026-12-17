@@ -118,7 +118,10 @@ A 5xx the base branch gives too was not caused by your change, so it does
 not fail the run. When the run has a base checkout, the sweep asks the base
 build for the same page. If base also answers 5xx, the finding stays in the
 report as `low` and unconfirmed, with rule `pre-existing`. A run with no base
-checkout cannot tell, so every 5xx stays a confirmed `high` finding.
+checkout cannot tell, so every 5xx stays a confirmed `high` finding. Nor can
+a run whose base build does not boot, or cannot answer for one 5xx. That
+5xx stays a confirmed `high` finding too, and a `base_photos_missing`
+[warning](report-format.md#warnings) says the check was skipped.
 
 ### Reasons
 

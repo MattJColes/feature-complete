@@ -58,7 +58,7 @@ The summary has a fixed shape, in this order:
 3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(assumed)` for an [assumed criterion](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
 4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), and any criterion no new test covers. It reads `not run.` when there was no test audit.
 5. A `**Security:**` line, only when a [security probe](glossary.md#security-probe) ran. This version of `fcx` does not probe, so its reports have no Security line.
-6. A `**Runtime:**` line with the [baseline sweep](glossary.md#baseline-sweep) counts: pages, console errors, failed requests, server log errors, axe violations and visual changes.
+6. A `**Runtime:**` line with the [baseline sweep](glossary.md#baseline-sweep) counts: pages, console errors, failed requests, server log errors, axe violations and visual changes. Visual changes are left out when no page could be compared with base.
 7. One `**Warning (<code>):**` line per [warning](#warnings).
 8. The [findings](glossary.md#finding), worst first, in a collapsed `<details>` block. Each reads `[SEVERITY · category] Title (location). Body`, with `· unconfirmed` added to the tag of an unconfirmed finding.
 9. A line naming the model, the rules version and the rule that decided the verdict.
@@ -247,6 +247,7 @@ not do, or did differently.
 | `feature_map_invalid` | An entry in the Feature Map breaks its format. The run still used the map | Run `fcx map lint` and fix each problem it prints |
 | `criterion_dropped` | A criterion was dropped because its surface is turned off in the manifest | Turn the surface on under `surfaces` in the [manifest](manifest.md), or ignore it |
 | `infra_not_verified` | Infrastructure files got no criteria, because the [sandbox](glossary.md#sandbox) cannot deploy them | Review those files yourself |
+| `base_photos_missing` | The base build did not boot, or could not show a page or answer a request. So the sweep skipped the checks that needed it. The message says how many and why. A 5xx it could not check stays a confirmed finding, and a page it could not compare finds no change | See [The base build did not boot](../how-to/troubleshoot-a-run.md#the-base-build-did-not-boot) |
 | `budget_exhausted` | The run hit its time, spend or turn budget and started no more work. The message names the criteria it skipped | See [Set a budget](../how-to/set-a-budget.md) |
 | `evidence_dropped` | ffmpeg is not installed, so the named criteria's `ui` attempts have no MP4 video or preview. Their photos, trace and HAR still count | Install ffmpeg and run again. See [Troubleshoot a run](../how-to/troubleshoot-a-run.md#videos-are-not-recorded) |
 | `interrupted_tool` | A crash cut off a tool call that is not [replay-safe](glossary.md#replay-safe), so it was not repeated | Rerun to check the criterion again |

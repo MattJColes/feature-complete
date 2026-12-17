@@ -208,12 +208,19 @@ func TestVisualBootsBaseOnceAndThenUsesTheCache(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = w.Close() })
-		changes, err := sweep.Visual(t.Context(), sweep.VisualDeps{
+		vis, err := sweep.Visual(t.Context(), sweep.VisualDeps{
 			Cache: cache, BaseCommit: "abc123", ManifestHash: "m1", Boot: base.Boot, Evidence: w,
 		}, shots)
 		if err != nil {
 			t.Fatal(err)
 		}
+		if vis.Compared != len(shots) || vis.Skipped != 0 || len(vis.Warnings) != 0 {
+			t.Errorf("every shot is compared: %+v", vis)
+		}
+		if n := vis.Count(); n == nil || *n != len(vis.Changes) {
+			t.Errorf("Count() = %v, want %d", n, len(vis.Changes))
+		}
+		changes := vis.Changes
 		for _, ch := range changes {
 			for variant, it := range map[string]contract.EvidenceItem{"base": ch.Base, "head": ch.Head, "diff": ch.Diff} {
 				if it.Kind != contract.EvidencePhoto || it.Variant != variant || it.Viewport == nil || *it.Viewport != ch.Viewport ||
@@ -261,37 +268,153 @@ func TestVisualRecordsNothingUnderTheThreshold(t *testing.T) {
 	t.Cleanup(func() { _ = w.Close() })
 	deps := sweep.VisualDeps{Cache: cache, BaseCommit: "c", ManifestHash: "m", Boot: base.Boot, Evidence: w}
 	shots := []sweep.Shot{{Path: "/", Viewport: desktop(), PNG: pngOf(t, head)}}
-	changes, err := sweep.Visual(t.Context(), deps, shots)
+	vis, err := sweep.Visual(t.Context(), deps, shots)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(changes) != 0 || len(w.Index().Items) != 0 {
-		t.Errorf("0.01%% is under the default 0.5%%: %+v", changes)
+	if len(vis.Changes) != 0 || len(w.Index().Items) != 0 {
+		t.Errorf("0.01%% is under the default 0.5%%: %+v", vis.Changes)
+	}
+	if n := vis.Count(); n == nil || *n != 0 {
+		t.Errorf("a comparison that found nothing counts 0 changes, got %v", n)
 	}
 	deps.Threshold = 0.00001
-	if changes, err = sweep.Visual(t.Context(), deps, shots); err != nil || len(changes) != 1 {
-		t.Errorf("over a set threshold: %+v, %v", changes, err)
+	if vis, err = sweep.Visual(t.Context(), deps, shots); err != nil || len(vis.Changes) != 1 {
+		t.Errorf("over a set threshold: %+v, %v", vis.Changes, err)
 	}
 }
 
-func TestVisualSurfacesABaseThatFails(t *testing.T) {
-	base := &fakeBase{err: errors.New("base page crashed")}
-	cache, err := sweep.NewPhotoCache(t.TempDir(), "r")
-	if err != nil {
-		t.Fatal(err)
+// A base that cannot boot, or cannot show a page, skips the comparisons it
+// was needed for and warns; the rest are still compared.
+func TestVisualSkipsWhatBaseCannotShow(t *testing.T) {
+	token := "ghp_" + strings.Repeat("a1B2", 9)
+	plain, changed := picture(40, 30, nil), picture(40, 30, map[image.Point]color.Color{})
+	for x := range 40 {
+		changed.Set(x, 0, color.Black)
 	}
-	w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, capture.DefaultCaps())
-	if err != nil {
-		t.Fatal(err)
+	shots := func(t *testing.T) []sweep.Shot {
+		return []sweep.Shot{
+			{Path: "/", Viewport: desktop(), PNG: pngOf(t, changed)},
+			{Path: "/reports", Viewport: desktop(), PNG: pngOf(t, plain)},
+			{Path: "/reports", Viewport: mobile(), PNG: pngOf(t, plain)},
+		}
 	}
-	t.Cleanup(func() { _ = w.Close() })
-	_, err = sweep.Visual(t.Context(), sweep.VisualDeps{Cache: cache, BaseCommit: "c", ManifestHash: "m", Boot: base.Boot, Evidence: w},
-		[]sweep.Shot{{Path: "/", Viewport: desktop(), PNG: pngOf(t, picture(4, 4, nil))}})
-	if err == nil || !strings.Contains(err.Error(), "base page crashed") {
-		t.Errorf("err = %v", err)
+	key := func(p string, v contract.Viewport) sweep.PhotoKey {
+		return sweep.PhotoKey{BaseCommit: "c", Path: p, Viewport: v, ManifestHash: "m"}
 	}
-	if base.closed != 1 {
-		t.Errorf("the base build is closed after a failure, closed %d", base.closed)
+	bootFails := func(context.Context) (sweep.BaseSession, error) {
+		return sweep.BaseSession{}, errors.New("health check failed: " + token)
+	}
+	for _, tt := range []struct {
+		name string
+		// cached are the base photos already in the cache.
+		cached []sweep.PhotoKey
+		// base is what base shows; nil means it does not boot.
+		base              *fakeBase
+		compared, skipped int
+		changes           int
+		count             bool
+		inWarning         []string
+	}{
+		{name: "base does not boot, nothing cached", skipped: 3,
+			inWarning: []string{"3 of 3", "did not boot", "health check failed"}},
+		{name: "base does not boot, one photo cached", cached: []sweep.PhotoKey{key("/", desktop())},
+			compared: 1, skipped: 2, changes: 1, count: true,
+			inWarning: []string{"2 of 3", "did not boot", "health check failed"}},
+		{name: "base cannot show one page", base: &fakeBase{photos: map[string][]byte{
+			"/ desktop": pngOf(t, plain), "/reports desktop": pngOf(t, plain),
+		}}, compared: 2, skipped: 1, changes: 1, count: true,
+			inWarning: []string{"1 of 3", "GET /reports at mobile", "no photo for"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cache, err := sweep.NewPhotoCache(t.TempDir(), "r")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, k := range tt.cached {
+				if err := cache.Put(k, pngOf(t, plain)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, capture.DefaultCaps())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = w.Close() })
+			boot := bootFails
+			if tt.base != nil {
+				boot = tt.base.Boot
+			}
+			vis, err := sweep.Visual(t.Context(), sweep.VisualDeps{Cache: cache, BaseCommit: "c", ManifestHash: "m", Boot: boot, Evidence: w},
+				shots(t))
+			if err != nil {
+				t.Fatalf("a base problem must not fail the sweep: %v", err)
+			}
+			if vis.Compared != tt.compared || vis.Skipped != tt.skipped || len(vis.Changes) != tt.changes {
+				t.Errorf("compared %d, skipped %d, changes %d; want %d, %d, %d",
+					vis.Compared, vis.Skipped, len(vis.Changes), tt.compared, tt.skipped, tt.changes)
+			}
+			if n := vis.Count(); (n != nil) != tt.count || (n != nil && *n != tt.changes) {
+				t.Errorf("Count() = %v: it is absent only when nothing was compared", n)
+			}
+			if len(vis.Warnings) != 1 || vis.Warnings[0].Code != "base_photos_missing" {
+				t.Fatalf("warnings = %+v", vis.Warnings)
+			}
+			msg := vis.Warnings[0].Message
+			for _, want := range tt.inWarning {
+				if !strings.Contains(msg, want) {
+					t.Errorf("warning %q does not say %q", msg, want)
+				}
+			}
+			if strings.Contains(msg, token) {
+				t.Errorf("the warning is not redacted: %q", msg)
+			}
+			if tt.base != nil && tt.base.closed != 1 {
+				t.Errorf("the base build is closed once, closed %d", tt.base.closed)
+			}
+		})
+	}
+}
+
+// A cancelled run and a head photo that is not a PNG are still errors:
+// they are not base problems.
+func TestVisualStillFailsOnWhatIsNotABaseProblem(t *testing.T) {
+	plain := picture(4, 4, nil)
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, tt := range []struct {
+		name string
+		ctx  context.Context
+		boot func(t *testing.T) func(context.Context) (sweep.BaseSession, error)
+		head []byte
+		want string
+	}{
+		{"the run is cancelled", cancelled, func(*testing.T) func(context.Context) (sweep.BaseSession, error) {
+			return func(ctx context.Context) (sweep.BaseSession, error) { return sweep.BaseSession{}, ctx.Err() }
+		}, pngOf(t, plain), "canceled"},
+		{"a visit is cut off by the run's cancellation", cancelled, func(t *testing.T) func(context.Context) (sweep.BaseSession, error) {
+			return (&fakeBase{err: context.Canceled}).Boot
+		}, pngOf(t, plain), "canceled"},
+		{"a head photo is not a PNG", t.Context(), func(t *testing.T) func(context.Context) (sweep.BaseSession, error) {
+			return (&fakeBase{photos: map[string][]byte{"/ desktop": pngOf(t, plain)}}).Boot
+		}, []byte("not a png"), "head /"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cache, err := sweep.NewPhotoCache(t.TempDir(), "r")
+			if err != nil {
+				t.Fatal(err)
+			}
+			w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, capture.DefaultCaps())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = w.Close() })
+			_, err = sweep.Visual(tt.ctx, sweep.VisualDeps{Cache: cache, BaseCommit: "c", ManifestHash: "m", Boot: tt.boot(t), Evidence: w},
+				[]sweep.Shot{{Path: "/", Viewport: desktop(), PNG: tt.head}})
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err = %v, want one naming %q", err, tt.want)
+			}
+		})
 	}
 }
 
@@ -310,11 +433,12 @@ func TestVisualLeavesOutAPhotoOverItsCap(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = w.Close() })
-	changes, err := sweep.Visual(t.Context(), sweep.VisualDeps{Cache: cache, BaseCommit: "c", ManifestHash: "m", Boot: base.Boot,
+	vis, err := sweep.Visual(t.Context(), sweep.VisualDeps{Cache: cache, BaseCommit: "c", ManifestHash: "m", Boot: base.Boot,
 		Evidence: w, Threshold: 0.00001}, []sweep.Shot{{Path: "/", Viewport: desktop(), PNG: pngOf(t, head)}})
 	if err != nil {
 		t.Fatalf("a drop failed the comparison: %v", err)
 	}
+	changes := vis.Changes
 	if len(changes) != 1 || changes[0].Base.ID != "" || changes[0].Head.ID != "" || changes[0].Diff.ID != "" {
 		t.Errorf("changes = %+v", changes)
 	}

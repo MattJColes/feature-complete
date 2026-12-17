@@ -10,6 +10,57 @@ sample app change listed in its matrix, puts each verdict in an annotation
 and the job summary, and uploads the evidence as an artifact. Run it from
 the Actions tab, or open a pull request that changes the demos.
 
+## 2026-12-16: Demo Runs on Pull Request 65, Then Feature Maps
+
+**Setup.** The `demo` workflow on pull request 65, one run per change, with
+`deepseek/deepseek-v4.1-flash` through OpenRouter and no Feature Map. It was
+the first run with the shop app.
+
+| App | Change | Expected | Verdict | Criteria verified | Calls | Time |
+|---|---|---|---|---|---|---|
+| invoices | `export` (seeded bug) | `failed` | `failed` | 8 of 11 | 74 | 4.3 min |
+| notes | `search` (seeded bug) | `failed` | `failed` | 0 of 19 | 408 | 25 min, the time budget |
+| notes | `archive` (correct) | `verified` | `partially_verified` | 14 of 16 | 249 | 12.8 min |
+| shop | `discount-codes` (seeded bug) | `failed` | `failed` | 11 of 15 | 228 | 8.2 min |
+| shop | `sort-products` (correct) | `verified` | `verified` | 1 of 1 | not recorded | not recorded |
+
+### What It Found
+
+- **Four of five verdicts were right**, but two of them for thin reasons.
+- **`sort-products` got one criterion.** Its description names about eight
+  behaviours a reviewer would check: the four choices, the default order,
+  the URL, an unknown value, the API's order and its 400. The model folded
+  them into one.
+- **`notes/search` verified nothing.** It ran into the 25 minute budget
+  with 408 calls, and most attempts reached `max_turns`. The verdict was
+  `failed`, as expected, but not because the body-match criterion was
+  shown to fail.
+- **`notes/archive` came back `partially_verified`.** ac-10 was
+  `check_disputed`: a failed check under a `verified` proposal. ac-3 ran out
+  of turns.
+- Release 0.1.1, since then, makes a `max_turns` criterion's reasoning count
+  its tool calls, tool errors, rejected proposals and turns with no tool
+  call, so the next run shows where the turns went.
+
+### What Changed for the Next Run
+
+- **Each demo app has a Feature Map**, at
+  `testdata/apps/<app>/.feature-complete/feature-map.md`, so it is on the
+  base branch. Each maps only what `main` has: the routes, the test users,
+  the seed data and the traps found in the runs so far. For example, the
+  invoices map says invoices are made with a form body on `POST /invoices`
+  and that there is no `POST /api/invoices`. The notes map warns that
+  `Sign out` ends a role's shared session. The shop map says how to carry a
+  cart's `cart_id` over HTTP.
+- **Two descriptions say more.** `invoices/export` now states the invoice
+  date, the CSV's header and file name, and that `from` and `to` are
+  inclusive and work alone. `shop/sort-products` lists each behaviour as
+  its own bullet, as the other descriptions do. Its tie rule moved to the
+  tests line, because no two seeded products share a price, so no run can
+  show it. The seeded bugs and the expected verdicts are unchanged.
+- The next demo run, on the pull request that adds the maps, is the
+  comparison with the table above.
+
 ## 2026-12-16: First Demo Runs in CI
 
 **Setup.** The `demo` workflow on pull request 64, one run per change, with
