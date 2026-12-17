@@ -39,6 +39,13 @@ var _ run.Session = (*session)(nil)
 // open starts the browser on sb's run network and logs each test user in.
 func open(ctx context.Context, st *Stages, sb *sandbox.Sandbox) (*session, error) {
 	m := st.o.Request.Manifest
+	s := &session{st: st, sb: sb}
+	if gw := sb.Gateway(); gw != nil && st.o.Evidence != nil {
+		s.out = &outside{log: gw, w: st.o.Evidence}
+	}
+	if m.CLIOnly() {
+		return s, nil
+	}
 	lock, err := browser.NewLock(m.App.BaseURL, m.App.ExtraOrigins)
 	if err != nil {
 		return nil, fmt.Errorf("live: %w", err)
@@ -51,15 +58,10 @@ func open(ctx context.Context, st *Stages, sb *sandbox.Sandbox) (*session, error
 	if err != nil {
 		return nil, err
 	}
-	s := &session{
-		st: st, sb: sb, lock: lock, driver: driver, br: br,
-		base:   strings.TrimSuffix(m.App.BaseURL, "/"),
-		client: &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}},
-		states: map[string]*playwright.StorageState{},
-	}
-	if gw := sb.Gateway(); gw != nil && st.o.Evidence != nil {
-		s.out = &outside{log: gw, w: st.o.Evidence}
-	}
+	s.lock, s.driver, s.br = lock, driver, br
+	s.base = strings.TrimSuffix(m.App.BaseURL, "/")
+	s.client = &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}}
+	s.states = map[string]*playwright.StorageState{}
 	if err := s.login(ctx, sb, br); err != nil {
 		_ = br.Close()
 		return nil, err
@@ -78,6 +80,7 @@ func startBrowser(ctx context.Context, sb *sandbox.Sandbox, lock *browser.Lock, 
 	if err != nil {
 		return nil, &sandbox.UnavailableError{Err: fmt.Errorf("connect to the browser: %w", err)}
 	}
+	br.UseGateway(sb.Gateway())
 	return br, nil
 }
 
@@ -138,6 +141,9 @@ func (s *session) cookieHeader(role string) http.Header {
 
 // Close stops the browser and removes the sandbox.
 func (s *session) Close(ctx context.Context) error {
+	if s.br == nil {
+		return s.st.closeSandbox(ctx, s.sb)
+	}
 	return errors.Join(s.br.Close(), s.st.closeSandbox(ctx, s.sb))
 }
 

@@ -337,6 +337,9 @@ func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, s
 }
 
 func (r *Runner) sweepStage(ctx context.Context, s *state, session Session) error {
+	if r.d.Request.Manifest.CLIOnly() {
+		return nil
+	}
 	t0 := r.d.Now()
 	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageSweep}); err != nil {
 		return err

@@ -185,6 +185,9 @@ func (s *session) attempt(ctx context.Context, rt runtime.Runtime, c contract.Cr
 		Client: s.client, Headers: s.cookieHeader(c.Role), Shell: s.sb, Services: s.services(),
 	}
 	set := []tools.Tool{tools.HTTP{}, tools.Check{}}
+	if req.Manifest.CLIOnly() {
+		set = []tools.Tool{tools.Check{}}
+	}
 	if len(env.Services) > 0 {
 		set = append(set, tools.Shell{})
 	}
@@ -216,6 +219,9 @@ func (s *session) attempt(ctx context.Context, rt runtime.Runtime, c contract.Cr
 // manifest's cli container, when the cli surface is on.
 func (s *session) services() []string {
 	m := s.st.o.Request.Manifest
+	if m.CLIOnly() {
+		return []string{s.sb.AppService()}
+	}
 	if m.Surfaces == nil || m.Surfaces.CLI == nil || !m.Surfaces.CLI.Enabled || m.Surfaces.CLI.Container == "" {
 		return nil
 	}

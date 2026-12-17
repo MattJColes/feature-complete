@@ -484,3 +484,6 @@ For a handshake failure check which CA bundle the client uses.
 - [Connect a model](connect-a-model.md)
 - [Exit codes](../reference/exit-codes.md)
 - [How a run works](../explanation/how-a-run-works.md)
+
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.

@@ -341,8 +341,10 @@ func (s *Sandbox) boot(ctx context.Context, p plan) error {
 	if err := s.start(ctx, p.start); err != nil {
 		return err
 	}
-	if err := s.health(ctx); err != nil {
-		return err
+	if !s.opts.Manifest.CLIOnly() {
+		if err := s.health(ctx); err != nil {
+			return err
+		}
 	}
 	for i, c := range p.setup {
 		if err := s.step(ctx, StepSetup(i), s.inContainer(c)...); err != nil {
@@ -430,7 +432,17 @@ func (s *Sandbox) freeze(ctx context.Context, p plan) error {
 		return &BootError{Step: StepStart, ExitCode: -1, Err: fmt.Errorf("app.base_url: %w", err)}
 	}
 	s.app = base.Hostname()
-	if _, ok := model.Services[s.app]; !ok {
+	if s.opts.Manifest.CLIOnly() {
+		s.app = s.opts.Manifest.Surfaces.CLI.Container
+		if s.app == "" && len(model.Services) == 1 {
+			for name := range model.Services {
+				s.app = name
+			}
+		}
+		if _, ok := model.Services[s.app]; !ok {
+			return &BootError{Step: StepStart, ExitCode: -1, Err: errors.New("set surfaces.cli.container to a service in the compose model")}
+		}
+	} else if _, ok := model.Services[s.app]; !ok {
 		return &BootError{Step: StepStart, ExitCode: -1, Err: fmt.Errorf("app.base_url host %q is not a service in the compose model", s.app)}
 	}
 	s.frozen = filepath.Join(s.stateDir, "compose.json")
@@ -692,6 +704,9 @@ func (s *Sandbox) RunNetwork() string { return s.project + "-run" }
 
 // Project is the compose project name.
 func (s *Sandbox) Project() string { return s.project }
+
+// AppService is the service selected from the frozen compose model.
+func (s *Sandbox) AppService() string { return s.app }
 
 // Container returns the ID of service's container.
 func (s *Sandbox) Container(ctx context.Context, service string) (string, error) {

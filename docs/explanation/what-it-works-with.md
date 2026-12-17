@@ -18,7 +18,7 @@ project fits before you write a [manifest](../reference/glossary.md#manifest).
 | Web app or API that also ships a command line | Yes | The shell tool runs each command in a fresh container of the service you name |
 | Static site or docs site | Yes, if served | Serve it over HTTP and the browser can check it |
 | Worker or queue behind a web app or API | Yes | Criteria drive it through the app, and its logs are evidence |
-| CLI tool with no server | No | The manifest needs an HTTP health check |
+| CLI tool with no server | Yes | Name the service in `surfaces.cli.container` |
 | Worker, queue consumer or batch job on its own | No | There is no page or endpoint to drive |
 | Library or SDK on its own | No | There is no app to boot. Its own tests are the proof |
 | Mobile or desktop app | No | The sandbox runs Linux containers and a Chromium browser |
@@ -32,16 +32,16 @@ A project fits well when four things are true.
 are `docker compose` commands. The build may fetch packages, but only from
 the hosts you list in `egress.build`.
 
-**It answers on HTTP inside the sandbox.** The manifest names an `app.health`
+**It has a way in.** A command line app needs only the shell tool. For a web app, the manifest names an `app.health`
 URL that returns 2xx once the app is ready. It also names an `app.base_url`,
 the origin the browser and HTTP tools may reach, and optionally
 `app.extra_origins`, such as a separate API service on the sandbox network. The
 [target lock](../reference/glossary.md#target-lock) refuses every other
-origin.
+origin. A page can also receive a reply from a [fake file](../how-to/fake-outside-calls.md) without reaching the real host.
 
 **It runs with no secrets and no internet.** Once the app starts, nothing in
 the sandbox can reach outside it. So a payment provider, email service or
-cloud API must be a local fake in your compose file. Tools such as
+cloud API can use a fake file or a service in your compose file. Tools such as
 LocalStack, MinIO or a stub server fill that role. A feature that only works
 against the live service cannot be shown working.
 
@@ -57,7 +57,28 @@ image, on the same network as the app
 machine and boot your app once
 ([Check your setup](../how-to/check-your-setup-with-fcx-doctor.md)).
 
-## Infrastructure as Code Is Out of Scope
+## Not Supported Yet
+
+| If you need to… | What to do today |
+|---|---|
+| Route a host to a local emulator | Run the emulator as a Compose service. Set `AWS_ENDPOINT_URL` or the equivalent in the app. |
+| Record traffic or import a HAR | Let a run [draft fakes](../how-to/fake-outside-calls.md#review-a-draft) and review them. |
+| Ignore a host | Add a small fake that returns the status the app expects. |
+| Use a magic link, a hosted sign-in page or a UI login that follows redirects | Give test users a local sign-in path that accepts a seeded password. |
+| Let the agent choose the next reply or check replies against OpenAPI | Put the expected replies in order in the fake file and check the schema in your own tests. |
+| Make a gate reject synthesised answers | Set `dependencies.synthesise: false`. |
+| Have `fcx init` write seeds or fakes | Seed the app in `setup` and let a run draft the fakes. |
+
+## Out of Scope
+
+The [gateway](../reference/glossary.md#gateway) speaks HTTP. For SMTP, Kafka
+or a hosted Postgres database, run a local substitute in Compose.
+Test gRPC and binary protocols with a client that understands them.
+
+Run mobile and desktop tests on their target platforms. On Windows, use WSL2
+with Linux containers. There is no native Windows runner.
+
+### Infrastructure as Code
 
 CDK apps, CloudFormation and SAM templates, Terraform, Pulumi, Helm charts and
 Kubernetes manifests describe cloud resources. Proving such a change works

@@ -1,8 +1,8 @@
-# fcx init fixtures
+# fcx init Fixtures
 
-Repo layouts that `fcx init` drafts a manifest for. Each matches an example in
-`examples/manifests/` on build, start and tests. They hold only the files
-detection reads; none of them builds or runs.
+These repo layouts match examples in `examples/manifests/` on build, start
+and tests. Most contain only the files detection reads.
 
-The `*-nodocker` fixtures have no Dockerfile, so `fcx init` drafts one. The
-Go one is built by a Docker test.
+The `*-nodocker` fixtures exercise Dockerfile drafting for Go, Node, Python
+and Rails. Building an image checks the draft. It does not check application
+startup. For example, the Rails fixture has a stub for `bin/rails`.

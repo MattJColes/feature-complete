@@ -210,3 +210,6 @@ Check the outside hosts the app contacted during boot. For a refused host,
 - [Verify your first change](../tutorial/verify-your-first-change.md)
 - [Troubleshoot a run](troubleshoot-a-run.md)
 - [Manifest reference](../reference/manifest.md)
+
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.

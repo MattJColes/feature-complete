@@ -18,6 +18,7 @@ import (
 	"github.com/mxschmitt/playwright-go"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/deps"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox/sandboxtest"
@@ -101,6 +102,24 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 		t.Fatalf("Connect: %v", err)
 	}
 	t.Cleanup(func() { _ = b.Close() })
+	validator, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake, err := deps.ParseFakeFile("fc/fakes/pay.test.yml", []byte(`
+- request: {method: GET, path: /receipt}
+  response:
+    status: 200
+    headers: {Access-Control-Allow-Origin: "*"}
+    body_text: paid
+`), validator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sb.Gateway().LoadFakes(t.Context(), []deps.FakeFile{fake}); err != nil {
+		t.Fatal(err)
+	}
+	b.UseGateway(sb.Gateway())
 
 	base := strings.TrimSuffix(m.App.BaseURL, "/")
 	login := func(t *testing.T, role, mode string) (*playwright.StorageState, string, error) {
@@ -205,6 +224,25 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 	})
 
 	// An uncaught error, for the verdict rules' runtime error check (C6).
+	t.Run("a browser fetch receives the fake through the gateway", func(t *testing.T) {
+		if err := attempt.Goto(t.Context(), base+"/"); err != nil {
+			t.Fatal(err)
+		}
+		got, err := attempt.Page().Evaluate(`() => fetch("https://pay.test/receipt").then(r=>r.text())`)
+		if err != nil || got != "paid" {
+			t.Fatalf("receipt %v: %v", got, err)
+		}
+	})
+	t.Run("a fake does not open a WebSocket", func(t *testing.T) {
+		err := attempt.Do(t.Context(), func(p playwright.Page) error {
+			_, err := p.Evaluate(`()=>new Promise(done=>{const ws=new WebSocket("wss://pay.test/socket");ws.onclose=()=>done(true);ws.onerror=()=>done(false)})`)
+			return err
+		})
+		var blocked *browser.BlockedError
+		if !errors.As(err, &blocked) || blocked.URL != "wss://pay.test/socket" {
+			t.Fatalf("socket: %v", err)
+		}
+	})
 	if err := attempt.Do(t.Context(), func(p playwright.Page) error {
 		_, err := p.Evaluate(`() => new Promise(done => { setTimeout(() => { throw new Error("fc-uncaught-7c1e") }, 0); setTimeout(done, 200) })`)
 		return err

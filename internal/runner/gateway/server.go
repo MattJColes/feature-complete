@@ -127,6 +127,8 @@ func (s *Server) control(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case action == "browser" && r.Method == http.MethodPost:
+		s.browser(w, r)
 	case action == "synthesis" && r.Method == http.MethodPut:
 		s.mu.Lock()
 		if s.waiting == nil {

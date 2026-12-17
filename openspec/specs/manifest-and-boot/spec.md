@@ -161,3 +161,15 @@ as skipped, and exit 0 when every check it ran passed.
 #### Scenario: checking the tools without a boot
 - **WHEN** `fcx doctor --no-boot` runs where every tool check passes
 - **THEN** it prints the boot as skipped for `--no-boot`, starts no fc-runner, and exits 0
+
+### Requirement: A CLI-only app needs no health check or base URL
+
+The manifest SHALL accept no `app.health` and no `app.base_url` when
+`surfaces` names only `cli`. Such a run MUST skip the health wait, the
+baseline sweep and the browser.
+
+#### Scenario: a command line tool
+- **WHEN** a manifest has only `surfaces.cli` and no `app.health`
+- **THEN** it validates and its criteria run through the shell tool
+
+<!-- anchor: manifest-and-boot.cli-only -->
