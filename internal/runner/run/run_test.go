@@ -1234,3 +1234,23 @@ func TestAResumedRunSaysSoInTheStreamAndTheResult(t *testing.T) {
 		})
 	}
 }
+
+// A boot that failed after the app's outside calls were refused warns
+// dependency_refused naming the hosts.
+func TestABootFailureNamesTheRefusedOutsideCalls(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{criteria: 1, bootErr: &sandbox.BootError{Step: "health", ExitCode: 1, Refused: []string{"api.payments.test"}}}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	var found bool
+	for _, w := range res.Warnings {
+		if w.Code == "dependency_refused" && strings.Contains(w.Message, "api.payments.test") {
+			found = true
+		}
+	}
+	if res.Reason != "boot_failed" || !found {
+		t.Errorf("reason %s, warnings %+v", res.Reason, res.Warnings)
+	}
+}

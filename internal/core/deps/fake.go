@@ -3,6 +3,7 @@ package deps
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"path"
 	"regexp"
 	"strings"
@@ -92,4 +93,11 @@ func ParseFakeFile(file string, raw []byte, v *contract.Validator) (FakeFile, er
 		return FakeFile{}, fmt.Errorf("%s: %w", file, err)
 	}
 	return f, nil
+}
+
+// Nameable reports a host that is a lower-case DNS name or an IP address,
+// so text such as a warning can name it without carrying the app's
+// markup.
+func Nameable(host string) bool {
+	return hostPattern.MatchString(host) || net.ParseIP(host) != nil
 }

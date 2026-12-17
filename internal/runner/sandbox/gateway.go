@@ -202,3 +202,29 @@ func (s *Sandbox) removeGatewayVolume(ctx context.Context) error {
 	s.gatewayVolume = ""
 	return nil
 }
+
+// refusedReadWait bounds reading the gateway's log after a failed boot.
+const refusedReadWait = 5 * time.Second
+
+// refusedOutside names the hosts the gateway answered with nothing so far,
+// in the order the app first called them. Trouble reading the log is
+// logged, not returned: the boot's own failure is the error that matters.
+func (s *Sandbox) refusedOutside(ctx context.Context) []string {
+	if s.gw == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refusedReadWait)
+	defer cancel()
+	calls, _, err := s.gw.Calls(ctx, 0)
+	if err != nil {
+		fmt.Fprintf(s.opts.Log, "fc-sandbox: read the gateway's log: %v\n", err)
+		return nil
+	}
+	var hosts []string
+	for _, c := range calls {
+		if c.AnsweredBy != deps.AnsweredFake && !slices.Contains(hosts, c.Host) {
+			hosts = append(hosts, c.Host)
+		}
+	}
+	return hosts
+}

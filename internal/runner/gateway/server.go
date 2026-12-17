@@ -63,6 +63,10 @@ type Server struct {
 	dropped int
 }
 
+// BootScope tags the calls before the runner names a scope: those the app
+// makes while it builds, starts and is set up.
+const BootScope = "boot"
+
 // New makes a gateway with a new CA, guarded by token.
 func New(token string) (*Server, error) {
 	if len(token) < minToken {
@@ -76,7 +80,7 @@ func New(token string) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("gateway: %w", err)
 	}
-	return &Server{token: token, ca: ca, now: time.Now, book: book}, nil
+	return &Server{token: token, ca: ca, now: time.Now, book: book, scope: BootScope}, nil
 }
 
 // CACert is the CA certificate, PEM encoded.

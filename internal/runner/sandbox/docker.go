@@ -90,6 +90,9 @@ type BootError struct {
 	ExitCode int
 	Output   string
 	Err      error
+	// Refused names the outside hosts the gateway answered with nothing
+	// before the step failed. They are the app's choice, so untrusted.
+	Refused []string
 }
 
 func (e *BootError) Error() string {
@@ -107,6 +110,10 @@ func (e *BootError) Unwrap() error { return e.Err }
 
 // Reason is the run result's reason.
 func (e *BootError) Reason() string { return "boot_failed" }
+
+// RefusedHosts names the outside hosts the gateway answered with nothing
+// before the step failed.
+func (e *BootError) RefusedHosts() []string { return e.Refused }
 
 // UnavailableError ends a run not_runnable with reason sandbox_unavailable:
 // there is no Docker, or no gVisor where it is required.
@@ -214,6 +221,9 @@ func Boot(ctx context.Context, opts Options) (*Sandbox, error) {
 	// what this run leaves behind by its max age alone.
 	s.owner, _ = ownerOf(os.Getpid())
 	if err := s.boot(ctx, p); err != nil {
+		if be, ok := errors.AsType[*BootError](err); ok {
+			be.Refused = s.refusedOutside(ctx)
+		}
 		if cerr := s.Close(context.WithoutCancel(ctx)); cerr != nil {
 			fmt.Fprintf(opts.Log, "fc-sandbox: cleanup after a failed boot: %v\n", cerr)
 		}

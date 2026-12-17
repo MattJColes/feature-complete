@@ -276,10 +276,14 @@ func TestScopeStartsAnAttempt(t *testing.T) {
 	if first.StatusCode != 200 || again.StatusCode != 200 {
 		t.Errorf("statuses %d then %d; the scope did not start the order again", first.StatusCode, again.StatusCode)
 	}
-	calls, after, err := g.control.Calls(t.Context(), next)
+	calls, after, err := g.control.Calls(t.Context(), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(calls) != 2 || calls[0].Scope != BootScope {
+		t.Errorf("a call before any scope was logged %+v, want scope %s", calls, BootScope)
+	}
+	calls = calls[next:]
 	if next != 1 || after != 2 || len(calls) != 1 || calls[0].Scope != "ac-1/a1" {
 		t.Errorf("since %d: %+v, next %d", next, calls, after)
 	}

@@ -1,12 +1,18 @@
 package sandbox
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/gateway"
 )
 
 // withGateway is a booted sandbox whose gateway and CA volume are up.
@@ -125,5 +131,34 @@ func TestReadFakesRefuses(t *testing.T) {
 				t.Errorf("readFakes = %v, want an error naming %s", err, c.want)
 			}
 		})
+	}
+}
+
+// TestRefusedDuringBootNamesTheHosts: when a boot fails, the hosts the
+// gateway answered with nothing are read before the sandbox goes, so
+// doctor can name the fake files to add.
+func TestRefusedDuringBootNamesTheHosts(t *testing.T) {
+	token := strings.Repeat("t", 40)
+	srv, err := gateway.New(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(srv)
+	t.Cleanup(ts.Close)
+	proxy, _ := url.Parse(ts.URL)
+	app := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxy)}}
+	for _, u := range []string{"http://api.payments.test/v1/charges", "http://api.maps.test/", "http://api.payments.test/again"} {
+		resp, err := app.Get(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+	}
+	sb := &Sandbox{gw: &gateway.Client{Base: ts.URL, Token: token}, opts: Options{Log: io.Discard}}
+	if got := sb.refusedOutside(t.Context()); !slices.Equal(got, []string{"api.payments.test", "api.maps.test"}) {
+		t.Errorf("refused %v", got)
+	}
+	if got := (&Sandbox{opts: Options{Log: io.Discard}}).refusedOutside(t.Context()); got != nil {
+		t.Errorf("no gateway, refused %v", got)
 	}
 }
