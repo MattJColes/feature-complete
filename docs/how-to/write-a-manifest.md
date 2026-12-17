@@ -145,6 +145,9 @@ its tests. Every key is listed in the [manifest reference](../reference/manifest
     storage that keeps the user logged in. Leave out `auth` if your app has
     no login.
 
+    For a token, omit `password_env` and follow [Sign In](sign-in.md).
+    The runner can use the app’s own test sessions or a simulated provider.
+
 5. **Say how to run the tests.** The [test audit](../reference/glossary.md#test-audit)
    runs your suite on the change, then runs the change's new tests without
    the change. That second run is the [revert check](../reference/glossary.md#revert-check).

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://feature-complete.coles.codes/schemas/v1/sessions.schema.json",
+  "title": "Test sessions",
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {"pattern": "^[a-z][a-z0-9_-]*$"},
+  "additionalProperties": {"type": "string", "pattern": "^[!-~]+$", "maxLength": 16384}
+}

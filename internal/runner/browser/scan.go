@@ -77,7 +77,7 @@ func (b *Browser) Scan(ctx context.Context, rawURL string, opts ScanOptions) (Sc
 	}
 	copts := playwright.BrowserNewContextOptions{}
 	if opts.State != nil {
-		copts.StorageState = opts.State.ToOptionalStorageState()
+		b.applyState(&copts, opts.State)
 	}
 	bctx, blocked, err := b.newContext(ctx, copts)
 	if err != nil {

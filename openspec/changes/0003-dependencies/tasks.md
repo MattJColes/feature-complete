@@ -75,6 +75,6 @@ Task 46 does not depend on 43 to 45, so it may land first.
 - **Acceptance test:** a minted token verifies with go-oidc and with a Cognito-style JWT check, and fails with a foreign key; the `token` login rejects output that fails its schema; a token in local storage signs the browser in on a test app; a 2.0 result is refused by a 3.0 `fcx`; `scripts/validate_examples.py` passes.
 - **Docs:** new `docs/how-to/sign-in.md`; `docs/reference/run-contract.md`; `docs/how-to/write-a-manifest.md`; `docs/explanation/security-model.md`; the regenerated manifest and CLI references and llms files. Last, check every page in the plan's docs list, and retry icarus-ai on a Mac.
 
-- [ ] 47.1 Red
-- [ ] 47.2 Green
-- [ ] 47.3 Docs and the closing check
+- [x] 47.1 Red
+- [x] 47.2 Green
+- [x] 47.3 Docs and the closing check

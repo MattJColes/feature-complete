@@ -355,6 +355,7 @@
           "enum": [
             "fake",
             "synthesised",
+            "provider",
             "refused",
             "handshake_failed"
           ]

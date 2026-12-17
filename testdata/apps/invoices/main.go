@@ -244,6 +244,9 @@ func serve() error {
 		}
 		_, _ = fmt.Fprintln(w, template.HTMLEscapeString(c.Value))
 	})
+	mux.HandleFunc("GET /token-test", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `<!doctype html><body>Signed out<script>if(localStorage.getItem("session")==="test-admin")document.body.textContent="Signed in as admin"</script>`)
+	})
 	mux.HandleFunc("GET /outside", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprint(w, outsidePage)
 	})

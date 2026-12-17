@@ -88,7 +88,7 @@ func (b *Browser) Visit(ctx context.Context, rawURL string, opts VisitOptions) (
 		BypassCSP: playwright.Bool(true),
 	}
 	if opts.State != nil {
-		copts.StorageState = opts.State.ToOptionalStorageState()
+		b.applyState(&copts, opts.State)
 	}
 	bctx, blocked, err := b.newContext(ctx, copts)
 	if err != nil {

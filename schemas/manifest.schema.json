@@ -113,10 +113,11 @@
       ],
       "properties": {
         "login": {
-          "description": "Log in through the UI or through an API call.",
+          "description": "Sign in through the UI, an API call or a test token.",
           "enum": [
             "ui",
-            "api"
+            "api",
+            "token"
           ]
         },
         "login_path": {
@@ -132,8 +133,7 @@
             "additionalProperties": false,
             "required": [
               "role",
-              "email",
-              "password_env"
+              "email"
             ],
             "properties": {
               "role": {
@@ -149,10 +149,113 @@
                 "description": "Name of an environment variable inside the app container that holds this user's seeded fake password. The runner reads it from the sandbox, so the value never lives on the host or in the manifest.",
                 "type": "string",
                 "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "claims": {
+                "type": "object",
+                "description": "Extra claims in the signed token. The issuer, audience, role, subject, email and expiry come from the run."
               }
             }
           },
           "description": "Seeded test users, one per role."
+        },
+        "provider": {
+          "type": "object",
+          "description": "Simulate this identity provider in the gateway.",
+          "additionalProperties": false,
+          "required": [
+            "issuer",
+            "client_id"
+          ],
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://[^/?#@]+(/[^?#]*)?$",
+              "description": "HTTPS issuer URL, including the pool path if needed."
+            },
+            "client_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Audience the app checks."
+            },
+            "hosts": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9.-]+$"
+              },
+              "description": "Other host names the provider answers for."
+            }
+          }
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A Compose setup command that prints a JSON map from role to token."
+        },
+        "token_in": {
+          "type": "object",
+          "description": "Put the token in one cookie, local storage key or request header.",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "cookie": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]+$",
+              "description": "Name of the cookie for the app host."
+            },
+            "local_storage": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]+$",
+              "description": "Key set at the app origin before the first page loads."
+            },
+            "header": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]+$",
+              "description": "Request header name. Authorization uses the Bearer scheme."
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "login": {
+            "const": "token"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "token_in"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "provider"
+            ]
+          },
+          {
+            "required": [
+              "command"
+            ]
+          }
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "command"
+              ]
+            },
+            {
+              "required": [
+                "token_in"
+              ]
+            }
+          ]
         }
       }
     },

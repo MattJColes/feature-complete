@@ -45,6 +45,9 @@ type App struct {
 // Auth is how test users log in. Passwords come from the environment
 // variables the users name, never from the manifest.
 type Auth struct {
+	Provider  *Provider  `json:"provider,omitempty"`
+	Command   string     `json:"command,omitempty"`
+	TokenIn   *TokenIn   `json:"token_in,omitempty"`
 	Login     string     `json:"login"`
 	LoginPath string     `json:"login_path,omitempty"`
 	Users     []TestUser `json:"users"`
@@ -52,9 +55,10 @@ type Auth struct {
 
 // TestUser is one seeded user.
 type TestUser struct {
-	Role        string `json:"role"`
-	Email       string `json:"email"`
-	PasswordEnv string `json:"password_env"`
+	Role        string         `json:"role"`
+	Email       string         `json:"email"`
+	PasswordEnv string         `json:"password_env,omitempty"`
+	Claims      map[string]any `json:"claims,omitempty"`
 }
 
 // Surfaces says how criteria may exercise the app.
@@ -308,4 +312,18 @@ type Dependencies struct {
 // Synthesise is on unless the manifest explicitly switches it off.
 func (m *Manifest) Synthesise() bool {
 	return m.Dependencies == nil || m.Dependencies.Synthesise == nil || *m.Dependencies.Synthesise
+}
+
+// Provider is an identity provider simulated inside the gateway.
+type Provider struct {
+	Issuer   string   `json:"issuer"`
+	ClientID string   `json:"client_id"`
+	Hosts    []string `json:"hosts,omitempty"`
+}
+
+// TokenIn selects exactly one place for an application's session.
+type TokenIn struct {
+	Cookie       string `json:"cookie,omitempty"`
+	Header       string `json:"header,omitempty"`
+	LocalStorage string `json:"local_storage,omitempty"`
 }

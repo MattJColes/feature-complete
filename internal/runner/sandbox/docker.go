@@ -134,6 +134,7 @@ func (e *UnavailableError) Reason() string { return "sandbox_unavailable" }
 
 // Sandbox is a booted app: its containers on the internal run network.
 type Sandbox struct {
+	tokens     map[string]string
 	stopMisses context.CancelFunc
 	missesDone chan error
 	opts       Options
@@ -176,6 +177,7 @@ type Sandbox struct {
 
 // plan is the manifest's commands, parsed.
 type plan struct {
+	login *Command
 	build *Command
 	start Command
 	setup []Command
@@ -285,6 +287,16 @@ func parsePlan(m contract.Manifest) (plan, error) {
 		}
 		p.setup = append(p.setup, c)
 	}
+	if m.Auth != nil && m.Auth.Command != "" {
+		c, err := parse(StepSetup(len(m.Setup)), m.Auth.Command)
+		if err != nil {
+			return plan{}, err
+		}
+		if err := same("login", c); err != nil {
+			return plan{}, err
+		}
+		p.login = &c
+	}
 	if m.Tests != nil {
 		c, err := parse(StepTests, m.Tests.Command)
 		if err != nil {
@@ -350,6 +362,9 @@ func (s *Sandbox) boot(ctx context.Context, p plan) error {
 		if err := s.step(ctx, StepSetup(i), s.inContainer(c)...); err != nil {
 			return err
 		}
+	}
+	if p.login != nil {
+		return s.loadSessions(ctx, *p.login)
 	}
 	return nil
 }
