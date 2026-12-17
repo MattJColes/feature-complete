@@ -683,7 +683,12 @@ its tests. Every key is listed in the [manifest reference](../reference/manifest
     ```
 
     It prefers `compose.fc.yml` over `compose.yml` or `docker-compose.yml`.
-    It picks the first service with a build and a port as the app.
+    It picks the first service with a build and a port as the app. A
+    database, cache or cloud stand-in, such as Postgres, Redis or an S3 mock,
+    is never the app. If your compose file runs only those, and the app runs
+    on your machine, the draft adds `-f compose.fc.yml` to every command and
+    shows the app service to put in that file. Your compose file for local
+    development stays as it is.
     Services that run a task and exit, such as `tests`, `migrate` or `seed`,
     or a service under a profile, stay out of `start`. If a manifest is
     already there, `fcx init` stops; pass `--force` to replace it.

@@ -114,6 +114,10 @@ overwrite an existing manifest without `--force`.
 - **WHEN** `fcx init` runs in a repo with `compose.yml` and `package.json`
 - **THEN** the draft uses `docker compose` for build and start, and runs `npm test --` in the main service with `docker compose exec` for tests
 
+#### Scenario: the compose file runs only data stores
+- **WHEN** `fcx init` runs in a repo whose compose file has only a database and an S3 stand-in, such as `pgvector/pgvector` and `adobe/s3mock`
+- **THEN** neither is the app: the draft's commands add `-f compose.fc.yml`, `base_url` names an `app` service, and a `TODO` lists the data stores and shows the app service to add
+
 ### Requirement: fcx doctor proves the manifest works
 
 `fcx doctor` SHALL validate the manifest, boot the app in the sandbox, hit the
