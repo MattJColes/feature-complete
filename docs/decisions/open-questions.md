@@ -137,22 +137,47 @@ the maintainer's call.
     for a second pull request on the same base. Image reuse may come back
     keyed by the whole build context, measured against the build time it
     saves.
-25. **Where does `fcx drive`'s headed browser run?** `fcx drive` hands a
-    developer a browser on the booted app. [ADR 0012](0012-browser-automation.md)
-    dropped the host browser and keeps the browser in the closed run network,
-    so the app's own pages never run on the host. There are three ways to
-    show a browser from the run network on a host display. Mounting the
-    host's X or Wayland socket into the browser container lets that
-    container read and type into every window on the desktop. A VNC or
-    noVNC server in the image, published on loopback, needs a new image
-    layer. A host browser behind a loopback proxy locked to the sandbox
-    origin runs the pull request's page code on the host, inside Chromium's
-    own sandbox.
-    **Default:** none yet. `fcx drive` is hidden; it checks the display, the
-    manifest and `--role`, then says it cannot open the browser.
+25. **Where does `fcx drive`'s headed browser run?** Closed, see below.
 
 ## Closed
 
+The maintainer handed the next five to the lead on 2026-12-17 to decide.
+
+- **Gate fields on local runs.** Keep `gate.check_conclusion` and
+  `gate.commit_status` in every result, local runs included, as contract 2.0
+  has them. They follow from the verdict and the gate settings alone, so a
+  local run fills them at no cost. Dropping them from local runs would make
+  a required field optional, which is a major contract change, for no gain.
+  The phase 2 post job recomputes all three gate fields and refuses a result
+  whose gate disagrees.
+- **Missing base photos.** A base branch that will not boot, or a base page
+  that will not load, never throws away the head sweep. The visual
+  comparison skips the shots it has no base photo for, the pre-existing 5xx
+  check leaves its findings as they were, and the result warns
+  `base_photos_missing` with the reason. A finding that base could not
+  clear stays able to fail the gate, because the rules only move a result
+  away from `verified`.
+- **Where does `fcx drive`'s headed browser run (question 25)?** In the
+  run network, never on the host. A VNC server runs with the headed browser
+  inside the run network. A relay container on that network publishes only
+  the VNC port on the host's loopback, the way the allowlist proxy bridges
+  the build phase. The developer opens it with any VNC viewer or a
+  noVNC page from the same relay. Mounting the host's display socket and a
+  host browser are both ruled out: the first hands the container the whole
+  desktop, the second runs the pull request's page code on the host. It is
+  built in phase 4; until then `fcx drive` stays hidden.
+- **A benchmark repo.** Yes: `MattJColes/feature-complete-bench`, shaped
+  like lgtmaybe-bench. It holds runnable apps with seeded changes and their
+  expected verdicts, runs released `fcx` against several models with
+  repeats, and keeps a leaderboard of verdict accuracy, model calls and run
+  time. The demo apps in `testdata/apps/` stay here as the smoke test that
+  `demo.yml` runs; the bench copies them as its first cases. The phase 2
+  gate cases run there.
+- **Homebrew.** Now, through the tap `MattJColes/homebrew-tap` that
+  lgtmaybe already publishes to, so users run `brew install --cask
+  MattJColes/tap/feature-complete`. The release workflow installs the cask
+  GoReleaser builds on macOS and pushes it only if `fcx version` prints the
+  release. It needs the repo secret `HOMEBREW_TAP_TOKEN`.
 - **GoatCounter site (question 9).** None. The maintainer dropped analytics,
   so the docs site counts nothing.
 - **Verdict by rules, model, or both?** Both, with the rules holding a veto
