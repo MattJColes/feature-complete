@@ -106,3 +106,18 @@ func TestHelperImageHasACAFolderTheGatewayOwns(t *testing.T) {
 		t.Errorf("fc-runner is %+v, want it root-owned and read-only", bin)
 	}
 }
+
+func TestConcurrentImportCanTemporarilyRemoveTheTag(t *testing.T) {
+	f, d := newFakeDocker(t,
+		rule{pattern: "image inspect *", code: 1, once: "initial"},
+		rule{pattern: "image import *", code: 1, output: "AlreadyExists: image already exists"},
+		rule{pattern: "image inspect *", code: 1, once: "replacing"},
+	)
+	tag, err := importHelper(t.Context(), d, []byte("layer"))
+	if err != nil || !strings.HasPrefix(tag, "fc-runner-helper:") {
+		t.Fatalf("tag %q: %v", tag, err)
+	}
+	if n := count(f.calls(), "image import "); n != 1 {
+		t.Errorf("imported %d times, want one import", n)
+	}
+}
