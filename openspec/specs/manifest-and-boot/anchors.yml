@@ -64,3 +64,10 @@ manifest-and-boot.test-provider:
     kind: function_declaration
     has: { field: name, regex: '^New$' }
   files: [internal/runner/auth/provider.go]
+
+manifest-and-boot.cli-only:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^CLIOnly$' }
+  files: [internal/contract/manifest.go]

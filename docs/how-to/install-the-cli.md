@@ -196,3 +196,6 @@ On a machine with no internet access, copy a driver folder over and set
 - [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)
 - [Connect a model](connect-a-model.md)
 - [CLI reference](../reference/cli.md)
+
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.

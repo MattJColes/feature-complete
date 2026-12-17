@@ -21,8 +21,8 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `app.build` | string | no |  | A `docker compose ... build` command that builds the app's images. fc-runner runs it itself, without a shell, through a builder that may reach only the hosts in `egress.build`. |
 | `app.start` | string | yes |  | A `docker compose ... up` command that starts the app and its services. fc-runner checks the compose model and runs a hardened copy of it on the sandbox's internal network. Every other command must name the same compose files, profiles and env file. |
 | `app.stop` | string | no |  | Not used yet. The sandbox always removes every container, volume and network the run started. |
-| `app.health` | URL | yes |  | URL polled until it returns 2xx. Must be on the sandbox network. |
-| `app.base_url` | URL | yes |  | The app's origin. The browser and HTTP tools may reach only this origin and `extra_origins`. |
+| `app.health` | URL | no |  | Required unless only the CLI surface is on. URL polled until it returns 2xx. Must be on the sandbox network. |
+| `app.base_url` | URL | no |  | Required unless only the CLI surface is on. The app's origin. The browser and HTTP tools may reach only this origin and `extra_origins`. |
 | `app.extra_origins` | list of URL | no | `[]` | Other origins on the sandbox network the tools may reach, such as a separate API service. |
 | `app.boot_timeout` | duration | no | `"180s"` | How long to wait for the health check. A default to tune. |
 | `setup` | list of string | no | `[]` | `docker compose ... exec` or `run` commands run in the sandbox after the health check and before exercise, such as migrations and seeding test users. |

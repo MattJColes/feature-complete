@@ -317,6 +317,9 @@ On a machine with no internet access, copy a driver folder over and set
 - [Connect a model](connect-a-model.md)
 - [CLI reference](../reference/cli.md)
 
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
+
 ---
 
 <!-- Source: https://feature-complete.coles.codes/how-to/run-on-a-mac/ -->
@@ -497,6 +500,9 @@ paths, so they must be in a shared folder too.
 - [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)
 - [Troubleshoot a run](troubleshoot-a-run.md)
 - [Security model](../explanation/security-model.md)
+
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
 
 ---
 
@@ -879,6 +885,9 @@ Check that it uses the supplied CA bundle and proxy variables.
 A client that ignores the proxy cannot reach the internet. The gateway
 cannot log a call it never sees. Never put real credentials in a fake file.
 
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
+
 ## Review a Draft
 
 During `fcx verify`, a missing match gives the runner a chance to ask your
@@ -1223,6 +1232,24 @@ its tests. Every key is listed in the [manifest reference](../reference/manifest
     The [design decision](../decisions/0004-manifest-and-feature-map-from-base.md)
     explains why.
 
+## Command Line Apps Without a Server
+
+Leave out `app.health` and `app.base_url` and name just the command line
+[surface](../reference/glossary.md#surface).
+
+```yaml
+version: 1
+app:
+  build: docker compose build
+  start: docker compose up -d tool
+surfaces:
+  cli: {container: tool}
+```
+
+Keep the `tool` service running. The shell tool runs each command in a fresh
+container of that service. The run skips the health check, browser and
+[baseline sweep](../reference/glossary.md#baseline-sweep). A web app that also has a CLI still needs both URLs.
+
 ## Other Settings
 
 Each of these has a default. Set one only when you need it.
@@ -1275,6 +1302,9 @@ A refused key stops the boot and names the key. Keep a separate
 - [Connect a model](connect-a-model.md)
 - [Write a Feature Map](write-a-feature-map.md)
 - [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)
+
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
 
 ## Require Committed Replies
 
@@ -1685,6 +1715,9 @@ Check the outside hosts the app contacted during boot. For a refused host,
 - [Verify your first change](../tutorial/verify-your-first-change.md)
 - [Troubleshoot a run](troubleshoot-a-run.md)
 - [Manifest reference](../reference/manifest.md)
+
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
 
 ---
 
@@ -3590,6 +3623,9 @@ For a handshake failure check which CA bundle the client uses.
 - [Exit codes](../reference/exit-codes.md)
 - [How a run works](../explanation/how-a-run-works.md)
 
+See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
+and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
+
 ---
 
 <!-- Source: https://feature-complete.coles.codes/explanation/why-run-the-code/ -->
@@ -3714,7 +3750,7 @@ project fits before you write a [manifest](../reference/glossary.md#manifest).
 | Web app or API that also ships a command line | Yes | The shell tool runs each command in a fresh container of the service you name |
 | Static site or docs site | Yes, if served | Serve it over HTTP and the browser can check it |
 | Worker or queue behind a web app or API | Yes | Criteria drive it through the app, and its logs are evidence |
-| CLI tool with no server | No | The manifest needs an HTTP health check |
+| CLI tool with no server | Yes | Name the service in `surfaces.cli.container` |
 | Worker, queue consumer or batch job on its own | No | There is no page or endpoint to drive |
 | Library or SDK on its own | No | There is no app to boot. Its own tests are the proof |
 | Mobile or desktop app | No | The sandbox runs Linux containers and a Chromium browser |
@@ -3728,16 +3764,16 @@ A project fits well when four things are true.
 are `docker compose` commands. The build may fetch packages, but only from
 the hosts you list in `egress.build`.
 
-**It answers on HTTP inside the sandbox.** The manifest names an `app.health`
+**It has a way in.** A command line app needs only the shell tool. For a web app, the manifest names an `app.health`
 URL that returns 2xx once the app is ready. It also names an `app.base_url`,
 the origin the browser and HTTP tools may reach, and optionally
 `app.extra_origins`, such as a separate API service on the sandbox network. The
 [target lock](../reference/glossary.md#target-lock) refuses every other
-origin.
+origin. A page can also receive a reply from a [fake file](../how-to/fake-outside-calls.md) without reaching the real host.
 
 **It runs with no secrets and no internet.** Once the app starts, nothing in
 the sandbox can reach outside it. So a payment provider, email service or
-cloud API must be a local fake in your compose file. Tools such as
+cloud API can use a fake file or a service in your compose file. Tools such as
 LocalStack, MinIO or a stub server fill that role. A feature that only works
 against the live service cannot be shown working.
 
@@ -3753,7 +3789,28 @@ image, on the same network as the app
 machine and boot your app once
 ([Check your setup](../how-to/check-your-setup-with-fcx-doctor.md)).
 
-## Infrastructure as Code Is Out of Scope
+## Not Supported Yet
+
+| If you need to… | What to do today |
+|---|---|
+| Route a host to a local emulator | Run the emulator as a Compose service. Set `AWS_ENDPOINT_URL` or the equivalent in the app. |
+| Record traffic or import a HAR | Let a run [draft fakes](../how-to/fake-outside-calls.md#review-a-draft) and review them. |
+| Ignore a host | Add a small fake that returns the status the app expects. |
+| Use a magic link, a hosted sign-in page or a UI login that follows redirects | Use a [minted token or the `token` login](../how-to/sign-in.md). |
+| Let the agent choose the next reply or check replies against OpenAPI | Put the expected replies in order in the fake file and check the schema in your own tests. |
+| Make a gate reject synthesised answers | Set `dependencies.synthesise: false`. |
+| Have `fcx init` write seeds or fakes | Seed the app in `setup` and let a run draft the fakes. |
+
+## Out of Scope
+
+The [gateway](../reference/glossary.md#gateway) speaks HTTP. For SMTP, Kafka
+or a hosted Postgres database, run a local substitute in Compose.
+Test gRPC and binary protocols with a client that understands them.
+
+Run mobile and desktop tests on their target platforms. On Windows, use WSL2
+with Linux containers. There is no native Windows runner.
+
+### Infrastructure as Code
 
 CDK apps, CloudFormation and SAM templates, Terraform, Pulumi, Helm charts and
 Kubernetes manifests describe cloud resources. Proving such a change works
@@ -4318,9 +4375,11 @@ runtime fails to connect, and the sweep records the failure.
 
 **Target lock.** The [target lock](../reference/glossary.md#target-lock)
 stops a page from steering the agent's tools at a real system. The browser
-checks every request and aborts any origin that is not the app's
-`app.base_url` or one of its `app.extra_origins`. Service workers are blocked,
-because they bypass that check. WebSockets go through the same check. The
+lets requests reach `app.base_url` and `app.extra_origins`. For a page request
+to a host with a [fake file](../how-to/fake-outside-calls.md), the runner asks
+the gateway for the reply. It never connects to that host. The browser aborts
+other requests. Service workers are blocked,
+because they bypass that check. A fake file never enables a WebSocket. The
 HTTP tool checks the origin before every request and never follows a
 redirect. It records the redirect and where it points, and the agent can
 request that page itself, through the same check. All of this is code, not a prompt, so nothing the model reads
@@ -4936,8 +4995,8 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `app.build` | string | no |  | A `docker compose ... build` command that builds the app's images. fc-runner runs it itself, without a shell, through a builder that may reach only the hosts in `egress.build`. |
 | `app.start` | string | yes |  | A `docker compose ... up` command that starts the app and its services. fc-runner checks the compose model and runs a hardened copy of it on the sandbox's internal network. Every other command must name the same compose files, profiles and env file. |
 | `app.stop` | string | no |  | Not used yet. The sandbox always removes every container, volume and network the run started. |
-| `app.health` | URL | yes |  | URL polled until it returns 2xx. Must be on the sandbox network. |
-| `app.base_url` | URL | yes |  | The app's origin. The browser and HTTP tools may reach only this origin and `extra_origins`. |
+| `app.health` | URL | no |  | Required unless only the CLI surface is on. URL polled until it returns 2xx. Must be on the sandbox network. |
+| `app.base_url` | URL | no |  | Required unless only the CLI surface is on. The app's origin. The browser and HTTP tools may reach only this origin and `extra_origins`. |
 | `app.extra_origins` | list of URL | no | `[]` | Other origins on the sandbox network the tools may reach, such as a separate API service. |
 | `app.boot_timeout` | duration | no | `"180s"` | How long to wait for the health check. A default to tune. |
 | `setup` | list of string | no | `[]` | `docker compose ... exec` or `run` commands run in the sandbox after the health check and before exercise, such as migrations and seeding test users. |

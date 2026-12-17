@@ -36,8 +36,8 @@ type App struct {
 	Build        string   `json:"build,omitempty"`
 	Start        string   `json:"start"`
 	Stop         string   `json:"stop,omitempty"`
-	Health       string   `json:"health"`
-	BaseURL      string   `json:"base_url"`
+	Health       string   `json:"health,omitempty"`
+	BaseURL      string   `json:"base_url,omitempty"`
 	ExtraOrigins []string `json:"extra_origins,omitzero"`
 	BootTimeout  Duration `json:"boot_timeout,omitempty"`
 }
@@ -284,6 +284,9 @@ func (m *Manifest) SurfaceOn(s Surface) bool {
 	if m.Surfaces != nil {
 		sf = *m.Surfaces
 	}
+	if sf.CLI != nil && sf.CLI.Enabled && (m.App.BaseURL == "" || m.App.Health == "") {
+		return s == SurfaceCLI
+	}
 	switch s {
 	case SurfaceUI:
 		return sf.UI == nil || *sf.UI
@@ -294,6 +297,11 @@ func (m *Manifest) SurfaceOn(s Surface) bool {
 	default:
 		return false
 	}
+}
+
+// CLIOnly reports whether every enabled criterion runs through the shell.
+func (m *Manifest) CLIOnly() bool {
+	return m.SurfaceOn(SurfaceCLI) && !m.SurfaceOn(SurfaceUI) && !m.SurfaceOn(SurfaceAPI)
 }
 
 // Dependencies controls how the gateway handles a missing fake.

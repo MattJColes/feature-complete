@@ -12,6 +12,8 @@ import (
 	"sync"
 
 	"github.com/mxschmitt/playwright-go"
+
+	"github.com/MattJColes/feature-complete/internal/runner/gateway"
 )
 
 // Evidence file names inside an attempt's directory.
@@ -77,6 +79,7 @@ type Browser struct {
 	pw      *playwright.Playwright
 	browser playwright.Browser
 	lock    *Lock
+	gw      *gateway.Client
 }
 
 // Connect starts the local driver and connects it to the Playwright server
@@ -134,7 +137,7 @@ func (l *blockLog) take() []string {
 
 // newContext opens a context with service workers blocked, so routing sees
 // every request, and the lock on every request and WebSocket.
-func (b *Browser) newContext(opts playwright.BrowserNewContextOptions) (playwright.BrowserContext, *blockLog, error) {
+func (b *Browser) newContext(ctx context.Context, opts playwright.BrowserNewContextOptions) (playwright.BrowserContext, *blockLog, error) {
 	opts.ServiceWorkers = playwright.ServiceWorkerPolicyBlock
 	bctx, err := b.browser.NewContext(opts)
 	if err != nil {
@@ -143,6 +146,9 @@ func (b *Browser) newContext(opts playwright.BrowserNewContextOptions) (playwrig
 	blocked := &blockLog{}
 	err = bctx.Route("**", func(r playwright.Route) {
 		if u := r.Request().URL(); !b.lock.Allows(u) {
+			if b.gw != nil && b.gw.Fakes(u) && b.fulfil(ctx, r) {
+				return
+			}
 			blocked.add(u)
 			_ = r.Abort("blockedbyclient")
 			return
@@ -198,7 +204,7 @@ type Recording struct {
 }
 
 // NewAttempt opens a context for one attempt and starts recording.
-func (b *Browser) NewAttempt(_ context.Context, opts AttemptOptions) (*Attempt, error) {
+func (b *Browser) NewAttempt(ctx context.Context, opts AttemptOptions) (*Attempt, error) {
 	if opts.Dir == "" {
 		return nil, errors.New("new attempt: no evidence directory")
 	}
@@ -217,7 +223,7 @@ func (b *Browser) NewAttempt(_ context.Context, opts AttemptOptions) (*Attempt, 
 	if opts.State != nil {
 		b.applyState(&copts, opts.State)
 	}
-	bctx, blocked, err := b.newContext(copts)
+	bctx, blocked, err := b.newContext(ctx, copts)
 	if err != nil {
 		return nil, err
 	}
@@ -330,7 +336,7 @@ func (e *LoginError) Error() string { return fmt.Sprintf("log in as %s: %s", e.R
 
 // Login logs a test user in through a locked context and returns the
 // storage state for that role's attempts. The state stays in memory.
-func (b *Browser) Login(_ context.Context, opts LoginOptions) (*playwright.StorageState, error) {
+func (b *Browser) Login(ctx context.Context, opts LoginOptions) (*playwright.StorageState, error) {
 	fail := func(format string, args ...any) error {
 		msg := fmt.Sprintf(format, args...)
 		if opts.Password != "" {
@@ -341,7 +347,7 @@ func (b *Browser) Login(_ context.Context, opts LoginOptions) (*playwright.Stora
 	if err := b.lock.Check(opts.URL); err != nil {
 		return nil, fail("%v", err)
 	}
-	bctx, blocked, err := b.newContext(playwright.BrowserNewContextOptions{})
+	bctx, blocked, err := b.newContext(ctx, playwright.BrowserNewContextOptions{})
 	if err != nil {
 		return nil, fail("%v", err)
 	}
@@ -421,4 +427,20 @@ func loginUI(bctx playwright.BrowserContext, opts LoginOptions) error {
 		return fmt.Errorf("the login answered %d", status)
 	}
 	return nil
+}
+
+// UseGateway enables fake responses in subsequent contexts on this browser.
+func (b *Browser) UseGateway(gw *gateway.Client) { b.gw = gw }
+
+func (b *Browser) fulfil(ctx context.Context, route playwright.Route) bool {
+	req := route.Request()
+	data, err := req.PostDataBuffer()
+	if err != nil {
+		return false
+	}
+	reply, err := b.gw.Browser(ctx, gateway.BrowserRequest{URL: req.URL(), Method: req.Method(), Headers: req.Headers(), Body: data})
+	if err != nil {
+		return false
+	}
+	return route.Fulfill(playwright.RouteFulfillOptions{Status: playwright.Int(reply.Status), Headers: reply.Headers, Body: reply.Body}) == nil //nolint:misspell // Playwright names this method Fulfill.
 }

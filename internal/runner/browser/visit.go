@@ -75,7 +75,7 @@ type VisitOptions struct {
 // Visit opens rawURL in a fresh context with no recording, waits for it to
 // settle, runs axe-core and photographs the whole page. The page's own
 // Content-Security-Policy is bypassed so axe-core can be injected.
-func (b *Browser) Visit(_ context.Context, rawURL string, opts VisitOptions) (Visit, error) {
+func (b *Browser) Visit(ctx context.Context, rawURL string, opts VisitOptions) (Visit, error) {
 	if err := b.lock.Check(rawURL); err != nil {
 		return Visit{}, err
 	}
@@ -90,7 +90,7 @@ func (b *Browser) Visit(_ context.Context, rawURL string, opts VisitOptions) (Vi
 	if opts.State != nil {
 		b.applyState(&copts, opts.State)
 	}
-	bctx, blocked, err := b.newContext(copts)
+	bctx, blocked, err := b.newContext(ctx, copts)
 	if err != nil {
 		return Visit{}, err
 	}

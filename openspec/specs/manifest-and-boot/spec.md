@@ -181,3 +181,15 @@ redacted.
 - **THEN** the browser starts each attempt with the token there and no login page is used
 
 <!-- anchor: manifest-and-boot.test-provider -->
+
+### Requirement: A CLI-only app needs no health check or base URL
+
+The manifest SHALL accept no `app.health` and no `app.base_url` when
+`surfaces` names only `cli`. Such a run MUST skip the health wait, the
+baseline sweep and the browser.
+
+#### Scenario: a command line tool
+- **WHEN** a manifest has only `surfaces.cli` and no `app.health`
+- **THEN** it validates and its criteria run through the shell tool
+
+<!-- anchor: manifest-and-boot.cli-only -->

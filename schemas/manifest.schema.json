@@ -9,6 +9,24 @@
     "version",
     "app"
   ],
+  "if": {
+    "required": ["surfaces"],
+    "properties": {
+      "surfaces": {
+        "required": ["cli"],
+        "properties": {
+          "ui": {"const": false},
+          "api": {"const": false},
+          "cli": {"not": {"const": false}}
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "app": {"required": ["health", "base_url"]}
+    }
+  },
   "properties": {
     "dependencies": {
       "description": "How to answer outside calls.",
@@ -31,9 +49,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "start",
-        "health",
-        "base_url"
+        "start"
       ],
       "properties": {
         "build": {
@@ -52,12 +68,12 @@
           "minLength": 1
         },
         "health": {
-          "description": "URL polled until it returns 2xx. Must be on the sandbox network.",
+          "description": "Required unless only the CLI surface is on. URL polled until it returns 2xx. Must be on the sandbox network.",
           "type": "string",
           "format": "uri"
         },
         "base_url": {
-          "description": "The app's origin. The browser and HTTP tools may reach only this origin and `extra_origins`.",
+          "description": "Required unless only the CLI surface is on. The app's origin. The browser and HTTP tools may reach only this origin and `extra_origins`.",
           "type": "string",
           "format": "uri"
         },

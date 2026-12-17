@@ -1,0 +1,6 @@
+diff --git a/greet.sh b/greet.sh
+--- a/greet.sh
++++ b/greet.sh
+@@ -1 +1 @@
+-echo Hello
++echo "Welcome, $1"
