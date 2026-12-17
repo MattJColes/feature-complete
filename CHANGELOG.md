@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/MattJColes/feature-complete/compare/v0.6.0...v0.7.0) (2026-12-17)
+
+
+### Features
+
+* validate run artifacts before the post job reads evidence ([2388a4d](https://github.com/MattJColes/feature-complete/commit/2388a4d973844d1aa831826f8613220158029abad3d43334dc538f668b185731))
+* validate run artifacts before the post job reads evidence ([a2a50e5](https://github.com/MattJColes/feature-complete/commit/a2a50e5dc7d5687a4ff6928d74a9413da15f9a7a02e9677e4ecc6a21277d8b5b))
+
 ## [0.6.0](https://github.com/MattJColes/feature-complete/compare/v0.5.0...v0.6.0) (2026-12-17)
 
 
