@@ -7,7 +7,7 @@ description: Maintainer guide to releasing feature-complete with conventional co
 **Goal.** This page is for a maintainer cutting a release. At the end a new
 `vX.Y.Z` is tagged. Both binaries are on GitHub Releases with checksums and
 attestations, the image is on GHCR with its own attestation, and the
-Homebrew cask is generated. The pipeline is copied from
+Homebrew cask is in the tap. The pipeline is copied from
 lgtmaybe's, with GoReleaser in place of PyPI
 ([ADR 0010](../decisions/0010-go-for-both-binaries.md)).
 
@@ -15,9 +15,10 @@ lgtmaybe's, with GoReleaser in place of PyPI
 
 - Write access to the repo.
 - Merged changes on `main` with conventional commit messages.
-- No secret to set up. The release uses only the job's own
-  `GITHUB_TOKEN`, which can upload to the release and push to GHCR. Nothing
-  pushes to the Homebrew tap yet, so it needs no token.
+- The repo secret `HOMEBREW_TAP_TOKEN`. It is a fine-grained token with
+  only `Contents: Read and write` on `MattJColes/homebrew-tap`, the tap
+  lgtmaybe uses too. Everything else uses the job's own `GITHUB_TOKEN`,
+  which can upload to the release and push to GHCR.
 
 ## Steps
 
@@ -58,7 +59,11 @@ lgtmaybe's, with GoReleaser in place of PyPI
       `checksums.txt` to the release and pushes the image;
     - attests `checksums.txt`, which covers every archive, and the image by
       its digest;
-    - keeps the generated Homebrew cask as the `homebrew-cask` artifact.
+    - keeps the generated Homebrew cask as the `homebrew-cask` artifact;
+    - then, on macOS, installs that cask from a local copy of the tap and
+      checks `fcx version` and `fc-runner version` print the release. Only
+      then does it push `Casks/feature-complete.rb` to the tap. A cask that
+      does not install never reaches users.
 
     If the publish fails, fix it on `main`, then run `release.yml` by hand
     from the Actions tab with the same tag. GoReleaser keeps the existing
@@ -98,11 +103,10 @@ lgtmaybe's, with GoReleaser in place of PyPI
    moves. It arrives in phase 2, with a workflow that moves `v1` to each
    release.
 
-8. **Publish the Homebrew cask by hand.** Publishing to the tap, with an
-   install gate, is not automated yet. To publish a release's cask, download
-   the `homebrew-cask` artifact from its `release` run, commit it to
-   `Casks/feature-complete.rb` in `MattJColes/homebrew-tap`, and check it
-   installs:
+8. **Check the Homebrew cask.** The `homebrew` job in `release.yml` pushes
+   it. If that job fails because `HOMEBREW_TAP_TOKEN` is missing or has
+   expired, set a new one, then run `release.yml` by hand with the same tag.
+   To check it as a user would:
 
     ```bash
     brew install --cask MattJColes/tap/feature-complete
