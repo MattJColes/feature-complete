@@ -22,7 +22,8 @@ type Client struct {
 	Base  string
 	Token string
 	// HTTP sends the calls. Nil means a client with no proxy.
-	HTTP *http.Client
+	HTTP  *http.Client
+	fakes map[string]bool
 }
 
 func (c *Client) http() *http.Client {
@@ -68,7 +69,14 @@ func (c *Client) LoadFakes(ctx context.Context, files []deps.FakeFile) error {
 	if err != nil {
 		return fmt.Errorf("gateway fakes: %w", err)
 	}
-	return c.do(ctx, http.MethodPut, "fakes", body, nil)
+	if err := c.do(ctx, http.MethodPut, "fakes", body, nil); err != nil {
+		return err
+	}
+	c.fakes = make(map[string]bool, len(files))
+	for _, file := range files {
+		c.fakes[file.Host] = true
+	}
+	return nil
 }
 
 // Scope marks the start of a stretch of the run, such as a criterion

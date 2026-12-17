@@ -87,9 +87,12 @@ func Decide(in Input) (contract.Result, error) {
 	}
 	idx := rules.Index{Items: in.Index.Items, Files: files}
 	m := in.Request.Manifest
-	lock, err := browser.NewLock(m.App.BaseURL, m.App.ExtraOrigins)
-	if err != nil {
-		return contract.Result{}, fmt.Errorf("verdict: %w", err)
+	lock := &browser.Lock{}
+	if !m.CLIOnly() {
+		lock, err = browser.NewLock(m.App.BaseURL, m.App.ExtraOrigins)
+		if err != nil {
+			return contract.Result{}, fmt.Errorf("verdict: %w", err)
+		}
 	}
 
 	runs := slices.Clone(in.Criteria)

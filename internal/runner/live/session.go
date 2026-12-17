@@ -80,6 +80,7 @@ func startBrowser(ctx context.Context, sb *sandbox.Sandbox, lock *browser.Lock, 
 	if err != nil {
 		return nil, &sandbox.UnavailableError{Err: fmt.Errorf("connect to the browser: %w", err)}
 	}
+	br.UseGateway(sb.Gateway())
 	return br, nil
 }
 

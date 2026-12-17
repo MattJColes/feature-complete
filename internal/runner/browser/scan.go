@@ -71,7 +71,7 @@ const scanRead = `() => {
 // title, heading, links and forms. It clicks nothing and fills nothing.
 // Any request other than GET or HEAD, such as a script posting on load, is
 // aborted and listed in Refused, so a scan cannot submit a form.
-func (b *Browser) Scan(_ context.Context, rawURL string, opts ScanOptions) (Scan, error) {
+func (b *Browser) Scan(ctx context.Context, rawURL string, opts ScanOptions) (Scan, error) {
 	if err := b.lock.Check(rawURL); err != nil {
 		return Scan{}, err
 	}
@@ -79,7 +79,7 @@ func (b *Browser) Scan(_ context.Context, rawURL string, opts ScanOptions) (Scan
 	if opts.State != nil {
 		copts.StorageState = opts.State.ToOptionalStorageState()
 	}
-	bctx, blocked, err := b.newContext(copts)
+	bctx, blocked, err := b.newContext(ctx, copts)
 	if err != nil {
 		return Scan{}, err
 	}

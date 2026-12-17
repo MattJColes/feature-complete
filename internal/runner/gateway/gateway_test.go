@@ -449,3 +449,28 @@ func equal(a, b []int) bool {
 	}
 	return true
 }
+
+func TestBrowserRequestsUseOnlyLoadedFakes(t *testing.T) {
+	g := start(t, "fc/fakes/pay.test.yml", paymentsFake)
+	for _, tc := range []struct {
+		url  string
+		fake bool
+	}{
+		{"https://pay.test/status", true},
+		{"https://other.test/status", false},
+		{"wss://pay.test/status", false},
+		{"https://user@pay.test/status", false},
+	} {
+		if got := g.control.Fakes(tc.url); got != tc.fake {
+			t.Errorf("Fakes(%q) = %v", tc.url, got)
+		}
+	}
+	out, err := g.control.Browser(t.Context(), BrowserRequest{URL: "https://pay.test/status", Method: "GET"})
+	if err != nil || out.Status != 200 || string(out.Body) != "up" {
+		t.Fatalf("browser reply %+v, %v", out, err)
+	}
+	calls, _, err := g.control.Calls(t.Context(), 0)
+	if err != nil || len(calls) != 1 || calls[0].AnsweredBy != deps.AnsweredFake {
+		t.Fatalf("calls %+v, %v", calls, err)
+	}
+}

@@ -124,6 +124,8 @@ func (s *Server) control(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case action == "browser" && r.Method == http.MethodPost:
+		s.browser(w, r)
 	case action == "fakes" && r.Method == http.MethodPut:
 		var files []deps.FakeFile
 		if err := json.NewDecoder(io.LimitReader(r.Body, 64<<20)).Decode(&files); err != nil {
