@@ -30,6 +30,7 @@ import (
 // Options is what the live stages need. The runner builds it once per
 // process.
 type Options struct {
+	Draft    func(context.Context, string) ([]byte, error)
 	Request  contract.Request
 	Model    model.Client
 	Evidence *capture.Writer
@@ -57,7 +58,8 @@ type Options struct {
 
 // Stages are the real stages: the sandbox, the browser and the model.
 type Stages struct {
-	o Options
+	synth *synthesis
+	o     Options
 
 	mu sync.Mutex
 	// ends holds each booted sandbox's func to end its count in
@@ -72,7 +74,14 @@ func New(o Options) *Stages {
 	if o.Log == nil {
 		o.Log = io.Discard
 	}
-	return &Stages{o: o}
+	st := &Stages{o: o}
+	if o.Draft != nil && o.Request.Manifest.Synthesise() {
+		st.synth = newSynthesis(o.Request, 12)
+		if o.Evidence != nil {
+			st.synth.redact = o.Evidence.Redact
+		}
+	}
+	return st
 }
 
 // Intent classifies the change and states its criteria.
@@ -150,11 +159,15 @@ func (s *Stages) closeSandbox(ctx context.Context, sb *sandbox.Sandbox) error {
 
 // sandboxOptions are the boot options for the tree in dir.
 func (s *Stages) sandboxOptions(dir, id string, buildOnly bool) sandbox.Options {
-	return sandbox.Options{
+	opts := sandbox.Options{
 		Workspace: dir, Manifest: s.o.Request.Manifest, ID: id, Helper: s.o.Helper,
 		RegistryMirrors: s.o.RegistryMirrors, RegistryCA: s.o.RegistryCA, RequireGVisor: s.o.RequireGVisor,
 		BuildOnly: buildOnly, OrphanAge: s.orphanAge(), Log: s.o.Log,
 	}
+	if s.synth != nil {
+		opts.ServeMisses = s.serveMisses
+	}
+	return opts
 }
 
 // dir resolves a workspace folder the request names, which may be relative

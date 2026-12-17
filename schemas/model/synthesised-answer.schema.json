@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Synthesised answer",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "content_type", "body"],
+  "properties": {
+    "status": {"type": "integer", "minimum": 200, "maximum": 599},
+    "content_type": {"type": "string", "enum": ["application/json", "text/plain", "text/html", "application/javascript", "text/css"]},
+    "body": {"type": "string", "maxLength": 65536}
+  }
+}

@@ -77,7 +77,8 @@ type Warning struct {
 
 // CriterionResult is one criterion and what the rules decided for it.
 type CriterionResult struct {
-	Criterion Criterion `json:"criterion"`
+	Synthesised bool      `json:"synthesised,omitempty"`
+	Criterion   Criterion `json:"criterion"`
 	// ProposedStatus is what the model said, absent when never attempted.
 	ProposedStatus CriterionStatus `json:"proposed_status,omitempty"`
 	// Status is what the rules decided.
@@ -157,6 +158,7 @@ type OutsideCalls struct {
 // The ways an outside call was answered.
 const (
 	AnsweredByFake            = "fake"
+	AnsweredBySynthesised     = "synthesised"
 	AnsweredByRefused         = "refused"
 	AnsweredByHandshakeFailed = "handshake_failed"
 )

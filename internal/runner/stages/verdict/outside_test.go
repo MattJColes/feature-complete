@@ -192,3 +192,22 @@ func TestOutsideCallTextIsKeptInBounds(t *testing.T) {
 		t.Errorf("warning %q", msg)
 	}
 }
+
+func TestSynthesisedCallsMarkOnlyTheirOwnCriterion(t *testing.T) {
+	r := newRun(t)
+	start := time.Now().UTC()
+	c := criterion(1, contract.SurfaceAPI)
+	other := criterion(2, contract.SurfaceAPI)
+	r.exchange(c, 1, 200)
+	r.exchange(other, 1, 200)
+	r.gateway("exercise/ac-1/attempt-1", contract.StageExercise, c.ID, 1, deps.Call{Scheme: "https", Host: "pay.test", Method: "GET", Path: "/receipt", Status: 200, AnsweredBy: "synthesised"})
+	res := decide(t, r.input(attempted(c, start, contract.StatusVerified), attempted(other, start, contract.StatusVerified)))
+	if !res.Criteria[0].Synthesised || res.Criteria[1].Synthesised {
+		t.Fatal("wrong criterion marked")
+	}
+	if !slices.ContainsFunc(res.Warnings, func(w contract.Warning) bool {
+		return w.Code == "dependency_synthesised" && strings.Contains(w.Message, "pay.test")
+	}) || slices.ContainsFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "dependency_refused" }) {
+		t.Fatalf("warnings %+v", res.Warnings)
+	}
+}

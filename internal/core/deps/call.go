@@ -16,6 +16,8 @@ import (
 const (
 	// AnsweredFake: a fake file's pair.
 	AnsweredFake = "fake"
+	// AnsweredSynthesised records a runner-generated reply.
+	AnsweredSynthesised = "synthesised"
 	// AnsweredRefused: nothing; the gateway refused it at once with a 502.
 	AnsweredRefused = "refused"
 	// AnsweredHandshakeFailed: the client gave up on TLS with the gateway,

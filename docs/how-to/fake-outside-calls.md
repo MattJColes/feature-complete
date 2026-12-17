@@ -49,10 +49,47 @@ The last answer repeats. Each attempt starts from the first answer.
 
 ## Diagnose a Refusal
 
-A missing match returns HTTP 502 with `X-FC-Refused`. Check the host in
+A refused call returns HTTP 502 with `X-FC-Refused`. Check the host in
 `dependency_refused` and compare the logged request with your file.
 A failed TLS handshake means the client did not accept the connection.
 Check that it uses the supplied CA bundle and proxy variables.
 
 A client that ignores the proxy cannot reach the internet. The gateway
 cannot log a call it never sees. Never put real credentials in a fake file.
+
+## Review a Draft
+
+During `fcx verify`, a missing match gives the runner a chance to ask your
+model for a [synthesised answer](../reference/glossary.md#synthesised-answer).
+The app receives the reply through the gateway. The real service sees nothing.
+Doctor uses committed fakes only.
+
+1. Look for `dependency_synthesised` in the report. Open the draft under
+   `fc/fakes/<host>.yml` inside the run folder.
+2. Check the method, path, status and response against the provider's API.
+   A plausible reply can still be wrong. Remove sensitive data and narrow
+   the matching fields to the ones the app relies on.
+3. Copy the reviewed pairs into the repository's file for that host.
+   Keep any existing pairs. Commit the file and run the check again.
+
+For a streamed Bedrock response, `body_base64` preserves the event stream
+bytes. Use only one of `body`, `body_text` and `body_base64`.
+
+To require committed replies, add this to the
+[manifest](../reference/glossary.md#manifest).
+
+```yaml
+dependencies:
+  synthesise: false
+```
+
+The runner reuses matching requests during the run. It tries up to 12 new
+requests per run, a default to tune. An invalid answer, an exhausted limit
+or disabled synthesis leaves a missing match as a refusal.
+
+## Start an SDK Without a Real Key
+
+When unset, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY` and `STRIPE_SECRET_KEY` get a
+[placeholder](../reference/glossary.md#placeholder). These values let the
+SDK start and are [redacted](../reference/glossary.md#redaction) from the evidence. Never supply a real key.

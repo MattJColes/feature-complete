@@ -12,11 +12,15 @@ import (
 // Placeholder replaces every redacted secret.
 const Placeholder = "[REDACTED]"
 
+// SDKPlaceholder lets an SDK initialise inside the sandbox without a credential.
+const SDKPlaceholder = "fc-sandbox-placeholder-only"
+
 // Redact returns text with known secret shapes replaced by Placeholder.
 // extraSecrets are exact strings, such as the test users' passwords, that are
 // replaced wherever they appear, before the patterns run. Empty strings are
 // ignored.
 func Redact(text string, extraSecrets []string) string {
+	text = strings.ReplaceAll(text, SDKPlaceholder, Placeholder)
 	text = redactExact(text, extraSecrets)
 	text = redactPEM(text)
 	for _, re := range simplePatterns() {
