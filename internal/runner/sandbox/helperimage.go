@@ -12,6 +12,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // errDynamicHelper says the helper binary needs a C library the empty helper
@@ -33,6 +34,10 @@ func helperImage(ctx context.Context, d *dockerCLI, binary string) (string, erro
 	if err != nil {
 		return "", err
 	}
+	return importHelper(ctx, d, raw)
+}
+
+func importHelper(ctx context.Context, d *dockerCLI, raw []byte) (string, error) {
 	// The tag is the layer's hash, so a change to the image's layout is a
 	// new image even for the same binary.
 	sum := sha256.Sum256(raw)
@@ -46,10 +51,7 @@ func helperImage(ctx context.Context, d *dockerCLI, binary string) (string, erro
 		return "", err
 	}
 	if res.exit != 0 {
-		// Another run may have imported the same binary between the inspect
-		// and the import. The tag is the binary's hash, so an image under it
-		// now is this image.
-		if _, err := d.output(ctx, "image", "inspect", "--format", "{{.Id}}", tag); err == nil {
+		if helperTagVisible(ctx, d, tag) {
 			return tag, nil
 		}
 		return "", fmt.Errorf("import the helper image: exit %d: %s", res.exit, res.tail)
@@ -106,4 +108,20 @@ func nonRootIDs() (int, int) {
 	uid, _ := strconv.Atoi(u)
 	gid, _ := strconv.Atoi(g)
 	return uid, gid
+}
+
+// Docker can briefly remove a tag while replacing it during concurrent
+// imports. Only poll for the content-addressed tag. Never repeat the import.
+func helperTagVisible(ctx context.Context, d *dockerCLI, tag string) bool {
+	for _, delay := range []time.Duration{0, 50 * time.Millisecond, 150 * time.Millisecond, 450 * time.Millisecond} {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(delay):
+		}
+		if _, err := d.output(ctx, "image", "inspect", "--format", "{{.Id}}", tag); err == nil {
+			return true
+		}
+	}
+	return false
 }
