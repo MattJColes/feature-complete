@@ -39,11 +39,13 @@ func oneOffNames() []string {
 	return []string{"tests", "test", "migrate", "migration", "migrations", "seed", "setup"}
 }
 
-// dataStores are images that hold data rather than serve the app.
+// dataStores are images, and service names, that hold data or stand in for
+// a cloud service rather than serve the app.
 func dataStores() []string {
 	return []string{
-		"postgres", "mysql", "mariadb", "redis", "valkey", "mongo", "memcached", "rabbitmq",
-		"elasticsearch", "opensearch", "minio", "mailpit", "mailhog",
+		"postgres", "pgvector", "postgis", "timescaledb", "mysql", "mariadb", "redis", "valkey",
+		"mongo", "memcached", "rabbitmq", "kafka", "nats", "elasticsearch", "opensearch",
+		"minio", "s3mock", "localstack", "azurite", "dynamodb-local", "mailpit", "mailhog",
 	}
 }
 
@@ -59,6 +61,9 @@ type service struct {
 func (s service) oneOff() bool { return s.profile || slices.Contains(oneOffNames(), s.name) }
 
 func (s service) dataStore() bool {
+	if slices.Contains(dataStores(), s.name) {
+		return true
+	}
 	if s.image == "" {
 		return false
 	}
@@ -273,8 +278,9 @@ func exposedPort(dockerfile string) string {
 
 // mainService is the service the app is reached on: the first built,
 // long-running service with a port, else the first built one, else the
-// first that is neither a one-off nor a data store.
-func (p project) mainService() service {
+// first that is neither a one-off nor a data store. Without one, it is the
+// app service the draft asks for, and ok is false.
+func (p project) mainService() (main service, ok bool) {
 	running := slices.DeleteFunc(slices.Clone(p.services), func(s service) bool { return s.oneOff() })
 	for _, pick := range []func(service) bool{
 		func(s service) bool { return s.build && s.port != "" },
@@ -282,10 +288,10 @@ func (p project) mainService() service {
 		func(s service) bool { return !s.dataStore() },
 	} {
 		if i := slices.IndexFunc(running, pick); i >= 0 {
-			return running[i]
+			return running[i], true
 		}
 	}
-	return service{name: "app"}
+	return service{name: "app"}, false
 }
 
 // testRunner is a one-off service named for tests, if the compose file has
@@ -343,7 +349,11 @@ func render(p project) string {
 		file = "compose.fc.yml"
 	}
 	dc := "docker compose -f " + file
-	main := p.mainService()
+	main, found := p.mainService()
+	noApp := p.compose != "" && !found
+	if noApp {
+		dc += " -f compose.fc.yml"
+	}
 	port := main.port
 	if port == "" {
 		port = p.defaultPort()
@@ -355,6 +365,9 @@ func render(p project) string {
 	b.WriteString("# Every command is a docker compose call: fc-runner runs no shell.\n")
 	if p.compose == "" {
 		writeComposeHint(&b, p, port)
+	}
+	if noApp {
+		writeAppServiceHint(&b, p, port)
 	}
 	b.WriteString("version: 1\napp:\n")
 	fmt.Fprintf(&b, "  build: %s build\n", dc)
@@ -392,6 +405,22 @@ func writeComposeHint(b *strings.Builder, p project, port string) {
 	} else {
 		b.WriteString("# so add a Dockerfile and compose.fc.yml, for example:\n")
 	}
+	b.WriteString("#   services:\n#     app:\n#       build: .\n")
+	fmt.Fprintf(b, "#       ports: [\"%s:%s\"]\n", port, port)
+}
+
+// writeAppServiceHint asks for an app service in a second compose file, so
+// a compose file kept for local development stays as it is.
+func writeAppServiceHint(b *strings.Builder, p project, port string) {
+	var stores []string
+	for _, s := range p.services {
+		if !s.oneOff() {
+			stores = append(stores, s.name)
+		}
+	}
+	fmt.Fprintf(b, "# TODO: %s has no service for the app, only data stores (%s).\n", p.compose, strings.Join(stores, ", "))
+	b.WriteString("# fc-runner runs the app with Docker Compose,\n")
+	b.WriteString("# so add compose.fc.yml next to it, for example:\n")
 	b.WriteString("#   services:\n#     app:\n#       build: .\n")
 	fmt.Fprintf(b, "#       ports: [\"%s:%s\"]\n", port, port)
 }

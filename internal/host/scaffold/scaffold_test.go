@@ -266,3 +266,44 @@ func TestNpmsPlaceholderTestScriptIsNotATestCommand(t *testing.T) {
 		t.Errorf("the draft does not say it found no tests:\n%s", d)
 	}
 }
+
+// A compose file for local development often runs only the data stores,
+// with the app on the host. icarus-ai's runs pgvector and an S3 stand-in.
+func TestAComposeFileWithOnlyDataStoresDraftsAnAppServiceToAdd(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{
+		"compose.yaml": "services:\n  postgres:\n    image: pgvector/pgvector:pg17\n    ports: [\"127.0.0.1:5433:5432\"]\n" +
+			"  files:\n    image: adobe/s3mock:5.2.0\n    ports: [\"127.0.0.1:9090:9090\"]\n",
+	})
+	d := draft(t, dir)
+	m := parse(t, "the draft", []byte(d))
+	if m.App.BaseURL != "http://app:8080" {
+		t.Errorf("base_url %q, want the app service the draft asks for, not a data store", m.App.BaseURL)
+	}
+	dc := "docker compose -f compose.yaml -f compose.fc.yml"
+	if m.App.Build != dc+" build" || m.App.Start != dc+" up -d" {
+		t.Errorf("build %q, start %q, want both files", m.App.Build, m.App.Start)
+	}
+	for _, want := range []string{
+		"# TODO: compose.yaml has no service for the app, only data stores (postgres, files).",
+		"# so add compose.fc.yml next to it, for example:",
+		"#     app:",
+		"#       build: .",
+	} {
+		if !strings.Contains(d, want) {
+			t.Errorf("the draft has no %q\n%s", want, d)
+		}
+	}
+}
+
+func TestAServiceNamedForADataStoreIsNeverTheMainService(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{
+		"compose.yml": "services:\n  postgres:\n    image: ghcr.io/acme/pg-custom:17\n    ports: [\"5432:5432\"]\n" +
+			"  web:\n    image: nginx:1.27\n    ports: [\"8080:80\"]\n",
+	})
+	m := parse(t, "the draft", []byte(draft(t, dir)))
+	if m.App.BaseURL != "http://web:80" {
+		t.Errorf("base_url %q, want the web server, not the database", m.App.BaseURL)
+	}
+}
