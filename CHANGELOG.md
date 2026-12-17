@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/MattJColes/feature-complete/compare/v0.4.1...v0.5.0) (2026-12-17)
+
+
+### Features
+
+* answer outside calls from fake files through fc-gateway ([1255e22](https://github.com/MattJColes/feature-complete/commit/1255e22cc1ac3c48c4e44ccf39011b5393cf293c38a2dce792bd085b610a453a))
+
+
+### Bug Fixes
+
+* allow time for a concurrent helper image import to finish ([11b3bab](https://github.com/MattJColes/feature-complete/commit/11b3bab875e5bb7bcd8f40e96ca17ea4f79bbd97b47fbc57d82cd268098adbc1))
+
 ## [0.4.1](https://github.com/MattJColes/feature-complete/compare/v0.4.0...v0.4.1) (2026-12-17)
 
 
