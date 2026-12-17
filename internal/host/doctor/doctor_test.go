@@ -11,6 +11,7 @@ import (
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
+	"github.com/MattJColes/feature-complete/internal/host/launch"
 )
 
 const validManifest = `version: 1
@@ -29,6 +30,12 @@ type fakes struct {
 	// cache is what docker buildx du prints: the build cache's records.
 	cache string
 	calls []string
+	// placement is where fc-runner runs; nil is host mode.
+	placement    *launch.Placement
+	placementErr error
+	// absent are images docker image inspect does not find.
+	absent map[string]bool
+	booted bool
 }
 
 func (f *fakes) options(dir string) Options {
@@ -46,8 +53,20 @@ func (f *fakes) options(dir string) Options {
 			}
 			return "/usr/bin/" + name, nil
 		},
+		Placement: func() (launch.Placement, error) {
+			if f.placementErr != nil {
+				return launch.Placement{}, f.placementErr
+			}
+			if f.placement != nil {
+				return *f.placement, nil
+			}
+			return launch.Placement{Mode: launch.ModeHost}, nil
+		},
 		Docker: func(_ context.Context, args ...string) ([]byte, error) {
 			f.calls = append(f.calls, strings.Join(args, " "))
+			if args[0] == "image" && f.absent[args[len(args)-1]] {
+				return []byte("Error: No such image\n"), errors.New("exit status 1")
+			}
 			if err := f.docker[args[0]]; err != nil {
 				return []byte("some preamble\n" + err.Error() + "\n"), err
 			}
@@ -378,5 +397,78 @@ func TestASkippedBootSaysWhyAndNeverBoots(t *testing.T) {
 				t.Errorf("failed %v, want %v: %+v", Failed(checks), c.failed, checks)
 			}
 		})
+	}
+}
+
+// TestTheRunnerCheckNamesHostMode: fcx doctor says where fc-runner runs.
+func TestTheRunnerCheckNamesHostMode(t *testing.T) {
+	checks := Run(t.Context(), (&fakes{}).options(repo(t, validManifest)))
+	if c := byName(t, checks, CheckRunner); c.Status != Pass || c.Detail != "host mode: /usr/local/bin/fc-runner" {
+		t.Errorf("fc-runner %+v", c)
+	}
+}
+
+const runnerImage = "ghcr.io/mattjcoles/feature-complete:0.3.0"
+
+func containerMode() *launch.Placement {
+	return &launch.Placement{Mode: launch.ModeContainer, Image: runnerImage}
+}
+
+// TestContainerModeChecksTheImage: in container mode fc-runner, ffmpeg
+// and the driver are in the image, so the host needs neither fc-runner
+// nor ffmpeg, and the check is that the image is here.
+func TestContainerModeChecksTheImage(t *testing.T) {
+	f := &fakes{placement: containerMode(), noRunner: true, missing: map[string]bool{"ffmpeg": true}}
+	checks := Run(t.Context(), f.options(repo(t, validManifest)))
+	if Failed(checks) {
+		t.Fatalf("failed: %+v", checks)
+	}
+	if c := byName(t, checks, CheckRunner); c.Status != Pass || c.Detail != "container mode: "+runnerImage {
+		t.Errorf("fc-runner %+v", c)
+	}
+	if c := byName(t, checks, CheckFFmpeg); c.Status != Pass || !strings.Contains(c.Detail, "in fc-runner's image") {
+		t.Errorf("ffmpeg %+v", c)
+	}
+	if !strings.Contains(strings.Join(f.calls, "\n"), "image inspect --format {{.Id}} "+runnerImage) {
+		t.Errorf("docker calls:\n%s", strings.Join(f.calls, "\n"))
+	}
+}
+
+// TestContainerModeWarnsOfAnImageNotPulledAndStillBoots: the boot pulls
+// the image, as the first run does, so an image not here yet is a warning.
+func TestContainerModeWarnsOfAnImageNotPulledAndStillBoots(t *testing.T) {
+	f := &fakes{placement: containerMode(), absent: map[string]bool{runnerImage: true}}
+	o := f.options(repo(t, validManifest))
+	o.Boot = func(context.Context, *contract.Manifest) ([]Check, error) {
+		f.booted = true
+		return []Check{{Name: "build", Status: Pass}}, nil
+	}
+	checks := Run(t.Context(), o)
+	c := byName(t, checks, CheckRunner)
+	if c.Status != Warn || !strings.Contains(c.Detail, "not pulled yet") || c.Fix != "to pull it now: docker pull "+runnerImage {
+		t.Errorf("fc-runner %+v", c)
+	}
+	if !f.booted {
+		t.Error("the boot did not run")
+	}
+}
+
+// TestContainerModeNeedsTheRuntime: without Docker there is no image to
+// check, and no boot.
+func TestContainerModeNeedsTheRuntime(t *testing.T) {
+	f := &fakes{placement: containerMode(), docker: map[string]error{"version": errors.New("Cannot connect to the Docker daemon")}}
+	checks := Run(t.Context(), f.options(repo(t, validManifest)))
+	if c := byName(t, checks, CheckRunner); c.Status != Skip || !strings.Contains(c.Detail, "container mode") {
+		t.Errorf("fc-runner %+v", c)
+	}
+}
+
+// TestAnUnknownRunnerModeFails names the setting and its fix.
+func TestAnUnknownRunnerModeFails(t *testing.T) {
+	f := &fakes{placementErr: errors.New(`FC_RUNNER is "vm": set it to host or container, or unset it`)}
+	checks := Run(t.Context(), f.options(repo(t, validManifest)))
+	c := byName(t, checks, CheckRunner)
+	if c.Status != Fail || !strings.Contains(c.Detail, `FC_RUNNER is "vm"`) || c.Fix == "" {
+		t.Errorf("fc-runner %+v", c)
 	}
 }

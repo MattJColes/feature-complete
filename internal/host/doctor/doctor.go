@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 	"unicode"
@@ -56,7 +57,10 @@ type Check struct {
 type Options struct {
 	// Dir is the repo root, where the manifest is.
 	Dir string
-	// FindRunner finds fc-runner.
+	// Placement says where fc-runner runs: on the host, or in the release
+	// image in container mode.
+	Placement func() (launch.Placement, error)
+	// FindRunner finds fc-runner in host mode.
 	FindRunner func() (string, error)
 	// LookPath finds a binary on PATH.
 	LookPath func(string) (string, error)
@@ -72,6 +76,11 @@ type Options struct {
 }
 
 func (o Options) withDefaults() Options {
+	if o.Placement == nil {
+		o.Placement = func() (launch.Placement, error) {
+			return launch.Place(runtime.GOOS, buildinfo.Version(), os.Getenv)
+		}
+	}
 	if o.FindRunner == nil {
 		o.FindRunner = launch.FindRunner
 	}
@@ -102,15 +111,15 @@ func docker(ctx context.Context, args ...string) ([]byte, error) {
 func Run(ctx context.Context, o Options) []Check {
 	o = o.withDefaults()
 	m, manifest := checkManifest(o.Dir)
-	runner := checkRunner(o)
-	checks := []Check{manifest, runner}
-	runtime := checkRuntime(ctx, o)
-	image := checkBrowserImage(ctx, o, runtime.Status == Pass)
-	checks = append(checks, runtime, checkFFmpeg(o), image)
+	placement, placeErr := o.Placement()
+	daemon := checkRuntime(ctx, o)
+	runner := checkRunner(ctx, o, placement, placeErr, daemon.Status == Pass)
+	image := checkBrowserImage(ctx, o, daemon.Status == Pass)
+	checks := []Check{manifest, runner, daemon, checkFFmpeg(o, placement), image}
 	checks = append(checks, boot(ctx, o, m, map[string]bool{
 		"a valid manifest":      m != nil,
-		"fc-runner":             runner.Status == Pass,
-		"the container runtime": runtime.Status == Pass,
+		"fc-runner":             runner.Status == Pass || runner.Status == Warn,
+		"the container runtime": daemon.Status == Pass,
 	})...)
 	return checks
 }
@@ -166,12 +175,41 @@ func checkManifest(dir string) (*contract.Manifest, Check) {
 	return m, c
 }
 
-func checkRunner(o Options) Check {
+// checkRunner says where fc-runner runs and checks it is there: the
+// binary in host mode, the image in container mode. An image not pulled
+// yet is a warning, as the browser image is: the boot pulls it.
+func checkRunner(ctx context.Context, o Options, p launch.Placement, placeErr error, runtimeUp bool) Check {
+	c := Check{Name: CheckRunner}
+	if placeErr != nil {
+		c.Status, c.Detail = Fail, placeErr.Error()
+		c.Fix = "set " + launch.ModeEnv + " to host or container, and " + launch.ImageEnv + " for a build that is not a release"
+		return c
+	}
+	if p.Mode == launch.ModeContainer {
+		switch {
+		case !runtimeUp:
+			c.Status, c.Detail = Skip, "container mode needs the container runtime"
+		case imagePresent(ctx, o, p.Image):
+			c.Status, c.Detail = Pass, "container mode: "+p.Image
+		default:
+			c.Status = Warn
+			c.Detail = "container mode: " + p.Image + " is not pulled yet; the first boot or run pulls it"
+			c.Fix = "to pull it now: docker pull " + p.Image
+		}
+		return c
+	}
 	path, err := o.FindRunner()
 	if err != nil {
-		return Check{Name: CheckRunner, Status: Fail, Detail: err.Error(), Fix: "install fc-runner next to fcx or on PATH"}
+		c.Status, c.Detail, c.Fix = Fail, err.Error(), "install fc-runner next to fcx or on PATH"
+		return c
 	}
-	return Check{Name: CheckRunner, Status: Pass, Detail: path}
+	c.Status, c.Detail = Pass, "host mode: "+path
+	return c
+}
+
+func imagePresent(ctx context.Context, o Options, image string) bool {
+	_, err := o.Docker(ctx, "image", "inspect", "--format", "{{.Id}}", image)
+	return err == nil
 }
 
 func checkRuntime(ctx context.Context, o Options) Check {
@@ -192,7 +230,12 @@ func checkRuntime(ctx context.Context, o Options) Check {
 	return c
 }
 
-func checkFFmpeg(o Options) Check {
+// checkFFmpeg looks for ffmpeg where fc-runner runs: the release image
+// carries its own.
+func checkFFmpeg(o Options, p launch.Placement) Check {
+	if p.Mode == launch.ModeContainer {
+		return Check{Name: CheckFFmpeg, Status: Pass, Detail: "container mode: in fc-runner's image"}
+	}
 	path, err := o.LookPath("ffmpeg")
 	if err != nil {
 		return Check{Name: CheckFFmpeg, Status: Fail, Detail: "ffmpeg is not on PATH; runs go on without MP4 videos or previews", Fix: "install ffmpeg"}
@@ -210,7 +253,7 @@ func checkBrowserImage(ctx context.Context, o Options, runtimeUp bool) Check {
 		c.Status, c.Detail = Skip, "needs the container runtime"
 		return c
 	}
-	if _, err := o.Docker(ctx, "image", "inspect", "--format", "{{.Id}}", buildinfo.BrowserImage); err == nil {
+	if imagePresent(ctx, o, buildinfo.BrowserImage) {
 		c.Status, c.Detail = Pass, buildinfo.BrowserImage
 		return c
 	}

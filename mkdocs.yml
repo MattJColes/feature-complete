@@ -98,6 +98,7 @@ nav:
   - Home: index.md
   - Get started:
       - Install fcx: how-to/install-the-cli.md
+      - Run on a Mac: how-to/run-on-a-mac.md
       - Verify your first change: tutorial/verify-your-first-change.md
   - Guides:
       - Set up a repository:

@@ -11,7 +11,8 @@ import (
 // runtime, and the runner's own settings, which hold no secret: registry
 // mirrors, the registry CA, whether gVisor is required and where an
 // installed Playwright driver and Node are, so the release image never
-// downloads them at run time. DOCKER_CONFIG is left out: it holds registry
+// downloads them at run time, and the container fc-runner runs in when fcx
+// runs in one too. DOCKER_CONFIG is left out: it holds registry
 // credentials.
 func baseEnv() []string {
 	return []string{
@@ -20,7 +21,7 @@ func baseEnv() []string {
 		"SSL_CERT_FILE", "SSL_CERT_DIR",
 		"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH",
 		"XDG_RUNTIME_DIR",
-		"FC_REGISTRY_MIRRORS", "FC_REGISTRY_CA", "FC_REQUIRE_GVISOR",
+		"FC_REGISTRY_MIRRORS", "FC_REGISTRY_CA", "FC_REQUIRE_GVISOR", SelfContainerEnv,
 		"PLAYWRIGHT_DRIVER_PATH", "PLAYWRIGHT_NODEJS_PATH",
 	}
 }

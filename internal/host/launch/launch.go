@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -77,8 +78,17 @@ const exitRunnerFailed = 3
 
 // Options configures one launch.
 type Options struct {
-	// Runner is the fc-runner binary. Empty finds it with FindRunner.
+	// Runner is the fc-runner binary in host mode. Empty finds it with
+	// FindRunner.
 	Runner string
+	// Placement says where fc-runner runs. Nil works it out with Place
+	// from Environ.
+	Placement *Placement
+	// Docker is the docker CLI container mode runs. Empty means "docker".
+	Docker string
+	// AWSCredentials resolves the keys a bedrock run gets in container
+	// mode. Nil means HostAWS.
+	AWSCredentials func(context.Context) (AWSKeys, error)
 	// Environ is fcx's environment, filtered by Environ before the runner
 	// sees it. Nil means os.Environ().
 	Environ []string
@@ -258,7 +268,8 @@ func (e *unavailableError) Error() string { return e.detail }
 func (e *unavailableError) Is(target error) bool { return target == ErrRunnerUnavailable }
 
 // start writes the request, starts `fc-runner <sub> --request` with the
-// allowlisted environment, checks every event it streams and waits for it.
+// allowlisted environment, on the host or in the release image, checks
+// every event it streams and waits for it.
 func start(ctx context.Context, v *contract.Validator, req contract.Request, opts Options, sub string) (ran, error) {
 	dir := req.Workspace.Dir
 	if !filepath.IsAbs(dir) {
@@ -276,27 +287,42 @@ func start(ctx context.Context, v *contract.Validator, req contract.Request, opt
 	if environ == nil {
 		environ = os.Environ()
 	}
+	placement, err := placementOf(opts.Placement, environ)
+	if err != nil {
+		return ran{}, err
+	}
 	env, err := Environ(provider, environ)
 	if err != nil {
 		return ran{}, err
 	}
-	runner := opts.Runner
-	if runner == "" {
-		if runner, err = FindRunner(); err != nil {
-			return ran{}, &unavailableError{detail: err.Error()}
+	if placement.Mode == ModeContainer {
+		env = containerEnviron(env)
+		if provider == "bedrock" {
+			resolve := opts.AWSCredentials
+			if resolve == nil {
+				resolve = HostAWS
+			}
+			keys, err := resolve(ctx)
+			if err != nil {
+				return ran{}, fmt.Errorf("resolve AWS credentials on the host for fc-runner's container: %w", err)
+			}
+			env = withAWSKeys(env, keys)
 		}
 	}
-
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, runner, sub, "--request", reqPath) //nolint:gosec // our own runner binary, fixed arguments
-	cmd.Env = env
-	cmd.Dir = dir
-	stopGently(cmd)
 	tail := &tailBuffer{max: stderrTail}
 	var logs io.Writer = tail
 	if opts.Stderr != nil {
 		logs = io.MultiWriter(opts.Stderr, tail)
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	cmd, err := command(ctx, commandSpec{
+		placement: placement, runner: opts.Runner, docker: opts.Docker,
+		environ: environ, env: env, dir: dir, args: []string{sub, "--request", reqPath}, log: logs,
+	})
+	if err != nil {
+		return ran{}, err
 	}
 	cmd.Stderr = logs
 	stdout, err := cmd.StdoutPipe()
@@ -304,7 +330,7 @@ func start(ctx context.Context, v *contract.Validator, req contract.Request, opt
 		return ran{}, fmt.Errorf("fc-runner stdout: %w", err)
 	}
 	if err := cmd.Start(); err != nil {
-		return ran{}, &unavailableError{detail: fmt.Sprintf("start %s: %v", runner, err)}
+		return ran{}, &unavailableError{detail: fmt.Sprintf("start %s: %v", cmd.Path, err)}
 	}
 	var begun bool
 	streamErr := readEvents(v, stdout, req.RunKey, func(e contract.Event) {
@@ -321,6 +347,56 @@ func start(ctx context.Context, v *contract.Validator, req contract.Request, opt
 	}
 	waitErr := cmd.Wait()
 	return ran{streamErr: streamErr, waitErr: waitErr, tail: tail.String(), begun: begun}, nil
+}
+
+// placementOf is p, or the placement Place works out from environ.
+func placementOf(p *Placement, environ []string) (Placement, error) {
+	if p != nil {
+		return *p, nil
+	}
+	return Place(runtime.GOOS, buildinfo.Version(), lookup(environ))
+}
+
+// commandSpec is what command needs.
+type commandSpec struct {
+	placement      Placement
+	runner, docker string
+	// environ is fcx's environment; env is the runner's, allowlisted.
+	environ, env []string
+	dir          string
+	// mounts are folders besides dir the runner writes in.
+	mounts []string
+	args   []string
+	// log receives what fcx does before the runner starts, such as a pull.
+	log io.Writer
+}
+
+// command is the command that starts fc-runner with s.args: the binary on
+// the host, or the release image in container mode. A runner fcx cannot
+// find, or a Docker it cannot use, is an *unavailableError.
+func command(ctx context.Context, s commandSpec) (*exec.Cmd, error) {
+	if s.placement.Mode == ModeContainer {
+		docker := s.docker
+		if docker == "" {
+			docker = "docker"
+		}
+		return containerCommand(ctx, containerSpec{
+			image: s.placement.Image, docker: docker, environ: s.environ, env: s.env,
+			dir: s.dir, mounts: s.mounts, args: s.args, log: s.log,
+		})
+	}
+	runner := s.runner
+	if runner == "" {
+		var err error
+		if runner, err = FindRunner(); err != nil {
+			return nil, &unavailableError{detail: err.Error()}
+		}
+	}
+	cmd := exec.CommandContext(ctx, runner, s.args...) //nolint:gosec // our own runner binary, arguments fcx built
+	cmd.Env = s.env
+	cmd.Dir = s.dir
+	stopGently(cmd)
+	return cmd, nil
 }
 
 // writeRequest checks req against the schema and writes it, so the runner

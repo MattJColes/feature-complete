@@ -12,9 +12,15 @@ import (
 	"time"
 )
 
-// The child half of TestASecondInterruptQuitsAtOnce: it interrupts itself,
-// waits for the context, then interrupts itself again and should die.
+// TestMain runs fc-runner on the host, as on Linux, even when the tests
+// run on a Mac, where container mode is the default; a test of container
+// mode sets FC_RUNNER itself. It is also the child half of
+// TestASecondInterruptQuitsAtOnce: it interrupts itself, waits for the
+// context, then interrupts itself again and should die.
 func TestMain(m *testing.M) {
+	if os.Getenv("FC_RUNNER") == "" {
+		_ = os.Setenv("FC_RUNNER", "host")
+	}
 	if os.Getenv("FC_TEST_SIGNAL_CHILD") == "1" {
 		ctx, stop := SignalContext(context.Background())
 		defer stop()

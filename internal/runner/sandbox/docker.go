@@ -56,8 +56,13 @@ type Options struct {
 	// Docker is the docker CLI. Empty means "docker" on PATH.
 	Docker string
 	// Environ is fc-runner's environment, read only for where the daemon
-	// is. Empty means os.Environ().
+	// is and FC_SELF_CONTAINER. Empty means os.Environ().
 	Environ []string
+	// Self is the container fc-runner runs in, which joins the run network
+	// so the runner can reach the app and the browser. Empty reads
+	// FC_SELF_CONTAINER from Environ; empty there too means the runner is
+	// on the host.
+	Self string
 	// BuildKitImage is the builder image. Empty means DefaultBuildKitImage.
 	BuildKitImage string
 	// RegistryMirrors are tried before Docker Hub when the build pulls. The
@@ -132,6 +137,8 @@ type Sandbox struct {
 	networks []string
 	proxy    string
 	builder  string
+	// joined is the networks fc-runner's own container was connected to.
+	joined []string
 	// browser and browserImage are the Playwright server container and
 	// its per-run image, once StartBrowser has run.
 	browser      string
@@ -185,6 +192,7 @@ func Boot(ctx context.Context, opts Options) (*Sandbox, error) {
 	if opts.Environ == nil {
 		opts.Environ = os.Environ()
 	}
+	opts.Self = selfContainer(opts.Self, opts.Environ)
 	if opts.BuildKitImage == "" {
 		opts.BuildKitImage = DefaultBuildKitImage
 	}
@@ -292,6 +300,11 @@ func (s *Sandbox) boot(ctx context.Context, p plan) error {
 	}
 	if err := s.network(ctx, s.RunNetwork(), true); err != nil {
 		return err
+	}
+	if !s.opts.BuildOnly {
+		if err := s.join(ctx, s.RunNetwork()); err != nil {
+			return err
+		}
 	}
 	if p.build != nil {
 		if err := s.build(ctx, *p.build); err != nil {
@@ -731,6 +744,9 @@ func (s *Sandbox) Close(ctx context.Context) error {
 		errs = append(errs, err)
 	}
 	if err := s.removeLabelled(ctx); err != nil {
+		errs = append(errs, err)
+	}
+	if err := s.leave(ctx); err != nil {
 		errs = append(errs, err)
 	}
 	// Whatever could not be removed stays listed, so a second Close retries it.

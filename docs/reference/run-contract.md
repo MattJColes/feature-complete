@@ -44,13 +44,25 @@ writes `doctor.json`, checked against `doctor-report.schema.json`: one
 check per boot step, login and photo, each `pass`, `fail` or `skip`. It is
 local only and never posted.
 
-Three operator settings also pass through. None of them is a secret.
+Four operator settings also pass through. None of them is a secret.
 
 | Variable | What it sets |
 |---|---|
 | `FC_REGISTRY_MIRRORS` | Comma-separated registry mirrors for the sandbox's image pulls. The build proxy lets their hosts through on top of `egress.build` |
 | `FC_REGISTRY_CA` | A CA bundle the sandbox's builds trust, for a proxy or a private mirror |
 | `FC_REQUIRE_GVISOR` | `1` to refuse to run without gVisor |
+| `FC_SELF_CONTAINER` | The container `fc-runner` runs in, when it runs in one. The runner joins it to each run network it makes |
+
+Two more settings are `fcx`'s own and stay with it:
+
+| Variable | What it sets |
+|---|---|
+| `FC_RUNNER` | `host` starts `fc-runner` as a process beside `fcx`. `container` starts it in the release image, which sets `FC_SELF_CONTAINER`. The default is `container` on macOS and `host` elsewhere |
+| `FC_RUNNER_IMAGE` | The image container mode runs. The default is `ghcr.io/mattjcoles/feature-complete` tagged with `fcx`'s version |
+
+In container mode the runner's environment loses the variables that name
+places on the host, such as `PATH`, `HOME`, `TMPDIR` and `DOCKER_HOST`, and
+any credential file. See [Run on a Mac](../how-to/run-on-a-mac.md).
 
 ## Run Request
 

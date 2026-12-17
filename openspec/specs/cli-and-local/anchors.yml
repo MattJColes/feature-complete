@@ -36,3 +36,10 @@ cli-and-local.supporting-commands:
     kind: function_declaration
     has: { field: name, regex: '^rerender$' }
   files: [internal/host/cli/*.go]
+
+cli-and-local.runner-mode:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^ModeFor$' }
+  files: [internal/host/launch/*.go]

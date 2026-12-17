@@ -5,6 +5,7 @@
 ## Get started
 
 - [Install fcx](https://feature-complete.coles.codes/how-to/install-the-cli/): Install fcx and fc-runner with Homebrew, download them from a release, or build them from source, then check them with fcx version and fcx doctor.
+- [Run on a Mac](https://feature-complete.coles.codes/how-to/run-on-a-mac/): Run fcx verify and fcx doctor on a Mac with Docker Desktop, OrbStack or Colima, where fc-runner runs in the release image.
 - [Verify your first change](https://feature-complete.coles.codes/tutorial/verify-your-first-change/): Verify a change to a small sample app from start to finish, read the failed verdict and its evidence, then fix the bug and verify again.
 
 ## Guides

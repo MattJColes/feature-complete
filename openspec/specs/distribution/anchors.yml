@@ -1,0 +1,10 @@
+# ast-grep rules binding each anchored requirement in spec.md to its code.
+# Each rule must match exactly one place (tests/specs/test_anchors.py).
+# A requirement gets an anchor when the task that builds it lands.
+
+distribution.runner-joins-run-network:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^join$' }
+  files: [internal/runner/sandbox/*.go]

@@ -28,6 +28,28 @@ and `evidence/` under `--output` (default `.fc/runs/<run id>/`).
 - **WHEN** the developer runs `fcx verify --working` with an unsaved edit, then edits again and re-runs
 - **THEN** the second run has a different worktree digest and so a new run key
 
+### Requirement: fcx runs fc-runner on the host or in the release image
+
+`fcx` SHALL start `fc-runner` in the release image of its own version when
+`FC_RUNNER` is `container`, the default on macOS, and as a process beside it
+when `FC_RUNNER` is `host`, the default elsewhere. `FC_RUNNER_IMAGE` SHALL
+override the image. In container mode the container MUST get the Docker
+socket, the run folder at its host path and only the allowlisted
+environment, passed by name, and no credential file. For `bedrock`, `fcx`
+resolves the AWS chain on the host and passes the keys. Cancelling stops the
+container with `docker stop` and the cleanup grace. `fcx doctor` names the
+mode in its `fc-runner` check.
+
+<!-- anchor: cli-and-local.runner-mode -->
+
+#### Scenario: a Mac with Docker Desktop
+- **WHEN** a developer runs `fcx verify` on macOS with no `FC_RUNNER` set
+- **THEN** fc-runner runs in `ghcr.io/mattjcoles/feature-complete:<fcx version>` and the events, result and evidence reach the run folder as on Linux
+
+#### Scenario: the image cannot be pulled
+- **WHEN** Docker is not running or the image cannot be pulled
+- **THEN** the run ends `not_runnable` with reason `sandbox_unavailable`, and the detail names the image or Docker and the fix
+
 ### Requirement: fcx verify reuses a finished run unless it was not_runnable
 
 `fcx verify` SHALL print again a valid result for the same run key that the

@@ -84,6 +84,9 @@ func environ() []string {
 		"FC_REGISTRY_MIRRORS=mirror.example",
 		"FC_REGISTRY_CA=/etc/ca.crt",
 		"FC_REQUIRE_GVISOR=1",
+		// The runner on the host, as on Linux, even when the tests run on
+		// a Mac, where container mode is the default.
+		"FC_RUNNER=host",
 	}
 }
 

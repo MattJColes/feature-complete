@@ -82,19 +82,25 @@ lgtmaybe's, with GoReleaser in place of PyPI
    carries both binaries, ffmpeg, git, the docker CLI and the pinned
    Playwright driver and Node. axe-core is built into `fc-runner`, and
    Chromium 1248 runs from the Playwright server image, not this one. Every
-   pull request runs the image smoke test, `tests/image_docker_test.go`, in
-   the `go` job:
-    - It builds the image for linux/amd64 from the repo's `Dockerfile`.
-    - It runs `fcx doctor --no-boot` on the invoices test app inside the
-      image, on an internal network whose only other member is a proxy that
-      refuses and logs every request.
-    - It passes when doctor passes and the proxy saw nothing.
-    - The boot is skipped because `fc-runner` in the image cannot reach the
-      sandbox's run network yet
-      ([open question 10](../decisions/open-questions.md)). The host test
-      `TestDoctorPassesOnTheInvoicesApp` boots the same app.
+   pull request runs the image tests, `tests/image_docker_test.go`, in the
+   `go` job. Each builds the image for the runner's own architecture from
+   the repo's `Dockerfile`.
+    - The smoke test runs `fcx doctor --no-boot` on the invoices test app
+      inside the image, on an internal network whose only other member is a
+      proxy that refuses and logs every request. It passes when doctor
+      passes and the proxy saw nothing.
     - As a control, it runs a runner with its driver missing and checks the
       proxy logged the download it tried from npm.
+    - The boot test runs `fcx doctor` in the image, with the Docker socket
+      and a git repo of the invoices app mounted at its host path. It
+      passes when the boot, login and photos pass. A probe from the app
+      container must find no open port on the runner's container, and no
+      sandbox container or network may be left.
+
+    `tests/container_docker_test.go` then runs `fcx verify` and `fcx
+    doctor` on the host with `FC_RUNNER=container`, so `fc-runner` runs in
+    the image as it does on a Mac. GitHub's macOS runners have no Docker,
+    so this Linux job is where the Mac path is tested.
 
     A failure reading "the image asked the network for something" prints
     the proxy's log, which names the host the image tried to reach.

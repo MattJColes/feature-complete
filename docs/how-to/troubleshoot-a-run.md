@@ -88,6 +88,12 @@ shows a `Server` section. fcx passes `DOCKER_HOST` and `DOCKER_CONTEXT` on
 to `fc-runner`, so a non-default Docker works the same way. The sandbox
 needs Linux containers.
 
+On a Mac, fcx checks Docker itself before it starts `fc-runner` in the
+release image. The run ends the same way, and its detail reads `Docker is
+not running, or fcx cannot reach it`. See
+[Run on a Mac](run-on-a-mac.md#troubleshooting), which also covers an image
+that cannot be pulled and a repository outside `/Users`.
+
 ## fc-runner Is Not Found
 
 ```text
@@ -434,9 +440,9 @@ removes the sandboxes that earlier runs left behind:
   and never less than 30 minutes. Both numbers are defaults to tune.
 
 A sandbox whose run may still be going is left alone. That covers a run
-in another container that shares the Docker daemon, and a run on macOS,
-where the check cannot read the process list. Those wait for their
-maximum age.
+in another container that shares the Docker daemon. Every run on a Mac is
+one, since `fc-runner` runs in the release image there. Those wait for
+their maximum age.
 
 To see what is left, list the sandbox networks. Every sandbox has one,
 named after its project:
@@ -452,6 +458,15 @@ listed:
 ```bash
 docker rm -f fc-3f9a1c2e-app-1 fc-3f9a1c2e-browser
 docker network rm fc-3f9a1c2e-run
+```
+
+In container mode, the default on a Mac, `fc-runner` runs in a container
+named `fc-runner-` and a random ID. It removes itself when `fc-runner`
+exits. One that outlived a killed `fcx` still runs, and you can stop it:
+
+```bash
+docker ps --filter label=dev.feature-complete.runner --format '{{.Names}}  {{.Status}}'
+docker stop fc-runner-0a1b2c3d4e5f
 ```
 
 ## Related
