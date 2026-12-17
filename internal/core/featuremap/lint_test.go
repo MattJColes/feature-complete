@@ -1,9 +1,12 @@
 package featuremap_test
 
 import (
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/featuremap"
 )
 
@@ -105,5 +108,38 @@ func TestAnEmptyMapIsOneProblem(t *testing.T) {
 	got := featuremap.Lint("  \n")
 	if len(got) != 1 || !strings.Contains(got[0].Message, "empty") {
 		t.Errorf("problems %v, want one saying the map is empty", got)
+	}
+}
+
+// TestTheDemoAppsMapsLintClean holds the demo apps' Feature Maps, which the
+// demo workflow's runs read from the base branch, to the entry contract,
+// with no TODO left, and checks that a route each app really has finds its
+// entry.
+func TestTheDemoAppsMapsLintClean(t *testing.T) {
+	for app, tc := range map[string]struct {
+		route string
+		entry string
+	}{
+		"invoices": {"POST /invoices", "Invoices"},
+		"notes":    {"/notes/7", "Edit a Note"},
+		"shop":     {"POST /api/checkout", "Checkout and Orders"},
+	} {
+		t.Run(app, func(t *testing.T) {
+			raw, err := os.ReadFile("../../../testdata/apps/" + app + "/.feature-complete/feature-map.md")
+			if err != nil {
+				t.Fatal(err)
+			}
+			md := string(raw)
+			if got := featuremap.Lint(md); len(got) != 0 {
+				t.Errorf("the %s map has problems: %v", app, got)
+			}
+			if strings.Contains(md, "TODO") {
+				t.Errorf("the %s map still has a TODO", app)
+			}
+			sel := featuremap.ForCriterion(md, contract.Criterion{Route: tc.route})
+			if !slices.Contains(sel.Entries, tc.entry) {
+				t.Errorf("route %s picked %v, want %q", tc.route, sel.Entries, tc.entry)
+			}
+		})
 	}
 }

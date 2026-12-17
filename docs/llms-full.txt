@@ -497,7 +497,6 @@ report's path:
 
 ```text
 feature-complete: failed (1 of 2 criteria verified)
-Warning (feature_map_missing): There is no Feature Map at .feature-complete/feature-map.md, so the run had no routes, roles or gotchas to go on. Draft one with fcx map init.
 
 Criteria
   1  verified    The reply is CSV with a row for the invoice
@@ -520,9 +519,11 @@ It prints `1`, because the change failed. 0 means verified, 2 means the
 change could not be run, and 3 means `fcx` itself broke. See
 [Exit codes](../reference/exit-codes.md).
 
-The warning is safe to ignore here. A
-[Feature Map](../reference/glossary.md#feature-map) is an optional guide to
-your app for the agent. See [Write a Feature Map](../how-to/write-a-feature-map.md).
+The sample app comes with a
+[Feature Map](../reference/glossary.md#feature-map) at
+`.feature-complete/feature-map.md`. It is an optional guide to your app for
+the agent: its routes, test users and traps. Without one, the summary warns
+`feature_map_missing`. See [Write a Feature Map](../how-to/write-a-feature-map.md).
 
 ### 9. Find Out Why Criterion 2 Failed
 
@@ -931,7 +932,8 @@ When nothing matches, the agent gets only the titles of your features.
 
     It boots your committed app in the [sandbox](../reference/glossary.md#sandbox),
     logs in as each role and follows links within the app. It needs no
-    model. On the sample invoices app it prints:
+    model. On a copy of the sample invoices app with its finished map taken
+    out, it prints:
 
     ```text
     fcx: booting c8f51e5c8cd4 and crawling it as each role; fc-runner's log is in .fc/map/c8f51e5c8cd4-e3b0c44298fc1c14/runner.log
@@ -1055,6 +1057,11 @@ the map.
 
 - [Write a manifest](write-a-manifest.md)
 - [Example Feature Map](https://github.com/MattJColes/feature-complete/blob/main/examples/feature-map.md)
+- The demo apps' finished maps, for the
+  [invoices](https://github.com/MattJColes/feature-complete/blob/main/testdata/apps/invoices/.feature-complete/feature-map.md),
+  [notes](https://github.com/MattJColes/feature-complete/blob/main/testdata/apps/notes/.feature-complete/feature-map.md)
+  and [shop](https://github.com/MattJColes/feature-complete/blob/main/testdata/apps/shop/.feature-complete/feature-map.md)
+  apps
 - [Security model](../explanation/security-model.md): the map reaches the
   model as untrusted text
 - [How a run works](../explanation/how-a-run-works.md)

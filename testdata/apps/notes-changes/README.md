@@ -11,7 +11,10 @@ with the description as the message, as `verifyExport` in
 The base app is a FastAPI app with a Postgres service. Seeded users
 alice@fc.test and bob@fc.test sign in on `/login`, list, add and edit their
 own notes, and use the same notes through `/api/notes`. Its pytest suite
-runs on SQLite in memory, so the test audit needs no database.
+runs on SQLite in memory, so the test audit needs no database. Its Feature
+Map, `../notes/.feature-complete/feature-map.md`, maps only the base app:
+the seeded notes, the sign-in and the routes. A change's new features come
+from its description and diff.
 
 - `search` adds a search box on the My notes page and a `q` parameter to
   `GET /api/notes`. The description says search is case-insensitive and

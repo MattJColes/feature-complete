@@ -71,6 +71,9 @@ func TestDoctorNamesTheHostARefusedBuildReached(t *testing.T) {
 // Docker test proves the crawl submits nothing, by the app's counter.
 func TestMapInitDraftsTheInvoicesMap(t *testing.T) {
 	repo := invoicesRepo(t, ".feature-complete.yml")
+	// The app ships a hand-written map, which map init would not replace.
+	gitRun(t, repo, "rm", "-r", "-q", ".feature-complete")
+	gitRun(t, repo, "commit", "-q", "-m", "No Feature Map yet")
 	var stdout, stderr bytes.Buffer
 	code := cli.Execute(t.Context(), []string{"map", "init"}, &stdout, &stderr)
 	if code != 0 {
