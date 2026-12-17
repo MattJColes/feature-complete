@@ -62,3 +62,34 @@ def test_pages_send_security_headers(client: TestClient) -> None:
     r = client.get("/login")
     assert r.headers["x-content-type-options"] == "nosniff"
     assert "default-src 'self'" in r.headers["content-security-policy"]
+
+
+def test_session_is_visible_when_the_redirect_is_sent(tmp_path, request) -> None:
+    from fastapi import Request
+    from notes import db, store
+    from notes.app import create_app
+    from sqlalchemy import create_engine
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'login.db'}")
+    request.addfinalizer(engine.dispose)
+    db.migrate(engine)
+    with engine.begin() as conn:
+        store.upsert_user(conn, "alice@fc.test", "Alice", "test-only")
+    app = create_app(engine)
+
+    @app.middleware("http")
+    async def check_redirect(request: Request, call_next):
+        response = await call_next(request)
+        if response.status_code == 303:
+            # The browser can follow the redirect on another connection immediately.
+            with engine.connect() as reader:
+                assert reader.execute(db.sessions.select()).first() is not None
+        return response
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/login",
+            data={"email": "alice@fc.test", "password": "test-only"},
+            follow_redirects=False,
+        )
+        assert response.status_code == 303
