@@ -154,18 +154,21 @@
             "issuer": {
               "type": "string",
               "format": "uri",
-              "pattern": "^https://[^/?#@]+(/[^?#]*)?$"
+              "pattern": "^https://[^/?#@]+(/[^?#]*)?$",
+              "description": "HTTPS issuer URL, including the pool path if needed."
             },
             "client_id": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "Audience the app checks."
             },
             "hosts": {
               "type": "array",
               "items": {
                 "type": "string",
                 "pattern": "^[a-z0-9.-]+$"
-              }
+              },
+              "description": "Other host names the provider answers for."
             }
           }
         },
@@ -183,15 +186,18 @@
           "properties": {
             "cookie": {
               "type": "string",
-              "pattern": "^[a-zA-Z0-9_.-]+$"
+              "pattern": "^[a-zA-Z0-9_.-]+$",
+              "description": "Name of the cookie for the app host."
             },
             "local_storage": {
               "type": "string",
-              "pattern": "^[a-zA-Z0-9_.-]+$"
+              "pattern": "^[a-zA-Z0-9_.-]+$",
+              "description": "Key set at the app origin before the first page loads."
             },
             "header": {
               "type": "string",
-              "pattern": "^[a-zA-Z0-9_.-]+$"
+              "pattern": "^[a-zA-Z0-9_.-]+$",
+              "description": "Request header name. Authorization uses the Bearer scheme."
             }
           }
         }

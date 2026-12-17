@@ -914,7 +914,80 @@ or disabled synthesis leaves a missing match as a refusal.
 When unset, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AWS_ACCESS_KEY_ID`,
 `AWS_SECRET_ACCESS_KEY` and `STRIPE_SECRET_KEY` get a
 [placeholder](../reference/glossary.md#placeholder). These values let the
-SDK start and are redacted from the evidence. Never supply a real key.
+SDK start and are [redacted](../reference/glossary.md#redaction) from the evidence. Never supply a real key.
+
+---
+
+<!-- Source: https://feature-complete.coles.codes/how-to/sign-in/ -->
+
+# Sign In
+
+Use a test account for each role. Never copy real passwords, cookies or
+tokens into the [manifest](../reference/glossary.md#manifest).
+
+## Choose a Login
+
+If the app has a local password form or endpoint, use
+[`login: ui` or `login: api`](write-a-manifest.md). If it checks a token
+against a provider's public keys, simulate that provider. If it owns its
+sessions, have a setup command print one per role.
+
+## Simulate a Provider
+
+1. Point your test configuration at the issuer and client ID the app expects.
+   A test issuer can include the path of a Cognito user pool.
+2. Add this section to `.feature-complete.yml`.
+
+    ```yaml
+    auth:
+      login: token
+      provider:
+        issuer: https://auth.example.test/pool
+        client_id: web-test
+      token_in: {local_storage: session}
+      users:
+        - role: admin
+          email: admin@fc.test
+          claims: {team: accounts}
+    ```
+
+3. Run `fcx doctor`. Check that the photo for the admin shows the signed-in
+   page. Verify a change that needs that role.
+
+The [gateway](../reference/glossary.md#gateway) answers discovery, public
+key requests, the token endpoint and Cognito `InitiateAuth`. The issuer host
+is covered automatically. For another host, list it under `auth.provider.hosts`.
+The test token lasts one hour and a fresh run has a different signing key.
+
+## Use the App's Own Sessions
+
+Replace the provider with a command that runs after the usual setup.
+
+```yaml
+auth:
+  login: token
+  command: docker compose exec -T app ./print-test-sessions
+  token_in: {cookie: session}
+  users:
+    - role: admin
+      email: admin@fc.test
+```
+
+Write one JSON object to standard output. For example,
+`{"admin":"test-session-value"}`. Use one non-empty token per declared role.
+Keep progress messages off standard output. A missing or invalid session
+stops the run at login.
+
+## Choose Where the Token Goes
+
+| Setting | Effect |
+|---|---|
+| `token_in: {cookie: session}` | Sets an HTTP-only cookie at the app's host |
+| `token_in: {local_storage: session}` | Sets a key at the app's origin before the first page loads |
+| `token_in: {header: Authorization}` | Sends the token with the Bearer scheme. Other header names receive the raw token |
+
+Use exactly one setting. See [sign-in limits](../explanation/what-it-works-with.md)
+if your app uses a hosted sign-in page.
 
 ---
 
@@ -1062,6 +1135,9 @@ its tests. Every key is listed in the [manifest reference](../reference/manifest
     `login_path` instead. Either way the app must set a cookie or local
     storage that keeps the user logged in. Leave out `auth` if your app has
     no login.
+
+    For a token, omit `password_env` and follow [Sign In](sign-in.md).
+    The runner can use the app’s own test sessions or a simulated provider.
 
 5. **Say how to run the tests.** The [test audit](../reference/glossary.md#test-audit)
    runs your suite on the change, then runs the change's new tests without
@@ -4365,6 +4441,15 @@ the criteria never asked about, or reach a service on your host that listens
 on every interface. Your own review covers the first three. Binding services
 to `127.0.0.1` covers the last.
 
+## Test Sign-In
+
+The [gateway](../reference/glossary.md#gateway) signs tokens for the configured
+test users and publishes the public key inside the run. It discards the
+private key after signing. It hides the request and reply bodies for sign-in
+calls. The runner adds the session values to
+[redaction](../reference/glossary.md#redaction) before it opens a page.
+Use [test identities](../how-to/sign-in.md) with no access to a real account.
+
 ---
 
 <!-- Source: https://feature-complete.coles.codes/explanation/data-and-privacy/ -->
@@ -4855,12 +4940,22 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `app.boot_timeout` | duration | no | `"180s"` | How long to wait for the health check. A default to tune. |
 | `setup` | list of string | no | `[]` | `docker compose ... exec` or `run` commands run in the sandbox after the health check and before exercise, such as migrations and seeding test users. |
 | `auth` | object | no |  | How the agent logs in as each seeded test user. |
-| `auth.login` | `ui` / `api` | yes |  | Log in through the UI or through an API call. |
+| `auth.login` | `ui` / `api` / `token` | yes |  | Sign in through the UI, an API call or a test token. |
 | `auth.login_path` | string | no |  | Path of the login page or endpoint. Helps the agent find it; the Feature Map can say the same. |
 | `auth.users` | list of object | yes |  | Seeded test users, one per role. |
 | `auth.users[].role` | string | yes |  | Name the criteria use for this user, such as admin or member. |
 | `auth.users[].email` | string | yes |  | Seeded fake login. Never a real account. |
-| `auth.users[].password_env` | string | yes |  | Name of an environment variable inside the app container that holds this user's seeded fake password. The runner reads it from the sandbox, so the value never lives on the host or in the manifest. |
+| `auth.users[].password_env` | string | no |  | Name of an environment variable inside the app container that holds this user's seeded fake password. The runner reads it from the sandbox, so the value never lives on the host or in the manifest. |
+| `auth.users[].claims` | object | no |  | Extra claims in the signed token. The issuer, audience, role, subject, email and expiry come from the run. |
+| `auth.provider` | object | no |  | Simulate this identity provider in the gateway. |
+| `auth.provider.issuer` | URL | yes |  |  |
+| `auth.provider.client_id` | string | yes |  |  |
+| `auth.provider.hosts` | list of string | no |  |  |
+| `auth.command` | string | no |  | A Compose setup command that prints a JSON map from role to token. |
+| `auth.token_in` | object | no |  | Put the token in one cookie, local storage key or request header. |
+| `auth.token_in.cookie` | string | no |  |  |
+| `auth.token_in.local_storage` | string | no |  |  |
+| `auth.token_in.header` | string | no |  |  |
 | `surfaces` | object | no |  | Which surfaces criteria may target. |
 | `surfaces.ui` | boolean | no | `true` | Criteria may drive the app through a browser. |
 | `surfaces.api` | boolean or object | no | `true` | Criteria may call the app over HTTP. An object turns it on too, but its OpenAPI path is planned: nothing reads it yet. |
@@ -6233,6 +6328,13 @@ unknown fields are let through.
 Every evidence path in a result or evidence index is relative and resolves inside the
 run directory's `evidence/` folder. `fcx` refuses a result with an absolute
 path, a `..` segment, or a symlink that leaves `evidence/`.
+
+## Test Sessions
+
+A `token` login reads one session per role from the simulated provider or
+from the output of `auth.command`. The latter must match
+`schemas/sessions.schema.json`. The result records the answer as `provider`
+for simulated sign-in calls. It carries no session values.
 
 ---
 

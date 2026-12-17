@@ -27,12 +27,22 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `app.boot_timeout` | duration | no | `"180s"` | How long to wait for the health check. A default to tune. |
 | `setup` | list of string | no | `[]` | `docker compose ... exec` or `run` commands run in the sandbox after the health check and before exercise, such as migrations and seeding test users. |
 | `auth` | object | no |  | How the agent logs in as each seeded test user. |
-| `auth.login` | `ui` / `api` | yes |  | Log in through the UI or through an API call. |
+| `auth.login` | `ui` / `api` / `token` | yes |  | Sign in through the UI, an API call or a test token. |
 | `auth.login_path` | string | no |  | Path of the login page or endpoint. Helps the agent find it; the Feature Map can say the same. |
 | `auth.users` | list of object | yes |  | Seeded test users, one per role. |
 | `auth.users[].role` | string | yes |  | Name the criteria use for this user, such as admin or member. |
 | `auth.users[].email` | string | yes |  | Seeded fake login. Never a real account. |
-| `auth.users[].password_env` | string | yes |  | Name of an environment variable inside the app container that holds this user's seeded fake password. The runner reads it from the sandbox, so the value never lives on the host or in the manifest. |
+| `auth.users[].password_env` | string | no |  | Name of an environment variable inside the app container that holds this user's seeded fake password. The runner reads it from the sandbox, so the value never lives on the host or in the manifest. |
+| `auth.users[].claims` | object | no |  | Extra claims in the signed token. The issuer, audience, role, subject, email and expiry come from the run. |
+| `auth.provider` | object | no |  | Simulate this identity provider in the gateway. |
+| `auth.provider.issuer` | URL | yes |  |  |
+| `auth.provider.client_id` | string | yes |  |  |
+| `auth.provider.hosts` | list of string | no |  |  |
+| `auth.command` | string | no |  | A Compose setup command that prints a JSON map from role to token. |
+| `auth.token_in` | object | no |  | Put the token in one cookie, local storage key or request header. |
+| `auth.token_in.cookie` | string | no |  |  |
+| `auth.token_in.local_storage` | string | no |  |  |
+| `auth.token_in.header` | string | no |  |  |
 | `surfaces` | object | no |  | Which surfaces criteria may target. |
 | `surfaces.ui` | boolean | no | `true` | Criteria may drive the app through a browser. |
 | `surfaces.api` | boolean or object | no | `true` | Criteria may call the app over HTTP. An object turns it on too, but its OpenAPI path is planned: nothing reads it yet. |
