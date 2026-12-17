@@ -56,13 +56,15 @@ Only the runner holds the token to load responses and read the call log.
 **No secrets inside.** Each container's environment comes from your compose
 file and its env files in the repository. Nothing from the runner's
 environment is passed in, so the model key never enters a container. Test
-users have seeded fake passwords that exist only in the sandbox.
+users can use seeded passwords or [test sessions](../how-to/sign-in.md).
 
 **Closed egress.** The build phase may reach only the hosts in
 `egress.build`, through a proxy that refuses everything else. Once the build
 is done, the app, its services and the browser share one Docker network
-created with `--internal`. It has no route out. An app that phones home at
-runtime fails to connect, and the sweep records the failure.
+created with `--internal`. It has no route out. The gateway can answer HTTP requests from a
+fake file, a simulated identity provider or a reply the runner drafts.
+The gateway records refused requests. Direct connections to outside
+services fail.
 
 **Target lock.** The [target lock](../reference/glossary.md#target-lock)
 stops a page from steering the agent's tools at a real system. The browser
