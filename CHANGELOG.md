@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0](https://github.com/MattJColes/feature-complete/compare/v0.5.0...v0.6.0) (2026-12-17)
+
+
+### Features
+
+* draft outside replies through durable model steps ([d666c91](https://github.com/MattJColes/feature-complete/commit/d666c918fb0b2797bbdeb842506ff00697d2a99e0cc2d47bdfadcc95a6e58e1a))
+* sign in with test tokens and version the run contract ([8484194](https://github.com/MattJColes/feature-complete/commit/8484194e93a286d67953887070c406a6efb06ededa4f5c1190b8b38922550544))
+* verify cli-only apps and fulfil browser requests from fakes ([7f7bde7](https://github.com/MattJColes/feature-complete/commit/7f7bde7225a428b5992822785aee4dd2382c2f32b775ebeb246c6e87b3dca607))
+
 ## [0.5.0](https://github.com/MattJColes/feature-complete/compare/v0.4.1...v0.5.0) (2026-12-17)
 
 
