@@ -36,6 +36,9 @@ var _ run.Session = (*session)(nil)
 // open starts the browser on sb's run network and logs each test user in.
 func open(ctx context.Context, st *Stages, sb *sandbox.Sandbox) (*session, error) {
 	m := st.o.Request.Manifest
+	if m.CLIOnly() {
+		return &session{st: st, sb: sb}, nil
+	}
 	lock, err := browser.NewLock(m.App.BaseURL, m.App.ExtraOrigins)
 	if err != nil {
 		return nil, fmt.Errorf("live: %w", err)
@@ -132,6 +135,9 @@ func (s *session) cookieHeader(role string) http.Header {
 
 // Close stops the browser and removes the sandbox.
 func (s *session) Close(ctx context.Context) error {
+	if s.br == nil {
+		return s.st.closeSandbox(ctx, s.sb)
+	}
 	return errors.Join(s.br.Close(), s.st.closeSandbox(ctx, s.sb))
 }
 

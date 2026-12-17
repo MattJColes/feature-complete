@@ -15,6 +15,9 @@ import (
 // role and returns a draft Feature Map. It needs no model. maxPages caps the
 // pages opened per role; zero means crawl.DefaultMaxPages.
 func (s *Stages) MapInit(ctx context.Context, maxPages int) (draft string, err error) {
+	if s.o.Request.Manifest.CLIOnly() {
+		return "", errors.New("map init needs a web app to crawl")
+	}
 	sess, err := s.Boot(ctx)
 	if err != nil {
 		return "", err

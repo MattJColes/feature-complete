@@ -64,6 +64,9 @@ func (s *Stages) Doctor(ctx context.Context, out string) (rep contract.DoctorRep
 	if !ok {
 		return rep, errors.New("live: doctor needs a live session")
 	}
+	if s.o.Request.Manifest.CLIOnly() {
+		return rep, nil
+	}
 	photos, checks, err := ls.photos(ctx, out)
 	if err != nil {
 		return rep, err
@@ -80,9 +83,15 @@ func bootSteps(m contract.Manifest) []string {
 	if m.App.Build != "" {
 		steps = append(steps, sandbox.StepBuild)
 	}
-	steps = append(steps, sandbox.StepStart, sandbox.StepHealth)
+	steps = append(steps, sandbox.StepStart)
+	if !m.CLIOnly() {
+		steps = append(steps, sandbox.StepHealth)
+	}
 	for i := range m.Setup {
 		steps = append(steps, sandbox.StepSetup(i))
+	}
+	if m.CLIOnly() {
+		return steps
 	}
 	return append(steps, checkLogin)
 }

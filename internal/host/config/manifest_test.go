@@ -297,3 +297,25 @@ func TestExampleManifestsLoad(t *testing.T) {
 		})
 	}
 }
+
+func TestOnlyCLIAppsMayOmitTheWebEndpoints(t *testing.T) {
+	for _, tc := range []struct {
+		surfaces string
+		valid    bool
+	}{
+		{"{ui: false, api: false, cli: {container: tool}}", true},
+		{"{ui: false, api: false, cli: true}", true},
+		{"{cli: {container: tool}}", true},
+		{"{ui: false, api: true, cli: {container: tool}}", false},
+		{"{ui: true, api: false, cli: {container: tool}}", false},
+		{"{ui: false, api: false, cli: false}", false},
+		{"{}", false},
+	} {
+		t.Run(tc.surfaces, func(t *testing.T) {
+			_, err := ParseManifest([]byte("version: 1\napp:\n  start: docker compose up -d tool\nsurfaces: " + tc.surfaces + "\n"))
+			if (err == nil) != tc.valid {
+				t.Fatalf("valid = %v, want %v: %v", err == nil, tc.valid, err)
+			}
+		})
+	}
+}
