@@ -88,3 +88,20 @@ func TestPlaceLeavesTheImageOutOfHostMode(t *testing.T) {
 		t.Fatal("a dev build on a Mac got an image")
 	}
 }
+
+func TestPlacementWithoutBoot(t *testing.T) {
+	for _, c := range []struct {
+		name, override string
+		want           Placement
+	}{
+		{"native by default", "", Placement{Mode: ModeHost}},
+		{"explicit container", "container", Placement{Mode: ModeContainer, Image: "fc-dev"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := PlaceWithoutBoot("darwin", "dev", getenv(ModeEnv, c.override, ImageEnv, "fc-dev"))
+			if err != nil || got != c.want {
+				t.Fatalf("got %+v, %v, want %+v", got, err, c.want)
+			}
+		})
+	}
+}

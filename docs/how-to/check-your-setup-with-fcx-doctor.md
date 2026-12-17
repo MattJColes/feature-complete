@@ -91,7 +91,7 @@ nothing from your repository.
 | Check | Passes when | When it fails |
 |---|---|---|
 | `manifest` | `.feature-complete.yml` exists and matches the schema | With no file, run `fcx init`. Otherwise the detail lists each problem with its place in the file, such as `at /app: missing property 'health'`. Fix those fields. |
-| `fc-runner` | In host mode, `fc-runner` is next to `fcx` or on `PATH`. In container mode, the default on a Mac, its image is in Docker's image list. | Install `fc-runner` beside `fcx`. In container mode it warns `not pulled yet`, and the boot pulls the image. A bad `FC_RUNNER` fails, naming the value. |
+| `fc-runner` | In host mode, `fc-runner` is next to `fcx` or on `PATH`. With `--no-boot`, the default is host mode. In container mode, the default for a full boot on a Mac, its image is in Docker's image list. | Install `fc-runner` beside `fcx`. In container mode it warns `not pulled yet`, and the boot pulls the image. A bad `FC_RUNNER` fails, naming the value. |
 | `container runtime` | `docker version` answers | `install Docker` when there is no `docker` command. `start Docker` when the daemon does not answer. |
 | `ffmpeg` | `ffmpeg` is on `PATH`, or in container mode always | Install ffmpeg. Without it, a run still goes on, but browser recordings do not become videos. |
 | `browser image` | The Playwright server image is in Docker's image list or its build cache | It never fails. It warns `not pulled yet` when the image is in neither. The first run pulls it, which needs network access to `mcr.microsoft.com`. To pull it now, run the `docker pull` command the fix line gives. |

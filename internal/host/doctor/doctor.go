@@ -78,6 +78,9 @@ type Options struct {
 func (o Options) withDefaults() Options {
 	if o.Placement == nil {
 		o.Placement = func() (launch.Placement, error) {
+			if o.SkipBoot != "" {
+				return launch.PlaceWithoutBoot(runtime.GOOS, buildinfo.Version(), os.Getenv)
+			}
 			return launch.Place(runtime.GOOS, buildinfo.Version(), os.Getenv)
 		}
 	}
