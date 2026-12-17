@@ -47,9 +47,19 @@ func TestTestProviderSignsOnlyForThisRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	var got struct{ AuthenticationResult struct{ IdToken string } }
+	var got struct {
+		AuthenticationResult struct{ IdToken, AccessToken string }
+	}
 	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
 		t.Fatal(err)
+	}
+	access, err := jwt.Parse(got.AuthenticationResult.AccessToken, func(_ *jwt.Token) (any, error) { return g.srv.provider.PublicKey(), nil }, jwt.WithIssuer(issuer), jwt.WithValidMethods([]string{"RS256"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims := access.Claims.(jwt.MapClaims)
+	if claims["token_use"] != "access" || claims["client_id"] != "client" || claims["scope"] != "openid" || claims["aud"] != nil {
+		t.Fatal("invalid Cognito access claims")
 	}
 	decoded, err := jwt.Parse(got.AuthenticationResult.IdToken, func(_ *jwt.Token) (any, error) { return g.srv.provider.PublicKey(), nil }, jwt.WithIssuer(issuer), jwt.WithAudience("client"), jwt.WithValidMethods([]string{"RS256"}))
 	if err != nil || decoded.Claims.(jwt.MapClaims)["team"] != "test" {
