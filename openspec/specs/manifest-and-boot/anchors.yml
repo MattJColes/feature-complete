@@ -44,6 +44,13 @@ manifest-and-boot.init:
     has: { field: name, regex: '^Draft$' }
   files: [internal/host/scaffold/*.go]
 
+manifest-and-boot.init-dockerfile:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^WriteDockerfile$' }
+  files: [internal/host/scaffold/*.go]
+
 manifest-and-boot.doctor:
   language: go
   rule:

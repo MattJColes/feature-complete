@@ -307,3 +307,174 @@ func TestAServiceNamedForADataStoreIsNeverTheMainService(t *testing.T) {
 		t.Errorf("base_url %q, want the web server, not the database", m.App.BaseURL)
 	}
 }
+
+// TestDraftsADockerfileWhenTheRepoHasNone is task 45's scaffold test: each
+// stack gets a Dockerfile that starts with a TODO, drops to a non-root
+// user, installs and starts the app, and a manifest that allows the
+// registries the install needs.
+func TestDraftsADockerfileWhenTheRepoHasNone(t *testing.T) {
+	for _, c := range []struct {
+		fixture string
+		want    []string
+		egress  []string
+	}{
+		{"node-nodocker", []string{
+			"FROM node:24-bookworm-slim", "USER node", "npm ci", "npm run build",
+			`CMD ["npm", "start"]`, "HOST=0.0.0.0", "PORT=3000",
+		}, []string{"registry.npmjs.org"}},
+		{"python-nodocker", []string{
+			"FROM python:3.13-slim", "USER app", "uv sync --frozen", `"uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"`,
+		}, []string{"pypi.org", "files.pythonhosted.org"}},
+		{"go-nodocker", []string{
+			"FROM golang:1.26 AS build", "CGO_ENABLED=0 go build", "FROM debian:bookworm-slim", "USER app",
+			"PORT=8080",
+		}, []string{"proxy.golang.org", "sum.golang.org"}},
+		{"rails-nodocker", []string{
+			"FROM ruby:3.4-slim", "USER app", "bundle install", `"-b", "0.0.0.0"`, "PORT=3000",
+		}, []string{"rubygems.org", "deb.debian.org"}},
+	} {
+		t.Run(c.fixture, func(t *testing.T) {
+			dir := t.TempDir()
+			copyTree(t, repoPath("testdata", "init", c.fixture), dir)
+			if _, err := Write(dir, false); err != nil {
+				t.Fatal(err)
+			}
+			path, err := WriteDockerfile(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if path != filepath.Join(dir, "Dockerfile") {
+				t.Fatalf("wrote %q", path)
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			df := string(raw)
+			if first, _, _ := strings.Cut(df, "\n"); !strings.HasPrefix(first, "# TODO:") || !strings.Contains(first, "fcx init") {
+				t.Errorf("first line %q, want a TODO from fcx init", first)
+			}
+			for _, want := range c.want {
+				if !strings.Contains(df, want) {
+					t.Errorf("the Dockerfile has no %q\n%s", want, df)
+				}
+			}
+			if strings.Contains(df, ":latest") {
+				t.Errorf("the Dockerfile uses latest:\n%s", df)
+			}
+			manifest, err := os.ReadFile(filepath.Join(dir, ".feature-complete.yml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, host := range c.egress {
+				if !strings.Contains(string(manifest), "    - "+host+"\n") {
+					t.Errorf("egress.build has no %s\n%s", host, manifest)
+				}
+			}
+			if !strings.Contains(string(manifest), "#       build: .") || !strings.Contains(string(manifest), "next to the Dockerfile") {
+				t.Errorf("the compose hint does not point at the drafted Dockerfile\n%s", manifest)
+			}
+		})
+	}
+}
+
+func TestDockerfileDraftPicksTheToolFromTheLockfile(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		want  []string
+		not   []string
+	}{
+		{"pnpm", map[string]string{"package.json": `{"scripts":{"start":"node a.js"}}`, "pnpm-lock.yaml": "x"},
+			[]string{"corepack enable pnpm", "pnpm install --frozen-lockfile", `CMD ["pnpm", "start"]`}, []string{"run build"}},
+		{"yarn", map[string]string{"package.json": `{"scripts":{"build":"x","start":"y"}}`, "yarn.lock": "x"},
+			[]string{"corepack enable yarn", "yarn install --frozen-lockfile", "yarn build", `CMD ["yarn", "start"]`}, nil},
+		{"npm without a lockfile", map[string]string{"package.json": `{"scripts":{"start":"y"}}`},
+			[]string{"npm install"}, []string{"npm ci"}},
+		{"pip with requirements", map[string]string{"requirements.txt": "django\n", "manage.py": ""},
+			[]string{"pip install --no-cache-dir -r requirements.txt", `"manage.py", "runserver", "0.0.0.0:8000"`}, []string{"uv"}},
+		{"pip with pyproject only", map[string]string{"pyproject.toml": "[project]\nname='x'\n"},
+			[]string{"pip install --no-cache-dir .", "# TODO: set the start command"}, []string{"uv"}},
+		{"go without go.sum", map[string]string{"go.mod": "module x\n"}, []string{"go mod download"}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			write(t, dir, c.files)
+			path, err := WriteDockerfile(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, _ := os.ReadFile(path)
+			for _, want := range c.want {
+				if !strings.Contains(string(raw), want) {
+					t.Errorf("no %q\n%s", want, raw)
+				}
+			}
+			for _, not := range c.not {
+				if strings.Contains(string(raw), not) {
+					t.Errorf("has %q\n%s", not, raw)
+				}
+			}
+		})
+	}
+}
+
+func TestDockerfileDraftUsesThePortTheComposeFileNames(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{
+		"compose.yml":  "services:\n  web:\n    build: .\n    ports: [\"4000:4000\"]\n",
+		"package.json": `{"scripts":{"start":"y"}}`,
+	})
+	path, err := WriteDockerfile(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(path); !strings.Contains(string(raw), "PORT=4000") {
+		t.Errorf("no PORT=4000\n%s", raw)
+	}
+}
+
+func TestAnExistingDockerfileIsLeftAlone(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{"go.mod": "module x\n", "Dockerfile": "FROM scratch\n"})
+	path, err := WriteDockerfile(dir)
+	if err != nil || path != "" {
+		t.Fatalf("path %q, err %v, want nothing written", path, err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "Dockerfile")); string(got) != "FROM scratch\n" {
+		t.Fatalf("the Dockerfile was changed: %q", got)
+	}
+	if d := draft(t, dir); strings.Contains(d, "next to the Dockerfile") && strings.Contains(d, "drafted") {
+		t.Errorf("the manifest says a Dockerfile was drafted:\n%s", d)
+	}
+}
+
+func TestNoDockerfileIsDraftedWithoutAStack(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{"compose.yml": "services:\n  app:\n    image: nginx:1.27\n"})
+	path, err := WriteDockerfile(dir)
+	if err != nil || path != "" {
+		t.Fatalf("path %q, err %v, want nothing written", path, err)
+	}
+}
+
+func copyTree(t *testing.T, from, to string) {
+	t.Helper()
+	err := filepath.WalkDir(from, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(from, p)
+		if d.IsDir() {
+			return os.MkdirAll(filepath.Join(to, rel), 0o750)
+		}
+		data, err := os.ReadFile(p) //nolint:gosec // a fixture in the repo
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(to, rel), data, 0o600) //nolint:gosec // a temp dir
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

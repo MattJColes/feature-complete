@@ -81,7 +81,8 @@ fcx doctor    # check your setup and boot the app once
 fcx verify    # verify the change on your current branch
 ```
 
-`fcx init` marks each line it guessed. Fix those, as
+`fcx init` marks each line it guessed, and drafts a Dockerfile, marked TODO,
+when your repository has none. Fix those, as
 [Write a manifest](how-to/write-a-manifest.md) explains, before you run
 `fcx doctor`.
 
