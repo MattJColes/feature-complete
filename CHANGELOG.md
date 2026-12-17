@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/MattJColes/feature-complete/compare/v0.2.0...v0.2.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* hand the homebrew tap token to the release workflow ([e779c61](https://github.com/MattJColes/feature-complete/commit/e779c61ff649b5eb781e8bdcea47f9f160b0c500a6e9f15835e65e7ab90e7ad8))
+* hand the homebrew tap token to the release workflow ([292f625](https://github.com/MattJColes/feature-complete/commit/292f625390205a2939042d585486f36422ebf8ba453bf980ca7d057af7114bc1))
+
 ## [0.2.0](https://github.com/MattJColes/feature-complete/compare/v0.1.1...v0.2.0) (2026-12-17)
 
 
