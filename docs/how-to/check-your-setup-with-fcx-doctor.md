@@ -48,9 +48,10 @@ scripts.
     pass  setup[0]           docker compose -f compose.fc.yml exec -T app /invoices migrate
     pass  setup[1]           docker compose -f compose.fc.yml exec -T app /invoices seed
     pass  login              admin, member logged in
+    pass  outside calls      no outside calls during boot
     pass  photo admin        http://app:8080/ answered 200, photos/admin.png
     pass  photo member       http://app:8080/ answered 200, photos/member.png
-    fcx doctor: 13 passed, 0 failed, 0 skipped
+    fcx doctor: 14 passed, 0 failed, 0 skipped
     ```
 
     It exits 0 when nothing failed and 2 when any check failed.

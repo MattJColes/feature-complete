@@ -119,9 +119,10 @@ The first run downloads the base images, so it is the slowest. It ends:
 
 ```text
 pass  login              admin, member logged in
+pass  outside calls      no outside calls during boot
 pass  photo admin        http://app:8080/ answered 200, photos/admin.png
 pass  photo member       http://app:8080/ answered 200, photos/member.png
-fcx doctor: 13 passed, 0 failed, 0 skipped
+fcx doctor: 14 passed, 0 failed, 0 skipped
 ```
 
 Open `.fc/doctor/photos/member.png` to see the app as the member sees it.

@@ -82,7 +82,8 @@ func fetch(args []string) error {
 	if len(args) != 1 {
 		return errors.New("fetch needs one URL")
 	}
-	client := &http.Client{Timeout: 5 * time.Second}
+	// The egress test must exercise the network even when a proxy is set.
+	client := &http.Client{Transport: &http.Transport{}, Timeout: 5 * time.Second}
 	resp, err := client.Get(args[0])
 	if err != nil {
 		return fmt.Errorf("fetch: %w", err)
