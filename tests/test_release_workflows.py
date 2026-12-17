@@ -73,6 +73,21 @@ def test_only_the_homebrew_job_holds_the_tap_token() -> None:
     assert used == {"goreleaser": {"GITHUB_TOKEN"}, "homebrew": {"HOMEBREW_TAP_TOKEN"}}
 
 
+def test_release_please_hands_the_tap_token_to_release() -> None:
+    """A called workflow sees only the secrets its caller passes.
+
+    Without this, the homebrew job read an empty HOMEBREW_TAP_TOKEN on every
+    release-please run, even with the repo secret set.
+    """
+    declared = _load("release.yml")["on"]["workflow_call"]["secrets"]
+    assert declared == {"HOMEBREW_TAP_TOKEN": {"required": False}}
+    jobs = _load("release-please.yml")["jobs"]
+    (caller,) = [j for j in jobs.values() if j.get("uses") == "./.github/workflows/release.yml"]
+    assert caller["secrets"] == {"HOMEBREW_TAP_TOKEN": "${{ secrets.HOMEBREW_TAP_TOKEN }}"}, (
+        "pass only the tap token, never secrets: inherit"
+    )
+
+
 def test_the_cask_is_installed_before_it_is_pushed() -> None:
     job = _load("release.yml")["jobs"]["homebrew"]
     assert job["needs"] == "goreleaser"
