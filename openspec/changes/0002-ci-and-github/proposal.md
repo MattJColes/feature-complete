@@ -118,9 +118,9 @@ folder:
 
 ## Contract
 
-The run contract goes from 2.0 to **2.1**: one new optional field,
+The run contract goes from 4.0 to **4.1**: one new optional field,
 `attempt_windows` on each criterion result. That is a minor bump by the
-versioning rule, so `fcx` 2.0 still reads a 2.1 result. The gate fields
+versioning rule, so `fcx` 4.0 still reads a 4.1 result. The gate fields
 `exit_code`, `check_conclusion` and `commit_status` stay as they are. The
 post job recomputes all three and refuses a result whose values differ.
 `rules_version` stays 2. No task here needs a major bump. If one turns out

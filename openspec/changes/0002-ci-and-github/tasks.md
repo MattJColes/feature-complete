@@ -34,13 +34,13 @@ nothing.
 - **Side:** shared (`internal/contract`, `internal/core/evidencefacts`, `internal/runner/stages/verdict`)
 - **Spec:** verdict-and-gating, "The post job re-derives the facts the rules read" (delta), "The verdict stage gathers the facts the rules read"; run-contract, "Contract versions are checked on both sides"
 - **Inputs:** `internal/runner/stages/verdict/runtimeerrors.go` and the trace and HAR readers in `internal/runner/browser`; `examples/report/report.json`.
-- **Outputs:** an optional `attempt_windows` array (`number`, `started_at`, `finished_at`) on each criterion result in `schemas/run-result.schema.json`; `contract.Version` becomes `2.1`; the runner writes the windows. The pure readers for trace page errors, HAR 5xx responses and http exchange statuses move to `internal/core/evidencefacts`, taking a reader, a size limit and the sandbox origin. The runner's verdict stage calls them from there, so the rules see the same facts on both sides.
-- **Acceptance test:** the runner's verdict stage tests pass unchanged against the moved readers; a 2.1 result with windows round-trips through the validator; `fcx` 2.0 test fixtures still load (minor bump); a trace with a `pageError` read through `evidencefacts` gives the same answer the runner gave; a zip over its limit is refused, not read.
-- **Docs:** `docs/reference/run-contract.md` (versioning: 2.1), `docs/reference/verdict-rules.md` (where the facts come from).
+- **Outputs:** an optional `attempt_windows` array (`number`, `started_at`, `finished_at`) on each criterion result in `schemas/run-result.schema.json`; `contract.Version` becomes `4.1`; the runner writes the windows. The pure readers for trace page errors, HAR 5xx responses and http exchange statuses move to `internal/core/evidencefacts`, taking a reader, a size limit and the sandbox origin. The runner's verdict stage calls them from there, so the rules see the same facts on both sides.
+- **Acceptance test:** the runner's verdict stage tests pass unchanged against the moved readers; a 4.1 result with windows round-trips through the validator; `fcx` 4.0 test fixtures still load (minor bump); a trace with a `pageError` read through `evidencefacts` gives the same answer the runner gave; a zip over its limit is refused, not read.
+- **Docs:** `docs/reference/run-contract.md` (versioning: 4.1), `docs/reference/verdict-rules.md` (where the facts come from).
 
-- [ ] 26.1 Red: window round-trip and moved-reader tests
-- [ ] 26.2 Green: schema, runner, `evidencefacts`
-- [ ] 26.3 Docs; regenerate the examples and check `scripts/validate_examples.py`
+- [x] 26.1 Red: window round-trip and moved-reader tests
+- [x] 26.2 Green: schema, runner, `evidencefacts`
+- [x] 26.3 Docs; regenerate the examples and check `scripts/validate_examples.py`
 
 ## 27. Re-check, Re-render and Defang
 

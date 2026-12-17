@@ -467,6 +467,20 @@
           "description": "The model's short explanation. Untrusted when shown.",
           "type": "string"
         },
+        "attempt_windows": {
+          "description": "Attempts considered by the rules. Earlier, stale attempts do not count.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["number", "started_at", "finished_at"],
+            "properties": {
+              "number": {"type": "integer", "minimum": 1},
+              "started_at": {"type": "string", "format": "date-time"},
+              "finished_at": {"type": "string", "format": "date-time"}
+            }
+          }
+        },
         "attempts": {
           "type": "integer",
           "minimum": 0

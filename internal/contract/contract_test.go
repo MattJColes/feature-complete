@@ -465,3 +465,41 @@ func TestTriageWorkGoesToTheTriageModel(t *testing.T) {
 		})
 	}
 }
+
+func TestAttemptWindowsRoundTripAndRemainOptional(t *testing.T) {
+	v := newValidator(t)
+	sample := readExample(t, "report/report.json")
+	for _, version := range []string{"4.0", "4.1"} {
+		raw := withField(t, sample, func(d map[string]any) {
+			d["contract_version"] = version
+			for _, entry := range d["criteria"].([]any) {
+				c := entry.(map[string]any)
+				delete(c, "attempt_windows")
+				if version == "4.1" {
+					c["attempt_windows"] = []any{map[string]any{"number": 1, "started_at": "2026-12-14T09:05:30Z", "finished_at": "2026-12-14T09:06:15Z"}}
+				}
+			}
+		})
+		if err := v.Validate(KindResult, raw); err != nil {
+			t.Fatal(err)
+		}
+		var r Result
+		if err := json.Unmarshal(raw, &r); err != nil {
+			t.Fatal(err)
+		}
+		w := r.Criteria[0].AttemptWindows
+		if version == "4.1" && (len(w) != 1 || w[0].Number != 1 || !w[0].StartedAt.Before(w[0].FinishedAt)) {
+			t.Fatalf("windows: %+v", w)
+		}
+		out, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := v.Validate(KindResult, out); err != nil {
+			t.Fatal(err)
+		}
+		if version == "4.0" && bytes.Contains(out, []byte("attempt_windows")) {
+			t.Fatal("invented windows for an old result")
+		}
+	}
+}
