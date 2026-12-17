@@ -3500,8 +3500,10 @@ If the manifest sets `tests.command`, the
 sandbox. It finds the tests your change added and maps them to criteria. The
 [revert check](../reference/glossary.md#revert-check) then runs those new
 tests against the base source. A new test that still passes does not test the
-change. [Evidence and verdicts](evidence-and-verdicts.md#test-audit) has the
-detail.
+change. If the model's answer about which criteria the tests cover does not
+fit its schema, the run keeps the suite and revert check results. A
+`mapping-failed` finding says the tests were not mapped.
+[Evidence and verdicts](evidence-and-verdicts.md#test-audit) has the detail.
 
 ## Verdict and Reports
 
@@ -4938,6 +4940,7 @@ says the evidence was left out.
 | `test_audit` | `tests` | `revert-check-pass` | `medium`, for a new test that passes without the change |
 | `test_audit` | `tests` | `suite-failed` | `medium`, when the test suite fails or does not build on your branch |
 | `test_audit` | `tests` | `weak-test` | `low` and unconfirmed, for a test that checks too little |
+| `test_audit` | `tests` | `mapping-failed` | `info` and unconfirmed, when the model's answer about which criteria the new tests cover did not fit its schema. The suite and the revert check still count |
 
 ## SARIF
 

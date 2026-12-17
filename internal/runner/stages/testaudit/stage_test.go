@@ -13,6 +13,7 @@ import (
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
+	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/testaudit"
 )
@@ -536,4 +537,57 @@ func TestAWriteErrorThatIsNotADropFailsTheAudit(t *testing.T) {
 	if _, err := testaudit.Audit(t.Context(), s.deps); err == nil {
 		t.Error("a suite log that could not be written did not fail the audit")
 	}
+}
+
+// A model reply that never fits the schema loses only the mapping: the
+// suite and the revert check stand, and a finding says the tests were not
+// mapped, so nobody reads the missing untested list as full coverage.
+func TestAMappingReplyThatNeverFitsKeepsTheSuiteAndTheRevertCheck(t *testing.T) {
+	s := newStage(t)
+	s.model.replies = []string{`{"tests": [`, `{"tests": [`}
+	s.deps.Model = s.model
+	out, err := testaudit.Audit(t.Context(), s.deps)
+	if err != nil {
+		t.Fatalf("a bad mapping reply must not fail the audit: %v", err)
+	}
+	if out.Tests.Outcome != "passed" || out.Tests.RevertCheck == nil || !out.Tests.RevertCheck.Ran {
+		t.Errorf("tests = %+v, want the suite and the revert check kept", out.Tests)
+	}
+	if len(out.Tests.UntestedCriteria) != 0 || len(out.Mapping.Criteria) != 0 {
+		t.Errorf("untested = %v, mapping = %v: want neither, as nothing was mapped", out.Tests.UntestedCriteria, out.Mapping.Criteria)
+	}
+	if len(out.Findings) != 2 {
+		t.Fatalf("findings = %+v, want the revert check's and the mapping's", out.Findings)
+	}
+	rev, mapped := out.Findings[0], out.Findings[1]
+	if rev.Rule != "revert-check-pass" || rev.ID != "f-1" {
+		t.Errorf("first finding = %+v, want the revert check's", rev)
+	}
+	if mapped.ID != "f-2" || mapped.Rule != "mapping-failed" || mapped.Severity != contract.SeverityInfo ||
+		mapped.Confirmed || mapped.Category != "tests" || mapped.Source != string(contract.StageTestAudit) {
+		t.Errorf("mapping finding = %+v, want f-2, an unconfirmed info tests finding", mapped)
+	}
+	if !strings.Contains(mapped.Body, "does not match its schema") {
+		t.Errorf("mapping finding body = %q, want the model error", mapped.Body)
+	}
+	if got := out.Spend; got.ModelCalls != 1 || got.InputTokens == 0 {
+		t.Errorf("spend = %+v, want the mapping call counted", got)
+	}
+}
+
+func TestACancelledMappingStillFailsTheAudit(t *testing.T) {
+	s := newStage(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	s.deps.Model = cancelModel{cancel: cancel}
+	if _, err := testaudit.Audit(ctx, s.deps); err == nil {
+		t.Fatal("a cancelled run must fail the audit, so it can resume")
+	}
+}
+
+// cancelModel cancels the run as the mapping call starts.
+type cancelModel struct{ cancel context.CancelFunc }
+
+func (m cancelModel) Complete(ctx context.Context, _ model.Request) (model.Response, error) {
+	m.cancel()
+	return model.Response{}, ctx.Err()
 }

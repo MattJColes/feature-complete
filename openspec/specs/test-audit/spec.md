@@ -59,6 +59,10 @@ Untested criteria are listed in the result's `tests.untested_criteria`.
 - **WHEN** no new test maps to criterion 3
 - **THEN** the report marks criterion 3 as untested
 
+#### Scenario: the mapping reply never fits its schema
+- **WHEN** the model's mapping reply still does not fit its schema after the retry
+- **THEN** the suite and revert check results stand, `tests.untested_criteria` is left out, and an unconfirmed `info` finding with rule `mapping-failed` says the tests were not mapped
+
 ### Requirement: The revert check runs new tests without the change
 
 When `tests.revert_check` is true, the runner SHALL build a third tree: base
