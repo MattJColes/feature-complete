@@ -258,7 +258,7 @@ func TestTheImageBootsTheInvoicesApp(t *testing.T) {
 	for _, want := range []string{
 		"host mode: /usr/local/bin/fc-runner", "pass  build", "pass  start", "pass  health",
 		"pass  setup[0]", "pass  setup[1]", "pass  login              admin, member logged in",
-		"pass  photo admin", "pass  photo member", "fcx doctor: 13 passed, 0 failed, 0 skipped",
+		"pass  photo admin", "pass  photo member", "pass  outside calls      no outside calls during boot", "fcx doctor: 14 passed, 0 failed, 0 skipped",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("fcx doctor has no %q", want)
