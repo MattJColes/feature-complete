@@ -253,8 +253,8 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 	}
 	result := readExample(t, "report/report.json")
 
-	if err := v.Validate(KindResult, withField(t, result, addFields("3.4"))); err != nil {
-		t.Errorf("a 3.4 result with new optional fields was refused: %v", err)
+	if err := v.Validate(KindResult, withField(t, result, addFields("4.4"))); err != nil {
+		t.Errorf("a 4.4 result with new optional fields was refused: %v", err)
 	}
 	if err := v.Validate(KindResult, withField(t, result, addFields(Version))); err == nil {
 		t.Errorf("a %s result with unknown fields was accepted", Version)
@@ -262,11 +262,11 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 
 	// A newer minor still gets every rule the known schema has.
 	broken := withField(t, result, func(d map[string]any) {
-		d["contract_version"] = "3.4"
+		d["contract_version"] = "4.4"
 		d["verdict"] = "probably_fine"
 	})
 	if err := v.Validate(KindResult, broken); err == nil {
-		t.Error("a 3.4 result with an unknown verdict was accepted")
+		t.Error("a 4.4 result with an unknown verdict was accepted")
 	}
 }
 
@@ -297,6 +297,8 @@ func TestResultCarriesOutsideCalls(t *testing.T) {
 		}
 		d["outside_calls"] = map[string]any{
 			"calls": []any{
+				map[string]any{"stage": "boot", "host": "auth.test", "method": "GET", "path": "/jwks", "status": 200,
+					"answered_by": "provider", "evidence_id": "ev-0003"},
 				map[string]any{"criterion_id": "ac-1", "attempt": 1, "stage": "exercise", "host": "api.payments.test",
 					"method": "POST", "path": "/v1/charges", "status": 200, "answered_by": "fake",
 					"fake_file": "fc/fakes/api.payments.test.yml", "evidence_id": "ev-0001"},
@@ -315,10 +317,10 @@ func TestResultCarriesOutsideCalls(t *testing.T) {
 		d["outside_calls"].(map[string]any)["calls"].([]any)[0].(map[string]any)["answered_by"] = "real"
 	})
 	if err := v.Validate(KindResult, bad); err == nil {
-		t.Error("a call answered by something other than a fake, a refusal or a failed handshake was accepted")
+		t.Error("an unknown answer source was accepted")
 	}
-	if !strings.HasPrefix(Version, "3.") {
-		t.Errorf("Version is %s; new warning codes change the contract's major", Version)
+	if !strings.HasPrefix(Version, "4.") {
+		t.Errorf("Version is %s; provider answers change the contract's major", Version)
 	}
 }
 
@@ -373,12 +375,13 @@ func TestCheckVersion(t *testing.T) {
 		wantErr   bool
 		wantMajor bool // the error is a *VersionError
 	}{
-		{"3.0", false, false},
-		{"3.4", false, false},
-		{"3.10", false, false},
+		{"4.0", false, false},
+		{"4.4", false, false},
+		{"4.10", false, false},
 		{"1.2", true, true},
 		{"2.0", true, true},
-		{"4.0", true, true},
+		{"3.0", true, true},
+		{"5.0", true, true},
 		{"2", true, false},
 		{"2.", true, false},
 		{".1", true, false},

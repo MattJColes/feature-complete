@@ -70,7 +70,7 @@ One JSON object. The main fields:
 
 | Field | What it holds |
 |---|---|
-| `contract_version` | `MAJOR.MINOR`, currently `3.0` |
+| `contract_version` | `MAJOR.MINOR`, currently `4.0` |
 | `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `2` |
 | `run_key` | The [run key](glossary.md#run-key) that names this run |
 | `mode` | `local` for a worktree, `ci` for a pull request |
@@ -93,7 +93,7 @@ One JSON object. The main fields:
 stderr, never stdout. Each event has an envelope:
 
 ```json
-{"contract_version": "3.0", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+{"contract_version": "4.0", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
 ```
 
 `seq` goes up by one per event. After a resume it carries on from the last
@@ -194,6 +194,9 @@ Version 3.0 adds `outside_calls` and two warning codes. `dependency_refused`
 names hosts the [gateway](glossary.md#gateway) could not answer.
 `dependency_synthesised` names hosts answered by the model. Affected criteria carry `synthesised: true`. A 3.0 reader
 rejects 2.0 results.
+
+Version 4.0 adds `provider` to the allowed values of `answered_by` for
+test sign-in. A 4.0 reader rejects 3.0 results.
 
 Both binaries do this through the Go package
 [`internal/contract`](https://github.com/MattJColes/feature-complete/tree/main/internal/contract).

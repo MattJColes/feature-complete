@@ -125,7 +125,7 @@ MAJOR and MUST ignore unknown fields only within the same MAJOR.
 - **THEN** it accepts the result
 
 #### Scenario: a major mismatch
-- **WHEN** `fcx` 3.0 reads a result with `contract_version` 2.0
+- **WHEN** `fcx` 4.0 reads a result with `contract_version` 3.0
 - **THEN** it refuses it and names both versions
 
 ### Requirement: Paths in the contract stay inside the run directory
@@ -138,10 +138,11 @@ with an absolute path, a `..` segment or a symlink that leaves `evidence/`.
 - **WHEN** an evidence item's path is `../../.git/config`
 - **THEN** the schema rejects it and `fcx` refuses the result
 
-### Requirement: Contract 3.0 carries outside calls
+### Requirement: Contract 4.0 carries outside calls
 
-A 3.0 reader SHALL accept `outside_calls` with calls, omitted count and fake
+A 4.0 reader SHALL accept `outside_calls` with calls, omitted count and fake
 file use, and the warnings `dependency_refused` and `dependency_synthesised`.
+It SHALL accept `provider` as the answer source for simulated sign-in calls.
 
 #### Scenario: a refused request
 - **WHEN** the gateway returns a refusal
