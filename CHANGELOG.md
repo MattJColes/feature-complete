@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.0](https://github.com/MattJColes/feature-complete/compare/v0.1.1...v0.2.0) (2026-12-17)
+
+
+### Features
+
+* add feature maps to the demo apps ([2d6fc4d](https://github.com/MattJColes/feature-complete/commit/2d6fc4d2047b639f66c558c4639e00b8273ca63ffe14ccc023771c79e6f6f0e5))
+
+
+### Bug Fixes
+
+* ask for a criterion per stated behaviour and only named routes ([6d17776](https://github.com/MattJColes/feature-complete/commit/6d17776989911c190a0c66c6f4ce6e1f9fac42aaf1762a628a9b47661e4c5f46))
+* keep the head sweep when the base branch cannot boot ([3e7a327](https://github.com/MattJColes/feature-complete/commit/3e7a3275a55887e700593b55348174c144185064f45595ec5fe3650e32fdc2e1))
+* keep the sweep going without base photos, add demo maps and sharpen the intent prompt ([7c86b5a](https://github.com/MattJColes/feature-complete/commit/7c86b5ac96a5e78f2b4bef1bf196c51e7eb53150bbea76b5dd3611b696c59d46))
+* keep the test audit on a bad mapping reply and record http redirects ([b935e98](https://github.com/MattJColes/feature-complete/commit/b935e98e05363d3b4494b5332466d720da7c4e116883c17420fb876ecdb9f7a8))
+* keep the test audit when the mapping reply never fits its schema ([054bbb6](https://github.com/MattJColes/feature-complete/commit/054bbb644c5115a8b9a7648e53d61a34ec5ad99b67176793e2042c18d6e548e0))
+* record an http redirect instead of following it ([0dd9994](https://github.com/MattJColes/feature-complete/commit/0dd999412fbaf9180349a76eee1c54f2b8844d792bef3aab875754d6845176b0))
+
 ## [0.1.1](https://github.com/MattJColes/feature-complete/compare/v0.1.0...v0.1.1) (2026-12-16)
 
 
