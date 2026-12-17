@@ -33,6 +33,18 @@ func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (_ r
 	if err != nil {
 		return run.SweepOutcome{}, fmt.Errorf("live: sweep: %w", err)
 	}
+	// The calls the app made while it booted and its users logged in.
+	if _, err := s.out.flush(ctx, "boot", contract.StageBoot, "", 0); err != nil {
+		return run.SweepOutcome{}, err
+	}
+	if err := s.out.begin(ctx, "sweep"); err != nil {
+		return run.SweepOutcome{}, err
+	}
+	defer func() {
+		if _, ferr := s.out.flush(context.WithoutCancel(ctx), "sweep", contract.StageSweep, "", 0); ferr != nil && err == nil {
+			err = ferr
+		}
+	}()
 	out, err := sweep.Run(ctx, sweep.Deps{
 		Browser: s.br, State: s.states[s.firstUI], Client: s.client, Logs: s.sb.Logs,
 		Evidence: s.st.o.Evidence, BaseURL: s.base, Lock: s.lock, Viewports: s.st.viewports(),
@@ -127,8 +139,32 @@ func (s *session) bootBase(ctx context.Context) (sweep.BaseSession, error) {
 }
 
 // Attempt runs one attempt of c as the body of its child workflow: in the
-// browser for a ui criterion, else with the HTTP and shell tools.
+// browser for a ui criterion, else with the HTTP and shell tools. The
+// gateway marks the attempt's start, so its fake pairs answer in order
+// from the first, and the outside calls the attempt made become one of its
+// network items.
 func (s *session) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string,
+	limit budget.Limit,
+) (agent.AttemptResult, error) {
+	dir := fmt.Sprintf("%s/a%d", c.ID, attempt)
+	if err := s.out.begin(ctx, dir); err != nil {
+		return agent.AttemptResult{}, err
+	}
+	res, err := s.attempt(ctx, rt, c, attempt, epoch, limit)
+	if err != nil || res.Stale || res.Outcome == nil {
+		return res, err
+	}
+	item, err := s.out.flush(ctx, dir, contract.StageExercise, c.ID, attempt)
+	if err != nil {
+		return agent.AttemptResult{}, err
+	}
+	if item != nil {
+		res.Outcome.Items = append(res.Outcome.Items, *item)
+	}
+	return res, nil
+}
+
+func (s *session) attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string,
 	limit budget.Limit,
 ) (agent.AttemptResult, error) {
 	req := s.st.o.Request
@@ -194,6 +230,9 @@ func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (tes
 	if err != nil {
 		return testaudit.Result{}, fmt.Errorf("live: test audit: %w", err)
 	}
+	if err := s.out.begin(ctx, "test_audit"); err != nil {
+		return testaudit.Result{}, err
+	}
 	out, err := testaudit.Audit(ctx, testaudit.StageDeps{
 		Tests: *req.Manifest.Tests, Files: req.Change.Files, Diff: diff,
 		HeadDir: s.st.dir(req.Workspace.HeadDir), BaseDir: s.st.dir(req.Workspace.BaseDir),
@@ -209,6 +248,9 @@ func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (tes
 	})
 	if err != nil {
 		return out, fmt.Errorf("live: %w", err)
+	}
+	if _, err := s.out.flush(ctx, "test_audit", contract.StageTestAudit, "", 0); err != nil {
+		return out, err
 	}
 	return out, nil
 }

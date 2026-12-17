@@ -52,7 +52,7 @@ type Result struct {
 	// the gateway answered or refused. Nil when there were none.
 	OutsideCalls  *OutsideCalls `json:"outside_calls,omitempty"`
 	Warnings      []Warning     `json:"warnings,omitzero"`
-	EvidenceIndex string    `json:"evidence_index"`
+	EvidenceIndex string        `json:"evidence_index"`
 }
 
 // Gate is what the verdict means for CI.

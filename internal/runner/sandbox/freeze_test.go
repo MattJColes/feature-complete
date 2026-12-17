@@ -269,3 +269,102 @@ func TestFreezeRejectsBrokenModels(t *testing.T) {
 		t.Error("a broken resolved model was accepted")
 	}
 }
+
+func gatewayOpts(ws string) FreezeOptions {
+	o := freezeOpts(ws)
+	o.Gateway = &GatewayEnv{Proxy: "http://fc-gateway:3128", CAVolume: "fc-0123abcd-gateway-ca"}
+	return o
+}
+
+// TestFreezePointsEveryServiceAtTheGateway: every service's outside calls go
+// to the gateway, calls between services do not, and the run's CA is
+// mounted read-only and named in the usual CA bundle variables.
+func TestFreezePointsEveryServiceAtTheGateway(t *testing.T) {
+	ws := workspace(t)
+	m := model(ws, `{"services": {
+	  "app": {"image": "busybox", "environment": {"SSL_CERT_FILE": "/own/ca.pem", "HTTPS_PROXY": "http://corp:8080", "NO_PROXY": "internal.test"}},
+	  "db": {"image": "busybox"}}}`)
+	frozen, notes, err := Freeze(m, m, gatewayOpts(ws))
+	if err != nil {
+		t.Fatalf("Freeze: %v", err)
+	}
+	for _, name := range []string{"app", "db"} {
+		svc := frozenService(t, frozen, name)
+		env, _ := svc["environment"].(map[string]any)
+		for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
+			if env[k] != "http://fc-gateway:3128" {
+				t.Errorf("%s.%s = %v, want the gateway", name, k, env[k])
+			}
+		}
+		for _, k := range []string{"NO_PROXY", "no_proxy"} {
+			list, _ := env[k].(string)
+			for _, want := range []string{"app", "db", "localhost", "127.0.0.1"} {
+				if !slices.Contains(strings.Split(list, ","), want) {
+					t.Errorf("%s.%s = %q lacks %s", name, k, list, want)
+				}
+			}
+		}
+		vols, _ := svc["volumes"].([]any)
+		want := map[string]any{"type": "volume", "source": GatewayCAVolumeKey, "target": GatewayCADir, "read_only": true}
+		if !slices.ContainsFunc(vols, func(v any) bool { return reflect.DeepEqual(v, want) }) {
+			t.Errorf("%s.volumes = %v, want the CA volume read-only", name, vols)
+		}
+	}
+	app, db := frozenService(t, frozen, "app")["environment"].(map[string]any), frozenService(t, frozen, "db")["environment"].(map[string]any)
+	if app["SSL_CERT_FILE"] != "/own/ca.pem" {
+		t.Errorf("the app's own SSL_CERT_FILE was replaced: %v", app["SSL_CERT_FILE"])
+	}
+	if !strings.Contains(app["NO_PROXY"].(string), "internal.test") {
+		t.Errorf("the app's own NO_PROXY entries were lost: %v", app["NO_PROXY"])
+	}
+	for _, k := range []string{"SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS", "AWS_CA_BUNDLE", "CURL_CA_BUNDLE"} {
+		if db[k] != GatewayCAFile {
+			t.Errorf("db.%s = %v, want %s", k, db[k], GatewayCAFile)
+		}
+	}
+	if app["REQUESTS_CA_BUNDLE"] != GatewayCAFile || db["NODE_USE_ENV_PROXY"] != "1" {
+		t.Errorf("unset variables were not filled in: %v", app)
+	}
+	var top map[string]any
+	if err := json.Unmarshal(frozen, &top); err != nil {
+		t.Fatal(err)
+	}
+	vol := top["volumes"].(map[string]any)[GatewayCAVolumeKey]
+	if !reflect.DeepEqual(vol, map[string]any{"name": "fc-0123abcd-gateway-ca", "external": true}) {
+		t.Errorf("top-level CA volume = %v", vol)
+	}
+	if !slices.ContainsFunc(notes, func(n string) bool { return strings.HasPrefix(n, "app: HTTPS_PROXY points at the gateway") }) {
+		t.Errorf("notes %q do not say the app's own proxy was replaced", notes)
+	}
+}
+
+func TestFreezeWithoutAGatewaySetsNoProxy(t *testing.T) {
+	ws := workspace(t)
+	m := model(ws, `{"services": {"app": {"image": "busybox"}}}`)
+	frozen, _, err := Freeze(m, m, freezeOpts(ws))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env, ok := frozenService(t, frozen, "app")["environment"]; ok {
+		t.Errorf("environment %v set with no gateway", env)
+	}
+}
+
+func TestFreezeRefusesNamesTheGatewayUses(t *testing.T) {
+	ws := workspace(t)
+	cases := map[string]string{
+		"a service named fc-gateway": `{"services": {"fc-gateway": {"image": "busybox"}}}`,
+		"a volume named like the CA": `{"services": {"app": {"image": "busybox"}}, "volumes": {"fc-gateway-ca": {}}}`,
+		"a mount on the CA folder":   `{"services": {"app": {"image": "busybox", "tmpfs": ["/etc/fc-gateway"]}}}`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			m := model(ws, body)
+			_, _, err := Freeze(m, m, gatewayOpts(ws))
+			var pe *PolicyError
+			if !errors.As(err, &pe) || !strings.Contains(err.Error(), "gateway") {
+				t.Fatalf("Freeze error %v, want a policy error naming the gateway", err)
+			}
+		})
+	}
+}

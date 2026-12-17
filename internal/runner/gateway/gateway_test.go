@@ -228,10 +228,10 @@ func TestControlPathNeedsTheToken(t *testing.T) {
 
 func TestTokenMatches(t *testing.T) {
 	cases := map[string]bool{
-		testToken:                true,
-		"":                       false,
-		testToken[:31]:           false,
-		testToken + "0":          false,
+		testToken:                  true,
+		"":                         false,
+		testToken[:31]:             false,
+		testToken + "0":            false,
 		strings.ToUpper(testToken): false,
 	}
 	for got, want := range cases {

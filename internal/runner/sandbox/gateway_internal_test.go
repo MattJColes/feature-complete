@@ -1,0 +1,129 @@
+package sandbox
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+)
+
+// withGateway is a booted sandbox whose gateway and CA volume are up.
+func withGateway(t *testing.T, d *dockerCLI) *Sandbox {
+	t.Helper()
+	sb := booted(t, d)
+	sb.gateway = "fc-abcdef12-gateway"
+	sb.gatewayVolume = "fc-abcdef12-gateway-ca"
+	return sb
+}
+
+// TestCloseRemovesTheGatewayAndItsVolume: the gateway goes with the
+// sandbox, and its CA volume once nothing mounts it: after compose down.
+// A removal that fails is tried again by the next Close.
+func TestCloseRemovesTheGatewayAndItsVolume(t *testing.T) {
+	f, d := newFakeDocker(t,
+		rule{pattern: "rm -f fc-abcdef12-gateway", code: 1, once: "gw"},
+		rule{pattern: "volume rm -f fc-abcdef12-gateway-ca", code: 1, once: "vol"},
+	)
+	sb := withGateway(t, d)
+	if err := sb.Close(t.Context()); err == nil {
+		t.Fatal("the first Close reported no error")
+	}
+	if err := sb.Close(t.Context()); err != nil {
+		t.Fatalf("the second Close: %v", err)
+	}
+	calls := f.calls()
+	for _, c := range []string{"rm -f fc-abcdef12-gateway", "volume rm -f fc-abcdef12-gateway-ca"} {
+		if n := count(calls, c); n != 2 {
+			t.Errorf("%q ran %d times, want 2; calls:\n%v", c, n, calls)
+		}
+	}
+	if down, vol := index(calls, "compose --project-directory"), index(calls, "volume rm -f fc-abcdef12-gateway-ca"); vol < down {
+		t.Errorf("the CA volume was removed at %d, before compose down at %d", vol, down)
+	}
+	if gw, net := index(calls, "rm -f fc-abcdef12-gateway"), index(calls, "network rm fc-abcdef12-run"); net < gw {
+		t.Errorf("the run network was removed at %d, before the gateway at %d", net, gw)
+	}
+}
+
+// fakesWorkspace is a checkout with the given files under fc/fakes.
+func fakesWorkspace(t *testing.T, files map[string]string) string {
+	t.Helper()
+	ws := t.TempDir()
+	dir := filepath.Join(ws, "fc", "fakes")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return ws
+}
+
+const okFake = "- {request: {method: GET, path: /}, response: {status: 200}}\n"
+
+func TestReadFakesReadsTheHeadsFakeFiles(t *testing.T) {
+	v, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws := fakesWorkspace(t, map[string]string{"api.a.test.yml": okFake, "api.b.test.yml": okFake, "README.md": "notes"})
+	files, err := readFakes(ws, v)
+	if err != nil {
+		t.Fatalf("readFakes: %v", err)
+	}
+	if len(files) != 2 || files[0].Path != "fc/fakes/api.a.test.yml" || files[1].Host != "api.b.test" {
+		t.Errorf("read %+v", files)
+	}
+	none, err := readFakes(t.TempDir(), v)
+	if err != nil || len(none) != 0 {
+		t.Errorf("a checkout with no fc/fakes gave %v, %v", none, err)
+	}
+}
+
+// TestReadFakesRefuses: a fake file comes from the pull request, so one
+// that leaves the checkout, is too big or does not parse stops the boot
+// with the file named.
+func TestReadFakesRefuses(t *testing.T) {
+	v, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "secret.yml")
+	if err := os.WriteFile(outside, []byte(okFake), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name  string
+		setup func(t *testing.T) string
+		want  string
+	}{
+		{"link out of the checkout", func(t *testing.T) string {
+			ws := fakesWorkspace(t, nil)
+			if err := os.Symlink(outside, filepath.Join(ws, "fc", "fakes", "api.x.test.yml")); err != nil {
+				t.Fatal(err)
+			}
+			return ws
+		}, "api.x.test.yml"},
+		{"too big", func(t *testing.T) string {
+			return fakesWorkspace(t, map[string]string{"api.x.test.yml": okFake + "#" + strings.Repeat("x", maxFakeFile)})
+		}, "api.x.test.yml"},
+		{"does not parse", func(t *testing.T) string {
+			return fakesWorkspace(t, map[string]string{"api.x.test.yml": "- request: ["})
+		}, "api.x.test.yml"},
+		{"yaml suffix", func(t *testing.T) string {
+			return fakesWorkspace(t, map[string]string{"api.x.test.yaml": okFake})
+		}, "api.x.test.yaml"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := readFakes(c.setup(t), v)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("readFakes = %v, want an error naming %s", err, c.want)
+			}
+		})
+	}
+}

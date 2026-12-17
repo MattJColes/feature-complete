@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 )
 
 // errDynamicHelper says the helper binary needs a C library the empty helper
@@ -27,28 +29,18 @@ func helperImage(ctx context.Context, d *dockerCLI, binary string) (string, erro
 	if err := checkStatic(data); err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(data)
+	raw, err := helperTar(data)
+	if err != nil {
+		return "", err
+	}
+	// The tag is the layer's hash, so a change to the image's layout is a
+	// new image even for the same binary.
+	sum := sha256.Sum256(raw)
 	tag := "fc-runner-helper:" + hex.EncodeToString(sum[:])[:16]
 	if _, err := d.output(ctx, "image", "inspect", "--format", "{{.Id}}", tag); err == nil {
 		return tag, nil
 	}
-	var buf bytes.Buffer
-	tw := tar.NewWriter(&buf)
-	for _, dir := range []string{"etc/", "tmp/"} {
-		if err := tw.WriteHeader(&tar.Header{Name: dir, Typeflag: tar.TypeDir, Mode: 0o755}); err != nil {
-			return "", fmt.Errorf("write the helper image: %w", err)
-		}
-	}
-	if err := tw.WriteHeader(&tar.Header{Name: "fc-runner", Mode: 0o555, Size: int64(len(data)), Typeflag: tar.TypeReg}); err != nil {
-		return "", fmt.Errorf("write the helper image: %w", err)
-	}
-	if _, err := tw.Write(data); err != nil {
-		return "", fmt.Errorf("write the helper image: %w", err)
-	}
-	if err := tw.Close(); err != nil {
-		return "", fmt.Errorf("write the helper image: %w", err)
-	}
-	res, err := d.run(ctx, &buf, "image", "import",
+	res, err := d.run(ctx, bytes.NewReader(raw), "image", "import",
 		"--change", `ENTRYPOINT ["/fc-runner"]`, "--change", "USER "+nonRootUser, "-", tag)
 	if err != nil {
 		return "", err
@@ -78,4 +70,40 @@ func checkStatic(data []byte) error {
 		}
 	}
 	return nil
+}
+
+// helperTar is the helper image's one layer: fc-runner, read-only and
+// root's, the folders a program expects, and the gateway's CA folder,
+// owned by the user the helpers run as. Docker fills a new volume mounted
+// there from it, owner included, so the gateway can write to the volume.
+func helperTar(binary []byte) ([]byte, error) {
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	uid, gid := nonRootIDs()
+	headers := []*tar.Header{
+		{Name: "etc/", Typeflag: tar.TypeDir, Mode: 0o755},
+		{Name: "tmp/", Typeflag: tar.TypeDir, Mode: 0o755},
+		{Name: strings.TrimPrefix(gatewayCADirInContainer, "/") + "/", Typeflag: tar.TypeDir, Mode: 0o755, Uid: uid, Gid: gid},
+		{Name: "fc-runner", Mode: 0o555, Size: int64(len(binary)), Typeflag: tar.TypeReg},
+	}
+	for _, h := range headers {
+		if err := tw.WriteHeader(h); err != nil {
+			return nil, fmt.Errorf("write the helper image: %w", err)
+		}
+	}
+	if _, err := tw.Write(binary); err != nil {
+		return nil, fmt.Errorf("write the helper image: %w", err)
+	}
+	if err := tw.Close(); err != nil {
+		return nil, fmt.Errorf("write the helper image: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
+// nonRootIDs are nonRootUser's uid and gid.
+func nonRootIDs() (int, int) {
+	u, g, _ := strings.Cut(nonRootUser, ":")
+	uid, _ := strconv.Atoi(u)
+	gid, _ := strconv.Atoi(g)
+	return uid, gid
 }

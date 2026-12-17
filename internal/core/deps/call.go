@@ -23,6 +23,13 @@ const (
 	AnsweredHandshakeFailed = "handshake_failed"
 )
 
+// EvidenceSubkind is the subkind of the network items that hold the
+// gateway's log.
+const EvidenceSubkind = "gateway"
+
+// EvidenceFile is the name of each such item's file.
+const EvidenceFile = "outside-calls.json"
+
 // BodyCap is how much of one body the log keeps. A default to tune.
 const BodyCap = 16 << 10
 

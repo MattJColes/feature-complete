@@ -209,7 +209,11 @@ func (s *Sandbox) reap(ctx context.Context, p, what string) {
 	fail(err)
 	got, err = ids(ctx, s.docker, "volume", "ls", "-q", "--filter", "name="+builder+"_state")
 	fail(err)
-	fail(s.remove(ctx, n, "volumes", []string{"volume", "rm", "-f"}, append(vols, exactly(got, builder+"_state")...)))
+	vols = append(vols, exactly(got, builder+"_state")...)
+	// The gateway's CA volume carries the sandbox label, not compose's.
+	got, err = ids(ctx, s.docker, "volume", "ls", "-q", "--filter", "label="+labelKey+"="+p)
+	fail(err)
+	fail(s.remove(ctx, n, "volumes", []string{"volume", "rm", "-f"}, append(vols, got...)))
 	for _, label := range []string{labelKey, composeProjectLabel} {
 		count, err := removeImages(ctx, s.docker, label+"="+p)
 		fail(err)

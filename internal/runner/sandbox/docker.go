@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/gateway"
 )
 
 // DefaultBuildKitImage is the BuildKit image the build phase's builder runs.
@@ -136,6 +137,11 @@ type Sandbox struct {
 	// its per-run image, once StartBrowser has run.
 	browser      string
 	browserImage string
+	// gateway and gatewayVolume are fc-gateway's container and its CA
+	// volume; gw is its control client.
+	gateway       string
+	gatewayVolume string
+	gw            *gateway.Client
 	// swept is set once Close has removed every labelled container, so a
 	// later Close does not list them again.
 	swept bool
@@ -293,6 +299,11 @@ func (s *Sandbox) boot(ctx context.Context, p plan) error {
 	if err := s.network(ctx, s.RunNetwork(), true); err != nil {
 		return err
 	}
+	// The gateway is up before anything of the app's runs, so its first
+	// outside call reaches it.
+	if err := s.startGateway(ctx); err != nil {
+		return err
+	}
 	if p.build != nil {
 		if err := s.build(ctx, *p.build); err != nil {
 			return err
@@ -369,6 +380,7 @@ func (s *Sandbox) freeze(ctx context.Context, p plan) error {
 		RunNetwork: s.RunNetwork(),
 		Runtime:    s.runtime,
 		Limits:     s.opts.Limits,
+		Gateway:    s.gatewayEnv(),
 	}
 	frozen, notes, err := Freeze(unresolved, resolved, fo)
 	if err != nil {
@@ -720,6 +732,9 @@ func (s *Sandbox) Close(ctx context.Context) error {
 	if err := s.stopBrowser(ctx); err != nil {
 		errs = append(errs, err)
 	}
+	if err := s.stopGatewayContainer(ctx); err != nil {
+		errs = append(errs, err)
+	}
 	if s.frozen != "" {
 		if err := s.down(ctx); err != nil {
 			errs = append(errs, err)
@@ -731,6 +746,9 @@ func (s *Sandbox) Close(ctx context.Context) error {
 		errs = append(errs, err)
 	}
 	if err := s.removeLabelled(ctx); err != nil {
+		errs = append(errs, err)
+	}
+	if err := s.removeGatewayVolume(ctx); err != nil {
 		errs = append(errs, err)
 	}
 	// Whatever could not be removed stays listed, so a second Close retries it.
