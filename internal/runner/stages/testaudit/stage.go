@@ -95,11 +95,25 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 		calls = 1 // Map asks the model only when there are tests to map
 	}
 	spend := budget.Cost(deps.ModelName, usage, calls)
-	if err != nil {
+	switch {
+	case errors.Is(err, model.ErrSchema):
+		// A reply that never fits loses only the mapping. The finding says
+		// so, because an empty untested list would read as full coverage.
+		findings = append(findings, contract.Finding{
+			Severity: contract.SeverityInfo,
+			Title:    "The new tests were not mapped to the criteria",
+			Body: "The model's answer did not fit its schema, so this result does not say which " +
+				"criteria the new tests cover. The suite and the revert check above still ran. " + err.Error(),
+			Category: "tests",
+			Source:   string(contract.StageTestAudit),
+			Rule:     "mapping-failed",
+		})
+	case err != nil:
 		return Result{Usage: usage, Spend: spend}, err
+	default:
+		tests.UntestedCriteria = mapping.Untested
+		findings = append(findings, weak...)
 	}
-	tests.UntestedCriteria = mapping.Untested
-	findings = append(findings, weak...)
 	// Suite and Revert know only the pattern rules. What they quote from the
 	// test output, such as a failing test's name, leaves redacted with the
 	// run's known secrets too.

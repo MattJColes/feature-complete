@@ -215,6 +215,7 @@ says the evidence was left out.
 | `test_audit` | `tests` | `revert-check-pass` | `medium`, for a new test that passes without the change |
 | `test_audit` | `tests` | `suite-failed` | `medium`, when the test suite fails or does not build on your branch |
 | `test_audit` | `tests` | `weak-test` | `low` and unconfirmed, for a test that checks too little |
+| `test_audit` | `tests` | `mapping-failed` | `info` and unconfirmed, when the model's answer about which criteria the new tests cover did not fit its schema. The suite and the revert check still count |
 
 ## SARIF
 

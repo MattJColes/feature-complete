@@ -97,8 +97,9 @@ type exchangeResponse struct {
 	BodyTruncated bool              `json:"body_truncated,omitempty"`
 }
 
-// Call sends the request. The origin is checked before it is sent and on
-// every redirect.
+// Call sends the request. The origin is checked before it is sent. A
+// redirect is not followed: its status and Location are the evidence, and
+// the agent can request the target itself, through the same check.
 func (HTTP) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	var in httpInput
 	if r, ok := decode(call.Input, &in); !ok {
@@ -190,18 +191,15 @@ func resolve(base, raw string) (string, error) {
 	return b.ResolveReference(u).String(), nil
 }
 
-// lockedClient is env's client, or a plain one, with every redirect checked
-// against the lock.
+// lockedClient is env's client, or a plain one, that never follows a
+// redirect, so it sends only the request the lock checked.
 func lockedClient(env *Env) *http.Client {
 	c := http.Client{Timeout: httpTimeout}
 	if env.Client != nil {
 		c = *env.Client
 	}
-	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 10 {
-			return errors.New("stopped after 10 redirects")
-		}
-		return env.Lock.Check(req.URL.String())
+	c.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
 	}
 	return &c
 }

@@ -40,7 +40,10 @@ network. Every other request is refused before it leaves the tool:
   because they bypass routing. WebSockets go through `routeWebSocket` and the
   same check.
 - HTTP tool: the URL is parsed and resolved, and the request is refused
-  unless the origin matches. Redirects are followed only to allowed origins.
+  unless the origin matches. It does not follow redirects: it records the 3xx
+  and its `Location`, and the agent requests the target itself, through the
+  same check. (It followed redirects to allowed origins until 2026-12-17,
+  which hid every 3xx from the evidence.)
 - Neither tool uses a proxy. Chromium gets `--no-proxy-server` and the HTTP
   client has no proxy function, because CI hosts often set `HTTPS_PROXY` and
   sandbox traffic must never leave through it (found by the spike).
