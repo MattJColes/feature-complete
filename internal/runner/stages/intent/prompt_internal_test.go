@@ -71,3 +71,18 @@ func TestReadWorkspaceStopsAtItsCap(t *testing.T) {
 		t.Errorf("read %d bytes, want the cap %d", len(got), maxWorkspaceRead)
 	}
 }
+
+// A cheap model folded a description of eight behaviours into one criterion,
+// and invented a route nothing named. The prompt asks for one criterion per
+// behaviour and for routes the change or the Feature Map names.
+func TestTheCriteriaPromptAsksForEachBehaviourAndNamedRoutes(t *testing.T) {
+	for _, want := range []string{
+		"one criterion for each behaviour",
+		"its own criterion",
+		"Never invent a route",
+	} {
+		if !strings.Contains(criteriaSystem, want) {
+			t.Errorf("the criteria prompt does not say %q", want)
+		}
+	}
+}

@@ -26,7 +26,7 @@
             "type": "string"
           },
           "route": {
-            "description": "Where to start, such as /invoices or POST /api/invoices/7/void.",
+            "description": "Where to start: a page path, or a method and a path, that the INTENT, DIFF or FEATUREMAP names.",
             "type": "string"
           },
           "role": {

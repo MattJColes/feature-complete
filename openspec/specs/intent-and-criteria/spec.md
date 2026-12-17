@@ -70,6 +70,10 @@ is never parsed.
 - **WHEN** the model marks a criterion `stated` with a quote that is not in the title, body or commit messages
 - **THEN** the criterion is `assumed` and carries no quote
 
+#### Scenario: a description that states several behaviours
+- **WHEN** one sentence of the description states a sort order, its default and an error for an unknown value
+- **THEN** the model is asked for a criterion for each, and to start each at a route the description, the diff or the Feature Map names
+
 ### Requirement: Pull request text reaches the model only inside markers
 
 Title, body, commit messages and the diff SHALL be redacted and wrapped in

@@ -85,6 +85,10 @@ Then form. The model reads the commit messages, the diff and the Feature Map,
 each [redacted](../reference/glossary.md#redaction) first. Each criterion
 names a [surface](../reference/glossary.md#surface) (`ui`, `api` or `cli`), a
 risk and whether your description stated it or the model inferred it.
+The model is asked for one criterion per behaviour your description states,
+so a sentence that names a default and an error case gives two or more. Each
+criterion starts at a page or endpoint that your description, the diff or
+the Feature Map names.
 [Evidence and verdicts](evidence-and-verdicts.md#criteria) shows an example.
 
 `fcx criteria` runs this stage on its own. It boots nothing, so it is a cheap
