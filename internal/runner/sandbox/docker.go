@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/gateway"
 )
 
 // DefaultBuildKitImage is the BuildKit image the build phase's builder runs.
@@ -94,6 +95,9 @@ type BootError struct {
 	ExitCode int
 	Output   string
 	Err      error
+	// Refused names the outside hosts the gateway answered with nothing
+	// before the step failed. They are the app's choice, so untrusted.
+	Refused []string
 }
 
 func (e *BootError) Error() string {
@@ -111,6 +115,10 @@ func (e *BootError) Unwrap() error { return e.Err }
 
 // Reason is the run result's reason.
 func (e *BootError) Reason() string { return "boot_failed" }
+
+// RefusedHosts names the outside hosts the gateway answered with nothing
+// before the step failed.
+func (e *BootError) RefusedHosts() []string { return e.Refused }
 
 // UnavailableError ends a run not_runnable with reason sandbox_unavailable:
 // there is no Docker, or no gVisor where it is required.
@@ -143,6 +151,11 @@ type Sandbox struct {
 	// its per-run image, once StartBrowser has run.
 	browser      string
 	browserImage string
+	// gateway and gatewayVolume are fc-gateway's container and its CA
+	// volume; gw is its control client.
+	gateway       string
+	gatewayVolume string
+	gw            *gateway.Client
 	// swept is set once Close has removed every labelled container, so a
 	// later Close does not list them again.
 	swept bool
@@ -216,6 +229,9 @@ func Boot(ctx context.Context, opts Options) (*Sandbox, error) {
 	// what this run leaves behind by its max age alone.
 	s.owner, _ = ownerOf(os.Getpid())
 	if err := s.boot(ctx, p); err != nil {
+		if be, ok := errors.AsType[*BootError](err); ok {
+			be.Refused = s.refusedOutside(ctx)
+		}
 		if cerr := s.Close(context.WithoutCancel(ctx)); cerr != nil {
 			fmt.Fprintf(opts.Log, "fc-sandbox: cleanup after a failed boot: %v\n", cerr)
 		}
@@ -301,10 +317,12 @@ func (s *Sandbox) boot(ctx context.Context, p plan) error {
 	if err := s.network(ctx, s.RunNetwork(), true); err != nil {
 		return err
 	}
-	if !s.opts.BuildOnly {
-		if err := s.join(ctx, s.RunNetwork()); err != nil {
-			return err
-		}
+	// Revert checks run tests without the app but still need the gateway.
+	if err := s.join(ctx, s.RunNetwork()); err != nil {
+		return err
+	}
+	if err := s.startGateway(ctx); err != nil {
+		return err
 	}
 	if p.build != nil {
 		if err := s.build(ctx, *p.build); err != nil {
@@ -382,6 +400,7 @@ func (s *Sandbox) freeze(ctx context.Context, p plan) error {
 		RunNetwork: s.RunNetwork(),
 		Runtime:    s.runtime,
 		Limits:     s.opts.Limits,
+		Gateway:    s.gatewayEnv(),
 	}
 	frozen, notes, err := Freeze(unresolved, resolved, fo)
 	if err != nil {
@@ -733,6 +752,9 @@ func (s *Sandbox) Close(ctx context.Context) error {
 	if err := s.stopBrowser(ctx); err != nil {
 		errs = append(errs, err)
 	}
+	if err := s.stopGatewayContainer(ctx); err != nil {
+		errs = append(errs, err)
+	}
 	if s.frozen != "" {
 		if err := s.down(ctx); err != nil {
 			errs = append(errs, err)
@@ -744,6 +766,9 @@ func (s *Sandbox) Close(ctx context.Context) error {
 		errs = append(errs, err)
 	}
 	if err := s.removeLabelled(ctx); err != nil {
+		errs = append(errs, err)
+	}
+	if err := s.removeGatewayVolume(ctx); err != nil {
 		errs = append(errs, err)
 	}
 	if err := s.leave(ctx); err != nil {

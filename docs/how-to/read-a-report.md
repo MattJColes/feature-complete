@@ -279,6 +279,12 @@ writes a file that marks the run as unsuccessful and names the reason.
   log that shows it.
 - You know which tests, if any, pass without your change.
 
+## Outside Calls
+
+Match the evidence ID beside each host to its network log. Check any
+[fake file](fake-outside-calls.md) the change added or edited. Its answer
+may explain why the check passed.
+
 ## Related
 
 - [Open a trace](open-a-trace.md)

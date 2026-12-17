@@ -15,8 +15,10 @@ import (
 	"sync"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/deps"
 	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
+	"github.com/MattJColes/feature-complete/internal/runner/gateway"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
 )
 
@@ -27,6 +29,7 @@ const detailMax = 300
 const (
 	checkSandbox = "sandbox"
 	checkLogin   = "login"
+	checkOutside = "outside calls"
 )
 
 // photosDir is where the photos go, inside the output folder.
@@ -63,6 +66,13 @@ func (s *Stages) Doctor(ctx context.Context, out string) (rep contract.DoctorRep
 	ls, ok := sess.(*session)
 	if !ok {
 		return rep, errors.New("live: doctor needs a live session")
+	}
+	if gw := ls.sb.Gateway(); gw != nil {
+		calls, _, err := gw.Calls(ctx, 0)
+		if err != nil {
+			return rep, fmt.Errorf("live: read the gateway's log: %w", err)
+		}
+		rep.Checks = append(rep.Checks, outsideCheck(calls))
 	}
 	photos, checks, err := ls.photos(ctx, out)
 	if err != nil {
@@ -161,8 +171,14 @@ func bootFailure(steps []string, err error, refused []string) ([]contract.Doctor
 		case i < failed:
 			checks = append(checks, contract.DoctorCheck{Name: step, Status: contract.DoctorPass, Detail: "passed"})
 		case i == failed:
+			fix := fixFor(step, refused)
+			if step != sandbox.StepBuild {
+				if add := addFakes(boot.Refused); add != "" {
+					fix = add + "; or " + fix
+				}
+			}
 			checks = append(checks, contract.DoctorCheck{
-				Name: step, Status: contract.DoctorFail, Detail: clip(failureDetail(boot)), Fix: clip(fixFor(step, refused)),
+				Name: step, Status: contract.DoctorFail, Detail: clip(failureDetail(boot)), Fix: clip(fix),
 			})
 		default:
 			checks = append(checks, contract.DoctorCheck{Name: step, Status: contract.DoctorSkip, Detail: "not reached"})
@@ -207,6 +223,73 @@ func fixFor(step string, refused []string) string {
 	default:
 		return "fix " + step + " in the manifest, or the script it runs; the full output is in runner.log"
 	}
+}
+
+// addFakes says which fake files would answer the hosts the gateway
+// refused, or "" when none can be named. A host that is not a DNS name or
+// an address is the app's markup, not a name, so it is left out.
+func addFakes(hosts []string) string {
+	var named, files []string
+	for _, h := range hosts {
+		if deps.Nameable(h) {
+			named = append(named, h)
+			files = append(files, deps.FakesDir+"/"+h+".yml")
+		}
+	}
+	if len(named) == 0 {
+		return ""
+	}
+	return "the app called " + strings.Join(named, ", ") + " outside the sandbox and nothing answered: add " +
+		strings.Join(files, ", ") + " to answer it"
+}
+
+// outsideCheck lists the hosts the app called during boot and who
+// answered. It fails when the gateway refused any, naming the fake files
+// that would answer them.
+func outsideCheck(calls []deps.Call) contract.DoctorCheck {
+	c := contract.DoctorCheck{Name: checkOutside, Status: contract.DoctorPass}
+	var hosts, refused []string
+	answer := map[string]string{}
+	for _, call := range calls {
+		if call.Scope != gateway.BootScope {
+			continue
+		}
+		h := call.Host
+		if !deps.Nameable(h) {
+			h = "a host that is not a DNS name"
+		}
+		if _, seen := answer[h]; !seen {
+			hosts = append(hosts, h)
+			answer[h] = ""
+		}
+		switch {
+		case call.AnsweredBy == deps.AnsweredFake && answer[h] == "":
+			answer[h] = call.FakeFile
+		case call.AnsweredBy != deps.AnsweredFake && !slices.Contains(refused, call.Host):
+			refused = append(refused, call.Host)
+		}
+	}
+	if len(hosts) == 0 {
+		c.Detail = "no outside calls during boot"
+		return c
+	}
+	parts := make([]string, 0, len(hosts))
+	for _, h := range hosts {
+		by := answer[h]
+		if by == "" || slices.Contains(refused, h) {
+			by = "refused"
+		}
+		parts = append(parts, h+" ("+by+")")
+	}
+	c.Detail = clip("boot called " + strings.Join(parts, ", "))
+	if len(refused) > 0 {
+		c.Status = contract.DoctorFail
+		c.Fix = clip(addFakes(refused) + "; refused calls get a 502 at once")
+		if addFakes(refused) == "" {
+			c.Fix = "the gateway refused a call to a host that is not a DNS name; the full log is in the evidence"
+		}
+	}
+	return c
 }
 
 // photos takes one photo of app.base_url per role, or one logged out when

@@ -112,7 +112,7 @@ func TestReportReproducesTheSampleGoldens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if js.stdout != string(want) {
+	if js.code != 1 || !strings.Contains(js.stdout, `"outside_calls"`) || js.stdout != string(want) {
 		t.Errorf("--format json is not the result:\n%s", js.stdout)
 	}
 }
@@ -147,6 +147,12 @@ func TestReportRefusesWhatItCannotTrust(t *testing.T) {
 		"an invalid result": {
 			edit: func(t *testing.T, dir string) {
 				writeFile(t, filepath.Join(dir, "run-result.json"), `{"verdict": "great"}`)
+			},
+			want: "run-result.json is invalid",
+		},
+		"an unknown gateway answer": {
+			edit: func(t *testing.T, dir string) {
+				replaceIn(t, filepath.Join(dir, "run-result.json"), `"answered_by": "fake"`, `"answered_by": "live"`)
 			},
 			want: "run-result.json is invalid",
 		},

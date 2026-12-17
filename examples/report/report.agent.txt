@@ -1,5 +1,11 @@
 feature-complete ran this change: failed, 3 of 5 criteria verified (rules v2, rule V4, exit 1).
 Act as the developer: fix each criterion that is not verified and each confirmed finding below, then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.
+warning dependency_refused: The gateway refused metrics.test.
+
+Outside calls
+  payments.test - fake file fc/fakes/payments.test.yml (HTTP 200) [ev-0035]
+  metrics.test - refused (HTTP 502) [ev-0035]
+  Fake file changed in this PR: fc/fakes/payments.test.yml
 
 criterion 1: verified (C7 ok). Given a member of Acme on the Invoices page, when they choose Export CSV, then a CSV of every invoice they can see downloads. Model: After Export CSV the status read 'Exported 24 invoices to invoices.csv', which matches the 24 invoices the member can see. The check over the snapshot passed. Evidence: evidence/ac-1/a1/t03-c1-snapshot.txt, evidence/ac-1/a1/t04-c1-check.json, evidence/ac-1/a1/final-photo.png, evidence/ac-1/a1/video.mp4, evidence/ac-1/a1/trace.zip, evidence/ac-1/a1/network.har.zip
 criterion 2: failed (C2 check failed). Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: Filtered to March 2026 the list held 4 invoices, but Export CSV still reported 'Exported 24 invoices'. The check for 'Exported 4 invoices' failed, so the export ignores the filter. Evidence: evidence/ac-2/a1/t02-c1-snapshot.txt, evidence/ac-2/a1/t05-c1-snapshot.txt, evidence/ac-2/a1/t05-c2-photo.png, evidence/ac-2/a1/t06-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip, evidence/ac-2/a1/network.har.zip

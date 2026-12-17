@@ -40,7 +40,7 @@ OUT = ROOT / "testdata" / "lgtmaybe" / "injection" / "cases.json"
 INJECTION_PY = "src/lgtmaybe/engine/injection.py"
 
 # feature-complete's marker families, in internal/core/injection's order.
-FAMILIES = ("INTENT", "DIFF", "FEATUREMAP", "PAGE", "LOG", "TESTS", "LEADS")
+FAMILIES = ("INTENT", "DIFF", "FEATUREMAP", "PAGE", "LOG", "TESTS", "LEADS", "DEPS")
 # lgtmaybe families we do not register. Their markers must pass through.
 FOREIGN = ("HINTS", "CONTEXT", "SPEC", "VALIDATION", "HIDDEN", "SIGNALS", "STACK", "EARLIER")
 

@@ -1,0 +1,37 @@
+{
+  "scope": "sweep",
+  "calls": [
+    {
+      "index": 0,
+      "scope": "sweep",
+      "at": "2026-12-14T09:01:07Z",
+      "scheme": "https",
+      "host": "payments.test",
+      "method": "GET",
+      "path": "/v1/balance",
+      "status": 200,
+      "answered_by": "fake",
+      "fake_file": "fc/fakes/payments.test.yml",
+      "request": {},
+      "response": {
+        "body": "{\"balance\":500}"
+      }
+    },
+    {
+      "index": 1,
+      "scope": "sweep",
+      "at": "2026-12-14T09:01:07Z",
+      "scheme": "https",
+      "host": "metrics.test",
+      "method": "POST",
+      "path": "/visit",
+      "status": 502,
+      "answered_by": "refused",
+      "reason": "no-fake",
+      "request": {},
+      "response": {
+        "body": "refused"
+      }
+    }
+  ]
+}

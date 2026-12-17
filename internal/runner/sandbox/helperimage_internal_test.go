@@ -1,12 +1,16 @@
 package sandbox
 
 import (
+	"archive/tar"
+	"bytes"
 	"crypto/rand"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -70,5 +74,50 @@ func TestHelperImageImportsOnceUnderConcurrentRuns(t *testing.T) {
 		if tags[i] != tags[0] {
 			t.Errorf("caller %d got tag %q, want %q", i, tags[i], tags[0])
 		}
+	}
+}
+
+// TestHelperImageHasACAFolderTheGatewayOwns: Docker fills a new volume
+// from the image's folder at its mount point, owner included, so the
+// gateway, which runs as a non-root user on a read-only root, can write
+// its CA certificate to the volume.
+func TestHelperImageHasACAFolderTheGatewayOwns(t *testing.T) {
+	raw, err := helperTar([]byte("binary"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := tar.NewReader(bytes.NewReader(raw))
+	found := map[string]*tar.Header{}
+	for {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		found[h.Name] = h
+	}
+	ca := found[strings.TrimPrefix(gatewayCADirInContainer, "/")+"/"]
+	if ca == nil || ca.Typeflag != tar.TypeDir || ca.Uid != 65532 || ca.Gid != 65532 {
+		t.Errorf("the CA folder is %+v, want a folder owned by 65532", ca)
+	}
+	if bin := found["fc-runner"]; bin == nil || bin.Uid != 0 || bin.Mode&0o222 != 0 {
+		t.Errorf("fc-runner is %+v, want it root-owned and read-only", bin)
+	}
+}
+
+func TestConcurrentImportCanTemporarilyRemoveTheTag(t *testing.T) {
+	f, d := newFakeDocker(t,
+		rule{pattern: "image inspect *", code: 1, once: "initial"},
+		rule{pattern: "image import *", code: 1, output: "AlreadyExists: image already exists"},
+		rule{pattern: "image inspect *", code: 1, once: "replacing"},
+	)
+	tag, err := importHelper(t.Context(), d, []byte("layer"))
+	if err != nil || !strings.HasPrefix(tag, "fc-runner-helper:") {
+		t.Fatalf("tag %q: %v", tag, err)
+	}
+	if n := count(f.calls(), "image import "); n != 1 {
+		t.Errorf("imported %d times, want one import", n)
 	}
 }

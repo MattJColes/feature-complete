@@ -218,7 +218,8 @@ func TestDoctorPassesOnTheInvoicesApp(t *testing.T) {
 		"pass  manifest", "pass  fc-runner", "pass  container runtime", "pass  ffmpeg", "pass  browser image",
 		"pass  build", "pass  start", "pass  health", "pass  setup[0]", "pass  setup[1]",
 		"pass  login              admin, member logged in", "pass  photo admin", "pass  photo member",
-		"fcx doctor: 13 passed, 0 failed, 0 skipped",
+		"pass  outside calls      no outside calls during boot",
+		"fcx doctor: 14 passed, 0 failed, 0 skipped",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("stdout has no %q:\n%s", want, stdout)

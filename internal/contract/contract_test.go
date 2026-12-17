@@ -229,13 +229,13 @@ func TestValidateRefusesADifferentMajor(t *testing.T) {
 		{KindEvent, exampleEvents(t)[0]},
 	} {
 		t.Run(string(c.kind), func(t *testing.T) {
-			raw := withField(t, c.raw, func(d map[string]any) { d["contract_version"] = "3.0" })
+			raw := withField(t, c.raw, func(d map[string]any) { d["contract_version"] = "2.0" })
 			err := v.Validate(c.kind, raw)
 			var verr *VersionError
 			if !errors.As(err, &verr) {
 				t.Fatalf("got %v, want a *VersionError", err)
 			}
-			if !strings.Contains(err.Error(), "3.0") || !strings.Contains(err.Error(), Version) {
+			if !strings.Contains(err.Error(), "2.0") || !strings.Contains(err.Error(), Version) {
 				t.Errorf("error %q does not name both versions", err)
 			}
 		})
@@ -253,8 +253,8 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 	}
 	result := readExample(t, "report/report.json")
 
-	if err := v.Validate(KindResult, withField(t, result, addFields("2.4"))); err != nil {
-		t.Errorf("a 2.4 result with new optional fields was refused: %v", err)
+	if err := v.Validate(KindResult, withField(t, result, addFields("3.4"))); err != nil {
+		t.Errorf("a 3.4 result with new optional fields was refused: %v", err)
 	}
 	if err := v.Validate(KindResult, withField(t, result, addFields(Version))); err == nil {
 		t.Errorf("a %s result with unknown fields was accepted", Version)
@@ -262,11 +262,11 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 
 	// A newer minor still gets every rule the known schema has.
 	broken := withField(t, result, func(d map[string]any) {
-		d["contract_version"] = "2.4"
+		d["contract_version"] = "3.4"
 		d["verdict"] = "probably_fine"
 	})
 	if err := v.Validate(KindResult, broken); err == nil {
-		t.Error("a 2.4 result with an unknown verdict was accepted")
+		t.Error("a 3.4 result with an unknown verdict was accepted")
 	}
 }
 
@@ -282,8 +282,43 @@ func TestResultCarriesTheDisputedCheckReason(t *testing.T) {
 	if err := v.Validate(KindResult, disputed); err != nil {
 		t.Errorf("a result with reason check_disputed was refused: %v", err)
 	}
-	if !strings.HasPrefix(Version, "2.") {
-		t.Errorf("Version is %s; a new reason code changes the contract's major", Version)
+}
+
+// The gateway's warnings and the outside calls a result lists (ADR 0014).
+// New warning codes are why contract 3.0 is a major: a 2.x reader would
+// refuse them. dependency_synthesised is added with dependency_refused, so
+// synthesis needs no second major.
+func TestResultCarriesOutsideCalls(t *testing.T) {
+	v := newValidator(t)
+	withCalls := withField(t, readExample(t, "report/report.json"), func(d map[string]any) {
+		d["warnings"] = []any{
+			map[string]any{"code": "dependency_refused", "message": "The app's calls to api.payments.test were refused."},
+			map[string]any{"code": "dependency_synthesised", "message": "A model wrote the answers from api.x.test."},
+		}
+		d["outside_calls"] = map[string]any{
+			"calls": []any{
+				map[string]any{"criterion_id": "ac-1", "attempt": 1, "stage": "exercise", "host": "api.payments.test",
+					"method": "POST", "path": "/v1/charges", "status": 200, "answered_by": "fake",
+					"fake_file": "fc/fakes/api.payments.test.yml", "evidence_id": "ev-0001"},
+				map[string]any{"stage": "boot", "host": "api.other.test", "method": "GET", "path": "/", "status": 502,
+					"answered_by": "refused", "reason": "no-fake", "evidence_id": "ev-0002"},
+				map[string]any{"stage": "boot", "host": "pinned.test", "answered_by": "handshake_failed",
+					"reason": "tls: unknown certificate authority", "evidence_id": "ev-0002"},
+			},
+			"fake_files": []any{map[string]any{"path": "fc/fakes/api.payments.test.yml", "changed": true}},
+		}
+	})
+	if err := v.Validate(KindResult, withCalls); err != nil {
+		t.Errorf("a result with outside calls was refused: %v", err)
+	}
+	bad := withField(t, withCalls, func(d map[string]any) {
+		d["outside_calls"].(map[string]any)["calls"].([]any)[0].(map[string]any)["answered_by"] = "real"
+	})
+	if err := v.Validate(KindResult, bad); err == nil {
+		t.Error("a call answered by something other than a fake, a refusal or a failed handshake was accepted")
+	}
+	if !strings.HasPrefix(Version, "3.") {
+		t.Errorf("Version is %s; new warning codes change the contract's major", Version)
 	}
 }
 
@@ -338,11 +373,12 @@ func TestCheckVersion(t *testing.T) {
 		wantErr   bool
 		wantMajor bool // the error is a *VersionError
 	}{
-		{"2.0", false, false},
-		{"2.4", false, false},
-		{"2.10", false, false},
+		{"3.0", false, false},
+		{"3.4", false, false},
+		{"3.10", false, false},
 		{"1.2", true, true},
-		{"3.0", true, true},
+		{"2.0", true, true},
+		{"4.0", true, true},
 		{"2", true, false},
 		{"2.", true, false},
 		{".1", true, false},

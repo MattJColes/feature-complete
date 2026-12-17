@@ -29,6 +29,9 @@ type session struct {
 	// secrets are the test users' passwords, for redacting anything the
 	// session writes outside the evidence writer.
 	secrets []string
+	// out records the app's outside calls from the gateway's log; nil
+	// when the sandbox has no gateway.
+	out *outside
 }
 
 var _ run.Session = (*session)(nil)
@@ -53,6 +56,9 @@ func open(ctx context.Context, st *Stages, sb *sandbox.Sandbox) (*session, error
 		base:   strings.TrimSuffix(m.App.BaseURL, "/"),
 		client: &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}},
 		states: map[string]*playwright.StorageState{},
+	}
+	if gw := sb.Gateway(); gw != nil && st.o.Evidence != nil {
+		s.out = &outside{log: gw, w: st.o.Evidence}
 	}
 	if err := s.login(ctx, sb, br); err != nil {
 		_ = br.Close()

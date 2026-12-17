@@ -12,6 +12,14 @@
 
 **Runtime:** 3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 
+**Warning (dependency\_refused):** The gateway refused metrics.test.
+
+### Outside calls
+
+- payments.test - fake file fc/fakes/payments.test.yml (HTTP 200) \[ev-0035\]
+- metrics.test - refused (HTTP 502) \[ev-0035\]
+- Fake file changed in this PR: fc/fakes/payments.test.yml
+
 <details><summary>Findings (2)</summary>
 
 - **[MEDIUM · accessibility] Accessibility: button-name on GET /invoices** (`GET /invoices`). Buttons must have discernible text. Elements: - .icon See https:​//dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI

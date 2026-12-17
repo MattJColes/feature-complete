@@ -172,3 +172,27 @@ func TestHumanListsFindingsWorstFirst(t *testing.T) {
 		t.Errorf("HIGH at %d, LOW at %d; want the worst first:\n%s", high, low, out)
 	}
 }
+
+func TestOutsideCallsShowAnswersAndChangedFiles(t *testing.T) {
+	r, idx := sample(t)
+	const fake = "fc/fakes/pay.test.yml"
+	r.OutsideCalls = &contract.OutsideCalls{
+		Calls: []contract.OutsideCall{
+			{Host: "pay.test", AnsweredBy: contract.AnsweredByFake, FakeFile: fake},
+			{Host: "other.test", AnsweredBy: contract.AnsweredByRefused},
+			{Host: "tls.test", AnsweredBy: contract.AnsweredByHandshakeFailed},
+		},
+		FakeFiles: []contract.FakeFileUse{{Path: fake, Changed: true}},
+		Omitted:   8,
+	}
+	for format, out := range map[string]string{
+		"human": Human(r, idx, HumanOptions{}), "agent": Agent(r, idx),
+		"markdown": Markdown(r, idx, MarkdownOptions{}), "html": renderHTML(t, r, idx, sampleHTMLOptions()),
+	} {
+		for _, want := range []string{"Outside calls", "pay.test", fake, "changed", "other.test", "refused", "tls.test", "handshake failed", "8 more"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s lacks %q", format, want)
+			}
+		}
+	}
+}

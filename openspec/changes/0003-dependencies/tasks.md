@@ -23,9 +23,9 @@ Task 46 does not depend on 43 to 45, so it may land first.
 - **Acceptance test:** table tests for fake file matching, refusal, the control path refusing a request without its token, redaction of logged bodies, `DEPS` neutralising, and the CA key never written outside the gateway. A live Docker test: the notes app calls a payments host; with a fake file the call is answered and logged as evidence; without one it is refused and the run warns `dependency_refused` naming the host.
 - **Docs:** new `docs/how-to/fake-outside-calls.md`; `docs/explanation/how-a-run-works.md`; `docs/explanation/security-model.md`; `docs/explanation/data-and-privacy.md`; `docs/how-to/read-a-report.md`; `docs/how-to/troubleshoot-a-run.md`; `docs/how-to/check-your-setup-with-fcx-doctor.md`; the glossary (gateway, fake file).
 
-- [ ] 43.1 Red
-- [ ] 43.2 Green
-- [ ] 43.3 Docs; fold the requirements into `openspec/specs/dependencies/`
+- [x] 43.1 Red
+- [x] 43.2 Green
+- [x] 43.3 Docs; fold the requirements into `openspec/specs/dependencies/`
 
 ## 44. Synthesised Answers and Placeholders
 
@@ -66,12 +66,12 @@ Task 46 does not depend on 43 to 45, so it may land first.
 - [x] 46.2 Green
 - [x] 46.3 Docs
 
-## 47. Sign-In Without a Real Provider, and Contract 3.0
+## 47. Sign-In Without a Real Provider and the Next Contract Version
 
 - **Side:** fc-runner (`internal/runner/auth`, `internal/runner/gateway`, `internal/runner/browser`), shared (`internal/contract`, schemas)
-- **Spec:** manifest-and-boot, "Test users sign in without a real provider"; run-contract, "Contract 3.0"
+- **Spec:** manifest-and-boot, "Test users sign in without a real provider"; run-contract, "the next contract version"
 - **Inputs:** `auth.users` and the login code in `internal/runner/live/session.go`.
-- **Outputs:** `password_env` optional. The gateway answers OIDC discovery, JWKS and the token endpoint, and Cognito `InitiateAuth`, for hosts named in `auth.provider`, with a key pair made per run. A minted token per test user with its claims from `auth.users`. A `token` login whose setup command prints JSON sessions per role, checked against a schema. `auth.token_in` puts a token into the browser as a cookie, local storage or a header. Tokens are redacted. `contract.Version` becomes `3.0`; examples regenerated.
+- **Outputs:** `password_env` optional. The gateway answers OIDC discovery, JWKS and the token endpoint, and Cognito `InitiateAuth`, for hosts named in `auth.provider`, with a key pair made per run. A minted token per test user with its claims from `auth.users`. A `token` login whose setup command prints JSON sessions per role, checked against a schema. `auth.token_in` puts a token into the browser as a cookie, local storage or a header. Tokens are redacted. Use the next major if 3.0 has shipped, otherwise keep 3.0; examples regenerated.
 - **Acceptance test:** a minted token verifies with go-oidc and with a Cognito-style JWT check, and fails with a foreign key; the `token` login rejects output that fails its schema; a token in local storage signs the browser in on a test app; a 2.0 result is refused by a 3.0 `fcx`; `scripts/validate_examples.py` passes.
 - **Docs:** new `docs/how-to/sign-in.md`; `docs/reference/run-contract.md`; `docs/how-to/write-a-manifest.md`; `docs/explanation/security-model.md`; the regenerated manifest and CLI references and llms files. Last, check every page in the plan's docs list, and retry icarus-ai on a Mac.
 

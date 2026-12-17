@@ -10,6 +10,7 @@
 
 ## Guides
 
+- [Fake outside calls](https://feature-complete.coles.codes/how-to/fake-outside-calls/): Answer a service's HTTP requests inside a run with a committed YAML file and trace a refused call.
 - [Write a manifest](https://feature-complete.coles.codes/how-to/write-a-manifest/): Draft .feature-complete.yml with fcx init, fill in how to build, start, seed and log in to your app, and check it boots with fcx doctor.
 - [Write a Feature Map](https://feature-complete.coles.codes/how-to/write-a-feature-map/): Draft a Feature Map with fcx map init, fill in where each feature lives and how to drive it, and check it with fcx map lint.
 - [Check your setup with fcx doctor](https://feature-complete.coles.codes/how-to/check-your-setup-with-fcx-doctor/): Run fcx doctor to check your tools, boot your app in the sandbox and log in as each test user, and fix each check that fails.

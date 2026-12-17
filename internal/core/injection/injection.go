@@ -28,13 +28,16 @@ const (
 	Tests Family = "TESTS"
 	// Leads is lgtmaybe findings passed in as leads.
 	Leads Family = "LEADS"
+	// Deps is the gateway's log of the app's outside calls: the requests
+	// the app sent and the answers it got.
+	Deps Family = "DEPS"
 )
 
 // Families returns every registered family, in a fixed order. Markers and
 // Neutralise derive from this one list, so a family cannot be half
 // registered: wrapped, but with markers that other blocks can forge.
 func Families() []Family {
-	return []Family{Intent, Diff, FeatureMap, Page, Log, Tests, Leads}
+	return []Family{Intent, Diff, FeatureMap, Page, Log, Tests, Leads, Deps}
 }
 
 // Markers returns the start and end markers of a family, such as

@@ -45,6 +45,12 @@ did not have. It joins each run network so it can reach the app and the
 browser, and publishes no port there or anywhere. On Linux it runs as your
 user with no capabilities.
 
+## Outside Calls
+
+The [gateway](../reference/glossary.md#gateway) has no route out. Services
+receive a certificate for this run. Its private key stays in the gateway.
+Only the runner holds the token to load responses and read the call log.
+
 ## The Sandbox
 
 **No secrets inside.** Each container's environment comes from your compose

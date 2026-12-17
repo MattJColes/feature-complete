@@ -119,6 +119,11 @@ drives the app in the [sandbox](#sandbox) through a browser, HTTP or a
 shell, as the criterion's [surface](#surface) needs, and records evidence as
 it goes.
 
+## Fake File
+
+A YAML file in `fc/fakes/<host>.yml` that pairs requests with responses.
+See [Fake outside calls](../how-to/fake-outside-calls.md).
+
 ## Feature Map
 
 A Markdown file in your repo, `.feature-complete/feature-map.md` by default.
@@ -147,6 +152,11 @@ How a [verdict](#verdict) and its findings become an exit code.
 `gate.partial` in the [manifest](#manifest) says whether
 `partially_verified` fails. `gate.fail_on` sets the lowest confirmed finding
 severity that fails. See [Exit codes](exit-codes.md).
+
+## Gateway
+
+The helper inside the [sandbox](#sandbox) that answers HTTP and HTTPS
+requests from a [fake file](#fake-file) or refuses them. It records each call.
 
 ## HAR
 

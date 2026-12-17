@@ -628,9 +628,10 @@ The first run downloads the base images, so it is the slowest. It ends:
 
 ```text
 pass  login              admin, member logged in
+pass  outside calls      no outside calls during boot
 pass  photo admin        http://app:8080/ answered 200, photos/admin.png
 pass  photo member       http://app:8080/ answered 200, photos/member.png
-fcx doctor: 13 passed, 0 failed, 0 skipped
+fcx doctor: 14 passed, 0 failed, 0 skipped
 ```
 
 Open `.fc/doctor/photos/member.png` to see the app as the member sees it.
@@ -827,6 +828,65 @@ prints the finished run's result and the folder to delete to run again.
   everyday loop.
 - [How a run works](../explanation/how-a-run-works.md) and
   [Evidence and verdicts](../explanation/evidence-and-verdicts.md).
+
+---
+
+<!-- Source: https://feature-complete.coles.codes/how-to/fake-outside-calls/ -->
+
+# Fake Outside Calls
+
+Give a payment API a predictable answer inside the
+[sandbox](../reference/glossary.md#sandbox). The
+[gateway](../reference/glossary.md#gateway) handles the request locally.
+You need no payment account or API key.
+
+## Write a Response
+
+1. Run `fcx doctor` for calls during startup. For later calls, open
+   **Outside calls** in the [report](read-a-report.md). Find the host and
+   use the linked [evidence](../reference/glossary.md#evidence) ID to look
+   up the method, path and body.
+2. Create `fc/fakes/api.payments.test.yml` at the repository root.
+   Replace the hostname with the host your service calls. For example,
+   this [fake file](../reference/glossary.md#fake-file) accepts a charge
+   for 500 cents.
+
+    ```yaml
+    - request:
+        method: POST
+        path: /v1/charges
+        body:
+          amount: 500
+      response:
+        status: 201
+        body:
+          id: charge_test
+          paid: true
+    ```
+
+3. Commit the file alongside your change. Run `fcx verify` and check that
+   **Outside calls** names your file. Review any file marked as changed
+   against the API your code expects.
+
+## Match the Request
+
+The method and path must match exactly. Put query parameters under
+`request.query`. Only the query parameters and JSON or form fields you
+name need to match. Use `response.body_text` for plain text instead of
+`response.body`.
+
+List several matching pairs to return different answers in order.
+The last answer repeats. Each attempt starts from the first answer.
+
+## Diagnose a Refusal
+
+A missing match returns HTTP 502 with `X-FC-Refused`. Check the host in
+`dependency_refused` and compare the logged request with your file.
+A failed TLS handshake means the client did not accept the connection.
+Check that it uses the supplied CA bundle and proxy variables.
+
+A client that ignores the proxy cannot reach the internet. The gateway
+cannot log a call it never sees. Never put real credentials in a fake file.
 
 ---
 
@@ -1351,9 +1411,10 @@ scripts.
     pass  setup[0]           docker compose -f compose.fc.yml exec -T app /invoices migrate
     pass  setup[1]           docker compose -f compose.fc.yml exec -T app /invoices seed
     pass  login              admin, member logged in
+    pass  outside calls      no outside calls during boot
     pass  photo admin        http://app:8080/ answered 200, photos/admin.png
     pass  photo member       http://app:8080/ answered 200, photos/member.png
-    fcx doctor: 13 passed, 0 failed, 0 skipped
+    fcx doctor: 14 passed, 0 failed, 0 skipped
     ```
 
     It exits 0 when nothing failed and 2 when any check failed.
@@ -1500,6 +1561,11 @@ fcx doctor: 5 passed, 0 failed, 1 skipped
 
 - The last line reads `0 failed`, and `fcx doctor` exits 0.
 - `.fc/doctor/photos/` holds one photo per role, each showing your app.
+
+## Outside Calls
+
+Check the outside hosts the app contacted during boot. For a refused host,
+[add a fake file](fake-outside-calls.md) and repeat the check.
 
 ## Related
 
@@ -2574,6 +2640,12 @@ writes a file that marks the run as unsuccessful and names the reason.
   log that shows it.
 - You know which tests, if any, pass without your change.
 
+## Outside Calls
+
+Match the evidence ID beside each host to its network log. Check any
+[fake file](fake-outside-calls.md) the change added or edited. Its answer
+may explain why the check passed.
+
 ## Related
 
 - [Open a trace](open-a-trace.md)
@@ -3384,6 +3456,12 @@ docker ps --filter label=dev.feature-complete.runner --format '{{.Names}}  {{.St
 docker stop fc-runner-0a1b2c3d4e5f
 ```
 
+## Outside Calls
+
+For `dependency_refused`, open the network evidence for that host. Check
+the path and request fields against the [fake file](fake-outside-calls.md).
+For a handshake failure check which CA bundle the client uses.
+
 ## Related
 
 - [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)
@@ -3714,6 +3792,12 @@ the Feature Map names.
 
 `fcx criteria` runs this stage on its own. It boots nothing, so it is a cheap
 way to see what feature-complete thinks your change does.
+
+## Outside Calls
+
+The runner starts a [gateway](../reference/glossary.md#gateway) before the
+app. It reads [fake files](../how-to/fake-outside-calls.md) from the head
+and records which ones answer requests during the run.
 
 ## Boot
 
@@ -4088,6 +4172,12 @@ did not have. It joins each run network so it can reach the app and the
 browser, and publishes no port there or anywhere. On Linux it runs as your
 user with no capabilities.
 
+## Outside Calls
+
+The [gateway](../reference/glossary.md#gateway) has no route out. Services
+receive a certificate for this run. Its private key stays in the gateway.
+Only the runner holds the token to load responses and read the call log.
+
 ## The Sandbox
 
 **No secrets inside.** Each container's environment comes from your compose
@@ -4283,6 +4373,12 @@ app.
 The provider's own terms decide how long it keeps a request. Pick a provider
 whose terms suit your code, as you would for any coding tool.
 [Choose a model](../how-to/choose-a-model.md) lists the options.
+
+## Outside Calls
+
+The [gateway](../reference/glossary.md#gateway) records requests and
+responses as network evidence. It hides secret headers and redacts bodies
+before writing them. Use only test data in [fake files](../how-to/fake-outside-calls.md).
 
 ## What Never Leaves
 
@@ -4930,6 +5026,12 @@ rules version.
 The design behind these rules is in
 [decision 0009](../decisions/0009-verdict-rules.md).
 
+## Outside Calls
+
+Neither `dependency_refused` nor `dependency_synthesised` changes the
+[verdict](glossary.md#verdict). A 502 from the [gateway](glossary.md#gateway)
+alone does not trigger C6. An error the app returns still counts.
+
 ---
 
 <!-- Source: https://feature-complete.coles.codes/reference/exit-codes/ -->
@@ -5273,6 +5375,8 @@ not do, or did differently.
 
 | Code | What it means | What to do |
 |---|---|---|
+| `dependency_refused` | A call had no matching response or TLS failed | [Check the fake file](../how-to/fake-outside-calls.md) |
+| `dependency_synthesised` | Reserved for a model response | Review the network evidence |
 | `config_changed` | Your change edits the manifest or the Feature Map. The run used the base branch's copies | Pass `--use-head-manifest` to try your edits |
 | `feature_map_missing` | There is no Feature Map, so the agent had no routes, roles or gotchas to go on | Run `fcx map init` to draft one. See [Write a Feature Map](../how-to/write-a-feature-map.md) |
 | `feature_map_invalid` | An entry in the Feature Map breaks its format. The run still used the map | Run `fcx map lint` and fix each problem it prints |
@@ -5616,6 +5720,11 @@ drives the app in the [sandbox](#sandbox) through a browser, HTTP or a
 shell, as the criterion's [surface](#surface) needs, and records evidence as
 it goes.
 
+## Fake File
+
+A YAML file in `fc/fakes/<host>.yml` that pairs requests with responses.
+See [Fake outside calls](../how-to/fake-outside-calls.md).
+
 ## Feature Map
 
 A Markdown file in your repo, `.feature-complete/feature-map.md` by default.
@@ -5644,6 +5753,11 @@ How a [verdict](#verdict) and its findings become an exit code.
 `gate.partial` in the [manifest](#manifest) says whether
 `partially_verified` fails. `gate.fail_on` sets the lowest confirmed finding
 severity that fails. See [Exit codes](exit-codes.md).
+
+## Gateway
+
+The helper inside the [sandbox](#sandbox) that answers HTTP and HTTPS
+requests from a [fake file](#fake-file) or refuses them. It records each call.
 
 ## HAR
 
@@ -5916,7 +6030,7 @@ One JSON object. The main fields:
 
 | Field | What it holds |
 |---|---|
-| `contract_version` | `MAJOR.MINOR`, currently `2.0` |
+| `contract_version` | `MAJOR.MINOR`, currently `3.0` |
 | `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `2` |
 | `run_key` | The [run key](glossary.md#run-key) that names this run |
 | `mode` | `local` for a worktree, `ci` for a pull request |
@@ -5939,7 +6053,7 @@ One JSON object. The main fields:
 stderr, never stdout. Each event has an envelope:
 
 ```json
-{"contract_version": "2.0", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+{"contract_version": "3.0", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
 ```
 
 `seq` goes up by one per event. After a resume it carries on from the last
@@ -5987,6 +6101,7 @@ The main fields:
 | `tests`, `sweep`, `security` | The test audit, baseline sweep and security probe summaries. The probe is planned, so `security` is absent for now |
 | `model` | The provider and models that answered. Shown in the report |
 | `usage` | Minutes, calls, tokens and estimated spend. For budgets and the operator only. Never posted |
+| `outside_calls` | Up to 200 calls with host, answer, status and evidence ID. `omitted` counts later calls. `fake_files` names the files used and flags changed ones |
 | `warnings` | Coded warnings, such as `config_changed`, `budget_exhausted` or `redaction_failed` |
 | `resumed` | How many times the run recovered after it was stopped or crashed. Left out when it never was |
 | `evidence_index` | Always `evidence/evidence.json`, described in [Evidence index](evidence-index.md) |
@@ -6035,6 +6150,11 @@ with a different major, naming both versions. Within one major, unknown fields
 are ignored, so `fcx` 2.0 accepts a result written as 2.4. Version 2.0 added
 the `check_disputed` reason code, which a 1.x reader would refuse.
 
+Version 3.0 adds `outside_calls` and two warning codes. `dependency_refused`
+names hosts the [gateway](glossary.md#gateway) could not answer.
+`dependency_synthesised` is reserved for model responses. A 3.0 reader
+rejects 2.0 results.
+
 Both binaries do this through the Go package
 [`internal/contract`](https://github.com/MattJColes/feature-complete/tree/main/internal/contract).
 It holds the Go types for every document on this page and embeds the schemas
@@ -6045,7 +6165,7 @@ unknown fields are let through.
 
 ## Paths
 
-Every path in a result or evidence index is relative and resolves inside the
+Every evidence path in a result or evidence index is relative and resolves inside the
 run directory's `evidence/` folder. `fcx` refuses a result with an absolute
 path, a `..` segment, or a symlink that leaves `evidence/`.
 

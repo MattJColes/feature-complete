@@ -29,6 +29,7 @@ EXPECTED = {
     "sandbox-hardening",
     "cost-and-budget",
     "distribution",
+    "dependencies",
 }
 
 

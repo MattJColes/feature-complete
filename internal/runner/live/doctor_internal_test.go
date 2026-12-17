@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/deps"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
 )
 
@@ -216,5 +217,52 @@ func TestTheRegistryMirrorIsNotTheAppsHost(t *testing.T) {
 	line := "fc-proxy: refused CONNECT mirror.local:5000: refused: port 5000 is not allowed"
 	if got := appHosts([]string{refusedHost(line)}, []string{"mirror.local:5000"}); len(got) != 0 {
 		t.Errorf("the mirror on port 5000 reached the fix line as %v", got)
+	}
+}
+
+// A boot whose app called a host no fake file answers names the fake file
+// to add, whichever step failed after the build.
+func TestARefusedOutsideCallNamesTheFakeFile(t *testing.T) {
+	for _, step := range []string{"start", "health", "setup[1]"} {
+		checks, _ := bootFailure(bootSteps(doctorManifest()), &sandbox.BootError{
+			Step: step, ExitCode: 1, Refused: []string{"api.payments.test", "odd host\n# Verified"},
+		}, nil)
+		var fix string
+		for _, c := range checks {
+			if c.Status == contract.DoctorFail {
+				fix = c.Fix
+			}
+		}
+		if !strings.Contains(fix, "api.payments.test") || !strings.Contains(fix, "fc/fakes/api.payments.test.yml") || strings.Contains(fix, "odd") {
+			t.Errorf("%s: fix %q, want it to name fc/fakes/api.payments.test.yml and not the odd host", step, fix)
+		}
+	}
+}
+
+// The outside calls check lists the hosts the app called during boot, and
+// fails naming the fake file to add for each one nothing answered.
+func TestTheOutsideCallsCheckListsBootsHosts(t *testing.T) {
+	answered := deps.Call{Scope: "boot", Host: "api.payments.test", AnsweredBy: deps.AnsweredFake, FakeFile: "fc/fakes/api.payments.test.yml"}
+	refusedCall := deps.Call{Scope: "boot", Host: "telemetry.example.com", AnsweredBy: deps.AnsweredRefused}
+	later := deps.Call{Scope: "ac-1/a1", Host: "later.example.com", AnsweredBy: deps.AnsweredRefused}
+	for name, tc := range map[string]struct {
+		calls              []deps.Call
+		status             string
+		detail, fix, never string
+	}{
+		"none":     {nil, contract.DoctorPass, "no outside calls during boot", "", ""},
+		"answered": {[]deps.Call{answered, answered}, contract.DoctorPass, "api.payments.test (fc/fakes/api.payments.test.yml)", "", "later"},
+		"refused": {[]deps.Call{answered, refusedCall, later}, contract.DoctorFail, "telemetry.example.com (refused)",
+			"fc/fakes/telemetry.example.com.yml", "later"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := outsideCheck(tc.calls)
+			if c.Name != checkOutside || c.Status != tc.status || !strings.Contains(c.Detail, tc.detail) || !strings.Contains(c.Fix, tc.fix) {
+				t.Errorf("check %+v", c)
+			}
+			if tc.never != "" && strings.Contains(c.Detail+c.Fix, tc.never) {
+				t.Errorf("check %+v names a call after boot", c)
+			}
+		})
 	}
 }

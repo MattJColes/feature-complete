@@ -66,6 +66,7 @@ func TestReapRemovesOnlyOldProjects(t *testing.T) {
 		rule{pattern: "ps -a --filter name=buildx_buildkit_fc-old1110 --format*", output: "buildx_buildkit_fc-old1110\nbuildx_buildkit_fc-old11105\n"},
 		rule{pattern: "volume ls -q --filter label=com.docker.compose.project=fc-old111", output: "fc-old111_data\n"},
 		rule{pattern: "volume ls -q --filter name=buildx_buildkit_fc-old1110_state", output: "buildx_buildkit_fc-old1110_state\nbuildx_buildkit_fc-old11105_state\n"},
+		rule{pattern: "volume ls -q --filter label=dev.feature-complete.sandbox=fc-old111", output: "fc-old111-gateway-ca\n"},
 		rule{pattern: "image ls -q --filter label=dev.feature-complete.sandbox=fc-old111", output: "sha256:i1\n"},
 		rule{pattern: "image ls -q --filter label=com.docker.compose.project=fc-old111", output: "sha256:i2\n"},
 		rule{pattern: "network ls -q --filter label=dev.feature-complete.sandbox=fc-old111", output: "n1\nn2\n"},
@@ -84,7 +85,7 @@ func TestReapRemovesOnlyOldProjects(t *testing.T) {
 	for _, want := range []string{
 		"rm -f -v c1 c2",
 		"rm -f -v buildx_buildkit_fc-old1110",
-		"volume rm -f fc-old111_data buildx_buildkit_fc-old1110_state",
+		"volume rm -f fc-old111_data buildx_buildkit_fc-old1110_state fc-old111-gateway-ca",
 		"image rm -f sha256:i1",
 		"image rm -f sha256:i2",
 		"network rm n1 n2",
