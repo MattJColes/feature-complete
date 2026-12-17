@@ -450,6 +450,7 @@
           "minimum": 0
         },
         "visual_changes": {
+          "description": "Pages and viewports that look different from base. Absent when no page could be compared with base, and a base_photos_missing warning says why.",
           "type": "integer",
           "minimum": 0
         }

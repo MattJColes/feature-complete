@@ -1,5 +1,5 @@
 ---
-description: Fix the problems you are most likely to hit with fcx verify, from Docker and fc-runner setup to not_runnable reasons, failed boots, blocked build hosts, interrupted runs and leftover containers.
+description: Fix the problems you are most likely to hit with fcx verify, from Docker and fc-runner setup to not_runnable reasons, failed boots, a base build that will not boot, blocked build hosts, interrupted runs and leftover containers.
 ---
 
 # Troubleshoot a Run
@@ -211,6 +211,28 @@ message names the manifest field to fix, such as:
 Fix the step, then try the boot alone with `fcx doctor`. It runs the same
 steps without a model, so each try is free. It also names the step that
 failed and suggests a fix.
+
+## The Base Build Did Not Boot
+
+The run carries on, and the result has a `base_photos_missing` warning,
+such as:
+
+```text
+The base build did not boot, so 4 of 4 visual comparisons with base were skipped: boot base: boot step health failed: health check http://app:8080/health did not answer 2xx within 3m0s; last: 502 Bad Gateway.
+```
+
+The [baseline sweep](../reference/glossary.md#baseline-sweep) boots your
+base branch to compare photos and to check each 5xx. Without base, it
+skips those checks and keeps what it found on your change. A 5xx stays a
+confirmed `high` finding, so it can still fail the run, even if base gives
+it too. When no page could be compared, the report leaves out the visual
+changes count. The same warning names one page when only that page failed
+on base.
+
+Base boots with the manifest from the base branch. So the fix is on the
+base branch, or in a setting your change needs that base does not have
+yet. To see the failure, run `fcx doctor` on a checkout of the base branch.
+Once base boots, run again.
 
 ## A Package Host Is Blocked During the Build
 

@@ -168,7 +168,8 @@ type VisualDeps struct {
 	BaseCommit   string
 	ManifestHash string
 	// Boot starts the base build. It is called once, and only when a base
-	// photo is not in the cache.
+	// photo is not in the cache. An error it gives skips the comparisons
+	// that needed it.
 	Boot     func(ctx context.Context) (BaseSession, error)
 	Evidence *capture.Writer
 	// Threshold is the share of pixels that must change; zero means
@@ -184,10 +185,38 @@ type Change struct {
 	Base, Head, Diff contract.EvidenceItem
 }
 
+// VisualOutcome is what the visual comparison found.
+type VisualOutcome struct {
+	Changes []Change
+	// Compared is how many shots were compared with a base photo, and
+	// Skipped how many had no base photo because base did not boot or
+	// could not show the page.
+	Compared, Skipped int
+	// Warnings say which comparisons were skipped and why.
+	Warnings []contract.Warning
+}
+
+// Count is how many visual changes the report claims. It is nil when every
+// comparison was skipped, so the report never says nothing changed when
+// nothing was compared.
+func (v VisualOutcome) Count() *int {
+	if v.Compared == 0 && v.Skipped > 0 {
+		return nil
+	}
+	n := len(v.Changes)
+	return &n
+}
+
 // Visual compares each head shot with the base photo of the same page and
 // viewport, from the cache or from the base build, and records base, head
 // and diff photos for each that changed beyond the threshold.
-func Visual(ctx context.Context, deps VisualDeps, shots []Shot) (changes []Change, err error) {
+//
+// A base that does not boot skips every shot whose photo is not in the
+// cache, and a base page that cannot be visited skips that shot. The rest
+// are still compared, and a base_photos_missing warning says how many were
+// skipped and why. A cancelled run, the cache and the evidence writer still
+// fail it.
+func Visual(ctx context.Context, deps VisualDeps, shots []Shot) (out VisualOutcome, err error) {
 	threshold := deps.Threshold
 	if threshold <= 0 {
 		threshold = DefaultDiffThreshold
@@ -196,6 +225,7 @@ func Visual(ctx context.Context, deps VisualDeps, shots []Shot) (changes []Chang
 		return PhotoKey{BaseCommit: deps.BaseCommit, Path: s.Path, Viewport: s.Viewport, ManifestHash: deps.ManifestHash}
 	}
 	bases := make([][]byte, len(shots))
+	skip := make([]bool, len(shots))
 	var missing []int
 	for i, s := range shots {
 		if photo, ok := deps.Cache.Get(key(s)); ok {
@@ -205,51 +235,85 @@ func Visual(ctx context.Context, deps VisualDeps, shots []Shot) (changes []Chang
 		}
 	}
 	if len(missing) > 0 {
-		session, err := deps.Boot(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("visual comparison: boot base: %w", err)
-		}
-		defer func() {
-			if cerr := session.Close(context.WithoutCancel(ctx)); cerr != nil && err == nil {
-				err = fmt.Errorf("visual comparison: close base: %w", cerr)
+		session, berr := deps.Boot(ctx)
+		if berr != nil {
+			if !baseProblem(ctx, berr) {
+				return VisualOutcome{}, fmt.Errorf("visual comparison: boot base: %w", berr)
 			}
-		}()
-		for _, i := range missing {
-			s := shots[i]
-			v, err := session.Browser.Visit(ctx, session.BaseURL+s.Path, browser.VisitOptions{
-				State: session.State, Viewport: browser.Viewport{Width: s.Viewport.Width, Height: s.Viewport.Height},
-			})
-			if err != nil {
-				return nil, fmt.Errorf("visual comparison: base %s at %s: %w", s.Path, s.Viewport.Name, err)
+			for _, i := range missing {
+				skip[i] = true
 			}
-			if err := deps.Cache.Put(key(s), v.Photo); err != nil {
-				return nil, err
+			out.Skipped = len(missing)
+			out.Warnings = append(out.Warnings, contract.Warning{Code: WarnBasePhotosMissing, Message: fmt.Sprintf(
+				"The base build did not boot, so %d of %d visual comparisons with base were skipped: %s.",
+				len(missing), len(shots), reason(deps.Evidence, berr))})
+		} else {
+			defer func() {
+				if cerr := session.Close(context.WithoutCancel(ctx)); cerr != nil && err == nil {
+					err = fmt.Errorf("visual comparison: close base: %w", cerr)
+				}
+			}()
+			var first string
+			var firstErr error
+			for _, i := range missing {
+				s := shots[i]
+				v, err := session.Browser.Visit(ctx, session.BaseURL+s.Path, browser.VisitOptions{
+					State: session.State, Viewport: browser.Viewport{Width: s.Viewport.Width, Height: s.Viewport.Height},
+				})
+				if err != nil {
+					if !baseProblem(ctx, err) {
+						return VisualOutcome{}, fmt.Errorf("visual comparison: base %s at %s: %w", s.Path, s.Viewport.Name, err)
+					}
+					if out.Skipped == 0 {
+						first, firstErr = "GET "+s.Path+" at "+s.Viewport.Name, err
+					}
+					skip[i] = true
+					out.Skipped++
+					continue
+				}
+				if err := deps.Cache.Put(key(s), v.Photo); err != nil {
+					return VisualOutcome{}, err
+				}
+				bases[i] = v.Photo
 			}
-			bases[i] = v.Photo
+			if out.Skipped > 0 {
+				what, sep := first, ": "
+				if more := out.Skipped - 1; more > 0 {
+					what += fmt.Sprintf(" and %d other %s", more, pick(more, "page or viewport", "pages or viewports"))
+					sep = ". The first failed with: "
+				}
+				out.Warnings = append(out.Warnings, contract.Warning{Code: WarnBasePhotosMissing, Message: fmt.Sprintf(
+					"Base could not show %s, so %d of %d visual comparisons with base were skipped%s%s.",
+					what, out.Skipped, len(shots), sep, reason(deps.Evidence, firstErr))})
+			}
 		}
 	}
 
 	for i, s := range shots {
+		if skip[i] {
+			continue
+		}
 		base, err := png.Decode(bytes.NewReader(bases[i]))
 		if err != nil {
-			return nil, fmt.Errorf("visual comparison: base %s at %s: %w", s.Path, s.Viewport.Name, err)
+			return VisualOutcome{}, fmt.Errorf("visual comparison: base %s at %s: %w", s.Path, s.Viewport.Name, err)
 		}
 		head, err := png.Decode(bytes.NewReader(s.PNG))
 		if err != nil {
-			return nil, fmt.Errorf("visual comparison: head %s at %s: %w", s.Path, s.Viewport.Name, err)
+			return VisualOutcome{}, fmt.Errorf("visual comparison: head %s at %s: %w", s.Path, s.Viewport.Name, err)
 		}
+		out.Compared++
 		ratio, diff := PixelDiff(base, head)
 		if ratio <= threshold {
 			continue
 		}
 		ch, err := recordChange(ctx, deps.Evidence, s, bases[i], diff)
 		if err != nil {
-			return nil, err
+			return VisualOutcome{}, err
 		}
 		ch.Ratio = ratio
-		changes = append(changes, ch)
+		out.Changes = append(out.Changes, ch)
 	}
-	return changes, nil
+	return out, nil
 }
 
 // recordChange writes the base, head and diff photos of one change.

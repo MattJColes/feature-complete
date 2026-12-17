@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -137,19 +138,113 @@ func TestPreExistingBootsBaseOnlyFor5xx(t *testing.T) {
 	}
 }
 
-func TestPreExistingSurfacesABaseThatWillNotBoot(t *testing.T) {
+// A base that will not boot leaves every 5xx finding as it was, so it can
+// still fail the gate, and warns that the check was skipped.
+func TestPreExistingKeepsEveryFindingWhenBaseWillNotBoot(t *testing.T) {
+	deps, fb, _ := newSweep(t)
+	fb.pages = map[string]browser.Visit{"/reports": {Status: 200, Failed: []browser.FailedRequest{{Method: "GET", URL: deps.BaseURL + "/api/x", Status: 500}}}}
+	out, err := sweep.Run(t.Context(), deps, []string{"/api/summary", "/reports"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := slices.Clone(out.Findings)
+	token := "ghp_" + strings.Repeat("a1B2", 9)
+	boom := errors.New("base build failed: " + token)
+	if err := sweep.PreExisting(t.Context(), func(context.Context) (sweep.BaseSession, error) { return sweep.BaseSession{}, boom }, &out); err != nil {
+		t.Fatalf("a base that will not boot must not fail the sweep: %v", err)
+	}
+	if len(out.Findings) != len(before) {
+		t.Fatalf("findings = %+v", out.Findings)
+	}
+	for i, f := range out.Findings {
+		if f.Severity != before[i].Severity || f.Confirmed != before[i].Confirmed || f.Rule != before[i].Rule || f.Title != before[i].Title {
+			t.Errorf("an unchecked finding changed: %+v, was %+v", f, before[i])
+		}
+	}
+	if len(out.Warnings) != 1 || out.Warnings[0].Code != "base_photos_missing" {
+		t.Fatalf("warnings = %+v", out.Warnings)
+	}
+	msg := out.Warnings[0].Message
+	for _, want := range []string{"pre-existing", "2 server errors", "did not boot", "base build failed"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("warning %q does not say %q", msg, want)
+		}
+	}
+	if strings.Contains(msg, token) {
+		t.Errorf("the warning is not redacted: %q", msg)
+	}
+}
+
+// A base request that fails leaves its finding as it was, and the check
+// carries on with the rest.
+func TestPreExistingCarriesOnPastABaseRequestThatFails(t *testing.T) {
+	deps, fb, _ := newSweep(t)
+	fb.pages = map[string]browser.Visit{"/reports": {Status: 200, Failed: []browser.FailedRequest{{Method: "GET", URL: deps.BaseURL + "/api/x", Status: 500}}}}
+	out, err := sweep.Run(t.Context(), deps, []string{"/api/summary", "/reports"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, boot, _ := baseApp(t, 500, nil)
+	crashing := func(ctx context.Context) (sweep.BaseSession, error) {
+		b, err := boot(ctx)
+		b.Browser = &fakeBase{err: errors.New("base page crashed")}
+		return b, err
+	}
+	if err := sweep.PreExisting(t.Context(), crashing, &out); err != nil {
+		t.Fatalf("a base request that fails must not fail the sweep: %v", err)
+	}
+	var marked, unchecked int
+	for _, f := range out.Findings {
+		switch {
+		case f.Rule == "pre-existing":
+			marked++
+		case strings.Contains(f.Title, "answered 5") && f.Confirmed && f.Severity == contract.SeverityHigh:
+			unchecked++
+		}
+	}
+	if marked != 1 || unchecked != 1 {
+		t.Errorf("the endpoint base answers 500 is pre-existing and the page base could not show is left as it was: %+v", out.Findings)
+	}
+	if len(out.Warnings) != 1 || out.Warnings[0].Code != "base_photos_missing" ||
+		!strings.Contains(out.Warnings[0].Message, "base page crashed") || !strings.Contains(out.Warnings[0].Message, "1 of 2") {
+		t.Errorf("warnings = %+v", out.Warnings)
+	}
+}
+
+// A run that is cancelled still stops the check.
+func TestPreExistingStopsWhenTheRunIsCancelled(t *testing.T) {
 	deps, _, _ := newSweep(t)
 	out, err := sweep.Run(t.Context(), deps, []string{"/api/summary"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	boom := errors.New("base build failed")
-	err = sweep.PreExisting(t.Context(), func(context.Context) (sweep.BaseSession, error) { return sweep.BaseSession{}, boom }, &out)
-	if !errors.Is(err, boom) {
-		t.Errorf("err = %v, want the boot error", err)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err = sweep.PreExisting(ctx, func(ctx context.Context) (sweep.BaseSession, error) { return sweep.BaseSession{}, ctx.Err() }, &out)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want the cancellation", err)
 	}
-	if f := out.Findings[0]; !f.Confirmed || f.Severity != contract.SeverityHigh {
-		t.Errorf("an unchecked 5xx stays confirmed high: %+v", f)
+}
+
+// A base that failed to boot is not booted again: the visual comparison
+// gets the same failure.
+func TestSharedBaseKeepsABootFailure(t *testing.T) {
+	boots := 0
+	boom := errors.New("base build failed")
+	shared := sweep.NewSharedBase(func(context.Context) (sweep.BaseSession, error) {
+		boots++
+		return sweep.BaseSession{}, boom
+	})
+	for range 2 {
+		if _, err := shared.Boot(t.Context()); !errors.Is(err, boom) {
+			t.Errorf("err = %v, want the boot failure", err)
+		}
+	}
+	if boots != 1 {
+		t.Errorf("base booted %d times, want 1", boots)
+	}
+	if err := shared.Close(t.Context()); err != nil {
+		t.Errorf("a base that never booted has nothing to close: %v", err)
 	}
 }
 

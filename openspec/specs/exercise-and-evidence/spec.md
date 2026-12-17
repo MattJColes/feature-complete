@@ -111,8 +111,8 @@ a route. A 5xx is a finding; a 4xx is evidence only.
 With a base checkout, the runner SHALL ask the base build for each route
 and page request that answered 5xx in the sweep, and a 5xx base also gives
 SHALL stay a finding at `low`, unconfirmed, with rule `pre-existing`, so it
-cannot fail the gate. Without a base checkout, a 5xx stays a confirmed
-`high` finding.
+cannot fail the gate. A 5xx the runner cannot check, with no base checkout
+or a base that does not boot, SHALL stay a confirmed `high` finding.
 
 <!-- anchor: exercise-and-evidence.pre-existing -->
 
@@ -123,6 +123,10 @@ cannot fail the gate. Without a base checkout, a 5xx stays a confirmed
 #### Scenario: a 5xx the change brings
 - **WHEN** `GET /api/summary` answers 500 on head and 200 on base
 - **THEN** its finding stays a confirmed `high`
+
+#### Scenario: base does not boot
+- **WHEN** `GET /api/summary` answers 500 on head and the base build fails its health check
+- **THEN** the sweep does not fail, its findings are kept, the 5xx finding stays a confirmed `high`, and a `base_photos_missing` warning says the check was skipped and why
 
 ### Requirement: Visual comparison photographs base and head
 
@@ -138,6 +142,29 @@ clear a change only by naming a criterion of the run.
 #### Scenario: an intended new button
 - **WHEN** head adds an `Export CSV` button that a criterion describes
 - **THEN** the diff is recorded and no finding is raised
+
+### Requirement: A missing base photo skips only its comparison
+
+The runner SHALL skip the visual comparison of each page and viewport it
+has no base photo for, because the base build does not boot or cannot show
+that page, and SHALL still compare the rest and keep the sweep's findings.
+A `base_photos_missing` warning SHALL say how many comparisons it skipped
+and why. `visual_changes` SHALL be absent when every comparison was skipped,
+and a cancelled run still stops the sweep.
+
+<!-- anchor: exercise-and-evidence.base-photos-missing -->
+
+#### Scenario: base does not boot
+- **WHEN** the base build fails its health check and one of three base photos is in the cache
+- **THEN** that one is compared, the other two are skipped, and a `base_photos_missing` warning says 2 of 3 comparisons were skipped and why
+
+#### Scenario: no base photo at all
+- **WHEN** the base build does not boot and no base photo is in the cache
+- **THEN** the sweep does not fail, `visual_changes` is absent, and a `base_photos_missing` warning says every comparison was skipped
+
+#### Scenario: base cannot show one page
+- **WHEN** base boots but its visit to `/reports` at `mobile` fails
+- **THEN** only that comparison is skipped, and the warning names `GET /reports at mobile`
 
 ### Requirement: Every evidence item is indexed with its hash
 

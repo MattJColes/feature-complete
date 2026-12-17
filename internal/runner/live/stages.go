@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"slices"
 
 	"github.com/mxschmitt/playwright-go"
 
@@ -23,7 +24,9 @@ import (
 // base checkout, it checks each 5xx against base, so one base already gives
 // cannot fail the gate, and compares each page with base. It asks the
 // triage model whether each visual change is one a criterion explains. The
-// base build boots at most once, and only when a check needs it.
+// base build boots at most once, and only when a check needs it. A base
+// that does not boot, or cannot show a page, skips the checks it was for
+// with a base_photos_missing warning; the head sweep's findings stand.
 func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (_ run.SweepOutcome, err error) {
 	req := s.st.o.Request
 	diff, err := readWorkspace(req.Workspace.Dir, req.Change.DiffPath)
@@ -48,10 +51,11 @@ func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (_ r
 			return run.SweepOutcome{}, fmt.Errorf("live: %w", err)
 		}
 	}
-	changes, err := s.visual(ctx, out.Shots, base.Boot)
+	vis, err := s.visual(ctx, out.Shots, base.Boot)
 	if err != nil {
 		return run.SweepOutcome{}, err
 	}
+	changes := vis.Changes
 	findings := out.Findings
 	var spend runtime.Usage
 	if len(changes) > 0 {
@@ -66,17 +70,16 @@ func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (_ r
 		sweep.Renumber(findings)
 	}
 	counts := out.Counts
-	n := len(changes)
-	counts.VisualChanges = &n
-	return run.SweepOutcome{Sweep: &counts, Findings: findings, Usage: spend}, nil
+	counts.VisualChanges = vis.Count()
+	return run.SweepOutcome{Sweep: &counts, Findings: findings, Usage: spend, Warnings: slices.Concat(out.Warnings, vis.Warnings)}, nil
 }
 
 // visual compares the head photos with base. With no base checkout there
 // is nothing to compare.
-func (s *session) visual(ctx context.Context, shots []sweep.Shot, boot func(context.Context) (sweep.BaseSession, error)) ([]sweep.Change, error) {
+func (s *session) visual(ctx context.Context, shots []sweep.Shot, boot func(context.Context) (sweep.BaseSession, error)) (sweep.VisualOutcome, error) {
 	req := s.st.o.Request
 	if req.Workspace.BaseDir == "" || len(shots) == 0 {
-		return nil, nil
+		return sweep.VisualOutcome{}, nil
 	}
 	repo := "local"
 	if req.Forge != nil {
@@ -84,20 +87,20 @@ func (s *session) visual(ctx context.Context, shots []sweep.Shot, boot func(cont
 	}
 	cache, err := sweep.NewPhotoCache(filepath.Join(s.st.dir(req.Workspace.StateDir), "photos"), repo)
 	if err != nil {
-		return nil, fmt.Errorf("live: %w", err)
+		return sweep.VisualOutcome{}, fmt.Errorf("live: %w", err)
 	}
 	hash, err := s.st.manifestHash()
 	if err != nil {
-		return nil, err
+		return sweep.VisualOutcome{}, err
 	}
-	changes, err := sweep.Visual(ctx, sweep.VisualDeps{
+	out, err := sweep.Visual(ctx, sweep.VisualDeps{
 		Cache: cache, BaseCommit: req.Base.SHA, ManifestHash: hash, Evidence: s.st.o.Evidence,
 		Boot: boot,
 	}, shots)
 	if err != nil {
-		return nil, fmt.Errorf("live: %w", err)
+		return sweep.VisualOutcome{}, fmt.Errorf("live: %w", err)
 	}
-	return changes, nil
+	return out, nil
 }
 
 // bootBase starts the base build with its own browser, logged in as the

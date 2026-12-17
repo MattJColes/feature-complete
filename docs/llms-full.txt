@@ -2877,6 +2877,28 @@ Fix the step, then try the boot alone with `fcx doctor`. It runs the same
 steps without a model, so each try is free. It also names the step that
 failed and suggests a fix.
 
+## The Base Build Did Not Boot
+
+The run carries on, and the result has a `base_photos_missing` warning,
+such as:
+
+```text
+The base build did not boot, so 4 of 4 visual comparisons with base were skipped: boot base: boot step health failed: health check http://app:8080/health did not answer 2xx within 3m0s; last: 502 Bad Gateway.
+```
+
+The [baseline sweep](../reference/glossary.md#baseline-sweep) boots your
+base branch to compare photos and to check each 5xx. Without base, it
+skips those checks and keeps what it found on your change. A 5xx stays a
+confirmed `high` finding, so it can still fail the run, even if base gives
+it too. When no page could be compared, the report leaves out the visual
+changes count. The same warning names one page when only that page failed
+on base.
+
+Base boots with the manifest from the base branch. So the fix is on the
+base branch, or in a setting your change needs that base does not have
+yet. To see the failure, run `fcx doctor` on a checkout of the base branch.
+Once base boots, run again.
+
 ## A Package Host Is Blocked During the Build
 
 The build can reach only the hosts listed in the manifest's
@@ -3425,6 +3447,13 @@ than your change. So the sweep asks the base build for the same page or
 request. If base answers 5xx too, the finding is kept as `low`, unconfirmed
 and `pre-existing`, and it cannot fail the run. The base build boots at most
 once for this and the photos together.
+
+A broken base never throws away what the sweep found on your change. If the
+base build does not boot, or cannot show a page, the sweep skips only the
+checks that needed it. A 5xx it could not check stays `high`. A photo it
+could not compare finds no change. A `base_photos_missing`
+[warning](../reference/glossary.md#warning) says how many checks were
+skipped and why. Base photos already in the cache are still compared.
 
 ## Exercise
 
@@ -4514,7 +4543,10 @@ A 5xx the base branch gives too was not caused by your change, so it does
 not fail the run. When the run has a base checkout, the sweep asks the base
 build for the same page. If base also answers 5xx, the finding stays in the
 report as `low` and unconfirmed, with rule `pre-existing`. A run with no base
-checkout cannot tell, so every 5xx stays a confirmed `high` finding.
+checkout cannot tell, so every 5xx stays a confirmed `high` finding. Nor can
+a run whose base build does not boot, or cannot answer for one 5xx. That
+5xx stays a confirmed `high` finding too, and a `base_photos_missing`
+[warning](report-format.md#warnings) says the check was skipped.
 
 ### Reasons
 
@@ -4738,7 +4770,7 @@ The summary has a fixed shape, in this order:
 3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(assumed)` for an [assumed criterion](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
 4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), and any criterion no new test covers. It reads `not run.` when there was no test audit.
 5. A `**Security:**` line, only when a [security probe](glossary.md#security-probe) ran. This version of `fcx` does not probe, so its reports have no Security line.
-6. A `**Runtime:**` line with the [baseline sweep](glossary.md#baseline-sweep) counts: pages, console errors, failed requests, server log errors, axe violations and visual changes.
+6. A `**Runtime:**` line with the [baseline sweep](glossary.md#baseline-sweep) counts: pages, console errors, failed requests, server log errors, axe violations and visual changes. Visual changes are left out when no page could be compared with base.
 7. One `**Warning (<code>):**` line per [warning](#warnings).
 8. The [findings](glossary.md#finding), worst first, in a collapsed `<details>` block. Each reads `[SEVERITY · category] Title (location). Body`, with `· unconfirmed` added to the tag of an unconfirmed finding.
 9. A line naming the model, the rules version and the rule that decided the verdict.
@@ -4927,6 +4959,7 @@ not do, or did differently.
 | `feature_map_invalid` | An entry in the Feature Map breaks its format. The run still used the map | Run `fcx map lint` and fix each problem it prints |
 | `criterion_dropped` | A criterion was dropped because its surface is turned off in the manifest | Turn the surface on under `surfaces` in the [manifest](manifest.md), or ignore it |
 | `infra_not_verified` | Infrastructure files got no criteria, because the [sandbox](glossary.md#sandbox) cannot deploy them | Review those files yourself |
+| `base_photos_missing` | The base build did not boot, or could not show a page or answer a request. So the sweep skipped the checks that needed it. The message says how many and why. A 5xx it could not check stays a confirmed finding, and a page it could not compare finds no change | See [The base build did not boot](../how-to/troubleshoot-a-run.md#the-base-build-did-not-boot) |
 | `budget_exhausted` | The run hit its time, spend or turn budget and started no more work. The message names the criteria it skipped | See [Set a budget](../how-to/set-a-budget.md) |
 | `evidence_dropped` | ffmpeg is not installed, so the named criteria's `ui` attempts have no MP4 video or preview. Their photos, trace and HAR still count | Install ffmpeg and run again. See [Troubleshoot a run](../how-to/troubleshoot-a-run.md#videos-are-not-recorded) |
 | `interrupted_tool` | A crash cut off a tool call that is not [replay-safe](glossary.md#replay-safe), so it was not repeated | Rerun to check the criterion again |

@@ -121,6 +121,13 @@ request. If base answers 5xx too, the finding is kept as `low`, unconfirmed
 and `pre-existing`, and it cannot fail the run. The base build boots at most
 once for this and the photos together.
 
+A broken base never throws away what the sweep found on your change. If the
+base build does not boot, or cannot show a page, the sweep skips only the
+checks that needed it. A 5xx it could not check stays `high`. A photo it
+could not compare finds no change. A `base_photos_missing`
+[warning](../reference/glossary.md#warning) says how many checks were
+skipped and why. Base photos already in the cache are still compared.
+
 ## Exercise
 
 Each criterion runs as an attempt. The attempt gets a fresh browser, logged
