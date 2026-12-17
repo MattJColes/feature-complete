@@ -111,3 +111,17 @@ def test_ci_builds_every_target_as_a_snapshot() -> None:
     ]
     assert snapshot == ["release-snapshot"]
     assert "release-snapshot" in jobs["check"]["needs"]
+
+
+def test_the_quarantine_hook_uses_the_install_steps_dsl() -> None:
+    # install_steps is Homebrew's install steps DSL, not Ruby. The 0.2.1 cask
+    # used Ruby's staged_path in it, and brew could not read the cask.
+    config = yaml.safe_load((_ROOT / ".goreleaser.yaml").read_text(encoding="utf-8"))
+    (cask,) = config["homebrew_casks"]
+    post = cask["hooks"]["post"]
+    assert set(post) == {"install_steps"}
+    steps = post["install_steps"]
+    assert "#{" not in steps, "Ruby interpolation does not work in install_steps"
+    assert "system_command" not in steps
+    assert steps.startswith("on_macos do")
+    assert '"{{ .StagedPath }}/fcx", "{{ .StagedPath }}/fc-runner"' in steps
