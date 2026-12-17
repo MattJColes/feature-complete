@@ -36,3 +36,10 @@ run-contract.stop-cleanup:
     kind: method_declaration
     has: { field: name, regex: '^Wait$' }
   files: [internal/runner/live/sandboxes.go]
+
+run-contract.paths:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^checkItem$' }
+  files: [internal/host/artifact/open.go]

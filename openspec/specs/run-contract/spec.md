@@ -134,6 +134,8 @@ Every evidence path in a result or evidence index SHALL be relative and resolve
 inside the run directory's `evidence/` folder. `fcx` MUST refuse a result
 with an absolute path, a `..` segment or a symlink that leaves `evidence/`.
 
+<!-- anchor: run-contract.paths -->
+
 #### Scenario: a hostile path
 - **WHEN** an evidence item's path is `../../.git/config`
 - **THEN** the schema rejects it and `fcx` refuses the result

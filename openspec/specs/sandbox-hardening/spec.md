@@ -81,6 +81,8 @@ symlinks, re-run the verdict rules, and re-render the reports itself. It MUST
 NOT check out or run pull request code, and MUST NOT publish HTML from the
 artifact.
 
+<!-- anchor: sandbox-hardening.artifact -->
+
 #### Scenario: a PNG that is really HTML
 - **WHEN** an item says `image/png` but its bytes start with `<html`
 - **THEN** the post job refuses the item and posts a validation notice

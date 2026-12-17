@@ -101,6 +101,12 @@ jobs:
         # invoices app from that image twice more. 30 minutes is a default
         # to tune.
         run: go test -race -timeout 30m ./...
+      - name: Fuzz the artifact boundary
+        if: runner.os == 'Linux'
+        run: |
+          for target in Result Index Sniffer; do
+            go test ./internal/host/artifact -run '^$' -fuzz "^Fuzz${target}$" -fuzztime 5s
+          done
 
   # The release build as a snapshot: every binary for every platform, the
   # archives, checksums and the Homebrew cask, without publishing. The image
