@@ -14,6 +14,8 @@ name: release
 # only if `fcx version` prints the release, pushes it to MattJColes/homebrew-tap
 # (the tap MattJColes/tap, shared with lgtmaybe). It needs the repo secret
 # HOMEBREW_TAP_TOKEN: a fine-grained token with contents: write on the tap.
+# A called workflow sees only the secrets its caller passes, so
+# release-please.yml passes this one by name.
 on:
   workflow_call:
     inputs:
@@ -21,6 +23,9 @@ on:
         description: "The release tag to publish, e.g. v1.4.0."
         required: true
         type: string
+    secrets:
+      HOMEBREW_TAP_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       tag:

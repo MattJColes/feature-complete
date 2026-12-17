@@ -105,8 +105,10 @@ lgtmaybe's, with GoReleaser in place of PyPI
 
 8. **Check the Homebrew cask.** The `homebrew` job in `release.yml` pushes
    it. If that job fails because `HOMEBREW_TAP_TOKEN` is missing or has
-   expired, set a new one, then run `release.yml` by hand with the same tag.
-   To check it as a user would:
+   expired, set a new one. Then open the release-please run and choose
+   **Re-run failed jobs**, so only the `homebrew` job runs again. Do not run
+   `release.yml` by hand with the same tag: that runs GoReleaser again and
+   pushes the image again. To check the cask as a user would:
 
     ```bash
     brew install --cask MattJColes/tap/feature-complete
