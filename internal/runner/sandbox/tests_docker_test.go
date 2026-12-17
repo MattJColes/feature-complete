@@ -30,8 +30,8 @@ func TestABuildOnlySandboxRunsTheTestsWithoutTheApp(t *testing.T) {
 	if ps, err := sandboxtest.Docker(t, "ps", "-q", "--filter", "label=com.docker.compose.project="+sb.Project()); err != nil || ps != "" {
 		t.Errorf("containers running after a build-only boot: %q, %v", ps, err)
 	}
-	if ps, err := sandboxtest.Docker(t, "ps", "-aq", "--filter", "label=dev.feature-complete.sandbox="+sb.Project()); err != nil || ps != "" {
-		t.Errorf("the build proxy is left after a build-only boot: %q, %v", ps, err)
+	if ps, err := sandboxtest.Docker(t, "ps", "-a", "--format", "{{.Names}}", "--filter", "label=dev.feature-complete.sandbox="+sb.Project()); err != nil || strings.TrimSpace(ps) != sb.Project()+"-gateway" {
+		t.Errorf("want only the gateway after a build-only boot, got: %q, %v", ps, err)
 	}
 	if out, err := sandboxtest.Docker(t, "buildx", "inspect", sb.Project()); err == nil {
 		t.Errorf("the builder is left after a build-only boot:\n%s", out)

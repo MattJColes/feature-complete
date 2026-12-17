@@ -49,6 +49,11 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 {{- end}}
 </div>
 {{- end}}
+{{- with .Outside}}
+<h2>Outside calls</h2><ul class="card">
+{{- range .}}<li>{{.}}</li>{{end}}
+</ul>
+{{- end}}
 {{- if .Criteria}}
 <h2>Criteria</h2><div class="crits" role="list">
 {{- range .Criteria}}

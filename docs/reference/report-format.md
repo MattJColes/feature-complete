@@ -243,6 +243,8 @@ not do, or did differently.
 
 | Code | What it means | What to do |
 |---|---|---|
+| `dependency_refused` | A call had no matching response or TLS failed | [Check the fake file](../how-to/fake-outside-calls.md) |
+| `dependency_synthesised` | Reserved for a model response | Review the network evidence |
 | `config_changed` | Your change edits the manifest or the Feature Map. The run used the base branch's copies | Pass `--use-head-manifest` to try your edits |
 | `feature_map_missing` | There is no Feature Map, so the agent had no routes, roles or gotchas to go on | Run `fcx map init` to draft one. See [Write a Feature Map](../how-to/write-a-feature-map.md) |
 | `feature_map_invalid` | An entry in the Feature Map breaks its format. The run still used the map | Run `fcx map lint` and fix each problem it prints |

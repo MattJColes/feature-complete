@@ -57,3 +57,10 @@ exercise-and-evidence.visual:
     kind: function_declaration
     has: { field: name, regex: '^Judge$' }
   files: [internal/runner/stages/sweep/judge.go]
+
+exercise-and-evidence.gateway:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^flush$' }
+  files: [internal/runner/live/outside.go]

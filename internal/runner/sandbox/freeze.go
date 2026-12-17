@@ -42,6 +42,38 @@ type FreezeOptions struct {
 	// Runtime is the container runtime, runsc for gVisor, or empty.
 	Runtime string
 	Limits  Limits
+	// Gateway, when set, points every service's outside calls at the
+	// gateway and has it trust the run's CA.
+	Gateway *GatewayEnv
+}
+
+// GatewayEnv is what each service needs to reach the gateway.
+type GatewayEnv struct {
+	// Proxy is the gateway's URL on the run network.
+	Proxy string
+	// CAVolume is the Docker volume the gateway writes its CA certificate
+	// to. The runner makes it; the model names it as external.
+	CAVolume string
+}
+
+// Where the gateway's CA is, in the frozen model and in each service.
+const (
+	// GatewayCAVolumeKey is the CA volume's key in the frozen model.
+	GatewayCAVolumeKey = "fc-gateway-ca"
+	// GatewayCADir is where each service mounts the CA volume, read-only.
+	GatewayCADir = "/etc/fc-gateway"
+	// GatewayCAFile is the CA certificate as each service sees it.
+	GatewayCAFile = GatewayCADir + "/ca.pem"
+	// gatewayService is the gateway's name on the run network, which no
+	// service may take.
+	gatewayService = "fc-gateway"
+)
+
+// gatewayCAVars name a CA bundle in the common clients: OpenSSL and Go,
+// Python requests, Node, the AWS SDKs and curl. Each is set only when the
+// service did not set it.
+func gatewayCAVars() []string {
+	return []string{"SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS", "AWS_CA_BUNDLE", "CURL_CA_BUNDLE"}
 }
 
 // PolicyError lists what a compose model asked for that the sandbox will not
@@ -211,9 +243,27 @@ func (f *freezer) freeze(m composeModel) map[string]any {
 		}
 		volumes[name] = map[string]any{"name": f.opts.Project + "_" + name}
 	}
+	if f.opts.Gateway != nil {
+		if _, ok := m.Services[gatewayService]; ok {
+			f.refuse("service %s: the name is the gateway's on the run network", gatewayService)
+		}
+		if _, ok := m.Volumes[GatewayCAVolumeKey]; ok {
+			f.refuse("volume %s: the name is the gateway's CA volume", GatewayCAVolumeKey)
+		}
+		volumes[GatewayCAVolumeKey] = map[string]any{"name": f.opts.Gateway.CAVolume, "external": true}
+	}
+	names := make([]string, 0, len(m.Services))
+	for name := range m.Services {
+		names = append(names, name)
+	}
+	sort.Strings(names)
 	services := map[string]any{}
 	for name, svc := range m.Services {
-		services[name] = f.service(name, svc, m.Volumes)
+		out := f.service(name, svc, m.Volumes)
+		if f.opts.Gateway != nil {
+			f.gateway(name, out, names)
+		}
+		services[name] = out
 	}
 	out := map[string]any{
 		"name":     f.opts.Project,
@@ -274,6 +324,60 @@ func (f *freezer) service(name string, svc map[string]any, declared map[string]m
 		out["runtime"] = f.opts.Runtime
 	}
 	return out
+}
+
+// gateway points one frozen service at the gateway: the proxy variables,
+// always, with the services' own names left out so calls between them stay
+// direct; the CA volume, read-only; and the CA bundle variables, where the
+// service set none. services are every service's name, sorted.
+func (f *freezer) gateway(name string, out map[string]any, services []string) {
+	env, _ := out["environment"].(map[string]any)
+	if env == nil {
+		env = map[string]any{}
+	}
+	set := func(k string) bool { v, ok := env[k]; return ok && v != nil }
+	proxy := f.opts.Gateway.Proxy
+	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
+		if set(k) && env[k] != proxy {
+			f.note("%s: %s points at the gateway, not %v", name, k, env[k])
+		}
+		env[k] = proxy
+	}
+	skip := append(slices.Clone(services), "localhost", "127.0.0.1", "::1")
+	for _, k := range []string{"NO_PROXY", "no_proxy"} {
+		if own, _ := env[k].(string); own != "" {
+			for _, h := range strings.Split(own, ",") {
+				if h = strings.TrimSpace(h); h != "" && !slices.Contains(skip, h) {
+					skip = append(skip, h)
+				}
+			}
+		}
+	}
+	for _, k := range []string{"NO_PROXY", "no_proxy"} {
+		env[k] = strings.Join(skip, ",")
+	}
+	for _, k := range gatewayCAVars() {
+		if !set(k) {
+			env[k] = GatewayCAFile
+		}
+	}
+	// Node's own fetch reads the proxy variables only when asked to.
+	if !set("NODE_USE_ENV_PROXY") {
+		env["NODE_USE_ENV_PROXY"] = "1"
+	}
+	out["environment"] = env
+	if tmpfs, _ := out["tmpfs"].([]any); slices.Contains(tmpfs, any(GatewayCADir)) {
+		f.refuse("%s: %s is where the gateway's CA is mounted", name, GatewayCADir)
+	}
+	vols, _ := out["volumes"].([]any)
+	for _, v := range vols {
+		if vol, _ := v.(map[string]any); vol["target"] == GatewayCADir {
+			f.refuse("%s: %s is where the gateway's CA is mounted", name, GatewayCADir)
+		}
+	}
+	out["volumes"] = append(vols, map[string]any{
+		"type": "volume", "source": GatewayCAVolumeKey, "target": GatewayCADir, "read_only": true,
+	})
 }
 
 func (f *freezer) build(name string, build map[string]any) map[string]any {

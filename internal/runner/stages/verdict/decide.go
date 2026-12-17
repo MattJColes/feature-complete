@@ -116,6 +116,13 @@ func Decide(in Input) (contract.Result, error) {
 				cr.Criterion.ID, andList(cr.Attempt.Interrupted))})
 		}
 	}
+	outside, refusedHosts, err := outsideCalls(root, in.Index.Items, files, in.Request.Change)
+	if err != nil {
+		return contract.Result{}, fmt.Errorf("verdict: %w", err)
+	}
+	if w, ok := RefusedWarning(refusedHosts); ok {
+		warnings = append(warnings, w)
+	}
 	if w, ok := RedactionWarning(in.Index.Items); ok {
 		warnings = append(warnings, w)
 	}
@@ -176,6 +183,7 @@ func Decide(in Input) (contract.Result, error) {
 		Tests:           in.Tests,
 		Sweep:           in.Sweep,
 		Usage:           in.Usage,
+		OutsideCalls:    outside,
 		Warnings:        warnings,
 		EvidenceIndex:   evidenceIndexPath,
 	}, nil

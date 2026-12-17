@@ -120,6 +120,12 @@ the Feature Map names.
 `fcx criteria` runs this stage on its own. It boots nothing, so it is a cheap
 way to see what feature-complete thinks your change does.
 
+## Outside Calls
+
+The runner starts a [gateway](../reference/glossary.md#gateway) before the
+app. It reads [fake files](../how-to/fake-outside-calls.md) from the head
+and records which ones answer requests during the run.
+
 ## Boot
 
 Boot has two network phases. First `app.build` builds your images. The build

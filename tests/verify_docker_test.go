@@ -34,6 +34,9 @@ const (
 // export change: triage, criteria, one tool loop per criterion, the test
 // audit and any visual judgement.
 type exportModel struct {
+	criteria string
+	turns    []loopTurn
+
 	t     *testing.T
 	mu    sync.Mutex
 	calls []string
@@ -99,6 +102,10 @@ func (m *exportModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "classify_change":
 		input = `{"class": "runtime", "reason": "Adds an export endpoint."}`
 	case "propose_criteria":
+		if m.criteria != "" {
+			input = m.criteria
+			break
+		}
 		input = `{"criteria": [
 			{"given": "a member with an invoice", "when": "they call GET /api/invoices/export",
 			 "then": "the reply is CSV with a row for the invoice", "surface": "api", "risk": "medium",
@@ -144,7 +151,10 @@ func (m *exportModel) exercise(req anthropicRequest) (string, string) {
 	if opening == nil {
 		return "", ""
 	}
-	script := exerciseScript(opening[1])
+	script := m.turns
+	if script == nil {
+		script = exerciseScript(opening[1])
+	}
 	turn := len(req.Messages) / 2 // user, then assistant and user per turn
 	if turn >= len(script) {
 		return "", ""
@@ -165,7 +175,7 @@ func (m *exportModel) exercise(req anthropicRequest) (string, string) {
 	return step.tool, input
 }
 
-// copyTree copies the invoices app.
+// copyTree copies a fixture app.
 func copyTree(t *testing.T, from, to string) {
 	t.Helper()
 	err := filepath.WalkDir(from, func(p string, d os.DirEntry, err error) error {
@@ -232,9 +242,23 @@ type exportOptions struct {
 // verifyExportWith is verifyExport with options.
 func verifyExportWith(t *testing.T, o exportOptions) *exportRun {
 	t.Helper()
+	return verifyFixture(t, o, fixtureChange{
+		app: "invoices", change: "export", message: exportTitle + "\n\n" + exportBody,
+		model: &exportModel{t: t}, exit: 1,
+	})
+}
+
+type fixtureChange struct {
+	app, change, message string
+	model                *exportModel
+	exit                 int
+}
+
+func verifyFixture(t *testing.T, o exportOptions, fixture fixtureChange) *exportRun {
+	t.Helper()
 	sandboxtest.RequireDocker(t)
 	runner := sandboxtest.HelperBinary(t)
-	r := &exportRun{model: &exportModel{t: t}}
+	r := &exportRun{model: fixture.model}
 	srv := httptest.NewUnstartedServer(r.model)
 	modelURL := ""
 	if o.container {
@@ -252,8 +276,9 @@ func verifyExportWith(t *testing.T, o exportOptions) *exportRun {
 	}
 	t.Cleanup(srv.Close)
 
-	app := sandboxtest.InvoicesDir(t)
-	change := filepath.Join(filepath.Dir(app), "invoices-changes", "export")
+	apps := filepath.Dir(sandboxtest.InvoicesDir(t))
+	app := filepath.Join(apps, fixture.app)
+	change := filepath.Join(apps, fixture.app+"-changes", fixture.change)
 	repo := t.TempDir()
 	copyTree(t, app, repo)
 	manifest, err := os.ReadFile(filepath.Join(app, ".feature-complete.yml"))
@@ -266,16 +291,19 @@ func verifyExportWith(t *testing.T, o exportOptions) *exportRun {
 	}
 	gitRun(t, repo, "init", "-q", "-b", "main")
 	gitRun(t, repo, "add", "-A")
-	gitRun(t, repo, "commit", "-q", "-m", "The invoices app")
-	gitRun(t, repo, "checkout", "-q", "-b", "export")
+	gitRun(t, repo, "commit", "-q", "-m", "The "+fixture.app+" app")
+	gitRun(t, repo, "checkout", "-q", "-b", fixture.change)
 	gitRun(t, repo, "apply", filepath.Join(change, "change.diff"))
 	for name, body := range o.extra {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(repo, name)), 0o750); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(repo, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	gitRun(t, repo, "add", "-A")
-	gitRun(t, repo, "commit", "-q", "-m", exportTitle+"\n\n"+exportBody)
+	gitRun(t, repo, "commit", "-q", "-m", fixture.message)
 
 	t.Chdir(repo)
 	t.Setenv("PATH", filepath.Dir(runner)+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -295,9 +323,9 @@ func verifyExportWith(t *testing.T, o exportOptions) *exportRun {
 		t.Fatalf("exit %d, run folders %v\nstderr:\n%s", code, runs, r.stderr.String())
 	}
 	r.dir = runs[0]
-	if code != 1 {
+	if code != fixture.exit {
 		log, _ := os.ReadFile(filepath.Join(r.dir, "runner.log"))
-		t.Fatalf("exit %d, want 1\nstderr:\n%s\nrunner.log:\n%s", code, r.stderr.String(), log)
+		t.Fatalf("exit %d, want %d\nstderr:\n%s\nrunner.log:\n%s", code, fixture.exit, r.stderr.String(), log)
 	}
 	return r
 }

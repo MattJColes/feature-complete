@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/MattJColes/feature-complete/internal/runner/gateway"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
 )
 
@@ -20,9 +22,36 @@ var errUnhealthy = errors.New("unhealthy")
 
 // helperCommands are the hidden commands the sandbox's helper container
 // runs: fc-runner is copied into an empty image and started with one of
-// these, so the build proxy and the health poll need no other image.
+// these, so the build proxy, the health poll and the gateway need no other
+// image.
 func helperCommands() []*cobra.Command {
-	return []*cobra.Command{proxyCommand(), healthCommand()}
+	return []*cobra.Command{proxyCommand(), healthCommand(), gatewayCommand()}
+}
+
+// gatewayCommand serves fc-gateway, which answers the app's outside calls
+// inside the run network. Its control token comes from the environment, so
+// it is in no command line the app could read.
+func gatewayCommand() *cobra.Command {
+	var listen, caDir string
+	cmd := &cobra.Command{
+		Use:    "sandbox-gateway",
+		Short:  "Serve the gateway that answers the app's outside calls",
+		Hidden: true,
+		Args:   cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			token := os.Getenv(gateway.TokenEnv)
+			if token == "" {
+				return fmt.Errorf("%s is not set: the gateway needs its control token", gateway.TokenEnv)
+			}
+			return gateway.Serve(cmd.Context(), gateway.ServeOptions{
+				Listen: listen, CADir: caDir, Token: token, Log: cmd.OutOrStdout(),
+			})
+		},
+	}
+	cmd.Flags().StringVar(&listen, "listen", fmt.Sprintf(":%d", gateway.Port), "address to listen on")
+	cmd.Flags().StringVar(&caDir, "ca-dir", "", "folder to write the CA certificate to")
+	_ = cmd.MarkFlagRequired("ca-dir")
+	return cmd
 }
 
 func proxyCommand() *cobra.Command {

@@ -96,7 +96,7 @@ func TestDoctorInContainerMode(t *testing.T) {
 	for _, want := range []string{
 		"pass  fc-runner          container mode: " + image, "pass  ffmpeg             container mode: in fc-runner's image",
 		"pass  login              admin, member logged in", "pass  photo admin", "pass  photo member",
-		"fcx doctor: 13 passed, 0 failed, 0 skipped",
+		"pass  outside calls      no outside calls during boot", "fcx doctor: 14 passed, 0 failed, 0 skipped",
 	} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("fcx doctor has no %q", want)

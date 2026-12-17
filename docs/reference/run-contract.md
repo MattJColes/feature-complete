@@ -70,7 +70,7 @@ One JSON object. The main fields:
 
 | Field | What it holds |
 |---|---|
-| `contract_version` | `MAJOR.MINOR`, currently `2.0` |
+| `contract_version` | `MAJOR.MINOR`, currently `3.0` |
 | `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `2` |
 | `run_key` | The [run key](glossary.md#run-key) that names this run |
 | `mode` | `local` for a worktree, `ci` for a pull request |
@@ -93,7 +93,7 @@ One JSON object. The main fields:
 stderr, never stdout. Each event has an envelope:
 
 ```json
-{"contract_version": "2.0", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+{"contract_version": "3.0", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
 ```
 
 `seq` goes up by one per event. After a resume it carries on from the last
@@ -141,6 +141,7 @@ The main fields:
 | `tests`, `sweep`, `security` | The test audit, baseline sweep and security probe summaries. The probe is planned, so `security` is absent for now |
 | `model` | The provider and models that answered. Shown in the report |
 | `usage` | Minutes, calls, tokens and estimated spend. For budgets and the operator only. Never posted |
+| `outside_calls` | Up to 200 calls with host, answer, status and evidence ID. `omitted` counts later calls. `fake_files` names the files used and flags changed ones |
 | `warnings` | Coded warnings, such as `config_changed`, `budget_exhausted` or `redaction_failed` |
 | `resumed` | How many times the run recovered after it was stopped or crashed. Left out when it never was |
 | `evidence_index` | Always `evidence/evidence.json`, described in [Evidence index](evidence-index.md) |
@@ -189,6 +190,11 @@ with a different major, naming both versions. Within one major, unknown fields
 are ignored, so `fcx` 2.0 accepts a result written as 2.4. Version 2.0 added
 the `check_disputed` reason code, which a 1.x reader would refuse.
 
+Version 3.0 adds `outside_calls` and two warning codes. `dependency_refused`
+names hosts the [gateway](glossary.md#gateway) could not answer.
+`dependency_synthesised` is reserved for model responses. A 3.0 reader
+rejects 2.0 results.
+
 Both binaries do this through the Go package
 [`internal/contract`](https://github.com/MattJColes/feature-complete/tree/main/internal/contract).
 It holds the Go types for every document on this page and embeds the schemas
@@ -199,6 +205,6 @@ unknown fields are let through.
 
 ## Paths
 
-Every path in a result or evidence index is relative and resolves inside the
+Every evidence path in a result or evidence index is relative and resolves inside the
 run directory's `evidence/` folder. `fcx` refuses a result with an absolute
 path, a `..` segment, or a symlink that leaves `evidence/`.

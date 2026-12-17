@@ -47,9 +47,12 @@ type Result struct {
 	Sweep    *Sweep            `json:"sweep,omitempty"`
 	Security *Security         `json:"security,omitempty"`
 	// Usage is for budgets and the operator. It is never posted.
-	Usage         *Usage    `json:"usage,omitempty"`
-	Warnings      []Warning `json:"warnings,omitzero"`
-	EvidenceIndex string    `json:"evidence_index"`
+	Usage *Usage `json:"usage,omitempty"`
+	// OutsideCalls are the app's calls to hosts outside the sandbox, which
+	// the gateway answered or refused. Nil when there were none.
+	OutsideCalls  *OutsideCalls `json:"outside_calls,omitempty"`
+	Warnings      []Warning     `json:"warnings,omitzero"`
+	EvidenceIndex string        `json:"evidence_index"`
 }
 
 // Gate is what the verdict means for CI.
@@ -139,4 +142,48 @@ type Usage struct {
 	InputTokens  *int64   `json:"input_tokens,omitempty"`
 	OutputTokens *int64   `json:"output_tokens,omitempty"`
 	EstimatedUSD *float64 `json:"estimated_usd,omitempty"`
+}
+
+// OutsideCalls are the app's outside calls and the fake files that
+// answered them (ADR 0014).
+type OutsideCalls struct {
+	Calls []OutsideCall `json:"calls"`
+	// Omitted counts calls left out past the cap; the evidence still holds
+	// them.
+	Omitted   int           `json:"omitted,omitempty"`
+	FakeFiles []FakeFileUse `json:"fake_files,omitzero"`
+}
+
+// The ways an outside call was answered.
+const (
+	AnsweredByFake            = "fake"
+	AnsweredByRefused         = "refused"
+	AnsweredByHandshakeFailed = "handshake_failed"
+)
+
+// OutsideCall is one call as the result lists it. Host, Method, Path and
+// Reason come from the app, so they are untrusted text.
+type OutsideCall struct {
+	// CriterionID and Attempt name the attempt that made the call; both are
+	// empty for a call during boot, the sweep or the test audit.
+	CriterionID string `json:"criterion_id,omitempty"`
+	Attempt     int    `json:"attempt,omitempty"`
+	Stage       Stage  `json:"stage"`
+	Host        string `json:"host"`
+	Method      string `json:"method,omitempty"`
+	Path        string `json:"path,omitempty"`
+	// Status is what the app got back; 0 when the handshake failed.
+	Status     int    `json:"status,omitempty"`
+	AnsweredBy string `json:"answered_by"`
+	FakeFile   string `json:"fake_file,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	// EvidenceID is the network item that logs the call.
+	EvidenceID string `json:"evidence_id"`
+}
+
+// FakeFileUse is a fake file that answered a call, and whether the pull
+// request added or changed it.
+type FakeFileUse struct {
+	Path    string `json:"path"`
+	Changed bool   `json:"changed"`
 }

@@ -29,6 +29,9 @@ type session struct {
 	// secrets are the test users' passwords, for redacting anything the
 	// session writes outside the evidence writer.
 	secrets []string
+	// out records the app's outside calls from the gateway's log; nil
+	// when the sandbox has no gateway.
+	out *outside
 }
 
 var _ run.Session = (*session)(nil)
@@ -36,8 +39,12 @@ var _ run.Session = (*session)(nil)
 // open starts the browser on sb's run network and logs each test user in.
 func open(ctx context.Context, st *Stages, sb *sandbox.Sandbox) (*session, error) {
 	m := st.o.Request.Manifest
+	s := &session{st: st, sb: sb}
+	if gw := sb.Gateway(); gw != nil && st.o.Evidence != nil {
+		s.out = &outside{log: gw, w: st.o.Evidence}
+	}
 	if m.CLIOnly() {
-		return &session{st: st, sb: sb}, nil
+		return s, nil
 	}
 	lock, err := browser.NewLock(m.App.BaseURL, m.App.ExtraOrigins)
 	if err != nil {
@@ -51,12 +58,10 @@ func open(ctx context.Context, st *Stages, sb *sandbox.Sandbox) (*session, error
 	if err != nil {
 		return nil, err
 	}
-	s := &session{
-		st: st, sb: sb, lock: lock, driver: driver, br: br,
-		base:   strings.TrimSuffix(m.App.BaseURL, "/"),
-		client: &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}},
-		states: map[string]*playwright.StorageState{},
-	}
+	s.lock, s.driver, s.br = lock, driver, br
+	s.base = strings.TrimSuffix(m.App.BaseURL, "/")
+	s.client = &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}}
+	s.states = map[string]*playwright.StorageState{}
 	if err := s.login(ctx, sb, br); err != nil {
 		_ = br.Close()
 		return nil, err

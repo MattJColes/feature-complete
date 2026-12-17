@@ -33,14 +33,14 @@ The build phase SHALL reach only the hosts in `egress.build`, through an
 allowlisting proxy that `fc-runner` starts. The proxy also lets through the
 hosts of the registry mirrors in `fc-runner`'s own `FC_REGISTRY_MIRRORS`;
 the manifest and the pull request cannot add one. The run phase SHALL put
-the app, its services, the browser and the probes on a Docker network
+the app, its services, the gateway, the browser and the probes on a Docker network
 created with `--internal`, and stop the proxy.
 
 <!-- anchor: sandbox-hardening.egress -->
 
 #### Scenario: the app phones home at runtime
 - **WHEN** the running app requests `https://telemetry.example.com`
-- **THEN** the connection fails and a sweep finding records the failed request
+- **THEN** the gateway answers locally or refuses it, and direct connections fail
 
 #### Scenario: the operator set a registry mirror
 - **WHEN** `FC_REGISTRY_MIRRORS` is `mirror.gcr.io` and `egress.build` does not list it

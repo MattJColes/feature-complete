@@ -469,6 +469,12 @@ docker ps --filter label=dev.feature-complete.runner --format '{{.Names}}  {{.St
 docker stop fc-runner-0a1b2c3d4e5f
 ```
 
+## Outside Calls
+
+For `dependency_refused`, open the network evidence for that host. Check
+the path and request fields against the [fake file](fake-outside-calls.md).
+For a handshake failure check which CA bundle the client uses.
+
 ## Related
 
 - [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)

@@ -305,6 +305,12 @@ func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, s
 	switch {
 	case errors.As(err, &reasoned):
 		s.in.Reason = reasoned.Reason()
+		var outside interface{ RefusedHosts() []string }
+		if errors.As(err, &outside) {
+			if w, ok := verdict.RefusedWarning(outside.RefusedHosts()); ok {
+				s.in.Warnings = append(s.in.Warnings, w)
+			}
+		}
 		fmt.Fprintf(r.d.Log, "fc-runner: %s\n", r.d.Evidence.Redact(err.Error()))
 		return r.finishStage(ctx, contract.StageBoot, t0, "failed", r.d.Evidence.Redact(err.Error()))
 	case err != nil:
