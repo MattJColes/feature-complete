@@ -70,7 +70,7 @@ the diff. feature-complete runs it. See
 
 ## What You Need
 
-- Linux with Docker. On macOS you can install `fcx` and run `fcx doctor --no-boot`, but a run needs Linux. See [Install fcx](how-to/install-the-cli.md).
+- Docker on Linux, or on a Mac with Docker Desktop, OrbStack or Colima. See [Install fcx](how-to/install-the-cli.md) and [Run on a Mac](how-to/run-on-a-mac.md).
 - git, and `fcx` from a [release or Homebrew](how-to/install-the-cli.md). Go 1.26 or later only if you build from source.
 - An app that starts with `docker compose`. See [What it works with](explanation/what-it-works-with.md).
 - A key for a model provider, or a local model. See [Choose a model](how-to/choose-a-model.md).
@@ -136,16 +136,18 @@ an `fc` builtin that runs before anything on your `PATH`.
 
 ## Before You Start
 
-- **Linux** to verify a change. `fc-runner` reaches the app's containers by
-  their addresses on a Docker network, and Docker Desktop on macOS does not
-  route to them. On macOS you can still build both binaries and run `fcx
-  init`, `fcx map lint`, `fcx criteria` and `fcx doctor --no-boot`.
-- **Docker**, running, with the `compose` and `buildx` plugins. The app
-  always runs in Linux containers, never on your machine.
+- **Linux or macOS.** On Linux, `fcx` starts `fc-runner` beside it. On a
+  Mac, `fcx` runs `fc-runner` in the release image instead, because a Mac
+  cannot reach the app's containers by their addresses. See
+  [Run on a Mac](run-on-a-mac.md).
+- **Docker**, running, with the `compose` and `buildx` plugins. On a Mac,
+  that is Docker Desktop, OrbStack or Colima. The app always runs in Linux
+  containers, never on your machine.
 - **git**. `fcx` reads your change from a local repository.
 - **Go 1.26 or later**, only if you build from source.
-- **ffmpeg** on your `PATH`. It turns browser recordings into the videos in
-  a report. Without it a run still works, but its report has no videos.
+- **ffmpeg** on your `PATH`, on Linux. It turns browser recordings into the
+  videos in a report. Without it a run still works, but its report has no
+  videos. On a Mac the release image carries its own.
 
 ## Install With Homebrew
 
@@ -158,8 +160,8 @@ brew install --cask MattJColes/tap/feature-complete
 
 It adds the `MattJColes/tap` tap if you do not have it yet. Every release
 updates the cask, so `brew upgrade --cask feature-complete` moves you to the
-newest one. Then carry on from step 4 below. On Linux, use the release
-download.
+newest one. Then carry on from step 4 below, and read
+[Run on a Mac](run-on-a-mac.md). On Linux, use the release download.
 
 ## Steps
 
@@ -167,7 +169,7 @@ download.
    [release](https://github.com/MattJColes/feature-complete/releases) has
    one archive per system, holding both binaries, and a `checksums.txt`.
    Pick yours: `linux` or `darwin`, then `amd64` or `arm64`. Windows gets a
-   zip, but a run needs Linux.
+   zip, but a run needs Linux or macOS.
 
     ```bash
     VERSION=0.1.0
@@ -227,7 +229,8 @@ download.
 
     The image is pinned by digest in each release, so a newer release may
     pin a different one. If the image is missing, `fcx doctor` warns and prints
-    the exact `docker pull` command for your build.
+    the exact `docker pull` command for your build. On a Mac, the first boot
+    also pulls the release image `fc-runner` runs in.
 
 6. **Run the tool checks.** From any folder, run:
 
@@ -243,7 +246,7 @@ download.
     ```text
     fail  manifest           no .feature-complete.yml here
           fix: run fcx init to draft one
-    pass  fc-runner          /home/you/.local/bin/fc-runner
+    pass  fc-runner          host mode: /home/you/.local/bin/fc-runner
     pass  container runtime  Docker 29.9.3
     pass  ffmpeg             /usr/bin/ffmpeg
     pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
@@ -251,6 +254,9 @@ download.
     fcx doctor: 4 passed, 1 failed, 1 skipped
     fcx: doctor: 1 check failed
     ```
+
+    On a Mac the `fc-runner` line reads `container mode` and names the
+    image, and the `ffmpeg` line says it is in that image.
 
     Once your repository has a manifest, run `fcx doctor` there without
     `--no-boot`. It also boots your app. See
@@ -282,8 +288,8 @@ clone had uncommitted edits when you built it. Then carry on from step 5.
 
 ## The Browser Driver
 
-`fc-runner` also needs Playwright's driver, a copy of Node and the
-Playwright package. It downloads them on its first run into your user cache
+On Linux, `fc-runner` also needs Playwright's driver, a copy of Node and the
+Playwright package. On a Mac the release image carries them. It downloads them on its first run into your user cache
 folder, such as `~/.cache/ms-playwright-go/1.64.1`. To download them ahead
 of time, run `fc-runner driver`. It prints where the driver is:
 
@@ -300,15 +306,197 @@ On a machine with no internet access, copy a driver folder over and set
 - `fcx version` and `fc-runner version` print the same version and the same
   contract version.
 - `fcx doctor --no-boot` passes the `fc-runner`, `container runtime`,
-  `ffmpeg` and `browser image` checks. A `warn` on `browser image` only
-  means the first run will pull it.
+  `ffmpeg` and `browser image` checks. A `warn` on `browser image`, or on
+  `fc-runner` on a Mac, only means the first run will pull that image.
 
 ## Related
 
 - [Verify your first change](../tutorial/verify-your-first-change.md)
+- [Run on a Mac](run-on-a-mac.md)
 - [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)
 - [Connect a model](connect-a-model.md)
 - [CLI reference](../reference/cli.md)
+
+---
+
+<!-- Source: https://feature-complete.coles.codes/how-to/run-on-a-mac/ -->
+
+# Run on a Mac
+
+**Goal.** At the end `fcx doctor` boots your app on a Mac, and `fcx verify`
+runs there as it does on Linux. You need one Docker engine and the `fcx`
+cask. `fcx` runs `fc-runner` inside the release image for you.
+
+## Before You Start
+
+- `fcx` installed with Homebrew. See [Install fcx](install-the-cli.md).
+- One of these, running:
+    - [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/);
+    - [OrbStack](https://orbstack.dev/);
+    - [Colima](https://github.com/abiosoft/colima), with the `docker` CLI
+      and its `compose` and `buildx` plugins.
+- Your repository in your home folder, under `/Users`. See
+  [Paths Outside /Users](#paths-outside-users).
+- A repository with a [manifest](../reference/glossary.md#manifest). See
+  [Write a manifest](write-a-manifest.md).
+
+## Steps
+
+1. **Check Docker answers.**
+
+    ```bash
+    docker version --format '{{.Server.Version}}'
+    ```
+
+    It prints the engine's version. An error here means the engine is not
+    running, or the `docker` CLI points at another one. `docker context ls`
+    shows which one it uses.
+
+2. **Run fcx doctor in your repository.**
+
+    ```bash
+    fcx doctor
+    ```
+
+    The `fc-runner` line says where `fc-runner` runs:
+
+    ```text
+    pass  fc-runner          container mode: ghcr.io/mattjcoles/feature-complete:0.3.0
+    ```
+
+    The first boot pulls that image, so the line is a `warn` until then.
+    The rest of the output is the same as on Linux. See
+    [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md).
+
+3. **Verify a change.**
+
+    ```bash
+    fcx verify
+    ```
+
+    The report, videos and photos land in `.fc/runs/` in your repository,
+    as on Linux.
+
+## How It Works
+
+Docker Desktop, OrbStack and Colima run the Docker engine in a Linux VM.
+`fc-runner` reaches the app and the browser at their addresses on the
+[sandbox](../reference/glossary.md#sandbox)'s internal network, and a Mac
+cannot route to that network. So on a Mac, `fcx` runs `fc-runner` in a
+container. That container joins each run network the sandbox makes, and
+leaves it before the network is removed.
+
+The container is a `docker run` of `ghcr.io/mattjcoles/feature-complete`,
+tagged with `fcx`'s own version, so the two always agree. It gets:
+
+- the engine's socket, so `fc-runner` can start the sandbox;
+- the run folder, at the same path as on your Mac, so every path it hands
+  Docker means the same thing to the engine;
+- the same allowlisted environment `fcx` gives `fc-runner` on Linux, and
+  nothing else.
+
+It publishes no port. `fcx` reads its events from its output, as it does
+from a runner on the host. Ctrl-C stops the container with `docker stop`,
+which gives `fc-runner` two minutes to remove the sandbox.
+
+See [How a run works](../explanation/how-a-run-works.md) and the
+[security model](../explanation/security-model.md).
+
+## Choose Where fc-runner Runs
+
+Two variables change the defaults:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `FC_RUNNER` | `container` on a Mac, `host` elsewhere | `host` runs `fc-runner` as a process beside `fcx`. `container` runs it in the image, on Linux too. |
+| `FC_RUNNER_IMAGE` | `ghcr.io/mattjcoles/feature-complete:<fcx version>` | The image to run `fc-runner` from. |
+
+A build from source has no release image of its own version. Build the
+image from the same tree and point `FC_RUNNER_IMAGE` at it. The
+`Dockerfile` explains the build context it expects.
+
+## Model Credentials
+
+An API key such as `ANTHROPIC_API_KEY` passes into the container by name, as
+on Linux. Its value never appears on the `docker run` command line.
+
+Credentials kept in files work differently, because `fcx` mounts no
+credential file into the container:
+
+- **Bedrock.** `fcx` resolves the AWS credential chain on your Mac, so a
+  profile or an `aws sso login` works. It passes the short-lived keys and
+  the region it found. A run that outlasts the keys fails its model calls,
+  so log in again before a long run.
+- **Vertex.** Not supported on a Mac yet. Google's credentials come from a
+  file, such as the one `gcloud auth application-default login` writes,
+  and the container cannot read it.
+- **Azure.** Use a key, or a service principal with `AZURE_CLIENT_ID`,
+  `AZURE_TENANT_ID` and `AZURE_CLIENT_SECRET`. An `az login` session is a
+  file, so it does not reach the container.
+- **ollama.** `localhost` inside the container is the container itself.
+  Set `model.api_base` to `http://host.docker.internal:11434`.
+
+A proxy on your Mac's loopback, such as `HTTPS_PROXY=http://127.0.0.1:3128`,
+becomes `host.docker.internal` inside the container. See
+[Connect a model](connect-a-model.md).
+
+## Troubleshooting
+
+### Docker Is Not Running
+
+A run ends `not_runnable` with reason `sandbox_unavailable`, and the
+detail reads:
+
+```text
+Docker is not running, or fcx cannot reach it (...): start Docker Desktop, OrbStack or Colima, then try again
+```
+
+Start your engine and check `docker version` prints a server version.
+
+### The Docker Socket Is Not Found
+
+The detail names the Docker endpoint, such as `tcp://...` or `ssh://...`.
+Container mode needs an engine on a local socket. Run `docker context ls`
+and switch to your local engine with `docker context use`, such as
+`docker context use desktop-linux`, `orbstack` or `colima`.
+
+`fcx` mounts `/var/run/docker.sock` from inside the engine's VM, not the
+socket your context names on your Mac. Docker Desktop, OrbStack and Colima
+all serve the engine there.
+
+### The Image Cannot Be Pulled
+
+```text
+could not pull fc-runner's image ghcr.io/mattjcoles/feature-complete:0.3.0 (...): check this machine can reach its registry, or set FC_RUNNER_IMAGE to an image you have
+```
+
+Check you can reach `ghcr.io`, then pull it yourself:
+
+```bash
+docker pull ghcr.io/mattjcoles/feature-complete:0.3.0
+```
+
+A build from source prints `fcx dev is not a release` instead. Set
+`FC_RUNNER_IMAGE` as in [Choose Where fc-runner Runs](#choose-where-fc-runner-runs).
+
+### Paths Outside /Users
+
+The engine's VM sees only the folders it shares with your Mac. Docker
+Desktop shares `/Users`, `/Volumes`, `/private`, `/tmp` and `/var/folders`
+by default, and Colima shares your home folder. A repository anywhere else
+fails with `mounts denied` or a missing path in
+`.fc/runs/<run>/runner.log`. Move the repository under `/Users`, or add its
+folder to the engine's file sharing settings.
+
+`SSL_CERT_FILE` and `FC_REGISTRY_CA` are mounted read-only at their own
+paths, so they must be in a shared folder too.
+
+## Related
+
+- [Install fcx](install-the-cli.md)
+- [Check your setup with fcx doctor](check-your-setup-with-fcx-doctor.md)
+- [Troubleshoot a run](troubleshoot-a-run.md)
+- [Security model](../explanation/security-model.md)
 
 ---
 
@@ -1204,7 +1392,7 @@ scripts.
 
     ```text
     pass  manifest           .feature-complete.yml is valid
-    pass  fc-runner          /home/you/.local/bin/fc-runner
+    pass  fc-runner          host mode: /home/you/.local/bin/fc-runner
     pass  container runtime  Docker 29.9.3
     pass  ffmpeg             /usr/bin/ffmpeg
     pass  browser image      mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
@@ -1221,6 +1409,15 @@ scripts.
     ```
 
     It exits 0 when nothing failed and 2 when any check failed.
+
+    On a Mac, `fc-runner` runs in the release image, so two lines differ:
+
+    ```text
+    pass  fc-runner          container mode: ghcr.io/mattjcoles/feature-complete:0.3.0
+    pass  ffmpeg             container mode: in fc-runner's image
+    ```
+
+    See [Run on a Mac](run-on-a-mac.md).
 
 3. **Look at the photos.** `fcx doctor` writes its output to `.fc/doctor/`,
    or to the folder you pass with `--output`. The `.fc` folder has its own
@@ -1249,9 +1446,9 @@ nothing from your repository.
 | Check | Passes when | When it fails |
 |---|---|---|
 | `manifest` | `.feature-complete.yml` exists and matches the schema | With no file, run `fcx init`. Otherwise the detail lists each problem with its place in the file, such as `at /app: missing property 'health'`. Fix those fields. |
-| `fc-runner` | `fc-runner` is next to `fcx` or on `PATH` | Install `fc-runner` beside `fcx`. |
+| `fc-runner` | In host mode, `fc-runner` is next to `fcx` or on `PATH`. In container mode, the default on a Mac, its image is in Docker's image list. | Install `fc-runner` beside `fcx`. In container mode it warns `not pulled yet`, and the boot pulls the image. A bad `FC_RUNNER` fails, naming the value. |
 | `container runtime` | `docker version` answers | `install Docker` when there is no `docker` command. `start Docker` when the daemon does not answer. |
-| `ffmpeg` | `ffmpeg` is on `PATH` | Install ffmpeg. Without it, a run still goes on, but browser recordings do not become videos. |
+| `ffmpeg` | `ffmpeg` is on `PATH`, or in container mode always | Install ffmpeg. Without it, a run still goes on, but browser recordings do not become videos. |
 | `browser image` | The Playwright server image is in Docker's image list or its build cache | It never fails. It warns `not pulled yet` when the image is in neither. The first run pulls it, which needs network access to `mcr.microsoft.com`. To pull it now, run the `docker pull` command the fix line gives. |
 
 A `warn` line does not fail `fcx doctor`. The last line counts warnings
@@ -1340,8 +1537,7 @@ make a first commit, or move to the repository root.
 ## Check Only the Tools
 
 `--no-boot` runs the first five checks and skips the boot. It needs no git
-repository, so it suits a fresh install or a macOS machine, where the boot
-cannot run:
+repository, so it suits a fresh install:
 
 ```bash
 fcx doctor --no-boot
@@ -2870,6 +3066,12 @@ shows a `Server` section. fcx passes `DOCKER_HOST` and `DOCKER_CONTEXT` on
 to `fc-runner`, so a non-default Docker works the same way. The sandbox
 needs Linux containers.
 
+On a Mac, fcx checks Docker itself before it starts `fc-runner` in the
+release image. The run ends the same way, and its detail reads `Docker is
+not running, or fcx cannot reach it`. See
+[Run on a Mac](run-on-a-mac.md#troubleshooting), which also covers an image
+that cannot be pulled and a repository outside `/Users`.
+
 ## fc-runner Is Not Found
 
 ```text
@@ -3216,9 +3418,9 @@ removes the sandboxes that earlier runs left behind:
   and never less than 30 minutes. Both numbers are defaults to tune.
 
 A sandbox whose run may still be going is left alone. That covers a run
-in another container that shares the Docker daemon, and a run on macOS,
-where the check cannot read the process list. Those wait for their
-maximum age.
+in another container that shares the Docker daemon. Every run on a Mac is
+one, since `fc-runner` runs in the release image there. Those wait for
+their maximum age.
 
 To see what is left, list the sandbox networks. Every sandbox has one,
 named after its project:
@@ -3234,6 +3436,15 @@ listed:
 ```bash
 docker rm -f fc-3f9a1c2e-app-1 fc-3f9a1c2e-browser
 docker network rm fc-3f9a1c2e-run
+```
+
+In container mode, the default on a Mac, `fc-runner` runs in a container
+named `fc-runner-` and a random ID. It removes itself when `fc-runner`
+exits. One that outlived a killed `fcx` still runs, and you can stop it:
+
+```bash
+docker ps --filter label=dev.feature-complete.runner --format '{{.Names}}  {{.Status}}'
+docker stop fc-runner-0a1b2c3d4e5f
 ```
 
 ## Outside Calls
@@ -3408,8 +3619,11 @@ Each [criterion](../reference/glossary.md#criterion) targets the `ui`, the
 `api` or the `cli`. A change a user or client can see fits. A refactor with
 no visible effect ends `not_applicable` with reason `library_internal`.
 
-Your machine needs Linux with Docker. A Mac cannot run it: `fc-runner` reaches the app at its container addresses, and Docker Desktop does not route to them. Run
-`fcx doctor` to check the machine and boot your app once
+Your machine needs Docker, on Linux or on a Mac. A Mac cannot reach the
+app's container addresses, so there `fcx` runs `fc-runner` in the release
+image, on the same network as the app
+([Run on a Mac](../how-to/run-on-a-mac.md)). Run `fcx doctor` to check the
+machine and boot your app once
 ([Check your setup](../how-to/check-your-setup-with-fcx-doctor.md)).
 
 ## Infrastructure as Code Is Out of Scope
@@ -3486,6 +3700,32 @@ your whole environment. The runner gets the credentials of the model
 provider you chose and the basics a process needs, such as `PATH`, `HOME`,
 proxy settings and `DOCKER_HOST`. Every other token and key in your shell is
 dropped. [Security model](security-model.md) explains why.
+
+## Where fc-runner Runs
+
+`fc-runner` reaches the app and the browser at their addresses on the
+sandbox's internal Docker network. Where it runs depends on whether your
+machine can route to that network:
+
+- **On Linux, beside `fcx`.** The host can reach a container on an
+  internal network, so `fcx` starts `fc-runner` as a process.
+- **On a Mac, in the release image.** Docker Desktop, OrbStack and Colima
+  run containers in a VM the Mac cannot route into. So `fcx` starts
+  `fc-runner` in a container of `ghcr.io/mattjcoles/feature-complete`, at
+  `fcx`'s own version. That container joins each run network the sandbox
+  makes, and leaves it before the network is removed.
+
+In the container, `fc-runner` gets the Docker socket and the run folder,
+mounted at the same path as on the host. So every path it hands Docker,
+such as the checkout a compose file builds from, means the same to the
+engine. It publishes no port. `FC_RUNNER=host` or `FC_RUNNER=container`
+picks the mode by hand. See [Run on a Mac](../how-to/run-on-a-mac.md).
+
+CI that runs `fcx` itself in the release image works the same way:
+`FC_SELF_CONTAINER` names that container, and `fc-runner` beside `fcx`
+joins it to each run network.
+
+## Progress and the Result
 
 While it runs, `fc-runner` reports progress to `fcx` one line at a time.
 `fcx` checks each line, and stops the run with an error that quotes any line
@@ -3911,6 +4151,18 @@ Docker, it uses an empty Docker configuration of its own.
 The two programs are built from separate code, and a test checks that
 neither links the other's packages.
 
+On a Mac, `fc-runner` runs in a container of the release image
+([Run on a Mac](../how-to/run-on-a-mac.md)). That container gets the same
+allowlisted environment, passed by name so no value shows on a command
+line. It mounts no credential file. For `bedrock`, `fcx` resolves your AWS
+profile or SSO login on the host and passes short-lived keys instead.
+
+The runner's container holds the Docker socket. A runner on the host can
+already reach the same daemon, so the container adds no power the runner
+did not have. It joins each run network so it can reach the app and the
+browser, and publishes no port there or anywhere. On Linux it runs as your
+user with no capabilities.
+
 ## Outside Calls
 
 The [gateway](../reference/glossary.md#gateway) has no route out. Services
@@ -3943,7 +4195,9 @@ can change it.
 **Container hardening.** Every container runs as a non-root user with
 `--cap-drop ALL`, `no-new-privileges` and a read-only root filesystem. Each
 gets memory, CPU and PID limits: 4 GB, 2 CPUs and 512 PIDs, defaults to tune.
-No container can mount the Docker socket. The runner uses gVisor (`runsc`)
+No sandbox container can mount the Docker socket: only the runner's own
+container gets it, never the app, its services, the browser or a helper.
+The runner uses gVisor (`runsc`)
 when Docker has it. Set `FC_REQUIRE_GVISOR=1` in `fcx`'s environment to make a
 run without gVisor end `not_runnable` with reason `sandbox_unavailable`.
 
@@ -4415,7 +4669,7 @@ Check this repo and machine are ready to verify a change.
 fcx doctor [flags]
 ```
 
-Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass, warn or fail for each with a fix, and exits 2 when a check fails. A browser image not pulled yet is a warning, since the first run pulls it. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, for a machine that cannot boot the app, such as a Mac (it needs no git repo).
+Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then boots the app in the sandbox: build, start, health, each setup command, login as each test user and one photo per role. It prints pass, warn or fail for each with a fix, and exits 2 when a check fails. A browser image not pulled yet is a warning, since the first run pulls it. Nothing from the repo runs outside the sandbox. The fc-runner check says where fc-runner runs: on the host, or in the release image (container mode, the default on a Mac; set FC_RUNNER). --no-boot checks only the tools, for a machine that cannot boot the app (it needs no git repo).
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
@@ -5738,13 +5992,25 @@ writes `doctor.json`, checked against `doctor-report.schema.json`: one
 check per boot step, login and photo, each `pass`, `fail` or `skip`. It is
 local only and never posted.
 
-Three operator settings also pass through. None of them is a secret.
+Four operator settings also pass through. None of them is a secret.
 
 | Variable | What it sets |
 |---|---|
 | `FC_REGISTRY_MIRRORS` | Comma-separated registry mirrors for the sandbox's image pulls. The build proxy lets their hosts through on top of `egress.build` |
 | `FC_REGISTRY_CA` | A CA bundle the sandbox's builds trust, for a proxy or a private mirror |
 | `FC_REQUIRE_GVISOR` | `1` to refuse to run without gVisor |
+| `FC_SELF_CONTAINER` | The container `fc-runner` runs in, when it runs in one. The runner joins it to each run network it makes |
+
+Two more settings are `fcx`'s own and stay with it:
+
+| Variable | What it sets |
+|---|---|
+| `FC_RUNNER` | `host` starts `fc-runner` as a process beside `fcx`. `container` starts it in the release image, which sets `FC_SELF_CONTAINER`. The default is `container` on macOS and `host` elsewhere |
+| `FC_RUNNER_IMAGE` | The image container mode runs. The default is `ghcr.io/mattjcoles/feature-complete` tagged with `fcx`'s version |
+
+In container mode the runner's environment loses the variables that name
+places on the host, such as `PATH`, `HOME`, `TMPDIR` and `DOCKER_HOST`, and
+any credential file. See [Run on a Mac](../how-to/run-on-a-mac.md).
 
 ## Run Request
 
@@ -5975,19 +6241,25 @@ lgtmaybe's, with GoReleaser in place of PyPI
    carries both binaries, ffmpeg, git, the docker CLI and the pinned
    Playwright driver and Node. axe-core is built into `fc-runner`, and
    Chromium 1248 runs from the Playwright server image, not this one. Every
-   pull request runs the image smoke test, `tests/image_docker_test.go`, in
-   the `go` job:
-    - It builds the image for linux/amd64 from the repo's `Dockerfile`.
-    - It runs `fcx doctor --no-boot` on the invoices test app inside the
-      image, on an internal network whose only other member is a proxy that
-      refuses and logs every request.
-    - It passes when doctor passes and the proxy saw nothing.
-    - The boot is skipped because `fc-runner` in the image cannot reach the
-      sandbox's run network yet
-      ([open question 10](../decisions/open-questions.md)). The host test
-      `TestDoctorPassesOnTheInvoicesApp` boots the same app.
+   pull request runs the image tests, `tests/image_docker_test.go`, in the
+   `go` job. Each builds the image for the runner's own architecture from
+   the repo's `Dockerfile`.
+    - The smoke test runs `fcx doctor --no-boot` on the invoices test app
+      inside the image, on an internal network whose only other member is a
+      proxy that refuses and logs every request. It passes when doctor
+      passes and the proxy saw nothing.
     - As a control, it runs a runner with its driver missing and checks the
       proxy logged the download it tried from npm.
+    - The boot test runs `fcx doctor` in the image, with the Docker socket
+      and a git repo of the invoices app mounted at its host path. It
+      passes when the boot, login and photos pass. A probe from the app
+      container must find no open port on the runner's container, and no
+      sandbox container or network may be left.
+
+    `tests/container_docker_test.go` then runs `fcx verify` and `fcx
+    doctor` on the host with `FC_RUNNER=container`, so `fc-runner` runs in
+    the image as it does on a Mac. GitHub's macOS runners have no Docker,
+    so this Linux job is where the Mac path is tested.
 
     A failure reading "the image asked the network for something" prints
     the proxy's log, which names the host the image tried to reach.
@@ -6389,13 +6661,7 @@ the maintainer's call.
    printed nothing and exited 0. The runner keeps the name `fc-runner`.
 9. **GoatCounter site.** Closed, see below. The number stays so links to the
    questions after it still hold.
-10. **Local browser on macOS and Windows.** Docker Desktop hosts cannot reach a
-    container on an `--internal` network. **Default:** on those hosts `fcx
-    verify` runs `fc-runner` inside the release image, next to the Playwright
-    server container. On Linux it may run on the host
-    ([0012](0012-browser-automation.md)). `fcx doctor`'s boot from the
-    release image depends on this too, so until it is built the image runs
-    `fcx doctor --no-boot`.
+10. **Local browser on macOS and Windows.** Closed, see below.
 11. **Playwright version lag.** playwright-go v0.6401.0 pins driver 1.64.1;
     Playwright's latest is 1.66.0. **Default:** follow playwright-go; do not
     patch the driver version.
@@ -6507,6 +6773,16 @@ The maintainer handed the next five to the lead on 2026-12-17 to decide.
   MattJColes/tap/feature-complete`. The release workflow installs the cask
   GoReleaser builds on macOS and pushes it only if `fcx version` prints the
   release. It needs the repo secret `HOMEBREW_TAP_TOKEN`.
+- **Local browser on macOS and Windows (question 10).** On a Mac, `fcx`
+  runs `fc-runner` in the release image at its own version, and that
+  container joins each run network the sandbox makes. It gets the Docker
+  socket, the run folder at its host path and the allowlisted environment
+  by name, and publishes no port. `FC_RUNNER` picks `host` or `container`,
+  with `container` the default on macOS and `host` elsewhere, and
+  `FC_RUNNER_IMAGE` overrides the image. Linux CI tests the container path,
+  since GitHub's macOS runners have no Docker. Windows stays unsupported for
+  runs: its paths cannot be mounted at their own path in a Linux container.
+  See [Run on a Mac](../how-to/run-on-a-mac.md).
 - **GoatCounter site (question 9).** None. The maintainer dropped analytics,
   so the docs site counts nothing.
 - **Verdict by rules, model, or both?** Both, with the rules holding a veto
@@ -7935,17 +8211,29 @@ push to CI to see a run.
 
 **On macOS, `fcx` runs `fc-runner` in the release image.** The image is
 built for `linux/arm64` and `linux/amd64`, so Apple silicon runs it natively.
-`fcx` starts the image of its own version. `FC_RUNNER_IMAGE` names another
-image, for development.
+`fcx` starts the image of its own version. Only a release version maps to
+an image, so a development build needs `FC_RUNNER_IMAGE` to name one.
 
 The container gets:
 
-- the Docker socket of the current Docker context;
-- the repository and the run folder, mounted at the same absolute paths, so
-  every path `fc-runner` hands Docker is valid inside the virtual machine;
+- the Docker socket. On macOS the mount source is `/var/run/docker.sock`,
+  because bind sources resolve inside the virtual machine. On Linux it is
+  the current context's socket path. A `tcp` or `ssh` context is refused;
+- the run folder, any tool output folders and any CA bundle the host
+  names, mounted at the same absolute paths, so every path `fc-runner`
+  hands Docker is valid inside the virtual machine. The repository root is
+  not mounted;
 - only the allowlisted environment `fcx` already builds
-  ([0001](0001-split-along-the-trust-boundary.md));
-- its own name in `FC_SELF_CONTAINER`.
+  ([0001](0001-split-along-the-trust-boundary.md)), less the variables that
+  only mean something on the host (`PATH`, `HOME`, the `DOCKER_*` ones) and
+  any variable that points at a credential file;
+- its own name in `FC_SELF_CONTAINER`, `--init` and `no-new-privileges`.
+
+**Who it runs as.** On Linux the runner runs as the host user, with the
+socket's group and every capability dropped. On macOS it runs as root
+inside the container, because Docker Desktop's shared folders need that to
+read and write the run folder. The container is still the only thing with
+the socket, and it runs no pull request code.
 
 **The runner joins each run network.** After it creates a run network,
 `fc-runner` connects its own container to it. It then reaches the app, the
@@ -7958,7 +8246,8 @@ runner's own cleanup runs.
 
 **Model credentials pass as environment values.** Keys pass as today. For
 an AWS profile or SSO login, `fcx` resolves short-lived credentials on the
-host and passes them in. No credential file is mounted.
+host and passes them in. No credential file is mounted. Vertex AI, which
+reads a credential file, does not work on a Mac yet.
 
 **The switch.** `FC_RUNNER=container` or `FC_RUNNER=host` sets the mode.
 The default is `container` on macOS and `host` elsewhere. Linux CI runs the

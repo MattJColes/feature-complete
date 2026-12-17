@@ -63,8 +63,9 @@ func newDoctorCmd() *cobra.Command {
 		Long: "Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser image, then " +
 			"boots the app in the sandbox: build, start, health, each setup command, login as each test " +
 			"user and one photo per role. It prints pass, warn or fail for each with a fix, and exits 2 when " +
-			"a check fails. A browser image not pulled yet is a warning, since the first run pulls it. Nothing from the repo runs outside the sandbox. --no-boot checks only the tools, " +
-			"for a machine that cannot boot the app, such as a Mac (it needs no git repo).",
+			"a check fails. A browser image not pulled yet is a warning, since the first run pulls it. Nothing from the repo runs outside the sandbox. " +
+			"The fc-runner check says where fc-runner runs: on the host, or in the release image (container mode, the default on a Mac; set FC_RUNNER). " +
+			"--no-boot checks only the tools, for a machine that cannot boot the app (it needs no git repo).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dir, err := os.Getwd()

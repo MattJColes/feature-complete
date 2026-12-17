@@ -46,8 +46,9 @@ func toolRequest(key string, pr *forge.PRContext, m *contract.Manifest, source, 
 
 // runTool writes the head into req's run folder with writeHead, runs
 // fc-runner with args and removes the head afterwards. fc-runner's stderr
-// goes to logPath.
-func runTool(ctx context.Context, req contract.Request, args []string, logPath string, stdout, stderr io.Writer,
+// goes to logPath. mounts are folders outside the run folder the runner
+// writes in, which container mode mounts.
+func runTool(ctx context.Context, req contract.Request, args, mounts []string, logPath string, stdout, stderr io.Writer,
 	writeHead func(head string) error,
 ) error {
 	dir := req.Workspace.Dir
@@ -66,7 +67,7 @@ func runTool(ctx context.Context, req contract.Request, args []string, logPath s
 	if err != nil {
 		return fmt.Errorf("open %s: %w", logPath, err)
 	}
-	err = launch.Tool(ctx, req, launch.ToolOptions{Args: args, Stdout: stdout, Stderr: logs})
+	err = launch.Tool(ctx, req, launch.ToolOptions{Args: args, Mounts: mounts, Stdout: stdout, Stderr: logs})
 	return errors.Join(err, logs.Close())
 }
 
@@ -94,7 +95,7 @@ func doctorBoot(dir, output string, stderr io.Writer) func(context.Context, *con
 		// The repo as it is on disk is the head: fcx doctor checks the setup
 		// being written, committed or not.
 		req := toolRequest(key, pr, m, config.SourceHead, filepath.Join(output, toolRun))
-		err = runTool(ctx, req, []string{"doctor", "--output", output}, filepath.Join(output, runnerLog), io.Discard, stderr,
+		err = runTool(ctx, req, []string{"doctor", "--output", output}, []string{output}, filepath.Join(output, runnerLog), io.Discard, stderr,
 			func(head string) error { return copyWorktree(ctx, dir, head) })
 		if err != nil {
 			return nil, err

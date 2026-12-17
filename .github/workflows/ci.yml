@@ -95,10 +95,12 @@ jobs:
           FC_REQUIRE_FFMPEG: ${{ runner.os == 'Linux' && '1' || '' }}
           # The report.html test opens the page in the runner image's Chrome.
           FC_REQUIRE_BROWSER: ${{ runner.os == 'Linux' && '1' || '' }}
-        # The tests package runs two fcx verify end-to-end runs in series,
-        # about 8.5 minutes under -race locally, near go test's 10 minute
-        # default. 20 minutes is a default to tune.
-        run: go test -race -timeout 20m ./...
+        # The tests package runs three fcx verify end-to-end runs in series,
+        # one with fc-runner in the release image (FC_RUNNER=container) as
+        # on a Mac, since macOS runners have no Docker, and boots the
+        # invoices app from that image twice more. 30 minutes is a default
+        # to tune.
+        run: go test -race -timeout 30m ./...
 
   # The release build as a snapshot: every binary for every platform, the
   # archives, checksums and the Homebrew cask, without publishing. The image

@@ -61,11 +61,14 @@ Every result links to proof you can open:
 
 ## Getting Started
 
-You need Linux with Docker, Go 1.26 or later, an app that starts with
-`docker compose`, and a key for a model provider or a local model. The
+You need Docker on Linux or a Mac, an app that starts with `docker
+compose`, and a key for a model provider or a local model. The
 [docs](https://feature-complete.coles.codes/) walk you through installing
 `fcx`, writing a manifest and verifying your first change. On macOS,
-`brew install --cask MattJColes/tap/feature-complete` installs both binaries.
+`brew install --cask MattJColes/tap/feature-complete` installs both binaries,
+and `fcx` runs `fc-runner` in the release image
+([Run on a Mac](https://feature-complete.coles.codes/how-to/run-on-a-mac/)).
+Go 1.26 or later is only for building from source.
 
 ## Contributing
 

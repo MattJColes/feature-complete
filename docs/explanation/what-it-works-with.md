@@ -50,8 +50,11 @@ Each [criterion](../reference/glossary.md#criterion) targets the `ui`, the
 `api` or the `cli`. A change a user or client can see fits. A refactor with
 no visible effect ends `not_applicable` with reason `library_internal`.
 
-Your machine needs Linux with Docker. A Mac cannot run it: `fc-runner` reaches the app at its container addresses, and Docker Desktop does not route to them. Run
-`fcx doctor` to check the machine and boot your app once
+Your machine needs Docker, on Linux or on a Mac. A Mac cannot reach the
+app's container addresses, so there `fcx` runs `fc-runner` in the release
+image, on the same network as the app
+([Run on a Mac](../how-to/run-on-a-mac.md)). Run `fcx doctor` to check the
+machine and boot your app once
 ([Check your setup](../how-to/check-your-setup-with-fcx-doctor.md)).
 
 ## Infrastructure as Code Is Out of Scope

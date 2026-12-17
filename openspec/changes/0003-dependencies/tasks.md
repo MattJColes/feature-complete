@@ -58,13 +58,13 @@ Task 46 does not depend on 43 to 45, so it may land first.
 - **Side:** fcx (`internal/host/launch`), fc-runner (`internal/runner/sandbox`)
 - **Spec:** distribution, "The image carries everything a run needs"; cli-and-local, the runner mode; phase 2 task 35; ADR 0015
 - **Inputs:** the release image; the invoices app.
-- **Outputs:** phase 2 task 35's outputs: the runner joins each run network from its container and leaves before removal, opening no port. `fcx` picks a runner mode from `FC_RUNNER` (default `container` on macOS, `host` elsewhere) and in container mode runs the image of its own version (or `FC_RUNNER_IMAGE`) with the Docker socket, the repository and run folder at their host paths, the allowlisted environment and `FC_SELF_CONTAINER`. AWS profile and SSO logins are resolved on the host into short-lived environment values. `fcx doctor` names the mode.
+- **Outputs:** phase 2 task 35's outputs: the runner joins each run network from its container and leaves before removal, opening no port. `fcx` picks a runner mode from `FC_RUNNER` (default `container` on macOS, `host` elsewhere) and in container mode runs the image of its own version (or `FC_RUNNER_IMAGE`) with the Docker socket, the run folder at its host path, the allowlisted environment and `FC_SELF_CONTAINER`. AWS profile and SSO logins are resolved on the host into short-lived environment values. `fcx doctor` names the mode.
 - **Acceptance test:** phase 2 task 35's test; a table test for the mode choice; a Linux CI job runs a verify in container mode and leaves no network or container behind. A manual check on a real Mac before release.
 - **Docs:** new `docs/how-to/run-on-a-mac.md`; `README.md`; `docs/index.md`; `docs/explanation/what-it-works-with.md`; `docs/how-to/install-the-cli.md`; `docs/how-to/check-your-setup-with-fcx-doctor.md`; `docs/how-to/troubleshoot-a-run.md`; `docs/how-to/releasing.md`; `docs/explanation/how-a-run-works.md`; `docs/explanation/security-model.md`; open question 10 closed. Tick task 35 in phase 2's list.
 
-- [ ] 46.1 Red
-- [ ] 46.2 Green
-- [ ] 46.3 Docs
+- [x] 46.1 Red
+- [x] 46.2 Green
+- [x] 46.3 Docs
 
 ## 47. Sign-In Without a Real Provider and the Next Contract Version
 

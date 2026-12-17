@@ -164,7 +164,7 @@ func mapInit(ctx context.Context, o mapInitOptions, stdout, stderr io.Writer) er
 		short(pr.Head.SHA), relative(wd, logPath))
 	req := toolRequest(key, pr, loaded.Manifest, loaded.Source, dir)
 	args := []string{"map", "init", "--output", draftPath, "--max-pages", strconv.Itoa(o.maxPages)}
-	err = runTool(ctx, req, args, logPath, io.Discard, stderr,
+	err = runTool(ctx, req, args, nil, logPath, io.Discard, stderr,
 		func(head string) error { return checkout(ctx, root, pr.Head.SHA, head) })
 	if err != nil {
 		return err

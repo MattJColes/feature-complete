@@ -155,9 +155,9 @@ nothing.
 - **Acceptance test:** `tests/image_docker_test.go` runs `fcx doctor` in the image against the invoices app with the Docker socket and the workspace mounted at its host path, and it passes; a probe from the app container finds no open port on the runner container; after the run no network or container labelled with the run is left.
 - **Docs:** `docs/how-to/releasing.md` (step 6), `docs/explanation/how-a-run-works.md` (where the runner runs).
 
-- [ ] 35.1 Red
-- [ ] 35.2 Green
-- [ ] 35.3 Docs
+- [x] 35.1 Red
+- [x] 35.2 Green
+- [x] 35.3 Docs
 
 ## 36. The Composite Action and Its Release Tag
 
