@@ -403,6 +403,10 @@ Run `fcx verify` again and the run resumes. Its progress says so:
 fcx: resumed after a crash (recovery 1)
 ```
 
+In GitHub Actions, open the verify step log. If it names the recovery
+limit, check the first crash before trying again. Fix the cause and push
+a new commit to start with a fresh cache.
+
 A run that crashes, then crashes again on each of 5 restarts, ends
 `not_runnable` with reason `sandbox_unavailable`. Each Ctrl-C counts as a
 restart too. `fcx` prints `fc-runner failed without a result`, then the

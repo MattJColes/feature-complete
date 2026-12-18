@@ -85,6 +85,9 @@ func summaryHead(r contract.Result, idx contract.EvidenceIndex, o MarkdownOption
 		}
 	}
 	fmt.Fprintf(&b, "## feature-complete: %s (%d of %d criteria verified)\n\n", r.Verdict, verified, len(r.Criteria))
+	if r.Resumed != nil && *r.Resumed > 0 {
+		fmt.Fprintf(&b, "Run resumed after an interruption (recovery %d).\n\n", *r.Resumed)
+	}
 	if r.Reason != "" {
 		fmt.Fprintf(&b, "**Reason:** %s.\n\n", words(r.Reason))
 	}

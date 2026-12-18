@@ -181,9 +181,9 @@ nothing.
 - **Acceptance test:** in `action-e2e.yml`, a job killed by its own `timeout-minutes` during criterion 2, then re-run, emits `run_resumed`, replays intent and criterion 1 with its evidence, boots again, and posts one summary; `tests/test_workflows.py` checks the save step runs on every exit and the post example has no cache step.
 - **Docs:** `docs/how-to/verify-pull-requests-in-github-actions.md` (re-runs), `docs/explanation/how-a-run-works.md` (durability in CI), `docs/how-to/troubleshoot-a-run.md` (a run past its recovery limit).
 
-- [ ] 37.1 Red
+- [x] 37.1 Red
 - [ ] 37.2 Green
-- [ ] 37.3 Docs
+- [x] 37.3 Docs
 
 ## 38. Test Audit and Revert Check in CI
 

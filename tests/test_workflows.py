@@ -62,3 +62,41 @@ def test_the_ci_gate_needs_every_job() -> None:
     data = yaml.safe_load((_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
     jobs = set(data["jobs"]) - {"check"}
     assert set(data["jobs"]["check"]["needs"]) == jobs
+
+
+@pytest.mark.parametrize(
+    "workflow", ["examples/github/verify.yml", ".github/workflows/action-e2e.yml"]
+)
+def test_verify_restores_same_head_and_saves_every_attempt(workflow: str) -> None:
+    steps = yaml.safe_load((_ROOT / workflow).read_text())["jobs"]["verify"]["steps"]
+    cache = [s for s in steps if s.get("uses", "").startswith("actions/cache")]
+    assert len(cache) == 2, "restore and save must be separate steps"
+    restore, save = cache
+    (verify,) = [s for s in steps if s.get("with", {}).get("command") == "verify"]
+    assert steps.index(restore) < steps.index(verify) < steps.index(save)
+    assert save["if"] in {"always()", "${{ always() }}"}
+    for step, operation in ((restore, "restore"), (save, "save")):
+        assert step["uses"] == f"actions/cache/{operation}@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
+        paths = step["with"]["path"].splitlines()
+        assert {p.strip().rstrip("/") for p in paths} == {
+            ".fc-verify/.fc/state",
+            ".fc-verify/evidence",
+        }
+
+    # A rerun needs the newest previous attempt, never a different head.
+    (prefix,) = restore["with"]["restore-keys"].strip().splitlines()
+    assert prefix.endswith(
+        "${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-"
+    )
+    key = prefix + "${{ github.run_id }}-${{ github.run_attempt }}"
+    assert restore["with"]["key"] == save["with"]["key"] == key
+
+
+@pytest.mark.parametrize(
+    "workflow", ["examples/github/post.yml", ".github/workflows/action-e2e-post.yml"]
+)
+def test_post_never_restores_or_saves_pull_request_state(workflow: str) -> None:
+    jobs = yaml.safe_load((_ROOT / workflow).read_text())["jobs"]
+    for job in jobs.values():
+        for step in job["steps"]:
+            assert not step.get("uses", "").startswith("actions/cache")

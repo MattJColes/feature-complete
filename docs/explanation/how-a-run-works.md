@@ -277,6 +277,14 @@ exception. Its cause, such as a missing key, is usually fixed without a new
 commit, so `fcx` clears its result, evidence and resume state and runs it
 again.
 
+## Recovery in GitHub Actions
+
+The verify job restores the database, its write-ahead log and the
+evidence together. A fresh sandbox boots for unfinished work. The
+[summary](../how-to/verify-pull-requests-in-github-actions.md#re-run-a-verify-job)
+shows how often the run resumed. The post job sees only the checked
+result and its evidence.
+
 ## Next
 
 - [Evidence and verdicts](evidence-and-verdicts.md) explains how the rules

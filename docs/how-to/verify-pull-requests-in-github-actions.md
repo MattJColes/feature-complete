@@ -108,3 +108,16 @@ Upload `fc-report/` as `fc-report` so reviewers can open the fresh report.
 A skipped job with no artifact needs no post. A failed job without an
 artifact gets a notice and a check that asks for action. A change to
 the verify workflow or a local action also blocks the [verdict](../reference/glossary.md#verdict).
+
+## Re-run a Verify Job
+
+Choose **Re-run failed jobs** in Actions. The verify job restores the
+newest cache for that pull request and head commit. It saves the SQLite
+files in `.fc-verify/.fc/state/` and the files in `.fc-verify/evidence/`
+together on each attempt. Only the verify job uses the cache. Keep it out
+of the artifact.
+
+Set the verify step timeout below the job timeout. That gives the save
+step time to run after a crash or timeout. If the runner disappears,
+the next attempt uses the last save or starts from scratch. A new head
+commit starts a new run. Look for `resumed` in the summary.

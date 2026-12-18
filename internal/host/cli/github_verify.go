@@ -140,11 +140,10 @@ func (r *run) runCI(ctx context.Context, req contract.Request, reason, output st
 	if err != nil {
 		return fmt.Errorf("locate workspace: %w", err)
 	}
-	r.dir, err = os.MkdirTemp(wd, ".fc-verify-")
-	if err != nil {
-		return fmt.Errorf("create private run directory: %w", err)
+	r.dir = filepath.Join(wd, ".fc-verify")
+	if err := prepareCIState(r.dir); err != nil {
+		return fmt.Errorf("prepare private run directory: %w", err)
 	}
-	defer os.RemoveAll(r.dir)
 	req.Workspace.Dir = r.dir
 	res, err := r.execute(ctx, req, reason)
 	if err != nil {
@@ -170,4 +169,21 @@ func (r *run) runCI(ctx context.Context, req contract.Request, reason, output st
 		return fmt.Errorf("copy evidence: %w", err)
 	}
 	return result
+}
+
+// A cache can contain links. Reject them before the runner opens SQLite
+// or writes evidence, even when the workspace itself is a link.
+func prepareCIState(dir string) error {
+	if err := os.Mkdir(dir, 0700); err == nil || !os.IsExist(err) {
+		return err
+	}
+	return filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.IsDir() && !entry.Type().IsRegular() {
+			return fmt.Errorf("unsafe cached file %q", path)
+		}
+		return nil
+	})
 }

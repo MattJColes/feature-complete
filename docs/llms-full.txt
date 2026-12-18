@@ -2676,6 +2676,19 @@ A skipped job with no artifact needs no post. A failed job without an
 artifact gets a notice and a check that asks for action. A change to
 the verify workflow or a local action also blocks the [verdict](../reference/glossary.md#verdict).
 
+## Re-run a Verify Job
+
+Choose **Re-run failed jobs** in Actions. The verify job restores the
+newest cache for that pull request and head commit. It saves the SQLite
+files in `.fc-verify/.fc/state/` and the files in `.fc-verify/evidence/`
+together on each attempt. Only the verify job uses the cache. Keep it out
+of the artifact.
+
+Set the verify step timeout below the job timeout. That gives the save
+step time to run after a crash or timeout. If the runner disappears,
+the next attempt uses the last save or starts from scratch. A new head
+commit starts a new run. Look for `resumed` in the summary.
+
 ---
 
 <!-- Source: https://feature-complete.coles.codes/how-to/choose-an-evidence-store/ -->
@@ -3828,6 +3841,10 @@ Run `fcx verify` again and the run resumes. Its progress says so:
 fcx: resumed after a crash (recovery 1)
 ```
 
+In GitHub Actions, open the verify step log. If it names the recovery
+limit, check the first crash before trying again. Fix the cause and push
+a new commit to start with a fresh cache.
+
 A run that crashes, then crashes again on each of 5 restarts, ends
 `not_runnable` with reason `sandbox_unavailable`. Each Ctrl-C counts as a
 restart too. `fcx` prints `fc-runner failed without a result`, then the
@@ -4411,6 +4428,14 @@ scratch, delete its run folder. A run that ended `not_runnable` is the
 exception. Its cause, such as a missing key, is usually fixed without a new
 commit, so `fcx` clears its result, evidence and resume state and runs it
 again.
+
+## Recovery in GitHub Actions
+
+The verify job restores the database, its write-ahead log and the
+evidence together. A fresh sandbox boots for unfinished work. The
+[summary](../how-to/verify-pull-requests-in-github-actions.md#re-run-a-verify-job)
+shows how often the run resumed. The post job sees only the checked
+result and its evidence.
 
 ## Next
 
