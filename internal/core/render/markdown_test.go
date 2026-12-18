@@ -359,3 +359,13 @@ func TestSummaryShowsResumption(t *testing.T) {
 		t.Fatal("missing recovery notice")
 	}
 }
+
+func TestSummaryCountsTestsThatPassWithoutTheChange(t *testing.T) {
+	r, idx := sample(t)
+	r.Tests.RevertCheck.PassWithoutChange = []string{"test_csv"}
+	md := Markdown(r, idx, MarkdownOptions{})
+	line, _, _ := strings.Cut(strings.SplitN(md, "**Tests:** ", 2)[1], "\n")
+	if !strings.Contains(line, "1 new test passes without the change") || !strings.Contains(line, "1 weak test") {
+		t.Fatal(line)
+	}
+}

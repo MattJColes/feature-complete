@@ -22,7 +22,7 @@
 
 ![Criterion 5, Preview of: Recording of attempt 1 of ac-5](https://media.example.org/1/7a7b84156091bedf13725b74b92b3f27582e64244e174a23e49e27c7ffce99e9.gif)
 
-**Tests:** `docker compose -f compose.fc.yml exec -T app npm test --` passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
+**Tests:** `docker compose -f compose.fc.yml exec -T app npm test --` passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. 1 weak test flagged. No new test covers criterion 3, criterion 4, criterion 5.
 
 **Runtime:** 3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 

@@ -8,7 +8,7 @@
 | 4 | The response is 403 | unverified - model unverified | request log |
 | 5 | An empty state reads 'No invoices yet' | verified (assumed) | video, photo, trace, request log, log, check |
 
-**Tests:** `docker compose -f compose.fc.yml exec -T app npm test --` passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
+**Tests:** `docker compose -f compose.fc.yml exec -T app npm test --` passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. 1 weak test flagged. No new test covers criterion 3, criterion 4, criterion 5.
 
 **Runtime:** 3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 

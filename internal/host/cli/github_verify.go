@@ -80,7 +80,10 @@ func (r *run) githubVerify(ctx context.Context, output string) error {
 	if event.Pull.Head.SHA != r.pr.Head.SHA {
 		return fmt.Errorf("pull request head moved from %s to %s", event.Pull.Head.SHA, r.pr.Head.SHA)
 	}
-	if err := checkoutAt(ctx, r.repo, r.pr.Base.SHA); err != nil {
+	if _, statErr := os.Stat(r.repo); os.IsNotExist(statErr) {
+		r.baseFile = gw.BaseFile
+		fmt.Fprintln(r.stderr, "fcx: no base checkout, skipping the revert check and base photos")
+	} else if err := checkoutAt(ctx, r.repo, r.pr.Base.SHA); err != nil {
 		return err
 	}
 	if err := checkoutAt(ctx, r.headRepo, r.pr.Head.SHA); err != nil {
@@ -90,7 +93,7 @@ func (r *run) githubVerify(ctx context.Context, output string) error {
 	if err != nil {
 		return err
 	}
-	loaded, err := config.LoadManifest(ctx, r.repo, r.pr.Base.SHA, config.LoadOptions{CI: true, Head: r.pr.Head.SHA, HeadRepo: r.headRepo})
+	loaded, err := config.LoadManifest(ctx, r.repo, r.pr.Base.SHA, config.LoadOptions{BaseFile: r.baseFile, CI: true, Head: r.pr.Head.SHA, HeadRepo: r.headRepo})
 	reason := config.RunReason(err)
 	if err != nil && reason == "" {
 		return err
@@ -124,6 +127,9 @@ func (r *run) githubVerify(ctx context.Context, output string) error {
 					return err
 				}
 				req.Mode = "ci"
+				if r.baseFile != nil {
+					req.Workspace.BaseDir = ""
+				}
 				cleanup, err := federation.Prepare(ctx, http.DefaultClient, req.Model.Provider)
 				if err != nil {
 					return err

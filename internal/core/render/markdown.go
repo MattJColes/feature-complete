@@ -322,10 +322,18 @@ func testsLine(r contract.Result) string {
 				for i, name := range rc.PassWithoutChange {
 					spans[i] = comment.CodeSpan(name, false)
 				}
-				parts = append(parts, fmt.Sprintf("%s %s without it, so %s not test the change.",
-					strings.Join(spans, ", "), plural(k, "passes", "pass"), plural(k, "it does", "they do")))
+				parts = append(parts, fmt.Sprintf("%d new %s %s without the change (%s).", k, plural(k, "test", "tests"), plural(k, "passes", "pass"), strings.Join(spans, ", ")))
 			}
 		}
+	}
+	weak := 0
+	for _, f := range r.Findings {
+		if f.Rule == "weak-test" {
+			weak++
+		}
+	}
+	if weak > 0 {
+		parts = append(parts, fmt.Sprintf("%d weak %s flagged.", weak, plural(weak, "test", "tests")))
 	}
 	if len(t.UntestedCriteria) > 0 {
 		parts = append(parts, "No new test covers "+criterionNames(r, t.UntestedCriteria)+".")

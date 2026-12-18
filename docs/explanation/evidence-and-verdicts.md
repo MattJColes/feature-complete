@@ -171,6 +171,15 @@ mocks the unit it tests, or one that covers only the happy path. Each is a
 `low` finding. It is unconfirmed, because the model read the source and
 nothing ran.
 
+On GitHub the base tree comes from the merge base, even if the target
+branch has moved. The post job marks the test line with
+`revert-check-pass` or `weak-test`. The tests line in the summary counts
+both. With only a shallow head checkout, the host reads the base
+[manifest](../reference/glossary.md#manifest) and
+[Feature Map](../reference/glossary.md#feature-map) from GitHub at that
+commit. The suite still runs. The revert check says `no base checkout`
+and skips the comparison.
+
 ## How the Verdict Becomes an Exit Code
 
 `fcx verify` exits with a code that follows the verdict. `verified` and

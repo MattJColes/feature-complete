@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
+	"os"
+	"path"
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
@@ -86,9 +89,24 @@ func (e *WorkflowEvent) Target(ctx context.Context, opts Options) (*Gateway, err
 
 // Manifest reads raw content at the independently resolved merge base.
 func (g *Gateway) Manifest(ctx context.Context, sha string) ([]byte, error) {
-	if !fullSHA.MatchString(sha) {
-		return nil, fmt.Errorf("invalid manifest revision")
+	raw, err := g.BaseFile(ctx, sha, ".feature-complete.yml")
+	if err == nil && raw == nil {
+		return nil, os.ErrNotExist
 	}
-	raw, _, err := g.request(ctx, http.MethodGet, "/contents/.feature-complete.yml?ref="+sha, "application/vnd.github.raw+json", nil)
+	return raw, err
+}
+
+const rawFile = "application/vnd.github.raw+json"
+
+// BaseFile reads optional configuration at a pinned commit for a shallow checkout.
+func (g *Gateway) BaseFile(ctx context.Context, sha, name string) ([]byte, error) {
+	if !fullSHA.MatchString(sha) || path.Clean(name) != name || name == "." || name == ".." || strings.HasPrefix(name, "../") || path.IsAbs(name) {
+		return nil, fmt.Errorf("invalid base file or revision")
+	}
+	target := url.URL{Path: "/contents/" + name}
+	raw, _, err := g.request(ctx, http.MethodGet, target.EscapedPath()+"?ref="+sha, rawFile, nil)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
 	return raw, err
 }

@@ -96,6 +96,7 @@ func inCI() bool {
 
 // run is one verify: where it reads, where it writes and how it reports.
 type run struct {
+	baseFile       func(context.Context, string, string) ([]byte, error)
 	headRepo       string
 	o              verifyOptions
 	repo           string
@@ -362,7 +363,7 @@ func (r *run) execute(ctx context.Context, req contract.Request, reason string) 
 	}
 	removeCheckouts(r.dir, r.stderr)
 	err := prepareWorkspace(ctx, &req, workspaceSource{
-		Repo: r.repo, HeadRepo: r.headRepo, Diff: r.pr.Diff, Working: r.o.working, MapFromHead: r.o.useHead,
+		BaseFile: r.baseFile, Repo: r.repo, HeadRepo: r.headRepo, Diff: r.pr.Diff, Working: r.o.working, MapFromHead: r.o.useHead,
 	})
 	if err != nil {
 		return nil, err
@@ -495,6 +496,7 @@ func buildRequest(key string, pr *forge.PRContext, loaded *config.Loaded, settin
 
 // workspaceSource is where prepareWorkspace reads the change from.
 type workspaceSource struct {
+	BaseFile func(context.Context, string, string) ([]byte, error)
 	HeadRepo string
 	// Repo is the worktree's top folder.
 	Repo string
@@ -512,8 +514,10 @@ type workspaceSource struct {
 // is a map. The checkout folders must not exist yet.
 func prepareWorkspace(ctx context.Context, req *contract.Request, src workspaceSource) error {
 	dir := req.Workspace.Dir
-	if err := checkout(ctx, src.Repo, req.Base.SHA, filepath.Join(dir, req.Workspace.BaseDir)); err != nil {
-		return err
+	if req.Workspace.BaseDir != "" {
+		if err := checkout(ctx, src.Repo, req.Base.SHA, filepath.Join(dir, req.Workspace.BaseDir)); err != nil {
+			return err
+		}
 	}
 	head := filepath.Join(dir, req.Workspace.HeadDir)
 	headRepo := src.HeadRepo
@@ -548,6 +552,8 @@ func writeChange(ctx context.Context, req *contract.Request, src workspaceSource
 		if errors.Is(err, os.ErrNotExist) {
 			fm, err = nil, nil
 		}
+	} else if src.BaseFile != nil {
+		fm, err = src.BaseFile(ctx, req.Base.SHA, mapPath)
 	} else {
 		fm, err = showAt(ctx, src.Repo, req.Base.SHA, mapPath)
 	}

@@ -59,6 +59,8 @@ func RunReason(err error) string {
 
 // LoadOptions changes where LoadManifest reads from.
 type LoadOptions struct {
+	// BaseFile reads trusted configuration if CI has only a shallow head checkout.
+	BaseFile func(context.Context, string, string) ([]byte, error)
 	// HeadRepo holds the head objects when CI uses two separate clones.
 	HeadRepo string
 	// UseHead reads the head's manifest instead of the base's. It is
@@ -91,7 +93,13 @@ func LoadManifest(ctx context.Context, repoDir, baseSHA string, opts LoadOptions
 	if opts.UseHead && opts.CI {
 		return nil, ErrHeadManifestInCI
 	}
-	base, err := fileAt(ctx, repoDir, baseSHA, ManifestFile)
+	readBase := func(name string) ([]byte, error) {
+		if opts.BaseFile != nil {
+			return opts.BaseFile(ctx, baseSHA, name)
+		}
+		return fileAt(ctx, repoDir, baseSHA, name)
+	}
+	base, err := readBase(ManifestFile)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +140,7 @@ func LoadManifest(ctx context.Context, repoDir, baseSHA string, opts LoadOptions
 	if !filepath.IsLocal(filepath.FromSlash(mapPath)) {
 		return nil, fmt.Errorf("feature_map %q leaves the repo", mapPath)
 	}
-	baseMap, err := fileAt(ctx, repoDir, baseSHA, mapPath)
+	baseMap, err := readBase(mapPath)
 	if err != nil {
 		return nil, err
 	}
