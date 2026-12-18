@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,7 +35,7 @@ func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
 	head := gitIn(t, root, "rev-parse", "HEAD")
 	base := gitIn(t, root, "rev-parse", "main")
 	dir := t.TempDir()
-	gitIn(t, dir, "clone", "-q", "--no-local", root, "head")
+	gitIn(t, dir, "clone", "-q", "--no-local", "--depth=1", root, "head")
 	gitIn(t, root, "checkout", "-q", "main")
 	gitIn(t, root, "commit", "-q", "--allow-empty", "-m", "advance main")
 	tip := gitIn(t, root, "rev-parse", "HEAD")
@@ -81,6 +82,13 @@ func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
 			return
 		}
 		switch strings.TrimPrefix(r.URL.Path, "/repos/acme/app") {
+		case "/contents/.feature-complete.yml":
+			if r.URL.Query().Get("ref") != base {
+				t.Error("wrong manifest revision")
+			}
+			fmt.Fprint(w, manifestYAML)
+		case "/contents/.feature-complete/feature-map.md":
+			http.NotFound(w, r)
 		case "/pulls/1":
 			if strings.Contains(r.Header.Get("Accept"), "diff") {
 				fmt.Fprint(w, diff)
@@ -232,5 +240,33 @@ func TestGitHubVerifyRefusesLinkedState(t *testing.T) {
 	out := runGitHubVerify(t)
 	if out.code == 0 || !strings.Contains(out.stderr, "unsafe cached file") {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+}
+
+func TestVerifyAuditHasMergeBaseTree(t *testing.T) {
+	commits := prepareGitHubVerify(t, verifyEvent{label: "verify"})
+	out := runGitHubVerify(t)
+	if out.code != 0 {
+		t.Fatal(out.stderr)
+	}
+	req := readRequest(t, ".fc-verify")
+	seen := readSeen(t, ".fc-verify")
+	if req.Base.SHA != commits.base || req.Workspace.BaseDir == "" || len(seen.BaseFiles) == 0 || slices.Contains(seen.BaseFiles, "src/new.txt") || !slices.Contains(seen.HeadFiles, "src/new.txt") {
+		t.Fatal("incorrect revert trees")
+	}
+}
+
+func TestVerifyShallowHeadOnly(t *testing.T) {
+	prepareGitHubVerify(t, verifyEvent{label: "verify", edit: true})
+	if err := os.Rename("base", "unused"); err != nil {
+		t.Fatal(err)
+	}
+	out := runGitHubVerify(t)
+	if out.code != 0 {
+		t.Fatal(out.stderr)
+	}
+	req := readRequest(t, ".fc-verify")
+	if req.Workspace.BaseDir != "" || req.ManifestSource != "base" || !strings.Contains(out.stderr, "no base checkout") {
+		t.Fatalf("unexpected configuration %s, %v", req.ManifestSource, out.stderr)
 	}
 }

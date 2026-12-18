@@ -139,7 +139,11 @@ func (g *Gateway) PostInlineFindings(ctx context.Context, sha string, findings [
 			unmatched = slices.Delete(unmatched, i, i+1)
 			continue
 		}
-		body := fmt.Sprintf("**%s**\n\n%s\n\n<!-- %s-finding:%s -->\n<!-- %s-identity:%s -->", comment.Prose(f.Title), comment.Prose(f.Body), g.opts.MarkerPrefix, fingerprint, g.opts.MarkerPrefix, identity)
+		title := comment.Prose(f.Title)
+		if f.Rule == "revert-check-pass" || f.Rule == "weak-test" {
+			title += " (" + f.Rule + ")"
+		}
+		body := fmt.Sprintf("**%s**\n\n%s\n\n<!-- %s-finding:%s -->\n<!-- %s-identity:%s -->", title, comment.Prose(f.Body), g.opts.MarkerPrefix, fingerprint, g.opts.MarkerPrefix, identity)
 		if err := g.write(ctx, http.MethodPost, target, map[string]any{"commit_id": sha, "path": f.Path, "line": f.Line, "side": side, "body": body}); err != nil {
 			return err
 		}

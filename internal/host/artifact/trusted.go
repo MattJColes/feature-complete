@@ -62,7 +62,7 @@ func (t *Trusted) Inline() []contract.Finding {
 		if f.Path == "" || f.Line < 1 || (f.Anchored != nil && !*f.Anchored) {
 			continue
 		}
-		lines = append(lines, contract.Finding{Path: f.Path, Line: f.Line, Side: f.Side, Category: f.Category, Title: f.Title, Body: f.Body, Anchor: f.Anchor})
+		lines = append(lines, contract.Finding{Rule: f.Rule, Path: f.Path, Line: f.Line, Side: f.Side, Category: f.Category, Title: f.Title, Body: f.Body, Anchor: f.Anchor})
 	}
 	return lines
 }

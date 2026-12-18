@@ -437,3 +437,30 @@ func TestContextRejectsTruncatedPages(t *testing.T) {
 		})
 	}
 }
+
+func TestTestAuditRuleOnTheTestLine(t *testing.T) {
+	for _, rule := range []string{"revert-check-pass", "weak-test"} {
+		t.Run(rule, func(t *testing.T) {
+			posted := false
+			g := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == "GET" {
+					fmt.Fprint(w, "[]")
+					return
+				}
+				var p struct {
+					Body, Path string
+					Line       int
+				}
+				if json.NewDecoder(r.Body).Decode(&p) != nil || p.Path != "csv_test.go" || p.Line != 6 || !strings.Contains(p.Body, rule) {
+					t.Errorf("inline: %+v", p)
+				}
+				posted = true
+				fmt.Fprint(w, `{"id":1}`)
+			})
+			err := g.PostInlineFindings(t.Context(), testHead, []contract.Finding{{Path: "csv_test.go", Line: 6, Rule: rule, Title: "CSV export", Body: "Check the result."}})
+			if err != nil || !posted {
+				t.Fatalf("missing finding: %v", err)
+			}
+		})
+	}
+}

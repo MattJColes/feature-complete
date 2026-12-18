@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -120,6 +121,9 @@ func (g *Gateway) request(ctx context.Context, method, path, accept string, payl
 		return nil, "", fmt.Errorf("GitHub %s: %w", method, err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound && accept == rawFile {
+		return nil, "", os.ErrNotExist
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, "", fmt.Errorf("GitHub %s %s: HTTP %d", method, path, resp.StatusCode)
 	}

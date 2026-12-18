@@ -194,9 +194,9 @@ nothing.
 - **Acceptance test:** in `action-e2e.yml`, the seeded change gets an inline `revert-check-pass` finding on the test's line and the tests line says one new test passes without the change; with a shallow head checkout and no base, the check is skipped with a reason, not failed.
 - **Docs:** `docs/explanation/evidence-and-verdicts.md` (the revert check on a pull request).
 
-- [ ] 38.1 Red
+- [x] 38.1 Red
 - [ ] 38.2 Green
-- [ ] 38.3 Docs
+- [x] 38.3 Docs
 
 ## 39. /fc verify and the Fork Opt-in
 
