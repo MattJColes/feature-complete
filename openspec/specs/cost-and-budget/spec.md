@@ -15,6 +15,8 @@ label in `triggers.labels` (default `verify`), a writer comments `/fc
 verify`, or the change touches a path in `triggers.paths`. It MUST NOT run on
 every push by default. Without a trigger it SHALL exit 0 and post nothing.
 
+<!-- anchor: cost-and-budget.triggers -->
+
 #### Scenario: a push with no label
 - **WHEN** a commit is pushed to a pull request without the `verify` label and no path matches
 - **THEN** the job exits 0 in seconds and no run starts

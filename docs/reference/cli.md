@@ -77,6 +77,22 @@ Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser im
 | `--no-boot` | bool | `false` | Check the tools only; skip booting the app, logging in and the photos. |
 | `--output` | string | `.fc/doctor` | Folder for doctor.log, runner.log and the photos. |
 
+## `fcx github verify`
+
+Verify a pull request with a read-only GitHub token.
+
+```text
+fcx github verify [flags]
+```
+
+Read the pull_request event and the merge base manifest. Run only for a matching label or path. Write the evidence and reports without posting.
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--base-path` | path | `base` | Checkout at the merge base. |
+| `--head-path` | path | `head` | Checkout at the pull request head. |
+| `--output` | path | `fc-out` | New folder for the run artifact. |
+
 ## `fcx init`
 
 Draft a .feature-complete.yml for this repo.

@@ -87,6 +87,32 @@
       ]
     },
     {
+      "name": "fcx github verify",
+      "summary": "Verify a pull request with a read-only GitHub token",
+      "usage": "fcx github verify [flags]",
+      "description": "Read the pull_request event and the merge base manifest. Run only for a matching label or path. Write the evidence and reports without posting.",
+      "flags": [
+        {
+          "name": "--base-path",
+          "type": "path",
+          "default": "base",
+          "description": "checkout at the merge base"
+        },
+        {
+          "name": "--head-path",
+          "type": "path",
+          "default": "head",
+          "description": "checkout at the pull request head"
+        },
+        {
+          "name": "--output",
+          "type": "path",
+          "default": "fc-out",
+          "description": "new folder for the run artifact"
+        }
+      ]
+    },
+    {
       "name": "fcx init",
       "summary": "Draft a .feature-complete.yml for this repo",
       "usage": "fcx init [flags]",

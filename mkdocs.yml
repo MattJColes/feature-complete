@@ -112,6 +112,7 @@ nav:
           - Connect a model: how-to/connect-a-model.md
       - Everyday use:
           - Verify before you push: how-to/verify-before-you-push.md
+          - Verify pull requests in GitHub Actions: how-to/verify-pull-requests-in-github-actions.md
           - Read a report: how-to/read-a-report.md
           - Open a trace: how-to/open-a-trace.md
           - Set a budget: how-to/set-a-budget.md

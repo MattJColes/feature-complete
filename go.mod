@@ -12,6 +12,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/config v1.34.0
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.0
 	github.com/aws/aws-sdk-go-v2/service/bedrockruntime v1.66.0
+	github.com/bmatcuk/doublestar/v4 v4.9.1
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/dbos-inc/dbos-transact-golang v1.10.0
 	github.com/go-jose/go-jose/v4 v4.1.8

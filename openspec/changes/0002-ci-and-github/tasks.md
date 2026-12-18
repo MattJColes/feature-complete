@@ -90,9 +90,9 @@ nothing.
 - **Acceptance test:** each payload gives the expected outcome with a fake runner; the runner's environment never holds `GITHUB_TOKEN`; a base checkout at the base tip, not the merge base, exits 3 naming both SHAs; the edited-manifest payload runs with the base manifest and warns `config_changed`.
 - **Docs:** `docs/how-to/verify-pull-requests-in-github-actions.md` (new; the verify half), `docs/reference/cli.md` (regenerated).
 
-- [ ] 30.1 Red
-- [ ] 30.2 Green
-- [ ] 30.3 Docs
+- [x] 30.1 Red
+- [x] 30.2 Green
+- [x] 30.3 Docs
 
 ## 31. fcx github post: Check Run and Sticky Summary
 
