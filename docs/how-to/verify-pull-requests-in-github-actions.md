@@ -47,3 +47,25 @@ when the [exit code](../reference/exit-codes.md) is 1 or 2. It contains
 `run-result.json`, the Markdown and HTML reports and `evidence/`.
 The job keeps logs, checkouts and private runner state out of that folder.
 This command posts nothing to the pull request.
+
+## Post From the Default Branch
+
+Run the post job on `workflow_run` after the verify job completes.
+Give it read access to actions and contents and write access to checks,
+issues and pull requests. Never check out the pull request in this job.
+Download `fc-result` from the event's run ID into `fc-in`.
+
+Pass the event's run ID and head commit through environment variables.
+Set `GITHUB_TOKEN` to the job token, then run:
+
+```sh
+fcx github post --input fc-in --run-id "$VERIFY_RUN_ID" --head-sha "$VERIFY_HEAD_SHA"
+```
+
+The host looks up the pull request and reads the merge base manifest
+through GitHub. It checks the evidence and computes the result again.
+Upload `fc-report/` as `fc-report` so reviewers can open the fresh report.
+
+A skipped job with no artifact needs no post. A failed job without an
+artifact gets a notice and a check that asks for action. A change to
+the verify workflow or a local action also blocks the [verdict](../reference/glossary.md#verdict).

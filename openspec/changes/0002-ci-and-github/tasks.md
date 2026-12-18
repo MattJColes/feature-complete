@@ -103,9 +103,9 @@ nothing.
 - **Acceptance test:** against the fake GitHub API: the same-repo payload gives one check run with the gate's conclusion and one summary; running it twice changes nothing; the workflow-edit payload posts no verdict; a run key for another pull request is refused; a skipped run posts nothing and exits 0; a failed run with no artifact sets `action_required`; no posted string shows a cost.
 - **Docs:** `docs/how-to/verify-pull-requests-in-github-actions.md` (the post half), `docs/how-to/read-a-report.md` (on a pull request), `docs/reference/exit-codes.md` (check conclusions).
 
-- [ ] 31.1 Red
-- [ ] 31.2 Green
-- [ ] 31.3 Docs
+- [x] 31.1 Red
+- [x] 31.2 Green
+- [x] 31.3 Docs
 
 ## 32. Evidence Stores: Port, Artifact and Branch, with Inline Media
 

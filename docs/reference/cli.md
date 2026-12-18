@@ -77,6 +77,22 @@ Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser im
 | `--no-boot` | bool | `false` | Check the tools only; skip booting the app, logging in and the photos. |
 | `--output` | string | `.fc/doctor` | Folder for doctor.log, runner.log and the photos. |
 
+## `fcx github post`
+
+Validate and post a completed GitHub verification.
+
+```text
+fcx github post [flags]
+```
+
+Read the workflow_run event and use the base manifest to check the evidence. Render a fresh report and update the pull request without checking out code.
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--head-sha` | sha |  | Head commit from the event. |
+| `--input` | path | `fc-in` | Downloaded verification artifact. |
+| `--run-id` | number | `0` | Verify workflow run ID from the event. |
+
 ## `fcx github verify`
 
 Verify a pull request with a read-only GitHub token.

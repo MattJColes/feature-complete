@@ -81,6 +81,9 @@ func (r *run) publish(ctx context.Context, req contract.Request) error {
 
 func publishReport(ctx context.Context, gw postingGateway, head string, report *artifact.Trusted, conclusion, link string) error {
 	body := report.Markdown(render.MarkdownOptions{Limit: 65000, ReportURL: link})
+	if link != "" {
+		body += "\n\nDownload `fc-report` from the linked run."
+	}
 	if err := gw.PostSummary(ctx, forge.Summary{HeadSHA: head, Body: body}); err != nil {
 		return err
 	}

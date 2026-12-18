@@ -95,3 +95,15 @@ config file. It also exits 3, and leaves the file as it was, for a setting
 the [manifest](glossary.md#manifest) does not have, or for a value its
 schema does not allow. For a setting with a fixed list of values, such as
 `model.provider`, stderr lists the values it allows.
+
+## GitHub Checks
+
+The verify job exits with the gate code. A verified change earns
+`success`. A failed change earns `failure`. A partial result gives
+`failure` by default or `neutral` when `gate.partial` is `pass`.
+A change outside the scope of verification gives `neutral`.
+A run that cannot start gives `action_required`.
+
+The post job exits zero after it posts the result, even when the check
+fails. If it refuses the evidence it exits 3 and sets the check to
+`action_required`.
