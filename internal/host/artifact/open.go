@@ -23,6 +23,7 @@ const (
 
 // Bundle holds checked documents. A valid bundle is not proof of its verdict.
 type Bundle struct {
+	dir    string
 	Result contract.Result
 	Index  contract.EvidenceIndex
 }
@@ -54,7 +55,7 @@ func open(dir string, limit int64) (*Bundle, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load artifact schemas: %w", err)
 	}
-	var b Bundle
+	b := Bundle{dir: dir}
 	if err := document(root, files, v, resultName, contract.KindResult, &b.Result); err != nil {
 		return nil, err
 	}

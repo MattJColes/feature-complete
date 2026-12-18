@@ -50,3 +50,10 @@ verdict-and-gating.runtime-facts:
     kind: function_declaration
     has: { field: name, regex: '^RuntimeErrors$' }
   files: [internal/core/evidencefacts/runtime.go]
+
+verdict-and-gating.recheck:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Recheck$' }
+  files: [internal/host/artifact/recheck.go]

@@ -67,7 +67,15 @@ original reports, including HTML, even when all the checks pass.
 
 Someone who controls both a file and its index can change both. A matching
 hash alone cannot prove a [verdict](../reference/glossary.md#verdict).
-The post job must still check the verdict and build fresh reports.
+The post job's [independent check](evidence-and-verdicts.md#how-the-post-job-checks-a-verdict)
+measures the files again. It repeats redaction on text, including text
+inside traces and request logs. If redaction changes anything, the job
+refuses the bundle. The limit on expanded entries is 128 MiB per archive,
+a default to tune.
+
+The host builds fresh HTML and Markdown from a copy of the checked data.
+It strips hidden markers, breaks code fences and escapes the text for its
+destination. A failed check allows only a short validation notice.
 
 ## Outside Calls
 

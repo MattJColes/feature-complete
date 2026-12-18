@@ -51,9 +51,9 @@ nothing.
 - **Acceptance test:** the sample report re-checks with no change; table rows for a tampered verdict, a tampered `check_conclusion`, a hidden page error under a C7 claim, a result with no `attempt_windows`, and `rules_version` 9 are each refused with a notice; a `<!-- fc-run:... -->` marker and a fenced block in `reasoning` come out inert; the rendered `report.html` matches the golden file.
 - **Docs:** `docs/explanation/security-model.md` (re-checking), `docs/explanation/evidence-and-verdicts.md` (the post job's re-check).
 
-- [ ] 27.1 Red
-- [ ] 27.2 Green
-- [ ] 27.3 Docs
+- [x] 27.1 Red
+- [x] 27.2 Green
+- [x] 27.3 Docs
 
 ## 28. GitHub Forge Adapter
 

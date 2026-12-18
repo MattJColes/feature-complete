@@ -115,6 +115,8 @@ index and MUST refuse a result whose statuses or verdict differ, posting a
 short failure notice instead. It SHALL refuse a `rules_version` it does not
 know.
 
+<!-- anchor: verdict-and-gating.recheck -->
+
 #### Scenario: a tampered verdict
 - **WHEN** an artifact says `verified` but its evidence gives `partially_verified`
 - **THEN** nothing is posted except a notice that the result failed validation
