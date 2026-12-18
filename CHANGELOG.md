@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/MattJColes/feature-complete/compare/v0.14.0...v0.15.0) (2026-12-18)
+
+
+### Features
+
+* publish evidence to s3 and r2 with lifecycle checks ([4fab317](https://github.com/MattJColes/feature-complete/commit/4fab3174091ee79c20dbf589b85627f87ad86e03517a39041afdbef068d1f364))
+
 ## [0.14.0](https://github.com/MattJColes/feature-complete/compare/v0.13.0...v0.14.0) (2026-12-18)
 
 
