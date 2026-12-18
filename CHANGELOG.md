@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.3](https://github.com/MattJColes/feature-complete/compare/v0.19.2...v0.19.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* post writer dispatches from a dependent job ([29da5a6](https://github.com/MattJColes/feature-complete/commit/29da5a6456cfe9d113a090618c928ece73f131df3b0741a05abf7bf4dc67e1df))
+* post writer dispatches from a dependent job ([e9bfb15](https://github.com/MattJColes/feature-complete/commit/e9bfb151aedc6819ffd278aa88b6ee5ba815b1333068327f7fcb92e656aaec6e))
+
 ## [0.19.2](https://github.com/MattJColes/feature-complete/compare/v0.19.1...v0.19.2) (2026-12-18)
 
 
