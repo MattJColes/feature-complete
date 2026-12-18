@@ -6,6 +6,7 @@
 name: fc-post
 
 on:
+  workflow_call:
   workflow_run:
     workflows: [fc-verify]
     types: [completed]

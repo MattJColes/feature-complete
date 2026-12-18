@@ -37,15 +37,9 @@ func newGithubPostCmd() *cobra.Command {
 }
 
 func githubPost(ctx context.Context, input string, id int64, head string) error {
-	if os.Getenv("GITHUB_EVENT_NAME") != "workflow_run" {
-		return fmt.Errorf("github post requires a workflow_run event")
-	}
-	var event github.WorkflowEvent
-	if err := github.ReadEvent(os.Getenv("GITHUB_EVENT_PATH"), &event); err != nil {
-		return err
-	}
 	repo := os.Getenv("GITHUB_REPOSITORY")
-	if err := event.Validate(repo, id, head); err != nil {
+	event, err := github.PostEvent(ctx, repo, id, head)
+	if err != nil {
 		return err
 	}
 	head = event.Run.Head

@@ -137,3 +137,61 @@ func (e *WorkflowEvent) bindDispatch() error {
 	r.Pulls = []association{{Number: n, Head: revision{SHA: r.Head}}}
 	return nil
 }
+
+// PostEvent resolves the posting target without reading the result artifact.
+// A token-dispatched workflow may have no follow-up workflow_run event.
+// Its dependent post job runs in the original dispatch with a fresh token.
+func PostEvent(ctx context.Context, repo string, id int64, head string) (*WorkflowEvent, error) {
+	var event WorkflowEvent
+	file := os.Getenv("GITHUB_EVENT_PATH")
+	switch os.Getenv("GITHUB_EVENT_NAME") {
+	case "workflow_run":
+		if err := ReadEvent(file, &event); err != nil {
+			return nil, err
+		}
+		if err := event.Validate(repo, id, head); err != nil {
+			return nil, err
+		}
+	case "workflow_dispatch":
+		if err := event.dispatchPost(ctx, file, repo, id, head); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, fmt.Errorf("github post requires a workflow_run or workflow_dispatch event")
+	}
+	return &event, nil
+}
+
+func (e *WorkflowEvent) dispatchPost(ctx context.Context, file, repo string, id int64, head string) error {
+	if id <= 0 || strconv.FormatInt(id, 10) != os.Getenv("GITHUB_RUN_ID") {
+		return fmt.Errorf("post must use the current dispatch run")
+	}
+	approved, err := VerifyEvent(file, "workflow_dispatch")
+	if err != nil {
+		return err
+	}
+	loc, err := approved.Locator(repo)
+	if err != nil {
+		return err
+	}
+	if err := ReadEvent(file, e); err != nil {
+		return err
+	}
+	g, err := New(loc, Options{Token: os.Getenv("GITHUB_TOKEN")})
+	if err != nil {
+		return err
+	}
+	if err := g.get(ctx, "/actions/runs/"+strconv.FormatInt(id, 10), &e.Run); err != nil {
+		return err
+	}
+	if e.Run.ID != id || e.Run.Event != "workflow_dispatch" || e.Run.Head != head || !fullSHA.MatchString(head) {
+		return fmt.Errorf("unexpected dispatch run or workflow commit")
+	}
+	if err := e.bindDispatch(); err != nil {
+		return err
+	}
+	if e.Run.Head != approved.Pull.Head.SHA || e.Run.Pulls[0].Number != loc.Number {
+		return fmt.Errorf("dispatch run name does not match approved pull request and head")
+	}
+	return nil
+}
