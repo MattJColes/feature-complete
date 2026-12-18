@@ -1,0 +1,49 @@
+---
+description: Run the read-only verification job on GitHub Actions and keep its evidence separate from private runner state.
+---
+
+# Verify Pull Requests in GitHub Actions
+
+Run `fcx github verify` in a Linux `pull_request` job with Docker and a
+[manifest](../reference/glossary.md#manifest) on the base branch.
+Use a trusted release of `fcx` and `fc-runner`. Never build the tools from
+the pull request.
+
+## Prepare Two Checkouts
+
+Give the job read access to contents and pull requests. Pass its
+`GITHUB_TOKEN` to the host. Keep the token out of both checkouts by setting
+`persist-credentials: false` on each checkout step.
+
+1. Read the merge base from GitHub's compare API using the event's base
+   and head commit IDs. Check out `merge_base_commit.sha` into `base`.
+2. Check out the exact pull request head into `head`. Leave submodules
+   and hooks off.
+3. Run the command from the parent directory:
+
+```sh
+fcx github verify --base-path base --head-path head --output fc-out
+```
+
+GitHub supplies `GITHUB_EVENT_PATH`, `GITHUB_EVENT_NAME` and
+`GITHUB_REPOSITORY`. The command checks both commit IDs. If the base
+branch has advanced, its tip may differ from the merge base.
+
+## Choose When to Run
+
+The default trigger is the `verify` label. Set `triggers.labels` or
+`triggers.paths` in the base manifest to change that. Path patterns such
+as `src/**` include nested files. With no match, the command exits zero
+and writes nothing.
+
+The base manifest and Feature Map control the run. Edits to either in
+the head produce a `config_changed` warning. Keep model credentials out
+of fork jobs. A fork pull request produces `no_model_credentials`.
+
+## Keep the Result
+
+Use a new output directory. Upload only `fc-out/` as `fc-result`, including
+when the [exit code](../reference/exit-codes.md) is 1 or 2. It contains
+`run-result.json`, the Markdown and HTML reports and `evidence/`.
+The job keeps logs, checkouts and private runner state out of that folder.
+This command posts nothing to the pull request.

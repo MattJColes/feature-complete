@@ -96,6 +96,7 @@ func inCI() bool {
 
 // run is one verify: where it reads, where it writes and how it reports.
 type run struct {
+	headRepo       string
 	o              verifyOptions
 	repo           string
 	poster         postingGateway
@@ -361,7 +362,7 @@ func (r *run) execute(ctx context.Context, req contract.Request, reason string) 
 	}
 	removeCheckouts(r.dir, r.stderr)
 	err := prepareWorkspace(ctx, &req, workspaceSource{
-		Repo: r.repo, Diff: r.pr.Diff, Working: r.o.working, MapFromHead: r.o.useHead,
+		Repo: r.repo, HeadRepo: r.headRepo, Diff: r.pr.Diff, Working: r.o.working, MapFromHead: r.o.useHead,
 	})
 	if err != nil {
 		return nil, err
@@ -494,6 +495,7 @@ func buildRequest(key string, pr *forge.PRContext, loaded *config.Loaded, settin
 
 // workspaceSource is where prepareWorkspace reads the change from.
 type workspaceSource struct {
+	HeadRepo string
 	// Repo is the worktree's top folder.
 	Repo string
 	// Diff is the change as a unified diff.
@@ -514,11 +516,15 @@ func prepareWorkspace(ctx context.Context, req *contract.Request, src workspaceS
 		return err
 	}
 	head := filepath.Join(dir, req.Workspace.HeadDir)
+	headRepo := src.HeadRepo
+	if headRepo == "" {
+		headRepo = src.Repo
+	}
 	if src.Working {
 		if err := copyWorktree(ctx, src.Repo, head); err != nil {
 			return err
 		}
-	} else if err := checkout(ctx, src.Repo, req.Head.SHA, head); err != nil {
+	} else if err := checkout(ctx, headRepo, req.Head.SHA, head); err != nil {
 		return err
 	}
 	return writeChange(ctx, req, src)

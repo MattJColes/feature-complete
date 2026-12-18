@@ -59,6 +59,8 @@ func RunReason(err error) string {
 
 // LoadOptions changes where LoadManifest reads from.
 type LoadOptions struct {
+	// HeadRepo holds the head objects when CI uses two separate clones.
+	HeadRepo string
 	// UseHead reads the head's manifest instead of the base's. It is
 	// refused when CI is set.
 	UseHead bool
@@ -93,7 +95,11 @@ func LoadManifest(ctx context.Context, repoDir, baseSHA string, opts LoadOptions
 	if err != nil {
 		return nil, err
 	}
-	head, err := headFile(ctx, repoDir, opts.Head, ManifestFile)
+	headRepo := opts.HeadRepo
+	if headRepo == "" {
+		headRepo = repoDir
+	}
+	head, err := headFile(ctx, headRepo, opts.Head, ManifestFile)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +136,7 @@ func LoadManifest(ctx context.Context, repoDir, baseSHA string, opts LoadOptions
 	if err != nil {
 		return nil, err
 	}
-	headMap, err := headFile(ctx, repoDir, opts.Head, mapPath)
+	headMap, err := headFile(ctx, headRepo, opts.Head, mapPath)
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,194 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/host/artifact"
+)
+
+type verifyEvent struct {
+	label, triggers       string
+	fork, edit, wrongBase bool
+}
+
+type verifyCheckout struct {
+	base, head, tip string
+}
+
+func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
+	t.Helper()
+	runner := fakeRunnerDir(t)
+	root := repo(t, manifestYAML+event.triggers, "fake: verified", "")
+	if event.edit {
+		writeFile(t, filepath.Join(root, ".feature-complete.yml"), "version: invalid\n")
+		gitIn(t, root, "commit", "-qam", "change config")
+	}
+	head := gitIn(t, root, "rev-parse", "HEAD")
+	base := gitIn(t, root, "rev-parse", "main")
+	dir := t.TempDir()
+	gitIn(t, dir, "clone", "-q", "--no-local", root, "head")
+	gitIn(t, root, "checkout", "-q", "main")
+	gitIn(t, root, "commit", "-q", "--allow-empty", "-m", "advance main")
+	tip := gitIn(t, root, "rev-parse", "HEAD")
+	gitIn(t, dir, "clone", "-q", "--no-local", root, "base")
+	if !event.wrongBase {
+		gitIn(t, filepath.Join(dir, "base"), "checkout", "-q", "--detach", base)
+	}
+	diff := gitIn(t, root, "diff", base, head)
+	t.Chdir(dir)
+	t.Setenv("CI", "true")
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("GITHUB_EVENT_NAME", "pull_request")
+	t.Setenv("GITHUB_REPOSITORY", "acme/app")
+	t.Setenv("GITHUB_TOKEN", "fc-fixture-token")
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("GITHUB_EVENT_PATH", filepath.Join(dir, "event.json"))
+	// The fake runner records its environment in private state, which must
+	// not be uploaded. Check the environment at its process boundary instead.
+	wrapper := t.TempDir()
+	path := filepath.Join(wrapper, "fc-runner")
+	writeFile(t, path, "#!/bin/sh\nif [ -n \"$GITHUB_TOKEN$GH_TOKEN\" ]; then exit 91; fi\nexec \""+filepath.Join(runner, "fc-runner")+"\" \"$@\"\n")
+	if err := os.Chmod(path, 0o700); err != nil { //nolint:gosec // executable test fixture in a private directory
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", wrapper+string(os.PathListSeparator)+os.Getenv("PATH"))
+	headRepo := "acme/app"
+	if event.fork {
+		headRepo = "contributor/app"
+		t.Setenv("ANTHROPIC_API_KEY", "")
+	}
+	labels := "[]"
+	if event.label != "" {
+		labels = fmt.Sprintf(`[{"name":%q}]`, event.label)
+	}
+	detail := fmt.Sprintf(`{"number":1,"title":"fake: verified","body":"the invoice is ready","base":{"ref":"main","sha":%q,"repo":{"full_name":"acme/app"}},"head":{"ref":"feat","sha":%q,"repo":{"full_name":%q,"fork":%t}},"labels":%s}`, tip, head, headRepo, event.fork, labels)
+	writeFile(t, filepath.Join(dir, "event.json"), fmt.Sprintf(`{"action":"opened","repository":{"full_name":"acme/app"},"number":1,"pull_request":%s}`, detail))
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer fc-fixture-token" {
+			t.Errorf("unexpected write or invalid read token: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(403)
+			return
+		}
+		switch strings.TrimPrefix(r.URL.Path, "/repos/acme/app") {
+		case "/pulls/1":
+			if strings.Contains(r.Header.Get("Accept"), "diff") {
+				fmt.Fprint(w, diff)
+				return
+			}
+			fmt.Fprint(w, detail)
+		case "/compare/" + tip + "..." + head:
+			fmt.Fprintf(w, `{"merge_base_commit":{"sha":%q}}`, base)
+		case "/pulls/1/commits":
+			fmt.Fprintf(w, `[{"sha":%q,"commit":{"message":"fake: verified"}}]`, head)
+		case "/pulls/1/files":
+			files := []map[string]string{{"filename": "app.txt", "status": "modified"}, {"filename": "src/new.txt", "status": "added"}}
+			if event.edit {
+				files = append(files, map[string]string{"filename": ".feature-complete.yml", "status": "modified"})
+			}
+			_ = json.NewEncoder(w).Encode(files)
+		default:
+			t.Errorf("unexpected API path %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	previous := http.DefaultTransport
+	http.DefaultTransport = fixtureTransport{server}
+	t.Cleanup(func() { http.DefaultTransport = previous; server.Close() })
+	return verifyCheckout{base, head, tip}
+}
+
+func runGitHubVerify(t *testing.T, extra ...string) outcome {
+	t.Helper()
+	return fcx(t, append([]string{"github", "verify", "--base-path", "base", "--head-path", "head", "--output", "fc-out"}, extra...)...)
+}
+
+func TestGitHubVerifyTriggered(t *testing.T) {
+	for name, event := range map[string]verifyEvent{
+		"label":         {label: "verify"},
+		"custom label":  {label: "run-this", triggers: "triggers:\n  labels: [run-this]\n"},
+		"path":          {triggers: "triggers:\n  paths: ['src/**']\n"},
+		"base manifest": {label: "verify", edit: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			commits := prepareGitHubVerify(t, event)
+			out := runGitHubVerify(t)
+			if out.code != 0 {
+				t.Fatalf("exit %d: %s", out.code, out.stderr)
+			}
+			if event.edit && !strings.Contains(out.stderr, "config_changed") {
+				t.Errorf("no config_changed warning: %s", out.stderr)
+			}
+			b, err := artifact.Open("fc-out")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if b.Result.Verdict != contract.VerdictVerified || b.Result.RunKey != "fc/1/github/github.com/acme/app/1/"+commits.head {
+				t.Errorf("unexpected result %s %s", b.Result.Verdict, b.Result.RunKey)
+			}
+			for _, name := range []string{"report.html", "report.md", "evidence/evidence.json"} {
+				if _, err := os.Stat(filepath.Join("fc-out", name)); err != nil {
+					t.Error(err)
+				}
+			}
+			entries, err := os.ReadDir("fc-out")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range entries {
+				if name := entry.Name(); name != "run-result.json" && name != "evidence" && !strings.HasPrefix(name, "report.") {
+					t.Errorf("private file in artifact: %s", name)
+				}
+			}
+		})
+	}
+}
+
+func TestGitHubVerifySkipsWhenNoTriggerMatches(t *testing.T) {
+	prepareGitHubVerify(t, verifyEvent{label: "verify", triggers: "triggers:\n  labels: [other]\n  paths: ['docs/**']\n"})
+	out := runGitHubVerify(t)
+	if out.code != 0 {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+	if _, err := os.Stat("fc-out"); !os.IsNotExist(err) {
+		t.Fatalf("unexpected artifact: %v", err)
+	}
+}
+
+func TestGitHubVerifyForkWithoutModelCredentials(t *testing.T) {
+	prepareGitHubVerify(t, verifyEvent{label: "verify", fork: true})
+	out := runGitHubVerify(t)
+	if out.code != 2 {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+	b, err := artifact.Open("fc-out")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Result.Verdict != contract.VerdictNotRunnable || b.Result.Reason != "no_model_credentials" {
+		t.Errorf("unexpected verdict %s (%s)", b.Result.Verdict, b.Result.Reason)
+	}
+}
+
+func TestGitHubVerifyRejectsBaseTip(t *testing.T) {
+	c := prepareGitHubVerify(t, verifyEvent{label: "verify", wrongBase: true})
+	out := runGitHubVerify(t)
+	if out.code != 3 || !strings.Contains(out.stderr, c.base) || !strings.Contains(out.stderr, c.tip) {
+		t.Errorf("exit %d, expected both revisions in %s", out.code, out.stderr)
+	}
+}
+
+func TestGitHubVerifyRejectsHeadManifestOverride(t *testing.T) {
+	prepareGitHubVerify(t, verifyEvent{label: "verify"})
+	out := runGitHubVerify(t, "--use-head-manifest")
+	if out.code != 3 || !strings.Contains(out.stderr, "--use-head-manifest") {
+		t.Errorf("exit %d: %s", out.code, out.stderr)
+	}
+}

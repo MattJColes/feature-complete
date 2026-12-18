@@ -29,3 +29,10 @@ cost-and-budget.tiers:
     kind: method_declaration
     has: { field: name, regex: '^Triage$' }
   files: [internal/contract/*.go]
+
+cost-and-budget.triggers:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^Triggered$' }
+  files: [internal/host/github/event.go]

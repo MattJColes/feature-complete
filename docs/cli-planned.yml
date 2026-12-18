@@ -39,27 +39,6 @@ commands:
       The same pipeline as fcx verify, exposed as one MCP tool.
     flags: []
 
-  - name: fcx github verify
-    task: later
-    summary: The GitHub Action's verify job.
-    usage: fcx github verify [flags]
-    description: >-
-      Runs on pull_request with a read-only token and posts nothing. Reads
-      the manifest from the base checkout.
-    flags:
-      - name: --base-path
-        type: path
-        default: base
-        description: Checkout of the base branch.
-      - name: --head-path
-        type: path
-        default: head
-        description: Checkout of the pull request head. Never executed on the runner.
-      - name: --output
-        type: path
-        default: fc-out
-        description: Folder uploaded as the artifact.
-
   - name: fcx github post
     task: later
     summary: The GitHub Action's post job.
