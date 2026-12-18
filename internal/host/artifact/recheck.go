@@ -112,7 +112,7 @@ func measure(b *Bundle, gate Gate) (measured, error) {
 	}
 	defer root.Close()
 	caps := evidencelimits.DefaultCaps()
-	files, err := inventory(root, caps.Bundle)
+	files, err := inventory(root, caps.Bundle, b.local)
 	if err != nil {
 		return m, err
 	}

@@ -23,6 +23,7 @@ const (
 
 // Bundle holds checked documents. A valid bundle is not proof of its verdict.
 type Bundle struct {
+	local  bool
 	dir    string
 	Result contract.Result
 	Index  contract.EvidenceIndex
@@ -35,6 +36,16 @@ func Open(dir string) (*Bundle, error) {
 }
 
 func open(dir string, limit int64) (*Bundle, error) {
+	return inspect(dir, limit, false)
+}
+
+// OpenRun selects just the result and evidence from a local run folder.
+// The durable state, logs and input checkouts stay private.
+func OpenRun(dir string) (*Bundle, error) {
+	return inspect(dir, evidencelimits.DefaultCaps().Bundle, true)
+}
+
+func inspect(dir string, limit int64, local bool) (*Bundle, error) {
 	info, err := os.Lstat(dir)
 	if err != nil {
 		return nil, fmt.Errorf("inspect bundle: %w", err)
@@ -47,7 +58,7 @@ func open(dir string, limit int64) (*Bundle, error) {
 		return nil, fmt.Errorf("open bundle: %w", err)
 	}
 	defer root.Close()
-	files, err := inventory(root, limit)
+	files, err := inventory(root, limit, local)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +66,7 @@ func open(dir string, limit int64) (*Bundle, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load artifact schemas: %w", err)
 	}
-	b := Bundle{dir: dir}
+	b := Bundle{dir: dir, local: local}
 	if err := document(root, files, v, resultName, contract.KindResult, &b.Result); err != nil {
 		return nil, err
 	}
@@ -72,11 +83,17 @@ func open(dir string, limit int64) (*Bundle, error) {
 }
 
 // Count even the original reports, which the post job never reads.
-func inventory(root *os.Root, remaining int64) (map[string]int64, error) {
+func inventory(root *os.Root, remaining int64, local bool) (map[string]int64, error) {
 	files := make(map[string]int64)
 	err := fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if local && name != "." && name != resultName && name != "evidence" && !strings.HasPrefix(name, "evidence/") {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		if d.IsDir() {
 			return nil

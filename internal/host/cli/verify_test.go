@@ -470,9 +470,9 @@ func TestVerifyRefusesBadFlagsWithExitThree(t *testing.T) {
 		want string
 	}{
 		"unknown format":      {[]string{"--format", "yaml"}, "human, json, markdown, agent"},
-		"pr":                  {[]string{"--pr", "482"}, "phase 2"},
+		"pr":                  {[]string{"--pr", "482", "--working"}, "--working"},
 		"post":                {[]string{"--post"}, "--pr"},
-		"leads":               {[]string{"--leads", "leads.txt"}, "phase 2"},
+		"leads":               {[]string{"--leads", "leads.txt"}, "--leads"},
 		"head manifest in CI": {[]string{"--use-head-manifest"}, "local only"},
 		"a missing base":      {[]string{"--base", "nope"}, `base ref "nope" not found`},
 		"an argument":         {[]string{"extra"}, "unknown command"},
@@ -1026,5 +1026,19 @@ func TestVerifyRefusesAnEvidenceIndexFromAnotherRun(t *testing.T) {
 	o := fcx(t, "verify")
 	if o.code != 3 || !strings.Contains(o.stderr, "evidence.json is for run key") {
 		t.Errorf("exit %d, want 3 naming the index's run key\n%s", o.code, o.stderr)
+	}
+}
+
+func TestVerifyAgentLeads(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: verified", "")
+	file := filepath.Join(t.TempDir(), "review.txt")
+	writeFile(t, file, "Code review findings for your local changes. Act as the developer and apply each correction below: open the file at the given path and line, fix the issue, and apply the suggested change where one is given.\n\n[1] api.go:42  (HIGH)  Missing permission\n    Issue: Guest can export invoices.\n    Suggested fix:\n        requireUser()\n\n1 finding(s) to address. After applying the fixes, re-run lgtmaybe to confirm they are resolved.\n")
+	out := fcx(t, "verify", "--leads", file)
+	if out.code != 0 {
+		t.Fatal(out.stderr)
+	}
+	leads := readRequest(t, runDir(t, root)).Leads
+	if len(leads) != 1 || leads[0].Line != 42 || leads[0].Body != "Guest can export invoices." || leads[0].Category != "runtime" || leads[0].Confirmed {
+		t.Fatalf("leads %+v", leads)
 	}
 }

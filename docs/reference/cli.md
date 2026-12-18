@@ -136,7 +136,7 @@ Report reads run-result.json, evidence/evidence.json and, when it is there, run-
 
 ## `fcx verify`
 
-Verify a local change, end to end.
+Verify a local change or GitHub pull request, end to end.
 
 ```text
 fcx verify [flags]
@@ -148,8 +148,11 @@ Verify builds a run request for the change, starts fc-runner, streams progress t
 |---|---|---|---|
 | `--base` | ref |  | Base to compare against (default origin/HEAD, then origin/main, origin/master, main, master). |
 | `--format` | string | `human` | What to print on stdout: human, json, markdown, agent; report.html is always written. |
+| `--leads` | path |  | Lgtmaybe findings to turn into assumed criteria. |
 | `--model` | string |  | Override model.model for this run. |
 | `--output` | path |  | Folder for the result, the reports and the evidence (default .fc/runs/&lt;run id&gt;/). |
+| `--post` | bool | `false` | With --pr, post the result to the pull request. |
+| `--pr` | url or number |  | Verify a remote pull request instead of the worktree. |
 | `--sarif` | path |  | Also write findings as SARIF 2.1.0 to this path. |
 | `--use-head-manifest` | bool | `false` | Local only: read the manifest and Feature Map from your head, not the base. |
 | `--working` | bool | `false` | Include uncommitted edits and untracked files; the worktree digest joins the run key. |

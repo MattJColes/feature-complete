@@ -110,8 +110,13 @@ func TestCLITreeShowsWhatAUserCanRun(t *testing.T) {
 	}
 	// Flags for features that are not built yet stay hidden, from --help
 	// and from the reference, until they are.
+	for _, name := range []string{"--pr", "--post", "--leads"} {
+		if _, ok := flags[name]; !ok {
+			t.Errorf("missing %s", name)
+		}
+	}
 	criteria := doc.Commands[slices.Index(names, "fcx criteria")]
-	for cmd, unbuilt := range map[*treeCommand][]string{&verify: {"--pr", "--post", "--leads"}, &criteria: {"--pr"}} {
+	for cmd, unbuilt := range map[*treeCommand][]string{&criteria: {"--pr"}} {
 		for _, f := range cmd.Flags {
 			if slices.Contains(unbuilt, f.Name) {
 				t.Errorf("%s lists %s, which is not built", cmd.Name, f.Name)
