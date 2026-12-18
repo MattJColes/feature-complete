@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/MattJColes/feature-complete/compare/v0.9.0...v0.10.0) (2026-12-18)
+
+
+### Features
+
+* read and post pull request results through the github adapter ([3b866ed](https://github.com/MattJColes/feature-complete/commit/3b866ed2566c74297e0b57dcb46213f98ad440cc5d870686c08ab2dc08eaf58c))
+
 ## [0.9.0](https://github.com/MattJColes/feature-complete/compare/v0.8.0...v0.9.0) (2026-12-18)
 
 
