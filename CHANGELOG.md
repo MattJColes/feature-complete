@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/MattJColes/feature-complete/compare/v0.7.0...v0.8.0) (2026-12-18)
+
+
+### Features
+
+* record attempt windows and share runtime evidence readers ([be85d8d](https://github.com/MattJColes/feature-complete/commit/be85d8db406f44637c853509af5da26fd209606283db71369794d4a8bed872d0))
+
 ## [0.7.0](https://github.com/MattJColes/feature-complete/compare/v0.6.0...v0.7.0) (2026-12-17)
 
 
