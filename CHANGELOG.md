@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/MattJColes/feature-complete/compare/v0.13.0...v0.14.0) (2026-12-18)
+
+
+### Features
+
+* publish inline evidence to a public branch ([786f7fb](https://github.com/MattJColes/feature-complete/commit/786f7fb7ab45aefb84f116e9ef917e23718904e8f417785116a9547ca432c60d))
+
 ## [0.13.0](https://github.com/MattJColes/feature-complete/compare/v0.12.0...v0.13.0) (2026-12-18)
 
 
