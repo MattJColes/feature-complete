@@ -1,0 +1,71 @@
+#
+# Runs after fc-verify finishes, from the default branch's copy of this
+# file. It holds the write token but never checks out or runs pull request
+# code. It downloads the verify artifact, validates it, re-runs the verdict
+# rules, re-renders the report and posts.
+name: fc-post
+
+on:
+  workflow_run:
+    workflows: [fc-verify]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fc-post-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  post:
+    if: github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # download the artifact from the verify run
+      contents: read
+      pull-requests: write # sticky summary and inline findings
+      checks: write # the feature-complete check run
+      issues: write # summary comment on the conversation
+    steps:
+      # No checkout. Nothing from the pull request is run here.
+      - name: Find the verify artifact
+        id: result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?name=fc-result" --jq '.total_count')
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      - name: Download result
+        if: steps.result.outputs.count != '0'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fc-result
+          path: fc-in
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Validate and post
+        uses: MattJColes/feature-complete@63f3608b710282a737646ff28714bd6fe03778044faf86b52136a89dd9fe6832 # v0.19.0
+        with:
+          command: post
+          input: fc-in
+          # The pull request is identified from the workflow_run event, not
+          # from anything inside the artifact.
+          run-id: ${{ github.event.workflow_run.id }}
+          head-sha: ${{ github.event.workflow_run.head_sha }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Upload checked report
+        if: success() && hashFiles('fc-report/report.html') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fc-report
+          path: fc-report/
+          overwrite: true
+          retention-days: 14
+          if-no-files-found: error

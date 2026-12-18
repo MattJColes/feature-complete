@@ -14,8 +14,11 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/agent"
+	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/run"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime/dbos"
 )
 
@@ -56,11 +59,14 @@ func runHelper() int {
 	}
 	defer func() { _ = w.Close() }()
 	f := &fake{criteria: 2, costPerAttempt: 0.25, w: w}
-	if os.Getenv("FC_BLOCK_TESTS") != "" {
+	var stages run.Stages = f
+	if os.Getenv("FC_KILL_ATTEMPT") != "" {
+		stages = &interruptedStages{fake: f, dir: dir, block: os.Getenv("FC_BLOCK_TESTS") != ""}
+	} else if os.Getenv("FC_BLOCK_TESTS") != "" {
 		f.blockTests = filepath.Join(dir, "in-tests")
 	}
 	r := run.New(run.Deps{
-		Request: req, Stages: f, Events: run.NewStream(io.Discard, req.RunKey, time.Now), Evidence: w,
+		Request: req, Stages: stages, Events: run.NewStream(io.Discard, req.RunKey, time.Now), Evidence: w,
 		RunnerVersion: "0.1.0-test", Log: os.Stderr,
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -81,7 +87,7 @@ func runHelper() int {
 }
 
 // helperRun starts the helper in dir. With block set, it kills the helper
-// once the test audit has started.
+// once the selected stage has started.
 func helperRun(t *testing.T, dir string, block bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
@@ -110,7 +116,7 @@ func helperRun(t *testing.T, dir string, block bool) {
 		if ctx.Err() != nil {
 			_ = cmd.Process.Kill()
 			_ = cmd.Wait()
-			t.Fatalf("the test audit never started\n%s", stderr.String())
+			t.Fatalf("the selected stage never started\n%s", stderr.String())
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -178,5 +184,59 @@ func TestAResumedRunCountsTheAttemptsItDidNotRunAgain(t *testing.T) {
 		*got.EstimatedUSD < *want.EstimatedUSD-1e-9 || *got.EstimatedUSD > *want.EstimatedUSD+1e-9 {
 		t.Errorf("resumed usage: %d calls, %d input tokens, $%g; uninterrupted: %d calls, %d input tokens, $%g",
 			*got.ModelCalls, *got.InputTokens, *got.EstimatedUSD, *want.ModelCalls, *want.InputTokens, *want.EstimatedUSD)
+	}
+}
+
+// interruptedStages gives each process a distinct sandbox. A child workflow
+// still in progress at SIGKILL belongs to the old sandbox on recovery.
+type interruptedStages struct {
+	*fake
+	dir   string
+	block bool
+}
+
+func (s *interruptedStages) Boot(ctx context.Context) (run.Session, error) {
+	if _, err := s.fake.Boot(ctx); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *interruptedStages) Epoch() string {
+	if s.block {
+		return "before-kill"
+	}
+	return "after-kill"
+}
+
+func (s *interruptedStages) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, n int, epoch string, limit budget.Limit) (agent.AttemptResult, error) {
+	if c.Number == 2 && s.block {
+		if err := os.WriteFile(filepath.Join(s.dir, "in-tests"), nil, 0o600); err != nil {
+			return agent.AttemptResult{}, err
+		}
+		<-ctx.Done()
+		return agent.AttemptResult{}, ctx.Err()
+	}
+	if c.Number == 1 && !s.block {
+		return agent.AttemptResult{}, fmt.Errorf("repeated completed criterion")
+	}
+	if epoch != s.Epoch() {
+		return agent.AttemptResult{Attempt: n, Stale: true}, nil
+	}
+	return s.fake.Attempt(ctx, rt, c, n, epoch, limit)
+}
+
+func TestResumeAfterKillDuringSecondCriterion(t *testing.T) {
+	t.Setenv("FC_KILL_ATTEMPT", "1")
+	dir := t.TempDir()
+	helperRun(t, dir, true)
+	helperRun(t, dir, false)
+	got := result(t, dir)
+	if got.Resumed == nil || *got.Resumed != 1 {
+		t.Fatalf("expected one recovery, got %v", got.Resumed)
+	}
+	if len(got.Criteria) != 2 || got.Criteria[0].Attempts != 1 || got.Criteria[1].Attempts != 2 ||
+		got.Criteria[0].Status != contract.StatusVerified || got.Criteria[1].Status != contract.StatusVerified {
+		t.Errorf("expected a replayed first criterion and fresh second attempt, got %+v", got.Criteria)
 	}
 }

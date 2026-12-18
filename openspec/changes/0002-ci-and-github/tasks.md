@@ -169,7 +169,7 @@ nothing.
 - **Docs:** `docs/how-to/verify-pull-requests-in-github-actions.md` (the Action's inputs), `docs/how-to/releasing.md` (step 7, the Action tag).
 
 - [x] 36.1 Red
-- [ ] 36.2 Green
+- [x] 36.2 Green
 - [x] 36.3 Docs
 
 ## 37. Durable Resume Across CI Re-runs
@@ -195,7 +195,7 @@ nothing.
 - **Docs:** `docs/explanation/evidence-and-verdicts.md` (the revert check on a pull request).
 
 - [x] 38.1 Red
-- [ ] 38.2 Green
+- [x] 38.2 Green
 - [x] 38.3 Docs
 
 ## 39. /fc verify and the Fork Opt-in
@@ -233,9 +233,9 @@ nothing.
 - **Acceptance test:** a labelled pull request with the CSV export bug gets a `failed` check run and one sticky summary with evidence that opens; a re-run of its post job changes nothing; a pull request that edits `fc-verify.yml` gets the untrusted notice; `/fc verify` from a writer starts a run.
 - **Docs:** `docs/tutorial/verify-your-first-change.md` (a closing section: the same run on a pull request).
 
-- [ ] 41.1 Red: the labelled pull requests, before the workflows exist
+- [x] 41.1 Red: the labelled pull requests, before the workflows exist
 - [ ] 41.2 Green: the workflows
-- [ ] 41.3 Dogfood record and docs
+- [x] 41.3 Dogfood record and docs
 
 ## 42. Phase 2 Gate: Seeded Bugs That Pass CI and lgtmaybe
 

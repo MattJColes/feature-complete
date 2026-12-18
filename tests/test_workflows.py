@@ -16,7 +16,7 @@ import yaml
 
 _ROOT = Path(__file__).parents[1]
 _WORKFLOWS = sorted((_ROOT / ".github/workflows").glob("*.yml"))
-_PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d")
+_PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}(?:[0-9a-f]{24})? # v\d")
 
 
 def _uses_lines(path: Path) -> list[str]:
@@ -107,3 +107,23 @@ def test_post_never_restores_or_saves_pull_request_state(workflow: str) -> None:
     for job in jobs.values():
         for step in job["steps"]:
             assert not step.get("uses", "").startswith("actions/cache")
+
+
+def test_dogfood_jobs_use_one_published_action_and_keep_the_model_in_verify() -> None:
+    pins = set()
+    for command in ("verify", "post", "comment"):
+        path = _ROOT / ".github/workflows" / f"fc-{command}.yml"
+        job = yaml.safe_load(path.read_text())["jobs"][command]
+        (step,) = [s for s in job["steps"] if s.get("with", {}).get("command") == command]
+        assert re.fullmatch(
+            r"MattJColes/feature-complete@[0-9a-f]{40}(?:[0-9a-f]{24})?", step["uses"]
+        )
+        pins.add(step["uses"])
+        assert ("secrets.OPENROUTER_API_KEY" in path.read_text()) == (command == "verify")
+        if command != "verify":
+            assert not _steps_using_checkout(job)
+    assert len(pins) == 1
+
+
+def _steps_using_checkout(job: dict) -> list[dict]:
+    return [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]

@@ -312,6 +312,17 @@ prints the finished run's result and the folder to delete to run again.
   back to step 3.
 - Anything else: see [Troubleshoot a run](../how-to/troubleshoot-a-run.md).
 
+## Verify the Same Change on GitHub
+
+Once your repository has the
+[GitHub workflows](../how-to/verify-pull-requests-in-github-actions.md),
+push the change and open a pull request. Put the behaviour you expect
+in its description. Add the `verify` label.
+
+Open the `feature-complete` check. In the summary comment, follow the
+report link and open the evidence for the date range. Check which rows
+the download contains. The comparison is the same one you made locally.
+
 ## Next Steps
 
 - [Write a manifest](../how-to/write-a-manifest.md) for your own app.

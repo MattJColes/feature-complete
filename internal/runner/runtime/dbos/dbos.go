@@ -69,7 +69,10 @@ type Runtime struct {
 	// children holds the spend of each attempt workflow whose body ran in
 	// this process, by workflow ID. A child that is not here came back
 	// from DBOS as a recorded result, so its spend is added from that.
-	children map[string]runtime.Usage
+	children  map[string]runtime.Usage
+	ready     map[string]chan struct{}
+	closing   chan struct{}
+	closeOnce sync.Once
 }
 
 var _ runtime.Runtime = (*Runtime)(nil)
@@ -128,7 +131,8 @@ func New(ctx context.Context, opts Options, wf runtime.Workflows) (*Runtime, err
 	if err != nil {
 		return nil, fmt.Errorf("dbos runtime: %w", err)
 	}
-	r := &Runtime{ctx: dctx, version: opts.Version, epoch: hex.EncodeToString(epoch), children: map[string]runtime.Usage{}}
+	r := &Runtime{ctx: dctx, version: opts.Version, epoch: hex.EncodeToString(epoch), children: map[string]runtime.Usage{},
+		ready: make(map[string]chan struct{}), closing: make(chan struct{})}
 	r.run = func(c transact.Context, in []byte) ([]byte, error) { return wf.Run(c, in) }                       //nolint:contextcheck // c is the workflow's context
 	r.attempt = func(c transact.Context, in []byte) ([]byte, error) { return r.runAttempt(c, wf.Attempt, in) } //nolint:contextcheck // c is the workflow's context
 	transact.RegisterWorkflow(dctx, r.run, transact.WithWorkflowName(runName),
@@ -280,6 +284,7 @@ func (r *Runtime) ChildRun(ctx context.Context, suffix string, input []byte) ([]
 		return nil, fmt.Errorf("child %s: %w", suffix, err)
 	}
 	id := parent + "/" + strings.TrimPrefix(suffix, "/")
+	r.attemptReady(id, true)
 	h, err := transact.RunWorkflow(dctx, r.attempt, input, transact.WithWorkflowID(id))
 	if err != nil {
 		return nil, fmt.Errorf("start %s: %w", id, err)
@@ -303,6 +308,25 @@ func (r *Runtime) ChildRun(ctx context.Context, suffix string, input []byte) ([]
 	return rec.Output, nil
 }
 
+// DBOS can recover a pending child before the parent has booted its
+// sandbox. Wait for the parent to reach this exact attempt so earlier
+// steps replay in order and the new sandbox is ready for the child.
+func (r *Runtime) attemptReady(id string, signal bool) <-chan struct{} {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ready[id] == nil {
+		r.ready[id] = make(chan struct{})
+	}
+	if signal {
+		select {
+		case <-r.ready[id]:
+		default:
+			close(r.ready[id])
+		}
+	}
+	return r.ready[id]
+}
+
 // runAttempt runs an attempt workflow's body and returns its output with
 // the spend of its steps. Each of its steps, run or replayed, adds to the
 // process's usage as it goes; the record carries the total for a parent
@@ -311,6 +335,13 @@ func (r *Runtime) runAttempt(c transact.Context, body runtime.Workflow, in []byt
 	id, err := transact.GetWorkflowID(c)
 	if err != nil {
 		return nil, fmt.Errorf("attempt: %w", err)
+	}
+	select {
+	case <-r.attemptReady(id, false):
+	case <-c.Done():
+		return nil, c.Err()
+	case <-r.closing:
+		return nil, context.Canceled
 	}
 	r.mu.Lock()
 	r.children[id] = runtime.Usage{}
@@ -366,6 +397,7 @@ func (r *Runtime) Epoch() string { return r.epoch }
 
 // Close shuts DBOS down, which folds the -wal file back into the database.
 func (r *Runtime) Close(context.Context) error {
+	r.closeOnce.Do(func() { close(r.closing) })
 	if err := transact.Shutdown(r.ctx, shutdownTimeout); err != nil {
 		return fmt.Errorf("dbos runtime: shutdown: %w", err)
 	}
