@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.2](https://github.com/MattJColes/feature-complete/compare/v0.19.1...v0.19.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* handle workflow-only verification and record phase two gate cases ([70267e8](https://github.com/MattJColes/feature-complete/commit/70267e8bddb7f0ffcca8ea7dca6b3c0d515c3436d160bf01a2de6ebd4040d0b8))
+* handle workflow-only verification and record phase two gate cases ([39a689d](https://github.com/MattJColes/feature-complete/commit/39a689dbc29af0d663bc5fbdd1ba8200adf244cf8ef56c2150aa4c53ed009370))
+
 ## [0.19.1](https://github.com/MattJColes/feature-complete/compare/v0.19.0...v0.19.1) (2026-12-18)
 
 
