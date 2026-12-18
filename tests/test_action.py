@@ -186,3 +186,29 @@ def test_action_runs_the_release_image_with_job_credentials(tmp_path: Path, comm
             "AWS_SECRET_ACCESS_KEY",
         } <= forwarded
     assert _GITHUB <= forwarded <= allowed
+
+
+@pytest.mark.parametrize(
+    "workflow", ["examples/github/verify.yml", ".github/workflows/action-e2e.yml"]
+)
+def test_merge_base_accepts_both_git_hash_formats(workflow: str, tmp_path: Path) -> None:
+    steps = yaml.safe_load((_ROOT / workflow).read_text())["jobs"]["verify"]["steps"]
+    script = next(s["run"] for s in steps if s.get("id") == "merge")
+    gh = tmp_path / "gh"
+    gh.write_text('#!/bin/sh\necho "$BASE"\n')
+    gh.chmod(0o700)
+    for length in (40, 41, 64):
+        result = subprocess.run(
+            ["/bin/bash", "-eo", "pipefail", "-c", script],
+            env={
+                "PATH": str(tmp_path),
+                "BASE": "a" * length,
+                "HEAD": "b" * length,
+                "GITHUB_EVENT_NAME": "pull_request",
+                "GITHUB_REPOSITORY": "acme/app",
+                "GITHUB_OUTPUT": str(tmp_path / "output"),
+            },
+            timeout=5,
+            check=False,
+        )
+        assert (result.returncode == 0) == (length in (40, 64))
