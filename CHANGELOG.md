@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/MattJColes/feature-complete/compare/v0.16.0...v0.17.0) (2026-12-18)
+
+
+### Features
+
+* report revert checks and weak tests on github ([03dfc1c](https://github.com/MattJColes/feature-complete/commit/03dfc1c2dd0dfe03f0bd9c3eef04e45acb740fabff9614218ed94ed07c28ca94))
+
 ## [0.16.0](https://github.com/MattJColes/feature-complete/compare/v0.15.0...v0.16.0) (2026-12-18)
 
 
