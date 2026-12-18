@@ -83,7 +83,7 @@ func propose(ctx context.Context, c model.Client, name string, in inputs, m *con
 // manifest has no test user for is cleared.
 func settle(proposed []proposal, intent string, m *contract.Manifest) ([]contract.Criterion, []contract.Warning) {
 	roles := manifestRoles(m)
-	var kept []contract.Criterion
+	kept := []contract.Criterion{}
 	var dropped []contract.Warning
 	for _, p := range proposed {
 		if !m.SurfaceOn(p.Surface) {
@@ -110,7 +110,7 @@ func settle(proposed []proposal, intent string, m *contract.Manifest) ([]contrac
 // keepAuthorCriteria keeps the criteria the request carries, as the author
 // numbered them, less any on a surface the manifest turns off.
 func keepAuthorCriteria(criteria []contract.Criterion, m *contract.Manifest) ([]contract.Criterion, []contract.Warning) {
-	var kept []contract.Criterion
+	kept := []contract.Criterion{}
 	var dropped []contract.Warning
 	for _, c := range criteria {
 		if !m.SurfaceOn(c.Surface) {

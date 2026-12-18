@@ -261,3 +261,43 @@ The tests line counted one new test passing without the change. The
 inline revert finding landed on line 5 of export_test.go. The weak test
 finding landed on line 6. The downloaded fc-report contained report.html
 and the failed date check at evidence/ac-7/a1/t07-c2-check.json.
+
+### Installed workflows
+
+[PR 127](https://github.com/MattJColes/feature-complete/pull/127) ran the
+original CSV change with the `verify` label. The [v0.19.0 run](https://github.com/MattJColes/feature-complete/actions/runs/50265489282)
+estimated US$0.142. App tests passed. Verification failed under V4.
+Criterion 5 failed under C2. Request ev-0115 returned all five rows
+for March, including 10 February and 20 April. The filename check again
+reported a false failure.
+
+The [post job](https://github.com/MattJColes/feature-complete/actions/runs/50266526067)
+and its second attempt left one [summary](https://github.com/MattJColes/feature-complete/pull/127#issuecomment-7836294508),
+one inline finding and one [failed check](https://github.com/MattJColes/feature-complete/runs/155038056083).
+Their IDs and contents matched. Both downloaded reports contained the
+same files and bytes, including the failed checks for criterion 5.
+
+[PR 128](https://github.com/MattJColes/feature-complete/pull/128)
+edited the verify workflow. Post marked it untrusted and requested a
+writer's approval. A writer's [command](https://github.com/MattJColes/feature-complete/pull/128#issuecomment-7836157656)
+[started a run](https://github.com/MattJColes/feature-complete/actions/runs/50265686110).
+Two faults followed. GitHub refused the acknowledgement with HTTP 403
+when the job had read access to pull requests. The workflow now requests
+write access for replies. The model proposed no criteria for the comment-only
+edit. The runner emitted null, which the event validator rejected. It now
+emits an empty array.
+
+### Recovery on v0.19.1
+
+[The timed job](https://github.com/MattJColes/feature-complete/actions/runs/50267977725/attempts/1)
+stopped in criterion 9. A wall-clock timeout cannot select a criterion.
+The SQLite process test covers the exact criterion 2 interruption.
+
+[The rerun](https://github.com/MattJColes/feature-complete/actions/runs/50267977725/attempts/2)
+restored the cache, reported recovery 1, booted again and finished.
+Criterion 1 retained its first attempt from 09:40:12 to 09:40:21 UTC,
+before the restart. All eleven files matched the [posted report](https://github.com/MattJColes/feature-complete/actions/runs/50269102768).
+The failed verdict caught the seeded date bug. The app tests passed.
+The result estimated US$0.051. The same summary comment now showed
+the recovery. The gate and dogfood workflows remain pinned to v0.19.0
+for the original comparison. That pin predates the recovery fix.

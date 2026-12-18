@@ -600,3 +600,16 @@ func TestPullRequestTextIsRedactedWithTheRunsKnownSecrets(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyProposalEmitsAnArray(t *testing.T) {
+	req, _ := recorded(t, "docs-only")
+	m := &scripted{replies: []json.RawMessage{json.RawMessage(`{"criteria":[]}`)}}
+	_, ev := run(t, req, m, intent.Options{Force: true})
+	if len(ev.got) != 1 {
+		t.Fatalf("got %d events, want one criteria proposal", len(ev.got))
+	}
+	raw, err := json.Marshal(ev.got[0])
+	if err != nil || string(raw) != `{"criteria":[]}` {
+		t.Fatalf("empty proposal = %s, %v", raw, err)
+	}
+}

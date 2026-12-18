@@ -127,3 +127,9 @@ def test_dogfood_jobs_use_one_published_action_and_keep_the_model_in_verify() ->
 
 def _steps_using_checkout(job: dict) -> list[dict]:
     return [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+
+
+def test_writer_dispatch_can_reply_on_the_pull_request() -> None:
+    for filename in ("examples/github/comment.yml", ".github/workflows/fc-comment.yml"):
+        workflow = yaml.safe_load((_ROOT / filename).read_text())
+        assert workflow["permissions"]["pull-requests"] == "write"
