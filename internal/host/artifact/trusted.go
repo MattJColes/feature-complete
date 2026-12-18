@@ -54,3 +54,15 @@ func clean(value any) any {
 	}
 	return value
 }
+
+// Inline returns only the cleaned fields needed to post line comments.
+func (t *Trusted) Inline() []contract.Finding {
+	var lines []contract.Finding
+	for _, f := range t.result.Findings {
+		if f.Path == "" || f.Line < 1 || (f.Anchored != nil && !*f.Anchored) {
+			continue
+		}
+		lines = append(lines, contract.Finding{Path: f.Path, Line: f.Line, Side: f.Side, Category: f.Category, Title: f.Title, Body: f.Body, Anchor: f.Anchor})
+	}
+	return lines
+}

@@ -42,7 +42,14 @@ var (
 
 // New fixes the API origin independently of untrusted PR URLs.
 func New(loc forge.PRLocator, opts Options) (*Gateway, error) {
-	if loc.Kind != "github" || (loc.Host != "github.com" && loc.Host != "www.github.com") || !repoName.MatchString(loc.Repo) || strings.HasSuffix(loc.Repo, "/.") || strings.HasSuffix(loc.Repo, "/..") || loc.Number <= 0 {
+	if loc.Number <= 0 {
+		return nil, fmt.Errorf("invalid GitHub pull request locator")
+	}
+	return repositoryGateway(loc, opts)
+}
+
+func repositoryGateway(loc forge.PRLocator, opts Options) (*Gateway, error) {
+	if loc.Kind != "github" || (loc.Host != "github.com" && loc.Host != "www.github.com") || !repoName.MatchString(loc.Repo) || strings.HasSuffix(loc.Repo, "/.") || strings.HasSuffix(loc.Repo, "/..") {
 		return nil, fmt.Errorf("invalid GitHub pull request locator")
 	}
 	if opts.Token == "" {

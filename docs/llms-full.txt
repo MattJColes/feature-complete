@@ -2604,6 +2604,28 @@ when the [exit code](../reference/exit-codes.md) is 1 or 2. It contains
 The job keeps logs, checkouts and private runner state out of that folder.
 This command posts nothing to the pull request.
 
+## Post From the Default Branch
+
+Run the post job on `workflow_run` after the verify job completes.
+Give it read access to actions and contents and write access to checks,
+issues and pull requests. Never check out the pull request in this job.
+Download `fc-result` from the event's run ID into `fc-in`.
+
+Pass the event's run ID and head commit through environment variables.
+Set `GITHUB_TOKEN` to the job token, then run:
+
+```sh
+fcx github post --input fc-in --run-id "$VERIFY_RUN_ID" --head-sha "$VERIFY_HEAD_SHA"
+```
+
+The host looks up the pull request and reads the merge base manifest
+through GitHub. It checks the evidence and computes the result again.
+Upload `fc-report/` as `fc-report` so reviewers can open the fresh report.
+
+A skipped job with no artifact needs no post. A failed job without an
+artifact gets a notice and a check that asks for action. A change to
+the verify workflow or a local action also blocks the [verdict](../reference/glossary.md#verdict).
+
 ---
 
 <!-- Source: https://feature-complete.coles.codes/how-to/read-a-report/ -->
@@ -2900,6 +2922,13 @@ may explain why the check passed.
 - [Evidence index](../reference/evidence-index.md)
 - [Exit codes](../reference/exit-codes.md)
 - [Evidence and verdicts](../explanation/evidence-and-verdicts.md)
+
+## On a GitHub Pull Request
+
+Read the `feature-complete` check and the summary comment. Follow the
+report link to the post job. Download `fc-report`, unpack it and open
+`report.html` next to its evidence folder. Repeat runs update the summary
+in place. A new commit gets a new check.
 
 ---
 
@@ -5043,6 +5072,22 @@ Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser im
 | `--no-boot` | bool | `false` | Check the tools only; skip booting the app, logging in and the photos. |
 | `--output` | string | `.fc/doctor` | Folder for doctor.log, runner.log and the photos. |
 
+## `fcx github post`
+
+Validate and post a completed GitHub verification.
+
+```text
+fcx github post [flags]
+```
+
+Read the workflow_run event and use the base manifest to check the evidence. Render a fresh report and update the pull request without checking out code.
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--head-sha` | sha |  | Head commit from the event. |
+| `--input` | path | `fc-in` | Downloaded verification artifact. |
+| `--run-id` | number | `0` | Verify workflow run ID from the event. |
+
 ## `fcx github verify`
 
 Verify a pull request with a read-only GitHub token.
@@ -5524,6 +5569,18 @@ config file. It also exits 3, and leaves the file as it was, for a setting
 the [manifest](glossary.md#manifest) does not have, or for a value its
 schema does not allow. For a setting with a fixed list of values, such as
 `model.provider`, stderr lists the values it allows.
+
+## GitHub Checks
+
+The verify job exits with the gate code. A verified change earns
+`success`. A failed change earns `failure`. A partial result gives
+`failure` by default or `neutral` when `gate.partial` is `pass`.
+A change outside the scope of verification gives `neutral`.
+A run that cannot start gives `action_required`.
+
+The post job exits zero after it posts the result, even when the check
+fails. If it refuses the evidence it exits 3 and sets the check to
+`action_required`.
 
 ---
 

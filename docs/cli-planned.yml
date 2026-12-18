@@ -39,27 +39,6 @@ commands:
       The same pipeline as fcx verify, exposed as one MCP tool.
     flags: []
 
-  - name: fcx github post
-    task: later
-    summary: The GitHub Action's post job.
-    usage: fcx github post [flags]
-    description: >-
-      Runs on workflow_run. Validates the artifact, re-runs the verdict
-      rules, re-renders the report and posts it.
-    flags:
-      - name: --input
-        type: path
-        default: fc-in
-        description: The downloaded artifact.
-      - name: --run-id
-        type: number
-        default: ""
-        description: The verify workflow run, taken from the event, never from the artifact.
-      - name: --head-sha
-        type: sha
-        default: ""
-        description: The head the result must match.
-
   - name: fcx github comment
     task: later
     summary: Handle a /fc slash command from an issue_comment event.

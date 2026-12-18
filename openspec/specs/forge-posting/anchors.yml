@@ -29,3 +29,17 @@ forge-posting.reruns:
     kind: method_declaration
     has: { field: name, regex: '^SetCheckRun$' }
   files: [internal/host/github/*.go]
+
+forge-posting.target:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^Target$' }
+  files: [internal/host/github/workflow.go]
+
+forge-posting.workflow-edits:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^WorkflowEdited$' }
+  files: [internal/host/github/workflow.go]

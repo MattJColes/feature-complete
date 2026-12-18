@@ -1,0 +1,93 @@
+package github
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/host/forge"
+)
+
+type association struct {
+	Number     int
+	Head, Base revision
+}
+
+// WorkflowEvent supplies the posting target independently of the artifact.
+type WorkflowEvent struct {
+	Action     string
+	Repository struct {
+		FullName string `json:"full_name"`
+	}
+	Run struct {
+		ID                      int64
+		Event, Path, Conclusion string
+		Head                    string        `json:"head_sha"`
+		Pulls                   []association `json:"pull_requests"`
+	} `json:"workflow_run"`
+}
+
+// WorkflowEdited checks both sides of renames, including deleted local actions.
+func WorkflowEdited(workflow string, files []contract.ChangedFile) bool {
+	for _, file := range files {
+		for _, name := range []string{file.Path, file.PreviousPath} {
+			if name == workflow || strings.HasPrefix(name, ".github/actions/") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Validate binds the CLI arguments to the completed workflow event.
+func (e *WorkflowEvent) Validate(repo string, id int64, head string) error {
+	r := e.Run
+	if e.Action != "completed" || r.Event != "pull_request" || repo == "" || !strings.EqualFold(e.Repository.FullName, repo) || id <= 0 || id != r.ID || head != r.Head || !fullSHA.MatchString(head) || !strings.HasPrefix(r.Path, ".github/workflows/") {
+		return fmt.Errorf("expected a completed pull request workflow matching the repository, run ID and head SHA")
+	}
+	return nil
+}
+
+// Target resolves fork events with an empty pull_requests array by the
+// commit association API. Ambiguous matches cannot safely receive a post.
+func (e *WorkflowEvent) Target(ctx context.Context, opts Options) (*Gateway, error) {
+	loc := forge.PRLocator{Kind: "github", Host: "github.com", Repo: e.Repository.FullName}
+	pulls := e.Run.Pulls
+	if len(pulls) == 0 {
+		g, err := repositoryGateway(loc, opts)
+		if err != nil {
+			return nil, err
+		}
+		pulls, err = pages[association](ctx, g, "/commits/"+e.Run.Head+"/pulls")
+		if err != nil {
+			return nil, err
+		}
+	}
+	for _, pr := range pulls {
+		if pr.Head.SHA != e.Run.Head || pr.Number <= 0 {
+			continue
+		}
+		if name := pr.Base.Repo.FullName; name != "" && !strings.EqualFold(name, loc.Repo) {
+			continue
+		}
+		if loc.Number != 0 && loc.Number != pr.Number {
+			return nil, fmt.Errorf("multiple pull requests match this workflow head")
+		}
+		loc.Number = pr.Number
+	}
+	if loc.Number == 0 {
+		return nil, fmt.Errorf("no pull request matches this workflow head")
+	}
+	return New(loc, opts)
+}
+
+// Manifest reads raw content at the independently resolved merge base.
+func (g *Gateway) Manifest(ctx context.Context, sha string) ([]byte, error) {
+	if !fullSHA.MatchString(sha) {
+		return nil, fmt.Errorf("invalid manifest revision")
+	}
+	raw, _, err := g.request(ctx, http.MethodGet, "/contents/.feature-complete.yml?ref="+sha, "application/vnd.github.raw+json", nil)
+	return raw, err
+}

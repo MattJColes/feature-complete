@@ -294,3 +294,10 @@ may explain why the check passed.
 - [Evidence index](../reference/evidence-index.md)
 - [Exit codes](../reference/exit-codes.md)
 - [Evidence and verdicts](../explanation/evidence-and-verdicts.md)
+
+## On a GitHub Pull Request
+
+Read the `feature-complete` check and the summary comment. Follow the
+report link to the post job. Download `fc-report`, unpack it and open
+`report.html` next to its evidence folder. Repeat runs update the summary
+in place. A new commit gets a new check.

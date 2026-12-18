@@ -87,6 +87,32 @@
       ]
     },
     {
+      "name": "fcx github post",
+      "summary": "Validate and post a completed GitHub verification",
+      "usage": "fcx github post [flags]",
+      "description": "Read the workflow_run event and use the base manifest to check the evidence. Render a fresh report and update the pull request without checking out code.",
+      "flags": [
+        {
+          "name": "--head-sha",
+          "type": "sha",
+          "default": "",
+          "description": "head commit from the event"
+        },
+        {
+          "name": "--input",
+          "type": "path",
+          "default": "fc-in",
+          "description": "downloaded verification artifact"
+        },
+        {
+          "name": "--run-id",
+          "type": "number",
+          "default": "0",
+          "description": "verify workflow run ID from the event"
+        }
+      ]
+    },
+    {
       "name": "fcx github verify",
       "summary": "Verify a pull request with a read-only GitHub token",
       "usage": "fcx github verify [flags]",

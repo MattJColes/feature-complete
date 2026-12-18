@@ -38,7 +38,7 @@ func newGithubCmd(quiet *bool) *cobra.Command {
 	for _, flag := range []string{"base-path", "head-path", "output"} {
 		annotate(flags, flag, "path", "")
 	}
-	parent.AddCommand(cmd)
+	parent.AddCommand(cmd, newGithubPostCmd())
 	return parent
 }
 
