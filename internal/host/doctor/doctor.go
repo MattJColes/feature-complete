@@ -20,7 +20,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
 	"github.com/MattJColes/feature-complete/internal/host/config"
 	"github.com/MattJColes/feature-complete/internal/host/evidencestore"
-	"github.com/MattJColes/feature-complete/internal/host/evidencestore/s3"
+	"github.com/MattJColes/feature-complete/internal/host/evidencestore/cloud"
 	"github.com/MattJColes/feature-complete/internal/host/launch"
 )
 
@@ -123,7 +123,7 @@ func Run(ctx context.Context, o Options) []Check {
 	checks := []Check{manifest, runner, daemon, checkFFmpeg(o, placement), image}
 	if m != nil && m.Evidence != nil && m.Evidence.Store != nil {
 		cfg := m.Evidence.Store
-		if cfg.Kind == "s3" || cfg.Kind == "r2" {
+		if cfg.Kind == "s3" || cfg.Kind == "r2" || cfg.Kind == "gcs" || cfg.Kind == "azure_blob" {
 			checks = append(checks, checkExpiry(ctx, *cfg))
 		}
 	}
@@ -358,11 +358,17 @@ func checkExpiry(ctx context.Context, c contract.StoreConfig) Check {
 		return check
 	}
 	check.Fix = fmt.Sprintf("merge a %d-day expiry for %s into the existing rules, then run aws s3api put-bucket-lifecycle-configuration --bucket %s --lifecycle-configuration file://rules.json", days, prefix, c.Bucket)
-	if c.Kind == "r2" {
+	switch c.Kind {
+	case "gcs":
+		check.Fix = fmt.Sprintf("merge a %d-day deletion rule for %s and run gcloud storage buckets update gs://%s --lifecycle-file=rules.json", days, prefix, c.Bucket)
+	case "azure_blob":
+		check.Fix = fmt.Sprintf("merge a %d-day block blob deletion rule for %s/%s using az storage account management-policy update", days, c.Bucket, prefix)
+	case "r2":
 		check.Fix = fmt.Sprintf("set a %d-day object lifecycle rule for %s in the R2 dashboard", days, prefix)
 	}
-	store, err := s3.New(ctx, c)
+	store, cleanup, err := cloud.Open(ctx, c)
 	if err == nil {
+		defer cleanup()
 		err = store.CheckLifecycle(ctx)
 	}
 	if err != nil {

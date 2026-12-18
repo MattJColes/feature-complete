@@ -74,3 +74,40 @@ for `public_base_url`. Give only the post job `R2_ACCESS_KEY_ID` and
 
 [Check the expiry rule](check-your-setup-with-fcx-doctor.md) before
 sharing images.
+
+## Use Google Cloud Storage
+
+Use the same fields as S3. Set `kind: gcs`, omit `region` and use
+`https://storage.googleapis.com/BUCKET` as the public base URL.
+Give the public permission to get objects only. The standard object
+viewer role also allows listing. Use a custom role with
+`storage.objects.get` and test a list request without credentials.
+
+For keyless uploads, grant the post job `id-token: write`. Set
+`GCP_WIF_PROVIDER` to
+`projects/NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER`.
+Limit trust to the post workflow on the default branch. Set
+`GCP_SERVICE_ACCOUNT` if the identity needs to act as a service account.
+The host writes a temporary token and credentials file and removes both
+when done. Outside Actions it uses application default credentials.
+
+Set a delete rule with age equal to `ttl_days`. If you filter by prefix,
+include the whole path, such as `fc/`.
+
+## Use Azure Blob Storage
+
+Set `kind: azure_blob` and put the container name in `bucket`.
+Omit `region`. Use `https://ACCOUNT.blob.core.windows.net/CONTAINER`
+as the public base URL. Set anonymous access to **Blob** so a reader
+can fetch a file but cannot list the container.
+
+Set `AZURE_STORAGE_ACCOUNT`, `AZURE_TENANT_ID` and `AZURE_CLIENT_ID`.
+Grant the post job `id-token: write`. Set up a federated identity for
+that workflow with audience `api://AzureADTokenExchange`. The host sets
+`AZURE_FEDERATED_TOKEN_FILE` for the Azure credential chain and removes
+the temporary file after use.
+
+Use a delete rule for block blobs with the prefix `CONTAINER/fc/`.
+Give doctor read access to the management policy and set
+`AZURE_SUBSCRIPTION_ID` and `AZURE_RESOURCE_GROUP`. Check the age in
+days matches `ttl_days`.

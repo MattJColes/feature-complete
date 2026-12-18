@@ -217,7 +217,7 @@ and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workar
 ## Check Bucket Expiry
 
 Run `fcx doctor --no-boot` with permission to read the bucket lifecycle
-rules. For S3 and R2, an enabled rule must cover every object under
+rules. For S3, R2, Google Cloud Storage and Azure Blob, an enabled rule must cover every object under
 the configured prefix and expire it after `ttl_days` (default 30).
 A rule that covers only some tags or sizes fails the check.
 

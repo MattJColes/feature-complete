@@ -15,7 +15,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/host/artifact"
 	"github.com/MattJColes/feature-complete/internal/host/config"
 	"github.com/MattJColes/feature-complete/internal/host/evidencestore"
-	"github.com/MattJColes/feature-complete/internal/host/evidencestore/s3"
+	"github.com/MattJColes/feature-complete/internal/host/evidencestore/cloud"
 	"github.com/MattJColes/feature-complete/internal/host/forge"
 	"github.com/MattJColes/feature-complete/internal/host/github"
 )
@@ -109,11 +109,13 @@ func (p *checkedPost) delivery(ctx context.Context, repo, run, input string, pri
 	}
 	var store evidencestore.EvidenceStore
 	switch kind {
-	case "s3", "r2":
-		store, err = s3.New(ctx, *p.cfg)
+	case "s3", "r2", "gcs", "azure_blob":
+		var cleanup func()
+		store, cleanup, err = cloud.Open(ctx, *p.cfg)
 		if err != nil {
 			return opts, err
 		}
+		defer cleanup()
 	case "branch":
 		days := 30
 		if p.cfg.TTLDays != nil {
