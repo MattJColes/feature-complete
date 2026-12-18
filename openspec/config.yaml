@@ -10,10 +10,8 @@ context: |
   ADRs live in docs/decisions/. TDD is non-negotiable: acceptance test first,
   red, green, refactor. Conventional commits (feat, fix, docs, spec, chore).
 
-  Living specs: openspec/specs/<capability>/spec.md. No code exists yet, so
-  there are no ast-grep anchors. The first task that adds code for a
-  capability adds its anchors.yml (ast-grep Go grammar, kind plus name regex,
-  never `pattern:`) and the anchor hygiene test.
+  Read the relevant living spec in openspec/specs/<capability>/spec.md.
+  Follow AGENTS.md for anchors and validation. Archived proposals are history.
 
 # Per-artifact rules.
 rules:

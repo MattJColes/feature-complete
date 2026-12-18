@@ -4,9 +4,8 @@ Where feature-complete stands and what happens next. Each phase starts only
 once the previous gate is met, so trust in single runs comes before CI,
 security depth and parallelism.
 
-The product spec lives in a Claude doc, "feature-complete: Product Spec".
-[`spec-prompt.md`](spec-prompt.md) is the brief for the coding agent that turns
-it into specs, schemas, docs and an MVP task plan in this repo.
+The [original specification brief](spec-prompt.md) is historical.
+Use the [living specs](../openspec/specs/) for current requirements.
 
 ## Phase 0: Repository and Specification
 
@@ -50,11 +49,8 @@ exercise, video, photo, trace and HAR capture, `report.html`, exit codes.
 The MVP task list is done. Runs against a real model, and what they found,
 are in [`dogfood.md`](dogfood.md).
 
-The gate is not met yet for apps that call outside services, or for a
-developer on a Mac: the first outside app tried, icarus-ai, hit both.
-[`openspec/changes/0003-dependencies/`](../openspec/changes/0003-dependencies/proposal.md)
-closes them with tasks 43 to 47, which land before phase 2's task 25. See
-ADR [0014](../docs/decisions/0014-fakes-for-outside-calls.md) and ADR
+Tasks 43 to 47 added support for outside calls and running on a Mac.
+See ADR [0014](../docs/decisions/0014-fakes-for-outside-calls.md) and ADR
 [0015](../docs/decisions/0015-runner-in-a-container-on-macos.md).
 
 ## Phase 2: CI and GitHub

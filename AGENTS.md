@@ -6,18 +6,12 @@ decisions that are **made, not options**: what you must not break, and where
 to look. For how a feature behaves, follow its pointer (`docs/explanation/`,
 `ARCHITECTURE.md`, `openspec/specs/` or `docs/decisions/`).
 
-## Current Stage
+## Finding work
 
-The MVP (phase 1, the local CLI) is done and released. Before phase 2, the
-tasks in
-[`openspec/changes/0003-dependencies/tasks.md`](openspec/changes/0003-dependencies/tasks.md)
-(43 to 47) close phase 1's gate for apps that call outside services and for
-Macs. Then phase 2, CI and GitHub, follows the task list in
-[`openspec/changes/0002-ci-and-github/tasks.md`](openspec/changes/0002-ci-and-github/tasks.md),
-one task per pull request, in order; the ticked boxes there show how far it
-has got. Its tasks carry on the MVP's numbering from 25. Each task names its spec requirement,
-its side (`fcx` or `fc-runner`), its acceptance test and the docs pages it
-completes. [`plan/README.md`](plan/README.md) tracks phases and gates.
+[Phase gates](plan/README.md) track progress. For CI and GitHub work,
+use the unchecked items in the [phase 2 task list](openspec/changes/0002-ci-and-github/tasks.md)
+in order, one task per pull request. Check the [gate record](plan/phase-2-gate.md)
+before claiming the benchmark passed.
 
 ## What This Is
 
@@ -209,9 +203,15 @@ us, and what we probe for in the app.
 
 ## Living Specs (OpenSpec)
 
-`openspec/specs/<capability>/spec.md` are the living domain specs. Change
-proposals in `openspec/changes/` are disposable; what they teach folds back
-into the specs.
+`openspec/specs/<capability>/spec.md` are the living domain specs.
+For routine fixes, start with a failing test. Use a short plan for work with
+several steps. Write a proposal when a new contract, trust boundary or
+migration needs agreement before implementation. Fold lasting decisions
+into the relevant living specs and archive completed changes.
+
+Treat `openspec/changes/archive/` and the original `plan/spec-prompt.md` as
+history. Read them only to investigate past decisions. Check discrepancies
+against the current task, schemas, tests and code before changing behaviour.
 
 - Each requirement's first line contains SHALL or MUST (the validator reads
   only that line), and each has at least one `#### Scenario:` in WHEN/THEN
