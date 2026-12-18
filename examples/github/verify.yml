@@ -57,7 +57,7 @@ jobs:
           HEAD: ${{ inputs.head_sha || github.event.pull_request.head.sha }}
         run: |
           if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
-            [[ $PR =~ ^[1-9][0-9]*$ && $HEAD =~ ^[0-9a-f]{40}$ ]]
+            [[ $PR =~ ^[1-9][0-9]*$ && $HEAD =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || exit 1
             info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
             BASE=$(jq -er '.base.sha' <<< "$info")
             if [[ $(jq -er '.head.repo.full_name' <<< "$info") != "$GITHUB_REPOSITORY" ]]; then
@@ -65,7 +65,7 @@ jobs:
             fi
           fi
           sha=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" --jq '.merge_base_commit.sha')
-          [[ $sha =~ ^[0-9a-f]{40}$ ]]
+          [[ $sha =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || exit 1
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Install gVisor for a fork opt-in

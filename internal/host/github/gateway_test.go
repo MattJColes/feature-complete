@@ -464,3 +464,27 @@ func TestTestAuditRuleOnTheTestLine(t *testing.T) {
 		})
 	}
 }
+
+func TestDispatchRequiresAFullCommitOnTheDefaultBranch(t *testing.T) {
+	for _, test := range []struct {
+		size   int
+		branch string
+		valid  bool
+	}{{40, "main", true}, {41, "main", false}, {64, "main", true}, {64, "other", false}} {
+		var event WorkflowEvent
+		event.Repository.FullName = "acme/app"
+		event.Repository.Branch = "main"
+		event.Action = "completed"
+		event.Run.ID = 42
+		event.Run.Event = "workflow_dispatch"
+		event.Run.Path = ".github/workflows/fc-verify.yml"
+		event.Run.Branch = test.branch
+		event.Run.Head = testHead
+		sha := strings.Repeat("b", test.size)
+		event.Run.Title = "fc verify 7 " + sha
+		err := event.Validate("acme/app", 42, testHead)
+		if (err == nil) != test.valid || err == nil && event.Run.Head != sha {
+			t.Fatalf("%+v: %v", test, err)
+		}
+	}
+}
