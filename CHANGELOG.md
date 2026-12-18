@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/MattJColes/feature-complete/compare/v0.11.0...v0.12.0) (2026-12-18)
+
+
+### Features
+
+* verify github pull requests in a read-only job ([7d8840e](https://github.com/MattJColes/feature-complete/commit/7d8840e4e704b56360f381403653d9b47468a6b9c82e9999778431fe902ca68f))
+
 ## [0.11.0](https://github.com/MattJColes/feature-complete/compare/v0.10.0...v0.11.0) (2026-12-18)
 
 
