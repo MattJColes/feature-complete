@@ -82,7 +82,7 @@ func criteria(ctx context.Context, o verifyOptions, configPath string, stdout, s
 	if err := ignoreRuns(gw.Root()); err != nil {
 		return err
 	}
-	r := &run{o: o, gw: gw, pr: pr, key: key, stdout: stdout, stderr: stderr, progress: progressOut,
+	r := &run{o: o, repo: gw.Root(), pr: pr, key: key, stdout: stdout, stderr: stderr, progress: progressOut,
 		dir: filepath.Join(gw.Root(), ".fc", "criteria", runID(key))}
 	// Each look starts clean: the folder holds one request and its log.
 	if err := os.RemoveAll(r.dir); err != nil {

@@ -43,3 +43,10 @@ cli-and-local.runner-mode:
     kind: function_declaration
     has: { field: name, regex: '^ModeFor$' }
   files: [internal/host/launch/*.go]
+
+cli-and-local.verify-pr:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^remote$' }
+  files: [internal/host/cli/remote.go]

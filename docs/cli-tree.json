@@ -167,7 +167,7 @@
     },
     {
       "name": "fcx verify",
-      "summary": "Verify a local change, end to end",
+      "summary": "Verify a local change or GitHub pull request, end to end",
       "usage": "fcx verify [flags]",
       "description": "Verify builds a run request for the change, starts fc-runner, streams progress to stderr and writes run-result.json, report.md, report.html and evidence/ under the output folder. It exits with the gate's code: 0 verified or not_applicable, 1 failed, 1 or 0 partially_verified as gate.partial says, 2 not_runnable, 3 when fcx itself failed.",
       "flags": [
@@ -184,6 +184,12 @@
           "description": "what to print on stdout: human, json, markdown, agent; report.html is always written"
         },
         {
+          "name": "--leads",
+          "type": "path",
+          "default": "",
+          "description": "lgtmaybe findings to turn into assumed criteria"
+        },
+        {
           "name": "--model",
           "type": "string",
           "default": "",
@@ -194,6 +200,18 @@
           "type": "path",
           "default": "",
           "description": "folder for the result, the reports and the evidence (default .fc/runs/\u003crun id\u003e/)"
+        },
+        {
+          "name": "--post",
+          "type": "bool",
+          "default": "false",
+          "description": "with --pr, post the result to the pull request"
+        },
+        {
+          "name": "--pr",
+          "type": "url or number",
+          "default": "",
+          "description": "verify a remote pull request instead of the worktree"
         },
         {
           "name": "--sarif",

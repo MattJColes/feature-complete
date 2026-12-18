@@ -130,6 +130,19 @@ func main() {
 		Surface: contract.SurfaceAPI, Risk: "medium", Source: "assumed",
 	}
 	emit(&contract.CriteriaProposed{Criteria: []contract.Criterion{crit}})
+	if mode == "remote post" {
+		// Block the result until the fixture forge sees the criteria.
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			if _, err := os.Stat(filepath.Join(dir, "criteria-posted")); err == nil {
+				break
+			}
+			if time.Now().After(deadline) {
+				must(fmt.Errorf("no criteria received before result"))
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
 	emit(&contract.StageFinished{Stage: contract.StageIntent, Outcome: "ok"})
 	emit(&contract.StageStarted{Stage: contract.StageExercise})
 	emit(&contract.AttemptStarted{CriterionID: "ac-1", Attempt: 1, SandboxEpoch: 1})
@@ -181,6 +194,10 @@ func main() {
 		res.VerdictRule, res.Reason = "V1", "boot_failed"
 	case contract.VerdictNotApplicable:
 		res.VerdictRule, res.Reason = "V2", "docs_only"
+	}
+	if req.Forge != nil && v == contract.VerdictVerified {
+		res.VerdictRule = "V5"
+		res.Criteria[0].AttemptWindows = []contract.AttemptWindow{{Number: 1, StartedAt: now, FinishedAt: now}}
 	}
 	writeJSON(filepath.Join(dir, req.Workspace.EvidenceDir, "evidence.json"), index)
 	writeJSON(filepath.Join(dir, "run-result.json"), res)

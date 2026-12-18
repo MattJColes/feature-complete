@@ -90,6 +90,8 @@ forge adapter with the developer's token, check out base and head into a
 temporary workspace, and run the same pipeline. It SHALL NOT post anything
 unless `--post` is given.
 
+<!-- anchor: cli-and-local.verify-pr -->
+
 #### Scenario: verify a teammate's pull request
 - **WHEN** a developer runs `fcx verify --pr 482`
 - **THEN** the report is written locally and no comment or check appears on the pull request

@@ -77,9 +77,9 @@ nothing.
 - **Acceptance test:** `fcx verify --pr 1` against the fake forge writes a report and posts nothing; with `--post` the fake records one criteria comment before the result and one summary and check run after; a second run at the same head edits both; `--leads` with one runtime lead adds one `assumed` criterion (scripted model).
 - **Docs:** `docs/how-to/verify-before-you-push.md` (a teammate's pull request), `docs/reference/cli.md` (regenerated).
 
-- [ ] 29.1 Red
-- [ ] 29.2 Green
-- [ ] 29.3 Docs
+- [x] 29.1 Red
+- [x] 29.2 Green
+- [x] 29.3 Docs
 
 ## 30. fcx github verify
 

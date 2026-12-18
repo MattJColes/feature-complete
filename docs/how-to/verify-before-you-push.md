@@ -6,7 +6,7 @@ description: The everyday loop - commit, run fcx verify on your branch or uncomm
 
 **Goal.** You want proof a change works before you open a pull request.
 This page is the everyday loop: commit, run `fcx verify`, read the result,
-fix and run again. Everything happens on your machine. `fcx` posts nothing
+fix and run again. By default, `fcx` posts nothing
 anywhere and writes its report to disk.
 
 ## Before You Start
@@ -222,3 +222,38 @@ The full list is in the [CLI reference](../reference/cli.md).
 - [Troubleshoot a run](troubleshoot-a-run.md)
 - [Set a budget](set-a-budget.md)
 - [Exit codes](../reference/exit-codes.md)
+
+## Verify a Teammate's Pull Request
+
+Set `GH_TOKEN` or `GITHUB_TOKEN` in your shell. Use a token that can read the
+repository and its pull requests. If you use the GitHub CLI, try this from
+a clone with a GitHub `origin`:
+
+```sh
+GH_TOKEN="$(gh auth token)" fcx verify --pr 482
+```
+
+You can also give the full GitHub pull request URL. The host fetches the
+merge base and head into a temporary folder. It uses the base manifest and
+leaves your working tree alone. The runner never receives the GitHub token.
+The report stays local.
+For a custom model endpoint, set the same `model.api_base` and
+`model.provider` in your user config. A remote manifest cannot redirect
+your API key to a different endpoint.
+
+Add `--post` to share the criteria as soon as the runner proposes them.
+The host checks the evidence before it posts the summary and check run.
+Use a token with write access to pull request comments and checks.
+A repeat run updates the same comments. A new head gets a new check.
+
+## Check a Review Finding
+
+Save lgtmaybe's `--format agent` output to a file and pass it to verify:
+
+```sh
+fcx verify --leads review.txt
+```
+
+The agent format omits categories. The runner considers the issues as
+possible runtime problems and treats criteria it infers as assumed.
+A lead alone cannot fail the gate.

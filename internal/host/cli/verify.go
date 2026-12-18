@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -36,7 +37,7 @@ func newVerifyCmd(configPath *string, quiet, noColour *bool) *cobra.Command {
 	var o verifyOptions
 	cmd := &cobra.Command{
 		Use:   "verify",
-		Short: "Verify a local change, end to end",
+		Short: "Verify a local change or GitHub pull request, end to end",
 		Long: "Verify builds a run request for the change, starts fc-runner, streams progress to stderr and " +
 			"writes run-result.json, report.md, report.html and evidence/ under the output folder. It exits " +
 			"with the gate's code: 0 verified or not_applicable, 1 failed, 1 or 0 partially_verified as " +
@@ -54,20 +55,20 @@ func newVerifyCmd(configPath *string, quiet, noColour *bool) *cobra.Command {
 	f := cmd.Flags()
 	f.StringVar(&o.base, "base", "", "base to compare against (default origin/HEAD, then origin/main, origin/master, main, master)")
 	f.BoolVar(&o.working, "working", false, "include uncommitted edits and untracked files; the worktree digest joins the run key")
-	f.StringVar(&o.pr, "pr", "", "verify a remote pull request instead of the worktree (phase 2)")
-	f.BoolVar(&o.post, "post", false, "with --pr, post the result to the pull request (phase 2)")
+	f.StringVar(&o.pr, "pr", "", "verify a remote pull request instead of the worktree")
+	f.BoolVar(&o.post, "post", false, "with --pr, post the result to the pull request")
 	f.StringVar(&o.output, "output", "", "folder for the result, the reports and the evidence (default .fc/runs/<run id>/)")
 	f.StringVar(&o.format, "format", "human", "what to print on stdout: "+strings.Join(formats(), ", ")+"; report.html is always written")
 	f.StringVar(&o.sarif, "sarif", "", "also write findings as SARIF 2.1.0 to this path")
 	f.StringVar(&o.model, "model", "", "override model.model for this run")
-	f.StringVar(&o.leads, "leads", "", "lgtmaybe findings to turn into assumed criteria (phase 2)")
+	f.StringVar(&o.leads, "leads", "", "lgtmaybe findings to turn into assumed criteria")
 	f.BoolVar(&o.useHead, "use-head-manifest", false, "local only: read the manifest and Feature Map from your head, not the base")
 	annotate(f, "base", "ref", "")
 	annotate(f, "pr", "url or number", "")
 	annotate(f, "output", "path", "")
 	annotate(f, "sarif", "path", "")
 	annotate(f, "leads", "path", "")
-	hide(f, "pr", "post", "leads")
+
 	return cmd
 }
 
@@ -77,12 +78,10 @@ func (o verifyOptions) check(ci bool) error {
 		return err
 	}
 	switch {
-	case o.pr != "":
-		return errors.New("--pr needs a forge adapter, which arrives in phase 2; check out the branch and run fcx verify instead")
-	case o.post:
+	case o.pr != "" && (o.base != "" || o.working || o.useHead):
+		return errors.New("--pr cannot be combined with --base, --working or --use-head-manifest")
+	case o.post && o.pr == "":
 		return errors.New("--post needs --pr")
-	case o.leads != "":
-		return errors.New("--leads arrives in phase 2, with lgtmaybe's findings as leads")
 	case o.useHead && ci:
 		return config.ErrHeadManifestInCI
 	}
@@ -97,13 +96,16 @@ func inCI() bool {
 
 // run is one verify: where it reads, where it writes and how it reports.
 type run struct {
-	o        verifyOptions
-	gw       *local.Gateway
-	pr       *forge.PRContext
-	key, dir string
-	stdout   io.Writer
-	stderr   io.Writer // errors and warnings, always shown
-	progress io.Writer // progress lines, dropped by --quiet
+	o              verifyOptions
+	repo           string
+	poster         postingGateway
+	postedCriteria bool
+	postErr        error
+	pr             *forge.PRContext
+	key, dir       string
+	stdout         io.Writer
+	stderr         io.Writer // errors and warnings, always shown
+	progress       io.Writer // progress lines, dropped by --quiet
 }
 
 func verify(ctx context.Context, o verifyOptions, configPath string, stdout, stderr, progressOut io.Writer) error {
@@ -115,38 +117,65 @@ func verify(ctx context.Context, o verifyOptions, configPath string, stdout, std
 	if err != nil {
 		return fmt.Errorf("find the working directory: %w", err)
 	}
-	gw, err := local.New(ctx, local.Options{Dir: wd, Base: o.base, Working: o.working})
+	leads, err := readLeads(o.leads)
 	if err != nil {
 		return err
 	}
-	pr, err := gw.PRContext(ctx)
-	if err != nil {
-		return err
+	r := &run{o: o, stdout: stdout, stderr: stderr, progress: progressOut}
+	if o.pr != "" {
+		if err := r.remote(ctx); err != nil {
+			return err
+		}
+	} else {
+		gw, err := local.New(ctx, local.Options{Dir: wd, Base: o.base, Working: o.working})
+		if err != nil {
+			return err
+		}
+		r.repo = gw.Root()
+		r.pr, err = gw.PRContext(ctx)
+		if err != nil {
+			return err
+		}
+		r.key, err = gw.RunKey(ctx)
+		if err != nil {
+			return err
+		}
 	}
-	key, err := gw.RunKey(ctx)
-	if err != nil {
-		return err
-	}
-	for line := range strings.Lines(local.Describe(pr, key)) {
+	for line := range strings.Lines(local.Describe(r.pr, r.key)) {
 		fmt.Fprintln(progressOut, terminal(strings.TrimSuffix(line, "\n")))
 	}
 
-	r := &run{o: o, gw: gw, pr: pr, key: key, stdout: stdout, stderr: stderr, progress: progressOut}
+	root := r.repo
+	if o.pr != "" {
+		root = wd
+	}
 	if o.output != "" {
 		if r.dir, err = filepath.Abs(o.output); err != nil {
 			return fmt.Errorf("--output: %w", err)
 		}
 	} else {
-		if err := ignoreRuns(gw.Root()); err != nil {
+		if err := ignoreRuns(root); err != nil {
 			return err
 		}
-		r.dir = filepath.Join(gw.Root(), ".fc", "runs", runID(key))
+		r.dir = filepath.Join(root, ".fc", "runs", runID(r.key))
 	}
 	if err := os.MkdirAll(r.dir, 0o750); err != nil {
 		return fmt.Errorf("make the run folder: %w", err)
 	}
 
+	if o.pr != "" {
+		dir, err := os.MkdirTemp(r.dir, ".source-")
+		if err != nil {
+			return fmt.Errorf("create temporary source: %w", err)
+		}
+		defer os.RemoveAll(dir)
+		r.repo = dir
+		if err := r.fetch(ctx); err != nil {
+			return err
+		}
+	}
 	req, reason, err := r.request(ctx, configPath, ci)
+	req.Leads = leads
 	if err != nil {
 		return err
 	}
@@ -173,6 +202,11 @@ func verify(ctx context.Context, o verifyOptions, configPath string, stdout, std
 	}
 	if res == nil {
 		if res, err = r.execute(ctx, req, reason); err != nil {
+			return err
+		}
+	}
+	if r.poster != nil {
+		if err := r.publish(ctx, req); err != nil {
 			return err
 		}
 	}
@@ -227,6 +261,9 @@ func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 		now.Model, now.Budget = req.Model, req.Budget
 	}
 	var differs []string
+	if !reflect.DeepEqual(last.Leads, req.Leads) {
+		differs = append(differs, "different leads")
+	}
 	if last.Base.SHA != now.Base.SHA {
 		differs = append(differs, fmt.Sprintf("base %s, not %s", terminal(short(last.Base.SHA)), short(now.Base.SHA)))
 	}
@@ -324,12 +361,12 @@ func (r *run) execute(ctx context.Context, req contract.Request, reason string) 
 	}
 	removeCheckouts(r.dir, r.stderr)
 	err := prepareWorkspace(ctx, &req, workspaceSource{
-		Repo: r.gw.Root(), Diff: r.pr.Diff, Working: r.o.working, MapFromHead: r.o.useHead,
+		Repo: r.repo, Diff: r.pr.Diff, Working: r.o.working, MapFromHead: r.o.useHead,
 	})
 	if err != nil {
 		return nil, err
 	}
-	out, err := launchRunner(ctx, req, progress(r.progress), r.stderr)
+	out, err := launchRunner(ctx, req, r.events(ctx), r.stderr)
 	if errors.Is(err, launch.ErrInterrupted) {
 		// No result is written, so the next run resumes this one.
 		return nil, fmt.Errorf("%w; run fcx verify again to resume it", err)
@@ -353,7 +390,7 @@ func (r *run) execute(ctx context.Context, req contract.Request, reason string) 
 // builds the run request. A change that cannot run gives the reason a
 // not_runnable result would name, after saying why on stderr.
 func (r *run) request(ctx context.Context, configPath string, ci bool) (contract.Request, string, error) {
-	root := r.gw.Root()
+	root := r.repo
 	// The head is the head commit, as the head checkout is, or the working
 	// tree with --working.
 	head := r.pr.Head.SHA
@@ -394,6 +431,11 @@ func (r *run) request(ctx context.Context, configPath string, ci bool) (contract
 	if err != nil {
 		return contract.Request{}, "", err
 	}
+	if r.o.pr != "" {
+		if err := checkEndpoint(user, settings); err != nil {
+			return contract.Request{}, "", err
+		}
+	}
 	req, err := buildRequest(r.key, r.pr, loaded, settings, r.dir)
 	if errors.Is(err, errNoModel) {
 		fmt.Fprintln(r.stderr, "fcx: no model named: set model.provider and model.model in "+config.ManifestFile+
@@ -433,6 +475,7 @@ func buildRequest(key string, pr *forge.PRContext, loaded *config.Loaded, settin
 		RunKey:          key,
 		CreatedAt:       time.Now().UTC().Truncate(time.Second),
 		Mode:            "local",
+		Forge:           pr.Forge,
 		Base:            pr.Base,
 		Head:            pr.Head,
 		Change: contract.Change{
