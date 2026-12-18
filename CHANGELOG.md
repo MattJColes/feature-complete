@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/MattJColes/feature-complete/compare/v0.10.0...v0.11.0) (2026-12-18)
+
+
+### Features
+
+* verify github pull requests locally and post checked results ([e137c77](https://github.com/MattJColes/feature-complete/commit/e137c7794ea97c5b1defa1d1ca11c77cfa9c6578853414d581ee2b5f877c7fb2))
+* verify github pull requests locally and post checked results ([2dcdf76](https://github.com/MattJColes/feature-complete/commit/2dcdf76659602d56943b636c8980c0f0adc943260c62bdaf750091907b6fdbc9))
+
 ## [0.10.0](https://github.com/MattJColes/feature-complete/compare/v0.9.0...v0.10.0) (2026-12-18)
 
 
