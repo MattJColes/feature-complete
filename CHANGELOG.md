@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.16.0](https://github.com/MattJColes/feature-complete/compare/v0.15.0...v0.16.0) (2026-12-18)
+
+
+### Features
+
+* publish evidence to google cloud storage and azure blob ([5e85301](https://github.com/MattJColes/feature-complete/commit/5e85301cb5a9f95f1d313052adfadb8474ffc8cde01c0dfa3d150c80e08d8783))
+* resume github verification from cached state and evidence ([cdd1874](https://github.com/MattJColes/feature-complete/commit/cdd187402ab8c704a0095120a98204b9a7f596e9e52f54bad50feccc55bfa768))
+* run github jobs through the versioned composite action ([d8baf74](https://github.com/MattJColes/feature-complete/commit/d8baf7427d69edb7b7d0c61a63d831483ebc81c0d50fc6f3496135a010ba1a97))
+
 ## [0.15.0](https://github.com/MattJColes/feature-complete/compare/v0.14.0...v0.15.0) (2026-12-18)
 
 
