@@ -1,5 +1,64 @@
 # Changelog
 
+## [0.18.0](https://github.com/MattJColes/feature-complete/compare/v0.17.0...v0.18.0) (2026-12-18)
+
+
+### Features
+
+* dispatch writer-approved github verification with fork isolation ([72b9052](https://github.com/MattJColes/feature-complete/commit/72b905276796b4449438e649fd8f5f12251f05f9953dd5b63d6c6ab5cc79b3ab))
+
+## [0.17.0](https://github.com/MattJColes/feature-complete/compare/v0.16.0...v0.17.0) (2026-12-18)
+
+
+### Features
+
+* report revert checks and weak tests on github ([03dfc1c](https://github.com/MattJColes/feature-complete/commit/03dfc1c2dd0dfe03f0bd9c3eef04e45acb740fabff9614218ed94ed07c28ca94))
+
+## [0.16.0](https://github.com/MattJColes/feature-complete/compare/v0.15.0...v0.16.0) (2026-12-18)
+
+
+### Features
+
+* publish evidence to google cloud storage and azure blob ([5e85301](https://github.com/MattJColes/feature-complete/commit/5e85301cb5a9f95f1d313052adfadb8474ffc8cde01c0dfa3d150c80e08d8783))
+* resume github verification from cached state and evidence ([cdd1874](https://github.com/MattJColes/feature-complete/commit/cdd187402ab8c704a0095120a98204b9a7f596e9e52f54bad50feccc55bfa768))
+* run github jobs through the versioned composite action ([d8baf74](https://github.com/MattJColes/feature-complete/commit/d8baf7427d69edb7b7d0c61a63d831483ebc81c0d50fc6f3496135a010ba1a97))
+
+## [0.15.0](https://github.com/MattJColes/feature-complete/compare/v0.14.0...v0.15.0) (2026-12-18)
+
+
+### Features
+
+* publish evidence to s3 and r2 with lifecycle checks ([4fab317](https://github.com/MattJColes/feature-complete/commit/4fab3174091ee79c20dbf589b85627f87ad86e03517a39041afdbef068d1f364))
+
+## [0.14.0](https://github.com/MattJColes/feature-complete/compare/v0.13.0...v0.14.0) (2026-12-18)
+
+
+### Features
+
+* publish inline evidence to a public branch ([786f7fb](https://github.com/MattJColes/feature-complete/commit/786f7fb7ab45aefb84f116e9ef917e23718904e8f417785116a9547ca432c60d))
+
+## [0.13.0](https://github.com/MattJColes/feature-complete/compare/v0.12.0...v0.13.0) (2026-12-18)
+
+
+### Features
+
+* publish rechecked github results from a trusted workflow ([bc2a58d](https://github.com/MattJColes/feature-complete/commit/bc2a58d4b781a07a7d64c0990c3df7ee3aeac8b60090f8d1885aa411bd0006a7))
+
+## [0.12.0](https://github.com/MattJColes/feature-complete/compare/v0.11.0...v0.12.0) (2026-12-18)
+
+
+### Features
+
+* verify github pull requests in a read-only job ([7d8840e](https://github.com/MattJColes/feature-complete/commit/7d8840e4e704b56360f381403653d9b47468a6b9c82e9999778431fe902ca68f))
+
+## [0.11.0](https://github.com/MattJColes/feature-complete/compare/v0.10.0...v0.11.0) (2026-12-18)
+
+
+### Features
+
+* verify github pull requests locally and post checked results ([e137c77](https://github.com/MattJColes/feature-complete/commit/e137c7794ea97c5b1defa1d1ca11c77cfa9c6578853414d581ee2b5f877c7fb2))
+* verify github pull requests locally and post checked results ([2dcdf76](https://github.com/MattJColes/feature-complete/commit/2dcdf76659602d56943b636c8980c0f0adc943260c62bdaf750091907b6fdbc9))
+
 ## [0.10.0](https://github.com/MattJColes/feature-complete/compare/v0.9.0...v0.10.0) (2026-12-18)
 
 
