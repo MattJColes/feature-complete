@@ -142,9 +142,9 @@ nothing.
 - **Acceptance test:** the same table as task 33 against each emulator; the Azure credential chain picks up the token file.
 - **Docs:** `docs/how-to/choose-an-evidence-store.md` (GCS and Azure Blob).
 
-- [ ] 34.1 Red
-- [ ] 34.2 Green
-- [ ] 34.3 Docs
+- [x] 34.1 Red
+- [x] 34.2 Green
+- [x] 34.3 Docs
 
 ## 35. fc-runner in the Release Image on the Run Network
 
