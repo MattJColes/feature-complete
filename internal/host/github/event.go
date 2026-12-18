@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
@@ -82,4 +83,40 @@ func (e *PullEvent) Triggered(t *contract.Triggers, files []contract.ChangedFile
 		}
 	}
 	return false, nil
+}
+
+// VerifyEvent reads a pull request or a default-branch writer dispatch.
+func VerifyEvent(path, kind string) (PullEvent, error) {
+	var event PullEvent
+	if kind == "pull_request" {
+		err := ReadEvent(path, &event)
+		return event, err
+	}
+	if kind != "workflow_dispatch" {
+		return event, fmt.Errorf("expected a pull_request or workflow_dispatch event")
+	}
+	var d struct {
+		Ref        string
+		Repository struct {
+			FullName string `json:"full_name"`
+			Branch   string `json:"default_branch"`
+		}
+		Inputs struct {
+			PR   string
+			Head string `json:"head_sha"`
+		}
+	}
+	if err := ReadEvent(path, &d); err != nil {
+		return event, err
+	}
+	n, err := strconv.Atoi(d.Inputs.PR)
+	if err != nil || n <= 0 || strconv.Itoa(n) != d.Inputs.PR || d.Repository.Branch == "" || d.Ref != "refs/heads/"+d.Repository.Branch || !fullSHA.MatchString(d.Inputs.Head) {
+		return event, fmt.Errorf("invalid default branch dispatch")
+	}
+	event.Number = n
+	event.Pull.Number = n
+	event.Pull.Head.SHA = d.Inputs.Head
+	event.Repository.FullName = d.Repository.FullName
+	event.Pull.Base.Repo.FullName = d.Repository.FullName
+	return event, nil
 }

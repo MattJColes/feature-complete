@@ -291,3 +291,12 @@ func TestPostRejectsActiveEvidenceFilename(t *testing.T) {
 	writeFile(t, index, strings.ReplaceAll(string(data), old, "active.html"))
 	runPost(t, 3)
 }
+
+func TestDispatchedPostUsesDefaultBranchTitle(t *testing.T) {
+	f := setupPost(t, postEvent{file: postFlow})
+	writeFile(t, "event.json", fmt.Sprintf(`{"action":"completed","repository":{"full_name":"acme/ledgerly","default_branch":"main"},"workflow_run":{"event":"workflow_dispatch","id":777,"path":%q,"head_sha":%q,"head_branch":"main","display_title":"fc verify 482 %s","conclusion":"success"}}`, postFlow, postTip, postHead))
+	out := fcx(t, "github", "post", "--input", "fc-in", "--run-id", "777", "--head-sha", postTip)
+	if out.code != 0 || len(f.checks) != 1 || !f.manifestRead {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+}
