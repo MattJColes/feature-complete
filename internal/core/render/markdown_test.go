@@ -350,3 +350,12 @@ func TestInlineMedia(t *testing.T) {
 		t.Errorf("oversized preview did not get omitted")
 	}
 }
+
+func TestSummaryShowsResumption(t *testing.T) {
+	r, idx := sample(t)
+	count := 2
+	r.Resumed = &count
+	if !strings.Contains(Markdown(r, idx, MarkdownOptions{}), "resumed") {
+		t.Fatal("missing recovery notice")
+	}
+}

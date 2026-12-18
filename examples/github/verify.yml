@@ -63,14 +63,18 @@ jobs:
           path: head
           persist-credentials: false
 
-      # Cache the durable state so a re-run of a crashed job resumes.
-      - name: Restore run state
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore run state and evidence
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .fc/state
-          key: fc-state-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+          path: |
+            .fc-verify/.fc/state/
+            .fc-verify/evidence/
+          key: fc-state-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            fc-state-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-
 
       - name: Verify
+        timeout-minutes: 35
         uses: MattJColes/feature-complete@v0 # pin to a commit SHA in production
         with:
           command: verify
@@ -83,6 +87,15 @@ jobs:
 
       # One artifact: run-result.json, report.*, evidence/. The post job
       # treats every byte of it as hostile.
+      - name: Save run state and evidence
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .fc-verify/.fc/state/
+            .fc-verify/evidence/
+          key: fc-state-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Upload result
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -15,7 +15,7 @@ import (
 )
 
 type verifyEvent struct {
-	label, triggers       string
+	label, triggers, mode string
 	fork, edit, wrongBase bool
 }
 
@@ -69,7 +69,10 @@ func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
 	if event.label != "" {
 		labels = fmt.Sprintf(`[{"name":%q}]`, event.label)
 	}
-	detail := fmt.Sprintf(`{"number":1,"title":"fake: verified","body":"the invoice is ready","base":{"ref":"main","sha":%q,"repo":{"full_name":"acme/app"}},"head":{"ref":"feat","sha":%q,"repo":{"full_name":%q,"fork":%t}},"labels":%s}`, tip, head, headRepo, event.fork, labels)
+	if event.mode == "" {
+		event.mode = "verified"
+	}
+	detail := fmt.Sprintf(`{"number":1,"title":"fake: %s","body":"the invoice is ready","base":{"ref":"main","sha":%q,"repo":{"full_name":"acme/app"}},"head":{"ref":"feat","sha":%q,"repo":{"full_name":%q,"fork":%t}},"labels":%s}`, event.mode, tip, head, headRepo, event.fork, labels)
 	writeFile(t, filepath.Join(dir, "event.json"), fmt.Sprintf(`{"action":"opened","repository":{"full_name":"acme/app"},"number":1,"pull_request":%s}`, detail))
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer fc-fixture-token" {
@@ -190,5 +193,44 @@ func TestGitHubVerifyRejectsHeadManifestOverride(t *testing.T) {
 	out := runGitHubVerify(t, "--use-head-manifest")
 	if out.code != 3 || !strings.Contains(out.stderr, "--use-head-manifest") {
 		t.Errorf("exit %d: %s", out.code, out.stderr)
+	}
+}
+
+func TestGitHubVerifyResumesAfterCrash(t *testing.T) {
+	prepareGitHubVerify(t, verifyEvent{label: "verify", mode: "ci crash"})
+	first := runGitHubVerify(t)
+	if first.code == 0 {
+		t.Fatal("first run did not crash")
+	}
+	for _, name := range []string{".fc/state/db-wal", "evidence/first.txt"} {
+		if _, err := os.Stat(filepath.Join(".fc-verify", name)); err != nil {
+			t.Fatalf("%v: %s", err, first.stderr)
+		}
+	}
+	second := runGitHubVerify(t)
+	if second.code != 0 || !strings.Contains(second.stderr, "resumed after a crash") {
+		t.Fatalf("retry %d: %s", second.code, second.stderr)
+	}
+}
+
+func TestGitHubVerifyRecoveryLimit(t *testing.T) {
+	prepareGitHubVerify(t, verifyEvent{label: "verify", mode: "crash too often"})
+	out := runGitHubVerify(t)
+	if out.code != 2 || !strings.Contains(out.stderr, "recovery limit of 5") {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+	if r := readResult(t, "fc-out"); r.Reason != "sandbox_unavailable" {
+		t.Fatal(r.Reason)
+	}
+}
+
+func TestGitHubVerifyRefusesLinkedState(t *testing.T) {
+	prepareGitHubVerify(t, verifyEvent{label: "verify"})
+	if err := os.Symlink(t.TempDir(), ".fc-verify"); err != nil {
+		t.Fatal(err)
+	}
+	out := runGitHubVerify(t)
+	if out.code == 0 || !strings.Contains(out.stderr, "unsafe cached file") {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
 }

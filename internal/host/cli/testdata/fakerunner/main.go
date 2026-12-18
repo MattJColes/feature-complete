@@ -108,6 +108,24 @@ func main() {
 	emit(&contract.RunStarted{RunnerVersion: "fake", Model: model})
 	runs, _ := os.ReadFile(filepath.Join(dir, "runs"))
 	switch {
+	case mode == "ci crash":
+		state := filepath.Join(dir, req.Workspace.StateDir, "db-wal")
+		evidence := filepath.Join(dir, req.Workspace.EvidenceDir, "first.txt")
+		if _, err := os.Stat(state); os.IsNotExist(err) {
+			for _, path := range []string{state, evidence} {
+				must(os.MkdirAll(filepath.Dir(path), 0700))
+				must(os.WriteFile(path, []byte("one"), 0600))
+			}
+			fmt.Fprintln(os.Stderr, "panic: simulated crash")
+			os.Exit(2)
+		}
+		data, err := os.ReadFile(evidence)
+		must(err)
+		if string(data) != "one" {
+			panic("lost evidence")
+		}
+		must(os.Remove(evidence))
+		emit(&contract.RunResumed{RecoveryAttempt: 1})
 	case mode == "crash once" && string(runs) == "1":
 		emit(&contract.StageStarted{Stage: contract.StageIntent})
 		fmt.Fprintln(os.Stderr, "panic: runtime error: invalid memory address or nil pointer dereference")
