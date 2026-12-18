@@ -2,7 +2,7 @@
 # sandbox tests boot it without a package registry.
 FROM golang:1.26-alpine AS build
 WORKDIR /src
-COPY go.mod main.go ./
+COPY go.mod *.go ./
 RUN CGO_ENABLED=0 go build -trimpath -o /out/invoices . && mkdir -p /out/data
 
 FROM scratch
