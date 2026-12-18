@@ -36,7 +36,7 @@ The default trigger is the `verify` label. Set `triggers.labels` or
 as `src/**` include nested files. With no match, the command exits zero
 and writes nothing.
 
-The base manifest and Feature Map control the run. Edits to either in
+The base manifest and [Feature Map](../reference/glossary.md#feature-map) control the run. Edits to either in
 the head produce a `config_changed` warning. Keep model credentials out
 of fork jobs. A fork pull request produces `no_model_credentials`.
 
