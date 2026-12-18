@@ -671,3 +671,14 @@ func TestDroppedEvidenceIsWarned(t *testing.T) {
 		t.Errorf("nothing dropped, warnings %+v", res.Warnings)
 	}
 }
+
+func TestWindowIdentifiesTheStandingAttempt(t *testing.T) {
+	r := newRun(t)
+	c := criterion(1, contract.SurfaceAPI)
+	run := attempted(c, time.Now().UTC(), contract.StatusVerified)
+	run.Attempt.Number, run.Attempt.Count = 2, 2
+	got := decide(t, r.input(run)).Criteria[0].AttemptWindows
+	if len(got) != 1 || got[0].Number != 2 || !got[0].StartedAt.Equal(run.Attempt.Start) || !got[0].FinishedAt.Equal(run.Attempt.End) {
+		t.Fatalf("windows: %+v", got)
+	}
+}

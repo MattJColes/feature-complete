@@ -71,6 +71,15 @@ its check fail and still proposed `verified`, the rules cannot tell which one
 is right. The criterion ends `unverified` with `check_disputed`, never
 `verified`.
 
+The runner and the planned post job use the same readers. They read page
+errors from the Playwright trace and HTTP statuses from the HAR and
+recorded exchanges. Only server errors from the sandbox count in a HAR.
+The [run contract](run-contract.md#versioning) records the attempt window.
+
+The readers limit both the archive and the selected entry to 64 MiB each.
+An HTTP exchange has an 8 MiB limit. These are defaults to tune. A missing
+or duplicate trace or HAR entry stops the check.
+
 For C6, a runtime error is either of these, in the last attempt's evidence:
 
 - an uncaught page error in its Playwright trace;

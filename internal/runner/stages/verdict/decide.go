@@ -215,6 +215,7 @@ func decideCriterion(root *os.Root, lock *browser.Lock, idx rules.Index, cr Crit
 		res.ProposedStatus = a.Proposed
 		res.Reasoning = redactWith(redactFn, a.Reasoning)
 		res.Attempts = max(a.Count, 1)
+		res.AttemptWindows = []contract.AttemptWindow{{Number: a.Number, StartedAt: a.Start, FinishedAt: a.End}}
 	}
 	out := rules.CriterionRule(rules.CriterionInput{Criterion: c, Proposed: res.ProposedStatus, Attempts: attempts}, idx)
 	res.Status, res.Rule, res.ReasonCode = out.Status, string(out.Rule), out.ReasonCode

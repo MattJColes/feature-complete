@@ -75,6 +75,13 @@ type Warning struct {
 	Message string `json:"message"`
 }
 
+// AttemptWindow bounds the evidence used for a verdict.
+type AttemptWindow struct {
+	Number     int       `json:"number"`
+	StartedAt  time.Time `json:"started_at"`
+	FinishedAt time.Time `json:"finished_at"`
+}
+
 // CriterionResult is one criterion and what the rules decided for it.
 type CriterionResult struct {
 	Synthesised bool      `json:"synthesised,omitempty"`
@@ -84,11 +91,12 @@ type CriterionResult struct {
 	// Status is what the rules decided.
 	Status CriterionStatus `json:"status"`
 	// Rule is the criterion rule (C1 to C8) that decided Status.
-	Rule        string   `json:"rule"`
-	ReasonCode  string   `json:"reason_code"`
-	Reasoning   string   `json:"reasoning,omitempty"`
-	Attempts    int      `json:"attempts"`
-	EvidenceIDs []string `json:"evidence_ids"`
+	Rule           string          `json:"rule"`
+	ReasonCode     string          `json:"reason_code"`
+	Reasoning      string          `json:"reasoning,omitempty"`
+	AttemptWindows []AttemptWindow `json:"attempt_windows,omitempty"`
+	Attempts       int             `json:"attempts"`
+	EvidenceIDs    []string        `json:"evidence_ids"`
 }
 
 // Tests is the test audit: the pull request's own tests and the revert check.

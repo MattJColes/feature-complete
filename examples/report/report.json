@@ -1,5 +1,5 @@
 {
-  "contract_version": "4.0",
+  "contract_version": "4.1",
   "rules_version": 2,
   "run_key": "fc/1/github/github.com/acme/ledgerly/482/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253",
   "runner_version": "0.1.0",
@@ -37,6 +37,13 @@
       "rule": "C7",
       "reason_code": "ok",
       "reasoning": "After Export CSV the status read 'Exported 24 invoices to invoices.csv', which matches the 24 invoices the member can see. The check over the snapshot passed.",
+      "attempt_windows": [
+        {
+          "number": 1,
+          "started_at": "2026-12-14T09:05:32Z",
+          "finished_at": "2026-12-14T09:06:14Z"
+        }
+      ],
       "attempts": 1,
       "evidence_ids": [
         "ev-0005",
@@ -67,6 +74,13 @@
       "rule": "C2",
       "reason_code": "check_failed",
       "reasoning": "Filtered to March 2026 the list held 4 invoices, but Export CSV still reported 'Exported 24 invoices'. The check for 'Exported 4 invoices' failed, so the export ignores the filter.",
+      "attempt_windows": [
+        {
+          "number": 1,
+          "started_at": "2026-12-14T09:06:18Z",
+          "finished_at": "2026-12-14T09:07:08Z"
+        }
+      ],
       "attempts": 1,
       "evidence_ids": [
         "ev-0012",
@@ -99,6 +113,13 @@
       "rule": "C7",
       "reason_code": "ok",
       "reasoning": "The admin's request answered 200 with invoices from both Acme Pty Ltd and Globex, and the check passed.",
+      "attempt_windows": [
+        {
+          "number": 1,
+          "started_at": "2026-12-14T09:07:12Z",
+          "finished_at": "2026-12-14T09:07:26Z"
+        }
+      ],
       "attempts": 1,
       "evidence_ids": [
         "ev-0021",
@@ -123,6 +144,13 @@
       "rule": "C8",
       "reason_code": "model_unverified",
       "reasoning": "The manifest has no test user who belongs to no account. Without a session the endpoint answered 401, not the 403 the criterion names, so it could not be checked as written.",
+      "attempt_windows": [
+        {
+          "number": 1,
+          "started_at": "2026-12-14T09:07:32Z",
+          "finished_at": "2026-12-14T09:07:45Z"
+        }
+      ],
       "attempts": 1,
       "evidence_ids": [
         "ev-0023"
@@ -146,6 +174,13 @@
       "rule": "C7",
       "reason_code": "ok",
       "reasoning": "Filtered from 2030-01-01 the list was empty and the page read 'No invoices yet'. The check over the snapshot passed.",
+      "attempt_windows": [
+        {
+          "number": 1,
+          "started_at": "2026-12-14T09:08:00Z",
+          "finished_at": "2026-12-14T09:08:37Z"
+        }
+      ],
       "attempts": 1,
       "evidence_ids": [
         "ev-0024",

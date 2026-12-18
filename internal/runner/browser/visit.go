@@ -9,6 +9,8 @@ import (
 	"sync"
 
 	"github.com/mxschmitt/playwright-go"
+
+	"github.com/MattJColes/feature-complete/internal/core/evidencefacts"
 )
 
 // axeSource is axe-core 4.14.1, vendored with its licence in axe/.
@@ -42,12 +44,8 @@ type AxeViolation struct {
 	Nodes   []string `json:"nodes"`
 }
 
-// FailedRequest is a request to the app that answered 4xx or 5xx.
-type FailedRequest struct {
-	Method string `json:"method"`
-	URL    string `json:"url"`
-	Status int    `json:"status"`
-}
+// FailedRequest is a recorded HTTP failure.
+type FailedRequest = evidencefacts.FailedRequest
 
 // Visit is what one sweep visit saw.
 type Visit struct {

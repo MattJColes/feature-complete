@@ -41,23 +41,6 @@ func measure(root *os.Root, items []contract.EvidenceItem) (map[string]rules.Fil
 	return files, nil
 }
 
-// localPath is the file an item names, checked to stay inside the evidence
-// folder, as a path the zip readers can open.
-func localPath(root *os.Root, rel string) (string, error) {
-	p := filepath.FromSlash(rel)
-	if !filepath.IsLocal(p) {
-		return "", fmt.Errorf("evidence path %q is outside the evidence folder", rel)
-	}
-	info, err := root.Lstat(p)
-	if err != nil {
-		return "", fmt.Errorf("evidence %s: %w", rel, err)
-	}
-	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("evidence %s is not a regular file", rel)
-	}
-	return filepath.Join(root.Name(), p), nil
-}
-
 // readCapped reads a file inside the evidence folder, refusing one over max.
 func readCapped(root *os.Root, rel string, limit int64) ([]byte, error) {
 	f, err := root.Open(filepath.FromSlash(rel))
