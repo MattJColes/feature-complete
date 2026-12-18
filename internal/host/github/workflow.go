@@ -119,7 +119,7 @@ func (g *Gateway) BaseFile(ctx context.Context, sha, name string) ([]byte, error
 	return raw, err
 }
 
-var dispatchName = regexp.MustCompile(`^fc verify ([1-9][0-9]*) ([0-9a-f]{40})$`)
+var dispatchName = regexp.MustCompile(`^fc verify ([1-9][0-9]*) ([0-9a-f]{40}(?:[0-9a-f]{24})?)$`)
 
 // bindDispatch replaces the workflow commit with the pull request target
 // from the trusted run name, never a value supplied by the artifact.
