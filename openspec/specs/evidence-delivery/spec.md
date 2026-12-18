@@ -30,11 +30,11 @@ string from the result. In CI only the post job's render is published.
 ### Requirement: The Markdown summary follows a fixed shape
 
 `report.md` SHALL start with `## feature-complete: <verdict> (<n> of <m>
-criteria verified)`, then any reason, the criteria table, the tests line,
-a security line only when a probe ran, the runtime line, the warnings, the
-findings in a collapsed block, where to find `report.html`, the model and
-rule IDs, and a hidden `fc-run` marker. It MUST NOT show a cost, and MUST fit
-the host's comment limit by dropping the least severe findings first.
+criteria verified)`, then any reason, the criteria table, any inline
+evidence, the tests line, a security line if a probe ran, the runtime line,
+the warnings, the findings collapsed, where to find `report.html`, the model
+and rule IDs, and a hidden `fc-run` marker. It MUST NOT show a cost, and MUST
+fit the host's comment limit, dropping the least severe findings first.
 
 <!-- anchor: evidence-delivery.markdown -->
 
@@ -50,6 +50,14 @@ the host's comment limit by dropping the least severe findings first.
 - **WHEN** `fcx verify` renders `report.md` for a run on the developer's machine
 - **THEN** the evidence line names `report.html` in the run folder, not the run's artifact, and there is no security line
 
+#### Scenario: a store with URLs
+- **WHEN** the evidence store returns URLs for criterion 2's preview and photo
+- **THEN** the inline evidence shows both, each with its alt text, linked only to those URLs
+
+#### Scenario: the artifact store
+- **WHEN** a pull request's evidence store is `artifact`
+- **THEN** the summary has no inline evidence and no image, and links to the bundle in text
+
 ### Requirement: Evidence stores are adapters behind one port
 
 `fcx` SHALL upload media through `SupportsEvidenceUpload` (GitLab uploads) or
@@ -58,6 +66,8 @@ skip upload (`artifact`, the default for private GitHub repos). Bucket
 objects SHALL be stored at `<prefix>/<256-bit random token>/<sha256>.<ext>`
 with no listing allowed, and linked by that capability URL. Signed URLs
 MUST NOT be used.
+
+<!-- anchor: evidence-delivery.stores -->
 
 #### Scenario: a private repo with an S3 store and no acknowledgement
 - **WHEN** `evidence.store.kind` is `s3` on a private repo without `private_repo_ack: capability_urls`

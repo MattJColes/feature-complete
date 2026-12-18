@@ -116,9 +116,9 @@ nothing.
 - **Acceptance test:** the branch store against the bare remote gives one folder per run and drops an expired one in the same commit; it is refused when the repo is private; the summary with `memstore` URLs matches its golden file and every image has alt text; with `artifact` the summary has no images and still reads correctly; an 11 MB GIF is left out of the comment with a note.
 - **Docs:** `docs/how-to/choose-an-evidence-store.md` (new; artifact and branch), `docs/explanation/data-and-privacy.md` (who can open a link).
 
-- [ ] 32.1 Red
-- [ ] 32.2 Green
-- [ ] 32.3 Docs
+- [x] 32.1 Red
+- [x] 32.2 Green
+- [x] 32.3 Docs
 
 ## 33. S3 and R2 Stores with AWS Federation
 

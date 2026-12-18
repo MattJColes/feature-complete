@@ -16,6 +16,9 @@ import (
 
 // MarkdownOptions shape report.md for where it is posted.
 type MarkdownOptions struct {
+	// Media maps checked evidence IDs to links from the configured store.
+	Media        map[string]string
+	StoreWarning string
 	// Limit is the host's comment limit in bytes. Zero means no limit.
 	Limit int
 	// ReportURL links the full report, when the evidence store gives it
@@ -36,7 +39,7 @@ type MarkdownOptions struct {
 // severe; if it still does not fit, the summary is cut with a note.
 func Markdown(r contract.Result, idx contract.EvidenceIndex, o MarkdownOptions) string {
 	link := reportLink(o.ReportURL)
-	head := summaryHead(r, idx)
+	head := summaryHead(r, idx, o)
 	tail := summaryTail(r, link, o.ReportPath)
 	findings := sortedFindings(r.Findings)
 	bullets := make([]string, len(findings))
@@ -73,7 +76,7 @@ func JSON(r contract.Result) ([]byte, error) {
 }
 
 // summaryHead is everything before the findings.
-func summaryHead(r contract.Result, idx contract.EvidenceIndex) string {
+func summaryHead(r contract.Result, idx contract.EvidenceIndex, o MarkdownOptions) string {
 	var b strings.Builder
 	verified := 0
 	for _, c := range r.Criteria {
@@ -93,6 +96,10 @@ func summaryHead(r contract.Result, idx contract.EvidenceIndex) string {
 				resultCell(c), strings.Join(kinds(c.EvidenceIDs), ", "))
 		}
 		b.WriteString("\n")
+	}
+	inlineMedia(&b, r, idx, o.Media)
+	if o.StoreWarning != "" {
+		fmt.Fprintf(&b, "**Warning:** %s\n\n", comment.Prose(o.StoreWarning))
 	}
 	fmt.Fprintf(&b, "**Tests:** %s\n\n", testsLine(r))
 	if r.Security != nil {
@@ -440,4 +447,37 @@ func cutAtLine(s string, n int) string {
 		return s[:i+1]
 	}
 	return ""
+}
+
+// InlineLimit is the per-file cap for pull request comments.
+const InlineLimit = 10_000_000
+
+func inlineMedia(b *strings.Builder, r contract.Result, idx contract.EvidenceIndex, media map[string]string) {
+	if media == nil {
+		return
+	}
+	numbers := map[string]int{}
+	for _, cr := range r.Criteria {
+		numbers[cr.Criterion.ID] = cr.Criterion.Number
+	}
+	for _, item := range idx.Items {
+		n := numbers[item.CriterionID]
+		if n == 0 || (item.Kind != contract.EvidencePhoto && item.Kind != contract.EvidencePreview) {
+			continue
+		}
+		if item.Size > InlineLimit {
+			fmt.Fprintf(b, "Criterion %d: %s over 10 MB. See the full report.\n\n", n, item.Kind)
+			continue
+		}
+		u, err := url.Parse(media[item.ID])
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+			continue
+		}
+		alt := comment.Prose(item.Alt)
+		if alt == "" {
+			alt = string(item.Kind)
+		}
+		target := strings.NewReplacer("(", "%28", ")", "%29", " ", "%20", "<", "%3C", ">", "%3E").Replace(u.String())
+		fmt.Fprintf(b, "![Criterion %d, %s](%s)\n\n", n, alt, target)
+	}
 }

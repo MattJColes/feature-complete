@@ -141,3 +141,15 @@ attempt, the criterion and excerpts from matching source and seed files.
 It looks at changed files first. Set `dependencies.synthesise: false`
 to prevent these calls. Check [drafts](../how-to/fake-outside-calls.md)
 for sensitive data before sharing them.
+
+## Who Can Open a Link
+
+The GitHub Actions artifact requires read access. On a public repository,
+the branch store makes screenshots and previews public. Pruning removes
+the current links but Git history may retain the files. Anyone with a
+bucket link can view that object. On a private repository, bucket uploads
+need `private_repo_ack: capability_urls`. Without it, the post job warns
+and keeps the files in the artifact.
+
+[Choose where to keep the files](../how-to/choose-an-evidence-store.md) before
+sharing screenshots.
