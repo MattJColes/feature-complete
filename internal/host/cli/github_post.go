@@ -49,7 +49,11 @@ func githubPost(ctx context.Context, input string, id int64, head string) error 
 		return err
 	}
 	head = event.Run.Head
-	gw, err := event.Target(ctx, github.Options{Token: os.Getenv("GITHUB_TOKEN"), Login: "github-actions[bot]"})
+	identity, err := github.PostIdentity(ctx, repo)
+	if err != nil {
+		return err
+	}
+	gw, err := event.Target(ctx, identity)
 	if err != nil {
 		return err
 	}

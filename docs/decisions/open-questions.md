@@ -45,9 +45,10 @@ the maintainer's call.
    goes on with the posted criteria. An author's `/fc criteria` edit reruns
    only the criteria it changes.
 3. **Private GitHub repos and inline media.** **Default:** artifact only, no
-   inline media. Phase 2 tests `gh --attach` (GitHub CLI v2.99.0) with a
-   GitHub App installation token; the docs do not say whether it accepts one.
-   If it does, it becomes the default. Who pays for a bucket store: the user,
+   inline media. GitHub CLI 2.107.0 lists `--attach` in both `gh pr comment
+   --help` and `gh issue comment --help`. The private repository upload
+   with an installation token awaits App registration. If it works,
+   attachments become the default. Who pays for a bucket store: the user,
    in their own cloud account ([0008](0008-evidence-stores.md)).
 4. **Gate for `partially_verified`.** **Default:** fail (exit 1, check
    `failure`), because an unverified criterion should not merge unseen.
@@ -87,7 +88,9 @@ the maintainer's call.
     repos.
 16. **The GitHub App for `feature-complete[bot]`.** **Default:** a separate
     App and broker audience (`https://feature-complete.coles.codes/github-app-identity`),
-    modelled on lgtmaybe's, in Phase 2.
+    modelled on lgtmaybe's. Local tests verify the signed audience,
+    repository, owner and default branch. App registration and hosting
+    are deferred. Confirm the author on a real pull request after both.
 
 17. **Playwright server container.** The spike proved the Linux host
     shortcut, not `BrowserType.Connect` to a `run-server` container on the
