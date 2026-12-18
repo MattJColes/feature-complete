@@ -65,7 +65,7 @@ jobs:
             fi
           fi
           sha=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" --jq '.merge_base_commit.sha')
-          [[ $sha =~ ^[0-9a-f]{40}$ ]]
+          [[ $sha =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || exit 1
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Install gVisor for a fork opt-in
