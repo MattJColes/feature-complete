@@ -73,7 +73,8 @@ type SupportsInlineFindings interface {
 
 // CheckRun is the run's result as a check run or commit status.
 type CheckRun struct {
-	HeadSHA string
+	DetailsURL string
+	HeadSHA    string
 	// Conclusion is the gate's check_conclusion: success, failure or neutral.
 	Conclusion string
 	Title      string

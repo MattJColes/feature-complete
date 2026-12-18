@@ -404,3 +404,8 @@ func asciiJSON(in []byte) []byte {
 	}
 	return b.Bytes()
 }
+
+// FindingIDs returns the SARIF fingerprint and identity used to match inline comments.
+func FindingIDs(f contract.Finding, side string) (string, string) {
+	return fingerprint(f.Path, f.Title), identity(f.Path, f.Category, side, f.Anchor, f.Line)
+}

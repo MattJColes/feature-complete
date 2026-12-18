@@ -29,6 +29,8 @@ Every hidden marker `fcx` writes SHALL start with `fc-` (`fc-run`,
 never read or edit each other's comments. Marker text from any untrusted
 string MUST be stripped before posting.
 
+<!-- anchor: forge-posting.markers -->
+
 #### Scenario: lgtmaybe and feature-complete on one pull request
 - **WHEN** both tools post summaries on the same pull request
 - **THEN** each updates only the comment carrying its own marker
@@ -40,6 +42,8 @@ edited in place. A run at the same head SHA SHALL update the same check run
 and summary. A run at a new head SHALL update the sticky comments and create
 a new check run. Inline findings SHALL be de-duplicated by lgtmaybe's two
 hidden IDs.
+
+<!-- anchor: forge-posting.reruns -->
 
 #### Scenario: a retried CI job
 - **WHEN** the post job runs twice for the same head SHA

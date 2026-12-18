@@ -1,0 +1,7 @@
+
+slash-commands.write:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^HasRepoWrite$' }
+  files: [internal/host/github/*.go]
