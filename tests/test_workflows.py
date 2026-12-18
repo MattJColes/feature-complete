@@ -135,8 +135,9 @@ def test_writer_dispatch_can_reply_on_the_pull_request() -> None:
         assert workflow["permissions"]["pull-requests"] == "write"
 
 
-def test_writer_dispatch_posts_after_a_failed_or_successful_verification() -> None:
-    verify = yaml.safe_load((_ROOT / "examples/github/verify.yml").read_text())["jobs"]
+@pytest.mark.parametrize("prefix", ["examples/github/", ".github/workflows/fc-"])
+def test_writer_dispatch_posts_after_a_failed_or_successful_verification(prefix: str) -> None:
+    verify = yaml.safe_load((_ROOT / f"{prefix}verify.yml").read_text())["jobs"]
     call = verify["post"]
     assert call["needs"] == "verify"
     assert call["uses"] == "./.github/workflows/fc-post.yml"
@@ -148,7 +149,7 @@ def test_writer_dispatch_posts_after_a_failed_or_successful_verification() -> No
         verify["verify"]["permissions"].get("pull-requests"),
         verify["verify"]["permissions"].get("checks"),
     )
-    post = yaml.safe_load((_ROOT / "examples/github/post.yml").read_text())
+    post = yaml.safe_load((_ROOT / f"{prefix}post.yml").read_text())
     assert "workflow_call" in post[True]
     job = post["jobs"]["post"]
     assert "github.event.workflow_run.event == 'pull_request'" in job["if"]
