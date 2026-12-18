@@ -43,7 +43,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           sha=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" --jq '.merge_base_commit.sha')
-          [[ $sha =~ ^[0-9a-f]{40}$ ]]
+          [[ $sha =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || exit 1
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       # The base branch supplies the manifest and Feature Map. Never the head.
