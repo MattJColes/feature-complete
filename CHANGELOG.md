@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/MattJColes/feature-complete/compare/v0.8.0...v0.9.0) (2026-12-18)
+
+
+### Features
+
+* recheck the verdict and render trusted reports on the host ([f4ce7a1](https://github.com/MattJColes/feature-complete/commit/f4ce7a1c8a73649bad2d37aba79885d73f8cb012a7944ce5f08b368ed49153c4))
+
 ## [0.8.0](https://github.com/MattJColes/feature-complete/compare/v0.7.0...v0.8.0) (2026-12-18)
 
 
