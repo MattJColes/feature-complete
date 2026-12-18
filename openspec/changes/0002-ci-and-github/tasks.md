@@ -220,9 +220,9 @@ nothing.
 - **Acceptance test:** the broker refuses a token for another audience or repo; a post with the bot identity shows `feature-complete[bot]` as the author; the probe's outcome is recorded in `open-questions.md` with the CLI version tested.
 - **Docs:** `docs/how-to/verify-pull-requests-in-github-actions.md` (the bot identity), `docs/decisions/open-questions.md`.
 
-- [ ] 40.1 Red
+- [x] 40.1 Red
 - [ ] 40.2 Green
-- [ ] 40.3 Docs and the open questions
+- [x] 40.3 Docs and the open questions
 
 ## 41. Dogfooding on This Repo
 

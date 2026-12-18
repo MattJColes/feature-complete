@@ -1,6 +1,9 @@
 name: feature-complete
 description: Verify a pull request in a sandbox or publish a checked report
 inputs:
+  post-identity:
+    description: Use github-token or opt in to github-app on the post job
+    default: github-token
   command:
     description: GitHub job (verify, post or comment)
     required: true
@@ -28,6 +31,7 @@ runs:
     - shell: bash
       env:
         FC_COMMAND: ${{ inputs.command }}
+        FC_POST_IDENTITY: ${{ inputs.post-identity }}
         FC_BASE_PATH: ${{ inputs.base-path }}
         FC_HEAD_PATH: ${{ inputs.head-path }}
         FC_OUTPUT: ${{ inputs.output }}

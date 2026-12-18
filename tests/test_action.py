@@ -20,6 +20,7 @@ _INPUTS = {
     "FC_INPUT": "input",
     "FC_RUN_ID": "run-id",
     "FC_HEAD_SHA": "head-sha",
+    "FC_POST_IDENTITY": "post-identity",
 }
 _GITHUB = {
     "GITHUB_TOKEN",
@@ -45,6 +46,7 @@ GOOGLE_CLOUD_PROJECT VERTEXAI_PROJECT VERTEXAI_LOCATION GOOGLE_CLOUD_LOCATION GO
 """.split()
 )
 _STORE = {
+    "FC_POST_IDENTITY",
     "R2_ACCESS_KEY_ID",
     "R2_SECRET_ACCESS_KEY",
     "AZURE_STORAGE_ACCOUNT",
@@ -119,6 +121,7 @@ printf '\\0' >> "$RECORD" """,
         "FC_INPUT": "fc-in",
         "FC_RUN_ID": "777",
         "FC_HEAD_SHA": "a" * 40,
+        "FC_POST_IDENTITY": "github-app",
     }
     subprocess.run(
         ["bash", "-eo", "pipefail", "-c", step["run"]],
@@ -174,7 +177,7 @@ def test_action_runs_the_release_image_with_job_credentials(tmp_path: Path, comm
         assert "ANTHROPIC_API_KEY" in forwarded
     elif command == "post":
         allowed |= _CLOUD | _STORE
-        assert {"R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "GITHUB_RUN_ID"} <= forwarded
+        assert _STORE | {"GITHUB_RUN_ID"} <= forwarded
     if command != "comment":
         assert {
             "ACTIONS_ID_TOKEN_REQUEST_URL",
