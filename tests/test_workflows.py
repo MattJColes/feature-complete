@@ -133,3 +133,29 @@ def test_writer_dispatch_can_reply_on_the_pull_request() -> None:
     for filename in ("examples/github/comment.yml", ".github/workflows/fc-comment.yml"):
         workflow = yaml.safe_load((_ROOT / filename).read_text())
         assert workflow["permissions"]["pull-requests"] == "write"
+
+
+def test_writer_dispatch_posts_after_a_failed_or_successful_verification() -> None:
+    verify = yaml.safe_load((_ROOT / "examples/github/verify.yml").read_text())["jobs"]
+    call = verify["post"]
+    assert call["needs"] == "verify"
+    assert call["uses"] == "./.github/workflows/fc-post.yml"
+    assert "secrets" not in call
+    assert "!cancelled()" in call["if"]
+    assert "github.event_name == 'workflow_dispatch'" in call["if"]
+    assert "github.event.repository.default_branch" in call["if"]
+    assert "write" not in (
+        verify["verify"]["permissions"].get("pull-requests"),
+        verify["verify"]["permissions"].get("checks"),
+    )
+    post = yaml.safe_load((_ROOT / "examples/github/post.yml").read_text())
+    assert "workflow_call" in post[True]
+    job = post["jobs"]["post"]
+    assert "github.event.workflow_run.event == 'pull_request'" in job["if"]
+    assert "github.event.workflow_run.event == 'workflow_dispatch'" not in job["if"]
+    assert "github.event_name == 'workflow_dispatch'" in job["if"]
+    assert not _steps_using_checkout(job)
+    assert job["permissions"] == call["permissions"]
+    (step,) = [s for s in job["steps"] if s.get("with", {}).get("command") == "post"]
+    assert "github.run_id" in step["with"]["run-id"]
+    assert "github.sha" in step["with"]["head-sha"]

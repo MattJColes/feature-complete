@@ -29,8 +29,8 @@ access to the Docker socket.
 | `head-path` | Verify | Head checkout, default `head` |
 | `output` | Verify | New result directory, default `fc-out` |
 | `input` | Post | Download directory, default `fc-in` |
-| `run-id` | Post | `github.event.workflow_run.id` |
-| `head-sha` | Post | `github.event.workflow_run.head_sha` |
+| `run-id` | Post | `github.event.workflow_run.id` or `github.run_id` for dispatch |
+| `head-sha` | Post | `github.event.workflow_run.head_sha` or `github.sha` for dispatch |
 
 Set the model in the base manifest. Pass its key to the verify step
 only. For a keyless model, grant that job `id-token: write` and limit
@@ -89,7 +89,12 @@ This command posts nothing to the pull request.
 
 ## Post From the Default Branch
 
-Run the post job on `workflow_run` after the verify job completes.
+For a pull request event, run post on `workflow_run` after verification.
+For a writer dispatch, the default branch calls `fc-post.yml` as a separate
+job after verify, even when the verdict fails. A token dispatch can finish
+without a follow-up event. The post job checks the current run name through
+GitHub against the approved pull request number and head commit.
+Keep both workflow files on the same release.
 Give it read access to actions and contents and write access to checks,
 issues and pull requests. Never check out the pull request in this job.
 Download `fc-result` from the event's run ID into `fc-in`.

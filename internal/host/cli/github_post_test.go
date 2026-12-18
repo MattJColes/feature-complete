@@ -96,6 +96,8 @@ func (f *postFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch path {
+	case "/actions/runs/777":
+		fmt.Fprintf(w, `{"event":"workflow_dispatch","path":%q,"head_branch":"main","head_sha":%q,"display_title":"fc verify 482 %s","id":777}`, postFlow, postTip, postHead)
 	case "/commits/" + postHead + "/pulls":
 		fmt.Fprintf(w, `[{"number":482,"head":{"sha":%q},"base":{"repo":{"full_name":"acme/ledgerly"}}}]`, postHead)
 	case "/pulls/482":
@@ -298,5 +300,33 @@ func TestDispatchedPostUsesDefaultBranchTitle(t *testing.T) {
 	out := fcx(t, "github", "post", "--input", "fc-in", "--run-id", "777", "--head-sha", postTip)
 	if out.code != 0 || len(f.checks) != 1 || !f.manifestRead {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+}
+
+func TestDispatchPostChecksCurrentRunAndApprovedHead(t *testing.T) {
+	for _, tc := range []struct {
+		name, run, branch, head string
+		want                    int
+	}{
+		{"approved", "777", "main", postHead, 0},
+		{"wrong run", "999", "main", postHead, 3},
+		{"wrong branch", "777", "other", postHead, 3},
+		{"different input", "777", "main", postTip, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setupPost(t, postEvent{file: postFlow})
+			t.Setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+			t.Setenv("GITHUB_RUN_ID", tc.run)
+			writeFile(t, "event.json", fmt.Sprintf(`{"ref":"refs/heads/%s","repository":{"full_name":"acme/ledgerly","default_branch":"main","private":false},"inputs":{"pr":"482","head_sha":%q}}`, tc.branch, tc.head))
+			out := fcx(t, "github", "post", "--input", "fc-in", "--run-id", "777", "--head-sha", postTip)
+			if out.code != tc.want {
+				t.Fatalf("exit %d, want %d: %s", out.code, tc.want, out.stderr)
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if (len(f.comments) == 1) != (tc.want == 0) {
+				t.Fatalf("unexpected comments: %d", len(f.comments))
+			}
+		})
 	}
 }

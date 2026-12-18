@@ -7,6 +7,7 @@
 name: fc-post
 
 on:
+  workflow_call:
   workflow_run:
     workflows: [fc-verify]
     types: [completed]
@@ -15,12 +16,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: fc-post-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_sha }}
+  group: fc-post-${{ github.event.inputs.pr || github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_sha }}
   cancel-in-progress: false
 
 jobs:
   post:
-    if: github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'workflow_dispatch'
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -35,7 +39,7 @@ jobs:
         id: result
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ID: ${{ github.event.workflow_run.id || github.run_id }}
         run: |
           count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?name=fc-result" --jq '.total_count')
           echo "count=$count" >> "$GITHUB_OUTPUT"
@@ -46,7 +50,7 @@ jobs:
         with:
           name: fc-result
           path: fc-in
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ github.event.workflow_run.id || github.run_id }}
           github-token: ${{ github.token }}
 
       - name: Validate and post
@@ -54,10 +58,9 @@ jobs:
         with:
           command: post
           input: fc-in
-          # The pull request is identified from the workflow_run event, not
-          # from anything inside the artifact.
-          run-id: ${{ github.event.workflow_run.id }}
-          head-sha: ${{ github.event.workflow_run.head_sha }}
+          # The target comes from the event and GitHub's run metadata.
+          run-id: ${{ github.event.workflow_run.id || github.run_id }}
+          head-sha: ${{ github.event.workflow_run.head_sha || github.sha }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
 

@@ -140,3 +140,18 @@ jobs:
           path: fc-out/
           retention-days: 14
           if-no-files-found: ignore
+
+  # GITHUB_TOKEN dispatches can finish without a workflow_run notification.
+  # Keep the write token on a fresh runner even when verification fails.
+  post:
+    needs: verify
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      checks: write
+      issues: write
+    uses: ./.github/workflows/fc-post.yml
