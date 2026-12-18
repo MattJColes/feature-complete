@@ -182,7 +182,7 @@ nothing.
 - **Docs:** `docs/how-to/verify-pull-requests-in-github-actions.md` (re-runs), `docs/explanation/how-a-run-works.md` (durability in CI), `docs/how-to/troubleshoot-a-run.md` (a run past its recovery limit).
 
 - [x] 37.1 Red
-- [ ] 37.2 Green
+- [x] 37.2 Green (live interruption at criterion 9, SQLite process test at criterion 2)
 - [x] 37.3 Docs
 
 ## 38. Test Audit and Revert Check in CI
@@ -234,7 +234,7 @@ nothing.
 - **Docs:** `docs/tutorial/verify-your-first-change.md` (a closing section: the same run on a pull request).
 
 - [x] 41.1 Red: the labelled pull requests, before the workflows exist
-- [ ] 41.2 Green: the workflows
+- [x] 41.2 Green: the workflows
 - [x] 41.3 Dogfood record and docs
 
 ## 42. Phase 2 Gate: Seeded Bugs That Pass CI and lgtmaybe
@@ -246,6 +246,6 @@ nothing.
 - **Acceptance test:** the record shows at least 8 of 10 counted seeded cases `failed` with a failed criterion whose evidence opens from the pull request, and no control `failed` (both marks are defaults to tune). A miss is studied and written up, never tuned away case by case.
 - **Docs:** `plan/README.md` (gate met, with a link to the record).
 
-- [ ] 42.1 Red: cases and controls in the bench repo, record template
+- [x] 42.1 Red: cases and controls in the bench repo, record template
 - [ ] 42.2 Green: the gate run
 - [ ] 42.3 Record and plan update

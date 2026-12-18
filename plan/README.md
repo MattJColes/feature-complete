@@ -68,7 +68,8 @@ The change proposal is
 [`openspec/changes/0002-ci-and-github/`](../openspec/changes/0002-ci-and-github/proposal.md),
 and its [task list](../openspec/changes/0002-ci-and-github/tasks.md)
 carries on from MVP task 24, one task per pull request. The gate runs its
-cases in `MattJColes/feature-complete-bench`.
+cases in `MattJColes/feature-complete-bench`. The [gate record](phase-2-gate.md)
+tracks the ten seeds and five controls. The gate remains open.
 
 ## Phase 3: Security and GitLab
 
