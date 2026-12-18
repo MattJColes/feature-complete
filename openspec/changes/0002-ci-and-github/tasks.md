@@ -168,9 +168,9 @@ nothing.
 - **Acceptance test:** `tests/test_action.py` checks `action.yml` passes only allowlisted variables to the container, runs nothing but the image, and pins every action by full SHA; `tests/test_release_workflows.py` checks the major tag moves after the image is pushed; the labelled end-to-end run gives a `feature-complete` check run on its pull request (closes open question 14).
 - **Docs:** `docs/how-to/verify-pull-requests-in-github-actions.md` (the Action's inputs), `docs/how-to/releasing.md` (step 7, the Action tag).
 
-- [ ] 36.1 Red
+- [x] 36.1 Red
 - [ ] 36.2 Green
-- [ ] 36.3 Docs
+- [x] 36.3 Docs
 
 ## 37. Durable Resume Across CI Re-runs
 

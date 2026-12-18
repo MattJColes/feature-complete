@@ -105,9 +105,11 @@ lgtmaybe's, with GoReleaser in place of PyPI
     A failure reading "the image asked the network for something" prints
     the proxy's log, which names the host the image tried to reach.
 
-7. **The Action tag.** The composite Action is not built yet, so no tag
-   moves. It arrives in phase 2, with a workflow that moves `v1` to each
-   release.
+7. **Check the Action tag.** Release-please creates the exact `vX.Y.Z`
+   tag. After the image is published and attested, the workflow checks
+   that the tag matches the release commit. It moves the matching major
+   tag, such as `v0`, only for the latest release in that series. Check
+   both tags with `git ls-remote --tags origin`.
 
 8. **Check the Homebrew cask.** The `homebrew` job in `release.yml` pushes
    it. If that job fails because `HOMEBREW_TAP_TOKEN` is missing or has

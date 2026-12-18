@@ -9,6 +9,45 @@ Run `fcx github verify` in a Linux `pull_request` job with Docker and a
 Use a trusted release of `fcx` and `fc-runner`. Never build the tools from
 the pull request.
 
+## Use the Composite Action
+
+Copy [verify.yml](https://github.com/MattJColes/feature-complete/blob/main/examples/github/verify.yml)
+and [post.yml](https://github.com/MattJColes/feature-complete/blob/main/examples/github/post.yml)
+into `.github/workflows/` as `fc-verify.yml` and `fc-post.yml`.
+Keep the workflow names. The post job looks up the verify job by name.
+
+Use `MattJColes/feature-complete@v0` on a Linux runner with Docker.
+For production, replace `v0` with the full commit ID of a published
+release. The Action reads its own version and runs the matching image.
+It mounts the workspace at the same path and gives only the verify job
+access to the Docker socket.
+
+| Input | Job | Value |
+| --- | --- | --- |
+| `command` | Both | `verify` or `post` |
+| `base-path` | Verify | Merge base checkout, default `base` |
+| `head-path` | Verify | Head checkout, default `head` |
+| `output` | Verify | New result directory, default `fc-out` |
+| `input` | Post | Download directory, default `fc-in` |
+| `run-id` | Post | `github.event.workflow_run.id` |
+| `head-sha` | Post | `github.event.workflow_run.head_sha` |
+
+Set the model in the base manifest. Pass its key to the verify step
+only. For a keyless model, grant that job `id-token: write` and limit
+the cloud role to the intended repository and workflow. Set these
+variables for your provider.
+
+- For Bedrock, set `AWS_ROLE_ARN` and `AWS_REGION`.
+- For Vertex, set `GCP_WIF_PROVIDER`, `GOOGLE_CLOUD_PROJECT` and
+  `GOOGLE_CLOUD_LOCATION`. Set `GCP_SERVICE_ACCOUNT` to impersonate one.
+- For Azure, set `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and
+  `AZURE_OPENAI_ENDPOINT`.
+
+The host exchanges the job identity for a temporary token file.
+Keep [evidence store](../reference/glossary.md#evidence-store) credentials in the
+post job. The Action passes neither those credentials nor the GitHub
+token to the sandbox.
+
 ## Prepare Two Checkouts
 
 Give the job read access to contents and pull requests. Pass its

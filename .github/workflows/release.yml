@@ -86,6 +86,26 @@ jobs:
           subject-name: ghcr.io/mattjcoles/feature-complete
           subject-digest: ${{ steps.image.outputs.digest }}
           push-to-registry: true
+      # release-please already created the immutable patch tag. Promote
+      # only its major alias once the corresponding image is available.
+      - name: Publish the Action major tag
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha=$(git rev-parse "$TAG^{commit}")
+          test "$sha" = "$(git rev-parse HEAD)"
+          test "$TAG" = "v$(jq -r '.["."]' .release-please-manifest.json)"
+          major=${TAG%%.*}
+          latest=$(git tag --list "$major.*.*" --sort=-version:refname | sed -n '1p')
+          if [[ $latest != "$TAG" ]]; then exit 0; fi
+          if git show-ref --verify --quiet "refs/tags/$major"; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$major" -f sha="$sha" -F force=true
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$major" -f sha="$sha"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: homebrew-cask

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/host/artifact"
 	"github.com/MattJColes/feature-complete/internal/host/config"
+	"github.com/MattJColes/feature-complete/internal/host/federation"
 	"github.com/MattJColes/feature-complete/internal/host/forge"
 	"github.com/MattJColes/feature-complete/internal/host/github"
 	"github.com/MattJColes/feature-complete/internal/host/launch"
@@ -122,6 +124,11 @@ func (r *run) githubVerify(ctx context.Context, output string) error {
 					return err
 				}
 				req.Mode = "ci"
+				cleanup, err := federation.Prepare(ctx, http.DefaultClient, req.Model.Provider)
+				if err != nil {
+					return err
+				}
+				defer cleanup()
 			}
 		}
 	}

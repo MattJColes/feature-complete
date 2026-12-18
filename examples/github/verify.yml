@@ -1,9 +1,5 @@
 # feature-complete, verify job. Copy to .github/workflows/fc-verify.yml.
 #
-# Planned: not usable yet. The MattJColes/feature-complete action and the
-# `fcx github verify` and `fcx github post` commands it runs are not built.
-# They arrive in phase 2. Until then, run `fcx verify` locally.
-#
 # This job runs pull request code, so it has no write token and no secrets
 # beyond a model credential. It posts nothing. The post job
 # (fc-post.yml) picks up its artifact once it finishes.
@@ -35,14 +31,26 @@ jobs:
     timeout-minutes: 40
     permissions:
       contents: read
+      pull-requests: read
       # Only needed for keyless Bedrock, Vertex or Azure models.
       id-token: write
     steps:
+      - name: Find the merge base
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" --jq '.merge_base_commit.sha')
+          [[ $sha =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       # The base branch supplies the manifest and Feature Map. Never the head.
       - name: Check out base
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ steps.merge.outputs.sha }}
           path: base
           persist-credentials: false
 
@@ -63,7 +71,7 @@ jobs:
           key: fc-state-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
 
       - name: Verify
-        uses: MattJColes/feature-complete@v1 # pin to a commit SHA in production
+        uses: MattJColes/feature-complete@v0 # pin to a commit SHA in production
         with:
           command: verify
           base-path: base
@@ -82,4 +90,4 @@ jobs:
           name: fc-result
           path: fc-out/
           retention-days: 14
-          if-no-files-found: error
+          if-no-files-found: ignore
