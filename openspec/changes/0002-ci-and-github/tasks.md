@@ -129,9 +129,9 @@ nothing.
 - **Acceptance test:** an upload lands at a capability path and its URL serves the file; listing the prefix is refused; doctor fails on a bucket with no expiry rule and prints the command to add one; no signed URL is ever produced.
 - **Docs:** `docs/how-to/choose-an-evidence-store.md` (S3 and R2), `docs/how-to/check-your-setup-with-fcx-doctor.md` (the lifecycle check).
 
-- [ ] 33.1 Red
-- [ ] 33.2 Green
-- [ ] 33.3 Docs
+- [x] 33.1 Red
+- [x] 33.2 Green
+- [x] 33.3 Docs
 
 ## 34. GCS and Azure Blob Stores with Keyless Federation
 
