@@ -19,6 +19,7 @@ type association struct {
 type WorkflowEvent struct {
 	Action     string
 	Repository struct {
+		Private  *bool  `json:"private"`
 		FullName string `json:"full_name"`
 	}
 	Run struct {

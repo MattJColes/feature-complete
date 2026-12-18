@@ -76,11 +76,13 @@ func (r *run) publish(ctx context.Context, req contract.Request) error {
 			return err
 		}
 	}
-	return publishReport(ctx, r.poster, r.pr.Head.SHA, report, b.Result.Gate.CheckConclusion, "")
+	return publishReport(ctx, r.poster, r.pr.Head.SHA, report, b.Result.Gate.CheckConclusion, render.MarkdownOptions{})
 }
 
-func publishReport(ctx context.Context, gw postingGateway, head string, report *artifact.Trusted, conclusion, link string) error {
-	body := report.Markdown(render.MarkdownOptions{Limit: 65000, ReportURL: link})
+func publishReport(ctx context.Context, gw postingGateway, head string, report *artifact.Trusted, conclusion string, opts render.MarkdownOptions) error {
+	opts.Limit = 65000
+	link := opts.ReportURL
+	body := report.Markdown(opts)
 	if link != "" {
 		body += "\n\nDownload `fc-report` from the linked run."
 	}

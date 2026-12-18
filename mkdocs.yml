@@ -113,6 +113,7 @@ nav:
       - Everyday use:
           - Verify before you push: how-to/verify-before-you-push.md
           - Verify pull requests in GitHub Actions: how-to/verify-pull-requests-in-github-actions.md
+          - Choose an evidence store: how-to/choose-an-evidence-store.md
           - Read a report: how-to/read-a-report.md
           - Open a trace: how-to/open-a-trace.md
           - Set a budget: how-to/set-a-budget.md

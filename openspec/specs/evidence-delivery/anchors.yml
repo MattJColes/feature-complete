@@ -29,3 +29,10 @@ evidence-delivery.html:
     kind: function_declaration
     has: { field: name, regex: '^HTML$' }
   files: [internal/core/render/*.go]
+
+evidence-delivery.stores:
+  language: go
+  rule:
+    kind: type_spec
+    has: { field: name, regex: '^EvidenceStore$' }
+  files: [internal/host/evidencestore/store.go]

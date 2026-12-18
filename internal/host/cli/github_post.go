@@ -10,9 +10,11 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/render"
 	"github.com/MattJColes/feature-complete/internal/host/artifact"
 	"github.com/MattJColes/feature-complete/internal/host/config"
+	"github.com/MattJColes/feature-complete/internal/host/evidencestore"
 	"github.com/MattJColes/feature-complete/internal/host/forge"
 	"github.com/MattJColes/feature-complete/internal/host/github"
 )
@@ -68,14 +70,21 @@ func githubPost(ctx context.Context, input string, id int64, head string) error 
 		return fmt.Errorf("invalid post workflow run ID")
 	}
 	link := fmt.Sprintf("https://github.com/%s/actions/runs/%d#artifacts", repo, postID)
-	report, conclusion, err := validatePost(ctx, gw, pr, input)
+	checked, err := validatePost(ctx, gw, pr, input)
 	if err != nil {
 		return refuse(ctx, gw, head, artifact.ValidationNotice(err))
 	}
+	report := checked.report
 	if err := writeReportArtifact(input, pr, report); err != nil {
 		return err
 	}
-	if err := publishReport(ctx, gw, head, report, conclusion, link); err != nil {
+	private := event.Repository.Private == nil || *event.Repository.Private
+	opts, err := checked.delivery(ctx, repo, strconv.FormatInt(id, 10), input, private)
+	if err != nil {
+		return refuse(ctx, gw, head, artifact.ValidationNotice(err))
+	}
+	opts.ReportURL = link
+	if err := publishReport(ctx, gw, head, report, checked.conclusion, opts); err != nil {
 		return err
 	}
 	if lines := report.Inline(); len(lines) > 0 {
@@ -84,33 +93,64 @@ func githubPost(ctx context.Context, input string, id int64, head string) error 
 	return nil
 }
 
-func validatePost(ctx context.Context, gw *github.Gateway, pr *forge.PRContext, input string) (*artifact.Trusted, string, error) {
+type checkedPost struct {
+	report     *artifact.Trusted
+	conclusion string
+	cfg        *contract.StoreConfig
+	items      []contract.EvidenceItem
+}
+
+func (p *checkedPost) delivery(ctx context.Context, repo, run, input string, private bool) (render.MarkdownOptions, error) {
+	kind, warning, err := evidencestore.Policy(p.cfg, private)
+	opts := render.MarkdownOptions{StoreWarning: warning}
+	if err != nil || kind == "artifact" {
+		return opts, err
+	}
+	var store evidencestore.EvidenceStore
+	switch kind {
+	case "branch":
+		days := 30
+		if p.cfg.TTLDays != nil {
+			days = *p.cfg.TTLDays
+		}
+		store = evidencestore.Branch{Remote: "https://github.com/" + repo + ".git", Repo: repo, Token: os.Getenv("GITHUB_TOKEN"), Private: private, TTLDays: days}
+	default:
+		return opts, fmt.Errorf("unsupported store %s", kind)
+	}
+	return evidencestore.Publish(ctx, store, run, input, p.items)
+}
+
+func validatePost(ctx context.Context, gw *github.Gateway, pr *forge.PRContext, input string) (*checkedPost, error) {
 	key, err := forge.PRRunKey(*pr.Forge, pr.Head.SHA)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	data, err := gw.Manifest(ctx, pr.Base.SHA)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	m, err := config.ParseManifest(data)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	b, err := artifact.Open(input)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	for _, item := range b.Index.Items {
 		if !safeExtension(item.Path, item.MediaType) {
-			return nil, "", fmt.Errorf("evidence filename does not match its media type")
+			return nil, fmt.Errorf("evidence filename does not match its media type")
 		}
 	}
 	trusted, err := checkedReport(b, key, m)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	return trusted, b.Result.Gate.CheckConclusion, nil
+	post := &checkedPost{report: trusted, conclusion: b.Result.Gate.CheckConclusion, items: b.Index.Items}
+	if m.Evidence != nil {
+		post.cfg = m.Evidence.Store
+	}
+	return post, nil
 }
 
 func refuse(ctx context.Context, gw postingGateway, head, notice string) error {

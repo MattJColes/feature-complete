@@ -336,3 +336,17 @@ func TestUnconfirmedFindingsAreMarkedAndNeverCountAsHits(t *testing.T) {
 		t.Errorf("an empty model name was shown:\n%s", md)
 	}
 }
+
+func TestInlineMedia(t *testing.T) {
+	r, idx := sample(t)
+	opts := MarkdownOptions{ReportURL: "https://example.org/bundle", Media: map[string]string{"ev-0007": "https://example.org/photo.png", "ev-0009": "https://example.org/preview.gif"}}
+	md := Markdown(r, idx, opts)
+	if strings.Count(md, "![Criterion 1, ") != 2 || !strings.Contains(md, "[full report](https://example.org/bundle)") {
+		t.Errorf("missing accessible media or link")
+	}
+	idx.Items[8].Size = 11_000_000
+	md = Markdown(r, idx, opts)
+	if strings.Contains(md, "preview.gif") || !strings.Contains(md, "10 MB") {
+		t.Errorf("oversized preview did not get omitted")
+	}
+}
