@@ -2591,7 +2591,7 @@ access to the Docker socket.
 
 | Input | Job | Value |
 | --- | --- | --- |
-| `command` | Both | `verify` or `post` |
+| `command` | All | `verify`, `post` or [`comment`](verify-fork-pull-requests.md) |
 | `base-path` | Verify | Merge base checkout, default `base` |
 | `head-path` | Verify | Head checkout, default `head` |
 | `output` | Verify | New result directory, default `fc-out` |
@@ -2688,6 +2688,104 @@ Set the verify step timeout below the job timeout. That gives the save
 step time to run after a crash or timeout. If the runner disappears,
 the next attempt uses the last save or starts from scratch. A new head
 commit starts a new run. Look for `resumed` in the summary.
+
+## Choose the Posting Account
+
+The Action defaults to `post-identity: github-token`. Comments come
+from `github-actions[bot]`. Keep that setting while the GitHub App is
+unregistered and the identity service runs only in local tests.
+
+The optional `github-app` mode needs an installation of the
+`feature-complete` App and a hosted identity service. Give only the
+post job `id-token: write` for this exchange. Set `post-identity` to
+`github-app` on the post step. A refused exchange stops the job.
+It never switches accounts to post a comment.
+
+The service checks that the job runs `fc-post.yml` on the default
+branch after a workflow completes. It requests a token for that
+repository alone. The token can read contents and write issues, pull
+requests and checks. The App private key stays on the service.
+
+Run the local checks with `go test ./services/github-app-identity`.
+They use generated keys and a local GitHub fixture. See the
+[open questions](../decisions/open-questions.md) for the remaining
+installation and attachment checks.
+
+---
+
+<!-- Source: https://feature-complete.coles.codes/how-to/verify-fork-pull-requests/ -->
+
+# Verify Fork Pull Requests
+
+A fork pull request gets no model key on the normal verify route. A
+writer can ask the default branch to run a specific commit after review.
+
+## Install the Workflows
+
+Follow [Verify Pull Requests in GitHub Actions](verify-pull-requests-in-github-actions.md).
+Also copy [comment.yml](https://github.com/MattJColes/feature-complete/blob/main/examples/github/comment.yml)
+to `.github/workflows/fc-comment.yml`. Pin all three uses of the Action
+to the same published commit. Keep the file name `fc-verify.yml` and
+its run name. The post job uses that name to identify a dispatched run.
+
+Give only the comment job permission to dispatch workflows. It reads the
+comment, checks the author's current access and replies on the pull
+request. It has no checkout, Docker socket or model key.
+
+## Ask for a Run
+
+Review the changes first. Then add a new comment containing only:
+
+```text
+/fc verify
+```
+
+Editing an old comment has no effect. The command needs write access.
+If GitHub cannot confirm that access, the job dispatches nothing.
+A successful reply names the commit. The job runs even without a label
+or matching path and bypasses the initial change filter.
+
+If the head moves before checkout, review the new commit and comment
+again. If the job reports `sandbox_unavailable`, check that Docker lists
+`runsc`. See [Harden Runners for Public Repos](harden-runners-for-public-repos.md).
+
+---
+
+<!-- Source: https://feature-complete.coles.codes/how-to/harden-runners-for-public-repos/ -->
+
+# Harden Runners for Public Repos
+
+Use a fresh Linux runner for each verify job. The example uses GitHub's
+hosted x86-64 Ubuntu runner. Keep the runner away from private networks
+and shared workspaces. Discard it after the job.
+
+## Check the Runtime
+
+For a fork opt-in the default branch workflow downloads a pinned gVisor
+archive, checks its SHA-512 hash and registers `runsc` with Docker.
+Check the runtime list on your runner image:
+
+```sh
+docker info --format '{{json .Runtimes}}'
+```
+
+If `runsc` is absent, verification stops before the model starts.
+The sandbox checks again at boot. Keep the version and digest together
+when updating the example.
+
+## Limit Access
+
+- Give the verify job read access to contents and pull requests.
+  Keep the model credential in the Action step only.
+- Use a separate cache for each event type, pull request and head.
+  Never restore verify state in the post job.
+- Keep the Docker socket out of the app. Never run install, build or
+  test commands from the pull request on the host.
+- Use the default branch for comment and post jobs. Give neither job
+  a checkout of the head. Keep write tokens away from the verify job.
+
+Read [the fork safety decision](../decisions/0003-fork-safety-inverts-lgtmaybe.md)
+before changing the workflow triggers.
 
 ---
 
@@ -5282,6 +5380,16 @@ Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser im
 | `--no-boot` | bool | `false` | Check the tools only; skip booting the app, logging in and the photos. |
 | `--output` | string | `.fc/doctor` | Folder for doctor.log, runner.log and the photos. |
 
+## `fcx github comment`
+
+Handle a writer's /fc verify comment.
+
+```text
+fcx github comment
+```
+
+Read a new issue_comment event on a pull request. Check write access and dispatch verification on the default branch.
+
 ## `fcx github post`
 
 Validate and post a completed GitHub verification.
@@ -7344,9 +7452,10 @@ the maintainer's call.
    goes on with the posted criteria. An author's `/fc criteria` edit reruns
    only the criteria it changes.
 3. **Private GitHub repos and inline media.** **Default:** artifact only, no
-   inline media. Phase 2 tests `gh --attach` (GitHub CLI v2.99.0) with a
-   GitHub App installation token; the docs do not say whether it accepts one.
-   If it does, it becomes the default. Who pays for a bucket store: the user,
+   inline media. GitHub CLI 2.107.0 lists `--attach` in both `gh pr comment
+   --help` and `gh issue comment --help`. The private repository upload
+   with an installation token awaits App registration. If it works,
+   attachments become the default. Who pays for a bucket store: the user,
    in their own cloud account ([0008](0008-evidence-stores.md)).
 4. **Gate for `partially_verified`.** **Default:** fail (exit 1, check
    `failure`), because an unverified criterion should not merge unseen.
@@ -7386,7 +7495,9 @@ the maintainer's call.
     repos.
 16. **The GitHub App for `feature-complete[bot]`.** **Default:** a separate
     App and broker audience (`https://feature-complete.coles.codes/github-app-identity`),
-    modelled on lgtmaybe's, in Phase 2.
+    modelled on lgtmaybe's. Local tests verify the signed audience,
+    repository, owner and default branch. App registration and hosting
+    are deferred. Confirm the author on a real pull request after both.
 
 17. **Playwright server container.** The spike proved the Linux host
     shortcut, not `BrowserType.Connect` to a `run-server` container on the

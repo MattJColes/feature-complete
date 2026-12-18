@@ -96,6 +96,8 @@ func inCI() bool {
 
 // run is one verify: where it reads, where it writes and how it reports.
 type run struct {
+	refusal        string
+	dispatched     bool
 	baseFile       func(context.Context, string, string) ([]byte, error)
 	headRepo       string
 	o              verifyOptions
@@ -368,7 +370,7 @@ func (r *run) execute(ctx context.Context, req contract.Request, reason string) 
 	if err != nil {
 		return nil, err
 	}
-	out, err := launchRunner(ctx, req, r.events(ctx), r.stderr)
+	out, err := r.launchRunner(ctx, req, r.events(ctx), r.stderr)
 	if errors.Is(err, launch.ErrInterrupted) {
 		// No result is written, so the next run resumes this one.
 		return nil, fmt.Errorf("%w; run fcx verify again to resume it", err)
@@ -573,12 +575,19 @@ func writeChange(ctx context.Context, req *contract.Request, src workspaceSource
 // allowlisted environment. fc-runner's stderr goes to runner.log in the run
 // folder; onEvent gets each event. The checkouts are removed afterwards,
 // whatever happened: the evidence holds what a reviewer needs.
-func launchRunner(ctx context.Context, req contract.Request, onEvent func(contract.Event), stderr io.Writer) (*launch.Outcome, error) {
+func (r *run) launchRunner(ctx context.Context, req contract.Request, onEvent func(contract.Event), stderr io.Writer) (*launch.Outcome, error) {
 	logs, err := os.Create(filepath.Join(req.Workspace.Dir, runnerLog))
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", runnerLog, err)
 	}
-	out, err := launch.Launch(ctx, req, launch.Options{OnEvent: onEvent, Stderr: logs})
+	opts := launch.Options{OnEvent: onEvent, Stderr: logs}
+	if r.dispatched {
+		opts.Environ = append(os.Environ(), "FC_FORCE_VERIFY=1")
+		if req.Forge.FromFork == nil || *req.Forge.FromFork {
+			opts.Environ = append(opts.Environ, "FC_REQUIRE_GVISOR=1")
+		}
+	}
+	out, err := launch.Launch(ctx, req, opts)
 	err = errors.Join(err, logs.Close())
 	removeCheckouts(req.Workspace.Dir, stderr)
 	if err != nil {
@@ -616,6 +625,9 @@ func (r *run) notRunnable(reason string) (*contract.Result, error) {
 		Verdict: outcome.Verdict, VerdictRule: string(outcome.Rule), Reason: outcome.Reason, Gate: gate,
 		Criteria: []contract.CriterionResult{}, Findings: []contract.Finding{},
 		EvidenceIndex: launch.EvidenceFile,
+	}
+	if r.refusal != "" {
+		res.Warnings = []contract.Warning{{Code: "infra_not_verified", Message: r.refusal}}
 	}
 	idx := contract.EvidenceIndex{SchemaVersion: "1.0", RunKey: r.key, CreatedAt: now, Items: []contract.EvidenceItem{}}
 	v, err := contract.NewValidator()

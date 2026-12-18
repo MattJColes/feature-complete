@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
@@ -22,10 +24,13 @@ type association struct {
 type WorkflowEvent struct {
 	Action     string
 	Repository struct {
+		Branch   string `json:"default_branch"`
 		Private  *bool  `json:"private"`
 		FullName string `json:"full_name"`
 	}
 	Run struct {
+		Title                   string `json:"display_title"`
+		Branch                  string `json:"head_branch"`
 		ID                      int64
 		Event, Path, Conclusion string
 		Head                    string        `json:"head_sha"`
@@ -48,8 +53,11 @@ func WorkflowEdited(workflow string, files []contract.ChangedFile) bool {
 // Validate binds the CLI arguments to the completed workflow event.
 func (e *WorkflowEvent) Validate(repo string, id int64, head string) error {
 	r := e.Run
-	if e.Action != "completed" || r.Event != "pull_request" || repo == "" || !strings.EqualFold(e.Repository.FullName, repo) || id <= 0 || id != r.ID || head != r.Head || !fullSHA.MatchString(head) || !strings.HasPrefix(r.Path, ".github/workflows/") {
+	if e.Action != "completed" || (r.Event != "pull_request" && r.Event != "workflow_dispatch") || repo == "" || !strings.EqualFold(e.Repository.FullName, repo) || id <= 0 || id != r.ID || head != r.Head || !fullSHA.MatchString(head) || !strings.HasPrefix(r.Path, ".github/workflows/") {
 		return fmt.Errorf("expected a completed pull request workflow matching the repository, run ID and head SHA")
+	}
+	if r.Event == "workflow_dispatch" {
+		return e.bindDispatch()
 	}
 	return nil
 }
@@ -109,4 +117,23 @@ func (g *Gateway) BaseFile(ctx context.Context, sha, name string) ([]byte, error
 		return nil, nil
 	}
 	return raw, err
+}
+
+var dispatchName = regexp.MustCompile(`^fc verify ([1-9][0-9]*) ([0-9a-f]{40}(?:[0-9a-f]{24})?)$`)
+
+// bindDispatch replaces the workflow commit with the pull request target
+// from the trusted run name, never a value supplied by the artifact.
+func (e *WorkflowEvent) bindDispatch() error {
+	r := &e.Run
+	m := dispatchName.FindStringSubmatch(r.Title)
+	if len(m) != 3 || r.Path != ".github/workflows/fc-verify.yml" || r.Branch == "" || r.Branch != e.Repository.Branch {
+		return fmt.Errorf("untrusted dispatch target")
+	}
+	n, err := strconv.Atoi(m[1])
+	if err != nil {
+		return fmt.Errorf("invalid dispatch pull request")
+	}
+	r.Head = m[2]
+	r.Pulls = []association{{Number: n, Head: revision{SHA: r.Head}}}
+	return nil
 }

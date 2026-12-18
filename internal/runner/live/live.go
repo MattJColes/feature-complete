@@ -44,6 +44,7 @@ type Options struct {
 	// RequireGVisor refuses to boot without gVisor, as an opted-in fork run
 	// must.
 	RequireGVisor bool
+	ForceVerify   bool
 	FFmpeg        capture.FFmpeg
 	// Scratch is a folder outside the evidence folder for raw recordings
 	// and the revert tree.
@@ -86,7 +87,7 @@ func New(o Options) *Stages {
 
 // Intent classifies the change and states its criteria.
 func (s *Stages) Intent(ctx context.Context, events intent.Emitter) (intent.Outcome, error) {
-	out, err := intent.Run(ctx, intent.Stage{Model: s.o.Model, Events: events, Evidence: s.o.Evidence}, s.o.Request, intent.Options{})
+	out, err := intent.Run(ctx, intent.Stage{Model: s.o.Model, Events: events, Evidence: s.o.Evidence}, s.o.Request, intent.Options{Force: s.o.ForceVerify})
 	if err != nil {
 		return intent.Outcome{}, fmt.Errorf("live: %w", err)
 	}

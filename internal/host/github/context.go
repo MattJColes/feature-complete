@@ -98,10 +98,15 @@ func (g *Gateway) PRContext(ctx context.Context) (*forge.PRContext, error) {
 
 // HasRepoWrite fails closed on unknown roles, malformed replies and API errors.
 func (g *Gateway) HasRepoWrite(ctx context.Context, login string) bool {
+	allowed, err := g.repoWrite(ctx, login)
+	return err == nil && allowed
+}
+
+func (g *Gateway) repoWrite(ctx context.Context, login string) (bool, error) {
 	if login == "" || login == "." || login == ".." || strings.ContainsAny(login, "/\\") {
-		return false
+		return false, fmt.Errorf("invalid login")
 	}
 	var p struct{ Permission string }
 	err := g.get(ctx, "/collaborators/"+url.PathEscape(login)+"/permission", &p)
-	return err == nil && (p.Permission == "write" || p.Permission == "admin" || p.Permission == "maintain")
+	return err == nil && (p.Permission == "write" || p.Permission == "admin" || p.Permission == "maintain"), err
 }

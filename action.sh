@@ -25,7 +25,7 @@ case "$FC_COMMAND" in
     cli+=(--base-path "$FC_BASE_PATH" --head-path "$FC_HEAD_PATH" --output "$FC_OUTPUT")
     ;;
   post)
-    names+=("${cloud[@]}" R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY AZURE_STORAGE_ACCOUNT)
+    names+=("${cloud[@]}" FC_POST_IDENTITY R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY AZURE_STORAGE_ACCOUNT)
     cli+=(--input "$FC_INPUT" --run-id "$FC_RUN_ID" --head-sha "$FC_HEAD_SHA")
     ;;
   comment) ;;

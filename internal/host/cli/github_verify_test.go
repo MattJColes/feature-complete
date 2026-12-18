@@ -270,3 +270,38 @@ func TestVerifyShallowHeadOnly(t *testing.T) {
 		t.Fatalf("unexpected configuration %s, %v", req.ManifestSource, out.stderr)
 	}
 }
+
+func setupDispatch(t *testing.T, fork bool) string {
+	t.Helper()
+	commits := prepareGitHubVerify(t, verifyEvent{fork: fork})
+	t.Setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+	writeFile(t, "event.json", fmt.Sprintf(`{"repository":{"full_name":"acme/app","default_branch":"main"},"ref":"refs/heads/main","inputs":{"pr":"1","head_sha":%q}}`, commits.head))
+	return commits.head
+}
+
+func TestDispatchBypassesLabels(t *testing.T) {
+	setupDispatch(t, false)
+	out := runGitHubVerify(t)
+	if out.code != 0 {
+		t.Fatal(out.stderr)
+	}
+	if !slices.Contains(readSeen(t, ".fc-verify").Env, "FC_FORCE_VERIFY=1") {
+		t.Fatal("triage was not overridden")
+	}
+}
+
+func TestDispatchedForkRequiresRunsc(t *testing.T) {
+	setupDispatch(t, true)
+	writeFile(t, ".fc-verify/evidence/old.txt", "prior attempt")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "docker")
+	writeFile(t, path, "#!/bin/sh\necho '{\"runc\":{}}'\n")
+	if err := os.Chmod(path, 0700); err != nil { //nolint:gosec // local Docker fixture
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	out := runGitHubVerify(t)
+	if out.code != 2 || !strings.Contains(out.stderr, "gVisor") || readResult(t, "fc-out").Reason != "sandbox_unavailable" || len(readResult(t, "fc-out").Warnings) == 0 {
+		t.Fatalf("exit %d %s", out.code, out.stderr)
+	}
+}

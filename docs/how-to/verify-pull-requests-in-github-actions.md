@@ -24,7 +24,7 @@ access to the Docker socket.
 
 | Input | Job | Value |
 | --- | --- | --- |
-| `command` | Both | `verify` or `post` |
+| `command` | All | `verify`, `post` or [`comment`](verify-fork-pull-requests.md) |
 | `base-path` | Verify | Merge base checkout, default `base` |
 | `head-path` | Verify | Head checkout, default `head` |
 | `output` | Verify | New result directory, default `fc-out` |
@@ -121,3 +121,25 @@ Set the verify step timeout below the job timeout. That gives the save
 step time to run after a crash or timeout. If the runner disappears,
 the next attempt uses the last save or starts from scratch. A new head
 commit starts a new run. Look for `resumed` in the summary.
+
+## Choose the Posting Account
+
+The Action defaults to `post-identity: github-token`. Comments come
+from `github-actions[bot]`. Keep that setting while the GitHub App is
+unregistered and the identity service runs only in local tests.
+
+The optional `github-app` mode needs an installation of the
+`feature-complete` App and a hosted identity service. Give only the
+post job `id-token: write` for this exchange. Set `post-identity` to
+`github-app` on the post step. A refused exchange stops the job.
+It never switches accounts to post a comment.
+
+The service checks that the job runs `fc-post.yml` on the default
+branch after a workflow completes. It requests a token for that
+repository alone. The token can read contents and write issues, pull
+requests and checks. The App private key stays on the service.
+
+Run the local checks with `go test ./services/github-app-identity`.
+They use generated keys and a local GitHub fixture. See the
+[open questions](../decisions/open-questions.md) for the remaining
+installation and attachment checks.

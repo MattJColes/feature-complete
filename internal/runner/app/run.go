@@ -162,6 +162,7 @@ func liveOptions(ctx context.Context, req contract.Request, w *capture.Writer, s
 		Request: req, Evidence: w, Log: stderr,
 		RegistryCA:    getenv(envRegistryCA),
 		RequireGVisor: getenv(envRequireGVisor) == "1",
+		ForceVerify:   getenv("FC_FORCE_VERIFY") == "1",
 		Scratch:       inRunDir(req.Workspace.Dir, filepath.Join(req.Workspace.StateDir, "scratch")),
 	}
 	for _, m := range strings.Split(getenv(envRegistryMirrors), ",") {

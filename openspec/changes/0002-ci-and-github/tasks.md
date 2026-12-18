@@ -207,9 +207,9 @@ nothing.
 - **Acceptance test:** the edited comment and the reader's comment dispatch nothing (the reader gets a reply); an API error dispatches nothing; the writer's comment dispatches once with the right inputs; a dispatched fork run without `runsc` ends `not_runnable` naming gVisor; a fuzz target covers `ParseCommand`.
 - **Docs:** `docs/how-to/verify-fork-pull-requests.md` (new), `docs/how-to/harden-runners-for-public-repos.md` (new; ADR 0003 asks for it with this path).
 
-- [ ] 39.1 Red
-- [ ] 39.2 Green
-- [ ] 39.3 Docs
+- [x] 39.1 Red
+- [x] 39.2 Green
+- [x] 39.3 Docs
 
 ## 40. The feature-complete[bot] Identity and the gh --attach Probe
 
@@ -220,9 +220,9 @@ nothing.
 - **Acceptance test:** the broker refuses a token for another audience or repo; a post with the bot identity shows `feature-complete[bot]` as the author; the probe's outcome is recorded in `open-questions.md` with the CLI version tested.
 - **Docs:** `docs/how-to/verify-pull-requests-in-github-actions.md` (the bot identity), `docs/decisions/open-questions.md`.
 
-- [ ] 40.1 Red
+- [x] 40.1 Red
 - [ ] 40.2 Green
-- [ ] 40.3 Docs and the open questions
+- [x] 40.3 Docs and the open questions
 
 ## 41. Dogfooding on This Repo
 

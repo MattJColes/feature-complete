@@ -48,7 +48,12 @@ func githubPost(ctx context.Context, input string, id int64, head string) error 
 	if err := event.Validate(repo, id, head); err != nil {
 		return err
 	}
-	gw, err := event.Target(ctx, github.Options{Token: os.Getenv("GITHUB_TOKEN"), Login: "github-actions[bot]"})
+	head = event.Run.Head
+	identity, err := github.PostIdentity(ctx, repo)
+	if err != nil {
+		return err
+	}
+	gw, err := event.Target(ctx, identity)
 	if err != nil {
 		return err
 	}
@@ -59,7 +64,7 @@ func githubPost(ctx context.Context, input string, id int64, head string) error 
 	if pr.Head.SHA != head {
 		return fmt.Errorf("pull request has moved since the verify run")
 	}
-	if github.WorkflowEdited(event.Run.Path, pr.Files) {
+	if event.Run.Event == "pull_request" && github.WorkflowEdited(event.Run.Path, pr.Files) {
 		return refuse(ctx, gw, head, "The verify workflow or a local action changed. This result is untrusted. A writer can run `/fc verify` from the base branch.")
 	}
 	_, err = os.Lstat(input)

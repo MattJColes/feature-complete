@@ -113,6 +113,8 @@ nav:
       - Everyday use:
           - Verify before you push: how-to/verify-before-you-push.md
           - Verify pull requests in GitHub Actions: how-to/verify-pull-requests-in-github-actions.md
+          - Verify fork pull requests: how-to/verify-fork-pull-requests.md
+          - Harden runners for public repos: how-to/harden-runners-for-public-repos.md
           - Choose an evidence store: how-to/choose-an-evidence-store.md
           - Read a report: how-to/read-a-report.md
           - Open a trace: how-to/open-a-trace.md
