@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.19.1](https://github.com/MattJColes/feature-complete/compare/v0.19.0...v0.19.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* recover interrupted attempts and verify invoices on pull requests ([471c842](https://github.com/MattJColes/feature-complete/commit/471c842bee0adfa38ba5942a0b817882f4427b6be6a77238d79d81f43d9e47a4))
+* recover interrupted attempts and verify invoices on pull requests ([4947a26](https://github.com/MattJColes/feature-complete/commit/4947a2690e7f0272c03d13a0ac0b3c95a08668303c478dd040ac92c6dd5485bb))
+
+## [0.19.0](https://github.com/MattJColes/feature-complete/compare/v0.18.0...v0.19.0) (2026-12-18)
+
+
+### Features
+
+* add a local github app identity broker for post jobs ([e692d25](https://github.com/MattJColes/feature-complete/commit/e692d25783b2f5c111d4c14b0f2ef41265d37f5b9552918dd8a2485b2fa44f45))
+
 ## [0.18.0](https://github.com/MattJColes/feature-complete/compare/v0.17.0...v0.18.0) (2026-12-18)
 
 
