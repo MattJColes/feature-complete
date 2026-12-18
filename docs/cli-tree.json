@@ -87,6 +87,13 @@
       ]
     },
     {
+      "name": "fcx github comment",
+      "summary": "Handle a writer's /fc verify comment",
+      "usage": "fcx github comment",
+      "description": "Read a new issue_comment event on a pull request. Check write access and dispatch verification on the default branch.",
+      "flags": []
+    },
+    {
       "name": "fcx github post",
       "summary": "Validate and post a completed GitHub verification",
       "usage": "fcx github post [flags]",

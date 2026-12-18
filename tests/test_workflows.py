@@ -85,9 +85,16 @@ def test_verify_restores_same_head_and_saves_every_attempt(workflow: str) -> Non
 
     # A rerun needs the newest previous attempt, never a different head.
     (prefix,) = restore["with"]["restore-keys"].strip().splitlines()
-    assert prefix.endswith(
-        "${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-"
-    )
+    if "workflow_dispatch" in yaml.safe_load((_ROOT / workflow).read_text())[True]:
+        assert prefix.endswith(
+            "${{ inputs.pr || github.event.pull_request.number }}-"
+            "${{ inputs.head_sha || github.event.pull_request.head.sha }}-"
+        )
+        assert "${{ github.event_name }}" in prefix
+    else:
+        assert prefix.endswith(
+            "${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-"
+        )
     key = prefix + "${{ github.run_id }}-${{ github.run_attempt }}"
     assert restore["with"]["key"] == save["with"]["key"] == key
 

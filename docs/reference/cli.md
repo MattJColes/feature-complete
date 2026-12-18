@@ -77,6 +77,16 @@ Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser im
 | `--no-boot` | bool | `false` | Check the tools only; skip booting the app, logging in and the photos. |
 | `--output` | string | `.fc/doctor` | Folder for doctor.log, runner.log and the photos. |
 
+## `fcx github comment`
+
+Handle a writer's /fc verify comment.
+
+```text
+fcx github comment
+```
+
+Read a new issue_comment event on a pull request. Check write access and dispatch verification on the default branch.
+
 ## `fcx github post`
 
 Validate and post a completed GitHub verification.

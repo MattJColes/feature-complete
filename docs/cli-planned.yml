@@ -39,15 +39,6 @@ commands:
       The same pipeline as fcx verify, exposed as one MCP tool.
     flags: []
 
-  - name: fcx github comment
-    task: later
-    summary: Handle a /fc slash command from an issue_comment event.
-    usage: fcx github comment
-    description: >-
-      Acts only on created events from users with write access, checked
-      fail-closed.
-    flags: []
-
   - name: fcx gitlab-ci verify
     task: later
     summary: The GitLab verify job.

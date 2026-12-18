@@ -24,7 +24,7 @@ access to the Docker socket.
 
 | Input | Job | Value |
 | --- | --- | --- |
-| `command` | Both | `verify` or `post` |
+| `command` | All | `verify`, `post` or [`comment`](verify-fork-pull-requests.md) |
 | `base-path` | Verify | Merge base checkout, default `base` |
 | `head-path` | Verify | Head checkout, default `head` |
 | `output` | Verify | New result directory, default `fc-out` |

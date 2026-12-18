@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -40,7 +41,7 @@ func newGithubCmd(quiet *bool) *cobra.Command {
 	for _, flag := range []string{"base-path", "head-path", "output"} {
 		annotate(flags, flag, "path", "")
 	}
-	parent.AddCommand(cmd, newGithubPostCmd())
+	parent.AddCommand(cmd, newGithubPostCmd(), newGithubCommentCmd())
 	return parent
 }
 
@@ -58,11 +59,10 @@ func checkoutAt(ctx context.Context, dir, want string) error {
 }
 
 func (r *run) githubVerify(ctx context.Context, output string) error {
-	if os.Getenv("GITHUB_EVENT_NAME") != "pull_request" {
-		return fmt.Errorf("github verify requires a pull_request event")
-	}
-	var event github.PullEvent
-	if err := github.ReadEvent(os.Getenv("GITHUB_EVENT_PATH"), &event); err != nil {
+	kind := os.Getenv("GITHUB_EVENT_NAME")
+	r.dispatched = kind == "workflow_dispatch"
+	event, err := github.VerifyEvent(os.Getenv("GITHUB_EVENT_PATH"), kind)
+	if err != nil {
 		return err
 	}
 	loc, err := event.Locator(os.Getenv("GITHUB_REPOSITORY"))
@@ -76,6 +76,24 @@ func (r *run) githubVerify(ctx context.Context, output string) error {
 	r.pr, err = gw.PRContext(ctx)
 	if err != nil {
 		return err
+	}
+	if r.dispatched {
+		r.key, err = forge.PRRunKey(*r.pr.Forge, event.Pull.Head.SHA)
+		if err != nil {
+			return err
+		}
+		if event.Pull.Head.SHA != r.pr.Head.SHA || checkoutAt(ctx, r.headRepo, event.Pull.Head.SHA) != nil {
+			r.refusal = "dispatched head moved or is unavailable"
+			fmt.Fprintln(r.stderr, "fcx:", r.refusal)
+			return r.runCI(ctx, contract.Request{}, "sandbox_unavailable", output)
+		}
+		if r.pr.Forge.FromFork == nil || *r.pr.Forge.FromFork {
+			if !hasRunsc(ctx) {
+				r.refusal = "fork verification requires gVisor (runsc)"
+				fmt.Fprintln(r.stderr, "fcx:", r.refusal)
+				return r.runCI(ctx, contract.Request{}, "sandbox_unavailable", output)
+			}
+		}
 	}
 	if event.Pull.Head.SHA != r.pr.Head.SHA {
 		return fmt.Errorf("pull request head moved from %s to %s", event.Pull.Head.SHA, r.pr.Head.SHA)
@@ -103,7 +121,7 @@ func (r *run) githubVerify(ctx context.Context, output string) error {
 		triggers = loaded.Manifest.Triggers
 	}
 	active, err := event.Triggered(triggers, r.pr.Files)
-	if err != nil || !active {
+	if err != nil || (!active && !r.dispatched) {
 		return err
 	}
 	var req contract.Request
@@ -112,7 +130,7 @@ func (r *run) githubVerify(ctx context.Context, output string) error {
 			fmt.Fprintln(r.stderr, "fcx: warning config_changed: using the merge base configuration")
 		}
 		// Fork pull_request runs never receive a model key. Writer dispatch is separate.
-		if r.pr.Forge.FromFork == nil || *r.pr.Forge.FromFork {
+		if !r.dispatched && (r.pr.Forge.FromFork == nil || *r.pr.Forge.FromFork) {
 			reason = "no_model_credentials"
 		} else {
 			settings, err := config.Resolve(nil, loaded.Manifest, nil)
@@ -147,7 +165,14 @@ func (r *run) runCI(ctx context.Context, req contract.Request, reason, output st
 		return fmt.Errorf("locate workspace: %w", err)
 	}
 	r.dir = filepath.Join(wd, ".fc-verify")
-	if err := prepareCIState(r.dir); err != nil {
+	if reason != "" {
+		// A refusal has an empty evidence index. Preserve any prior save for a retry.
+		r.dir, err = os.MkdirTemp(wd, ".fc-refused-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(r.dir)
+	} else if err := prepareCIState(r.dir); err != nil {
 		return fmt.Errorf("prepare private run directory: %w", err)
 	}
 	req.Workspace.Dir = r.dir
@@ -192,4 +217,26 @@ func prepareCIState(dir string) error {
 		}
 		return nil
 	})
+}
+
+func newGithubCommentCmd() *cobra.Command {
+	return &cobra.Command{Use: "comment", Short: "Handle a writer's /fc verify comment", Long: "Read a new issue_comment event on a pull request. Check write access and dispatch verification on the default branch.", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if os.Getenv("GITHUB_EVENT_NAME") != "issue_comment" {
+			return fmt.Errorf("github comment requires an issue_comment event")
+		}
+		var event github.CommentEvent
+		if err := github.ReadEvent(os.Getenv("GITHUB_EVENT_PATH"), &event); err != nil {
+			return err
+		}
+		return event.Handle(cmd.Context(), os.Getenv("GITHUB_REPOSITORY"), os.Getenv("GITHUB_TOKEN"))
+	}}
+}
+
+// Fail before starting the model. The sandbox also enforces runsc at boot.
+func hasRunsc(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	raw, err := exec.CommandContext(ctx, "docker", "info", "--format", "{{json .Runtimes}}").Output()
+	var runtimes map[string]json.RawMessage
+	return err == nil && json.Unmarshal(raw, &runtimes) == nil && runtimes["runsc"] != nil
 }
