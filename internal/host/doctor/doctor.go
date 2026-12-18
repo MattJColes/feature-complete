@@ -19,6 +19,8 @@ import (
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
 	"github.com/MattJColes/feature-complete/internal/host/config"
+	"github.com/MattJColes/feature-complete/internal/host/evidencestore"
+	"github.com/MattJColes/feature-complete/internal/host/evidencestore/s3"
 	"github.com/MattJColes/feature-complete/internal/host/launch"
 )
 
@@ -119,6 +121,12 @@ func Run(ctx context.Context, o Options) []Check {
 	runner := checkRunner(ctx, o, placement, placeErr, daemon.Status == Pass)
 	image := checkBrowserImage(ctx, o, daemon.Status == Pass)
 	checks := []Check{manifest, runner, daemon, checkFFmpeg(o, placement), image}
+	if m != nil && m.Evidence != nil && m.Evidence.Store != nil {
+		cfg := m.Evidence.Store
+		if cfg.Kind == "s3" || cfg.Kind == "r2" {
+			checks = append(checks, checkExpiry(ctx, *cfg))
+		}
+	}
 	checks = append(checks, boot(ctx, o, m, map[string]bool{
 		"a valid manifest":      m != nil,
 		"fc-runner":             runner.Status == Pass || runner.Status == Warn,
@@ -340,4 +348,27 @@ func lastLine(out []byte) string {
 		line = line[:200]
 	}
 	return line
+}
+
+func checkExpiry(ctx context.Context, c contract.StoreConfig) Check {
+	check := Check{Name: "evidence expiry", Status: Fail}
+	prefix, days, err := evidencestore.BucketPolicy(c)
+	if err != nil {
+		check.Detail = err.Error()
+		return check
+	}
+	check.Fix = fmt.Sprintf("merge a %d-day expiry for %s into the existing rules, then run aws s3api put-bucket-lifecycle-configuration --bucket %s --lifecycle-configuration file://rules.json", days, prefix, c.Bucket)
+	if c.Kind == "r2" {
+		check.Fix = fmt.Sprintf("set a %d-day object lifecycle rule for %s in the R2 dashboard", days, prefix)
+	}
+	store, err := s3.New(ctx, c)
+	if err == nil {
+		err = store.CheckLifecycle(ctx)
+	}
+	if err != nil {
+		check.Detail = err.Error()
+		return check
+	}
+	check.Status, check.Detail, check.Fix = Pass, fmt.Sprintf("%s expires after %d days", prefix, days), ""
+	return check
 }

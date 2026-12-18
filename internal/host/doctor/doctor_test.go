@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -470,5 +472,26 @@ func TestAnUnknownRunnerModeFails(t *testing.T) {
 	c := byName(t, checks, CheckRunner)
 	if c.Status != Fail || !strings.Contains(c.Detail, `FC_RUNNER is "vm"`) || c.Fix == "" {
 		t.Errorf("fc-runner %+v", c)
+	}
+}
+
+func TestDoctorRequiresEvidenceExpiry(t *testing.T) {
+	t.Setenv("AWS_ACCESS_KEY_ID", "fixture")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "fixture")
+	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !r.URL.Query().Has("lifecycle") {
+			t.Errorf("unexpected S3 request %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/xml")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("<Error><Code>NoSuchLifecycleConfiguration</Code></Error>"))
+	}))
+	defer server.Close()
+	manifest := validManifest + "evidence:\n  store:\n    kind: s3\n    region: us-east-1\n    bucket: sample\n    prefix: runs\n    public_base_url: https://cdn.example.org\n    endpoint: " + server.URL + "\n"
+	f := &fakes{}
+	c := byName(t, Run(t.Context(), f.options(repo(t, manifest))), "evidence expiry")
+	if c.Status != Fail || !strings.Contains(c.Fix, "put-bucket-lifecycle-configuration") || !strings.Contains(c.Fix, "runs/") {
+		t.Fatalf("missing repair: %+v", c)
 	}
 }

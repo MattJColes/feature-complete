@@ -1728,6 +1728,17 @@ Check the outside hosts the app contacted during boot. For a refused host,
 See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
 and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
 
+## Check Bucket Expiry
+
+Run `fcx doctor --no-boot` with permission to read the bucket lifecycle
+rules. For S3 and R2, an enabled rule must cover every object under
+the configured prefix and expire it after `ttl_days` (default 30).
+A rule that covers only some tags or sizes fails the check.
+
+If a rule is missing, merge the new rule into the existing configuration
+before applying it. The S3 command replaces the whole rule set.
+See [where to keep evidence](choose-an-evidence-store.md).
+
 ---
 
 <!-- Source: https://feature-complete.coles.codes/how-to/choose-a-model/ -->
@@ -2667,6 +2678,41 @@ old files. A private repository cannot use this store.
 A summary can show photos and previews up to 10 MB each. Larger files
 get a note. If images fail to load, the table and alt text still
 describe what happened. See [data and privacy](../explanation/data-and-privacy.md).
+
+## Use S3 or R2
+
+Use a dedicated bucket. Allow public reads of individual objects under
+the prefix and deny anonymous listing. Set an expiry rule on that prefix.
+Anyone with a link can see the image. Use seeded data only.
+
+```yaml
+evidence:
+  store:
+    kind: s3
+    bucket: example-test-images
+    prefix: fc
+    region: ap-southeast-2
+    public_base_url: https://images.example.org
+    ttl_days: 30
+```
+
+The post job generates a fresh 256-bit random path before each batch.
+The file name is the hash of the image. The links carry no signatures.
+On a private repository, add `private_repo_ack: capability_urls` only if
+you accept public access by link. Otherwise the files stay in the artifact.
+
+For AWS, set `AWS_ROLE_ARN`, grant the post job `id-token: write` and
+restrict the role's trust to your repository and default branch. The host
+uses an Actions token for `sts.amazonaws.com`. The AWS credential chain
+also accepts `AWS_WEB_IDENTITY_TOKEN_FILE`.
+
+For R2, use `kind: r2` and set `endpoint` to your account's HTTPS
+S3 endpoint under `r2.cloudflarestorage.com`. Use your public domain
+for `public_base_url`. Give only the post job `R2_ACCESS_KEY_ID` and
+`R2_SECRET_ACCESS_KEY` from an R2 API token.
+
+[Check the expiry rule](check-your-setup-with-fcx-doctor.md) before
+sharing images.
 
 ---
 

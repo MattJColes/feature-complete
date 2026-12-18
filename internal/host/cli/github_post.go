@@ -15,6 +15,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/host/artifact"
 	"github.com/MattJColes/feature-complete/internal/host/config"
 	"github.com/MattJColes/feature-complete/internal/host/evidencestore"
+	"github.com/MattJColes/feature-complete/internal/host/evidencestore/s3"
 	"github.com/MattJColes/feature-complete/internal/host/forge"
 	"github.com/MattJColes/feature-complete/internal/host/github"
 )
@@ -108,6 +109,11 @@ func (p *checkedPost) delivery(ctx context.Context, repo, run, input string, pri
 	}
 	var store evidencestore.EvidenceStore
 	switch kind {
+	case "s3", "r2":
+		store, err = s3.New(ctx, *p.cfg)
+		if err != nil {
+			return opts, err
+		}
 	case "branch":
 		days := 30
 		if p.cfg.TTLDays != nil {

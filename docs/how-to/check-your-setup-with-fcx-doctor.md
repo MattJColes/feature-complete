@@ -213,3 +213,14 @@ Check the outside hosts the app contacted during boot. For a refused host,
 
 See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
 and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
+
+## Check Bucket Expiry
+
+Run `fcx doctor --no-boot` with permission to read the bucket lifecycle
+rules. For S3 and R2, an enabled rule must cover every object under
+the configured prefix and expire it after `ttl_days` (default 30).
+A rule that covers only some tags or sizes fails the check.
+
+If a rule is missing, merge the new rule into the existing configuration
+before applying it. The S3 command replaces the whole rule set.
+See [where to keep evidence](choose-an-evidence-store.md).
