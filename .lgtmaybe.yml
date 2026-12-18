@@ -14,9 +14,7 @@ exclude_paths:
   - examples/report/evidence/**
 
 project:
-  # prototype: correctness and security findings only, which suits a
-  # pre-release tool. One of prototype, production or regulated.
-  stage: prototype
+  stage: production
   domain: CI tool that runs untrusted pull request code in a sandbox
   notes: >-
     feature-complete boots pull request code in a sandbox and drives it with a

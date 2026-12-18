@@ -3,7 +3,7 @@
 # workflow adds that.
 #
 # The settings mirror lgtmaybe's own dogfood workflow (lgtmaybe
-# .github/workflows/lgtmaybe.yml at v4.0.0), except that this repo runs the
+# .github/workflows/lgtmaybe.yml), except that this repo runs the
 # released Action instead of building it from a checkout.
 #
 # Needs, from a repo admin:
@@ -34,10 +34,6 @@ permissions:
   id-token: write
   pull-requests: write
 
-concurrency:
-  group: lgtmaybe-${{ github.event.pull_request.number || github.event.issue.number }}-${{ github.event_name }}${{ github.event.action == 'edited' && !github.event.changes.base && format('-{0}', github.run_id) || '' }}
-  cancel-in-progress: true
-
 jobs:
   review:
     # Trusted authors only, automatically on their pull requests or on demand
@@ -54,6 +50,9 @@ jobs:
         contains(github.event.comment.body, '/ask') ||
         contains(github.event.comment.body, '/describe') ||
         contains(github.event.comment.body, '/diagram')))
+    concurrency:
+      group: lgtmaybe-${{ github.event.pull_request.number || github.event.issue.number }}-${{ github.event_name }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -66,7 +65,7 @@ jobs:
           provider: openrouter
           # The model lgtmaybe dogfoods on itself, chosen there from its
           # benchmark. Change it here only with a reason.
-          model: "deepseek/deepseek-v4.1-flash-1017"
+          model: "deepseek/deepseek-v4.1-flash-1214"
           # The last rung only: a different model family gets a lens
           # DeepSeek keeps losing a real second try. As lgtmaybe's dogfood.
           fallback_model: "z-ai/glm-5.3-flash"
