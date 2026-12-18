@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/MattJColes/feature-complete/compare/v0.18.0...v0.19.0) (2026-12-18)
+
+
+### Features
+
+* add a local github app identity broker for post jobs ([e692d25](https://github.com/MattJColes/feature-complete/commit/e692d25783b2f5c111d4c14b0f2ef41265d37f5b9552918dd8a2485b2fa44f45))
+
 ## [0.18.0](https://github.com/MattJColes/feature-complete/compare/v0.17.0...v0.18.0) (2026-12-18)
 
 
