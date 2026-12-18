@@ -10,6 +10,8 @@ config fails before a release does.
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import yaml
@@ -125,3 +127,64 @@ def test_the_quarantine_hook_uses_the_install_steps_dsl() -> None:
     assert "system_command" not in steps
     assert steps.startswith("on_macos do")
     assert '"{{ .StagedPath }}/fcx", "{{ .StagedPath }}/fc-runner"' in steps
+
+
+def test_release_moves_the_action_major_tag_only_after_publishing_the_image(tmp_path: Path) -> None:
+    job = _load("release.yml")["jobs"]["goreleaser"]
+    steps = job["steps"]
+    (release,) = _steps(job, "goreleaser/goreleaser-action")
+    (digest,) = [s for s in steps if s.get("id") == "image"]
+    (move,) = [s for s in steps if "gh api" in s.get("run", "") and "refs" in s["run"]]
+    assert steps.index(release) < steps.index(digest) < steps.index(move)
+    assert move["env"]["TAG"] == "${{ inputs.tag }}"
+    script = move["run"]
+    # Reject a checkout that no longer matches the release tag before
+    # making any write. Keep all API traffic inside the test.
+    for command, body in {
+        "git": """case "$*" in
+          "rev-parse HEAD") echo "$HEAD_SHA" ;;
+          "rev-parse $TAG^{commit}") echo "$TAG_SHA" ;;
+          "tag --list "*) echo "$LATEST" ;;
+          "show-ref --verify --quiet refs/tags/v12") exit "$EXISTS" ;;
+          *) exit 2 ;;
+        esac""",
+        "gh": 'echo "$*" >> "$RECORD"',
+    }.items():
+        exe = tmp_path / command
+        exe.write_text("#!/bin/sh\n" + body + "\n")
+        exe.chmod(0o700)
+    for tool in ("jq", "sed"):
+        path = shutil.which(tool)
+        assert path
+        (tmp_path / tool).symlink_to(path)
+    (tmp_path / ".release-please-manifest.json").write_text('{".":"12.3.4"}')
+    record = tmp_path / "writes"
+    env = {
+        "PATH": str(tmp_path),
+        "GITHUB_REPOSITORY": "acme/app",
+        "RECORD": str(record),
+        "TAG": "v12.3.4",
+        "LATEST": "v12.3.4",
+        "EXISTS": "0",
+        "HEAD_SHA": "a" * 40,
+        "TAG_SHA": "b" * 40,
+    }
+    args = ["/bin/bash", "-eo", "pipefail", "-c", script]
+    mismatch = subprocess.run(args, env=env, cwd=tmp_path, timeout=5, check=False)
+    assert mismatch.returncode != 0
+    assert not record.exists()
+    env["HEAD_SHA"] = env["TAG_SHA"]
+    subprocess.run(args, env=env, cwd=tmp_path, timeout=5, check=True)
+    writes = record.read_text().splitlines()
+    assert any("refs/tags/v12 " in line and "force=true" in line for line in writes)
+    assert all("sha=" + env["TAG_SHA"] in line for line in writes if "force=true" in line)
+    assert not any("v12.3.4" in line and "force=true" in line for line in writes)
+    record.unlink()
+    env["EXISTS"] = "1"
+    subprocess.run(args, env=env, cwd=tmp_path, timeout=5, check=True)
+    create = record.read_text()
+    assert "ref=refs/tags/v12 " in create and "force=true" not in create
+    record.unlink()
+    env["LATEST"] = "v12.3.5"
+    subprocess.run(args, env=env, cwd=tmp_path, timeout=5, check=True)
+    assert not record.exists(), "publishing an older release must not roll back the major tag"

@@ -1,0 +1,38 @@
+name: feature-complete
+description: Verify a pull request in a sandbox or publish a checked report
+inputs:
+  command:
+    description: GitHub job (verify, post or comment)
+    required: true
+  base-path:
+    description: Checkout at the merge base
+    default: base
+  head-path:
+    description: Checkout at the pull request head
+    default: head
+  output:
+    description: New directory for the verify artifact
+    default: fc-out
+  input:
+    description: Downloaded verify artifact
+    default: fc-in
+  run-id:
+    description: Completed verify workflow run ID
+    default: ''
+  head-sha:
+    description: Completed verify workflow head commit
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        FC_COMMAND: ${{ inputs.command }}
+        FC_BASE_PATH: ${{ inputs.base-path }}
+        FC_HEAD_PATH: ${{ inputs.head-path }}
+        FC_OUTPUT: ${{ inputs.output }}
+        FC_INPUT: ${{ inputs.input }}
+        FC_RUN_ID: ${{ inputs.run-id }}
+        FC_HEAD_SHA: ${{ inputs.head-sha }}
+        GITHUB_TOKEN: ${{ env.GITHUB_TOKEN || github.token }}
+      run: bash "$GITHUB_ACTION_PATH/action.sh"

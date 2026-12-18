@@ -1,0 +1,8 @@
+# The sandbox sets the Compose project directory to the repository root.
+services:
+  app:
+    build:
+      context: ./testdata/apps/invoices
+  tests:
+    build:
+      context: ./testdata/apps/invoices

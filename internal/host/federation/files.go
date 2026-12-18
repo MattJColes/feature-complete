@@ -18,12 +18,14 @@ func Prepare(ctx context.Context, client *http.Client, kind string) (func(), err
 	provider := os.Getenv("GCP_WIF_PROVIDER")
 	var variable, audience string
 	switch {
-	case kind == "gcs" && provider != "":
+	case kind == "bedrock" && os.Getenv("AWS_ROLE_ARN") != "":
+		variable, audience = "AWS_WEB_IDENTITY_TOKEN_FILE", "sts.amazonaws.com"
+	case (kind == "gcs" || kind == "vertex") && provider != "":
 		if !providerPattern.MatchString(provider) {
 			return nil, fmt.Errorf("invalid GCP_WIF_PROVIDER")
 		}
 		variable, audience = "GOOGLE_APPLICATION_CREDENTIALS", "https://iam.googleapis.com/"+provider
-	case kind == "azure_blob" && os.Getenv("AZURE_CLIENT_ID") != "" && os.Getenv("AZURE_TENANT_ID") != "":
+	case (kind == "azure_blob" || kind == "azure") && os.Getenv("AZURE_CLIENT_ID") != "" && os.Getenv("AZURE_TENANT_ID") != "":
 		variable, audience = "AZURE_FEDERATED_TOKEN_FILE", "api://AzureADTokenExchange"
 	default:
 		return func() {}, nil
@@ -50,7 +52,7 @@ func Prepare(ctx context.Context, client *http.Client, kind string) (func(), err
 	}
 	path := filepath.Join(dir, "token")
 	err = os.WriteFile(path, []byte(token), 0600)
-	if err == nil && kind == "gcs" {
+	if err == nil && variable == "GOOGLE_APPLICATION_CREDENTIALS" {
 		path, err = externalAccount(dir, path, provider)
 	}
 	if err == nil {

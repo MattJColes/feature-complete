@@ -79,3 +79,25 @@ func TestWorkloadFiles(t *testing.T) {
 		})
 	}
 }
+
+func TestBedrockIdentity(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("audience") != "sts.amazonaws.com" {
+			t.Error("wrong audience")
+		}
+		fmt.Fprint(w, `{"value":"fixture"}`)
+	}))
+	defer server.Close()
+	t.Setenv("ACTIONS_ID_TOKEN_REQUEST_URL", server.URL)
+	t.Setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "fixture")
+	t.Setenv("AWS_ROLE_ARN", "fixture")
+	t.Setenv("AWS_WEB_IDENTITY_TOKEN_FILE", "")
+	cleanup, err := Prepare(t.Context(), server.Client(), "bedrock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	if os.Getenv("AWS_WEB_IDENTITY_TOKEN_FILE") == "" {
+		t.Fatal("missing Bedrock token file")
+	}
+}

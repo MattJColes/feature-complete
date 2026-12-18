@@ -1,0 +1,62 @@
+name: action-e2e
+
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.label.name == 'fc-action-e2e' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Find the merge base
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" --jq '.merge_base_commit.sha')
+          [[ $sha =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || exit 1
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      # The base branch supplies the manifest and Feature Map. Never the head.
+      - name: Check out base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.merge.outputs.sha }}
+          path: base
+          persist-credentials: false
+
+      # The head is the code under test. It is only ever built and run
+      # inside the sandbox that fc-runner starts.
+      - name: Check out head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+
+      - name: Verify the invoices change with the base Action
+        uses: ./base
+        with:
+          command: verify
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fc-result
+          path: fc-out/
+          retention-days: 14
+          if-no-files-found: error
