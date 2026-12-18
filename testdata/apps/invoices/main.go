@@ -97,6 +97,8 @@ type invoice struct {
 	ID       int    `json:"id"`
 	Customer string `json:"customer"`
 	Cents    int    `json:"amount_cents"`
+	// Date is the invoice's date, YYYY-MM-DD.
+	Date string `json:"date"`
 }
 
 type app struct {
@@ -216,6 +218,7 @@ func serve() error {
 		_ = json.NewEncoder(w).Encode(map[string]int{"count": len(a.invoices), "total_cents": total})
 	})
 	mux.HandleFunc("POST /invoices", a.create)
+	mux.HandleFunc("GET /api/invoices/export", a.export)
 	mux.HandleFunc("GET /api/invoices", func(w http.ResponseWriter, _ *http.Request) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -313,8 +316,16 @@ func (a *app) create(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "customer and a positive amount are required", http.StatusBadRequest)
 		return
 	}
+	date := r.FormValue("date")
+	if date == "" {
+		date = time.Now().UTC().Format(time.DateOnly)
+	}
+	if _, err := time.Parse(time.DateOnly, date); err != nil {
+		http.Error(w, "date must be YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
 	a.mu.Lock()
-	inv := invoice{ID: len(a.invoices) + 1, Customer: customer, Cents: cents}
+	inv := invoice{ID: len(a.invoices) + 1, Customer: customer, Cents: cents, Date: date}
 	a.invoices = append(a.invoices, inv)
 	a.mu.Unlock()
 	if r.Header.Get("Accept") == "application/json" {
