@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/MattJColes/feature-complete/compare/v0.17.0...v0.18.0) (2026-12-18)
+
+
+### Features
+
+* dispatch writer-approved github verification with fork isolation ([72b9052](https://github.com/MattJColes/feature-complete/commit/72b905276796b4449438e649fd8f5f12251f05f9953dd5b63d6c6ab5cc79b3ab))
+
 ## [0.17.0](https://github.com/MattJColes/feature-complete/compare/v0.16.0...v0.17.0) (2026-12-18)
 
 
