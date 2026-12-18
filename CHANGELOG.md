@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/MattJColes/feature-complete/compare/v0.12.0...v0.13.0) (2026-12-18)
+
+
+### Features
+
+* publish rechecked github results from a trusted workflow ([bc2a58d](https://github.com/MattJColes/feature-complete/commit/bc2a58d4b781a07a7d64c0990c3df7ee3aeac8b60090f8d1885aa411bd0006a7))
+
 ## [0.12.0](https://github.com/MattJColes/feature-complete/compare/v0.11.0...v0.12.0) (2026-12-18)
 
 
