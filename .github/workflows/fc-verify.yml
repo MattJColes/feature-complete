@@ -140,3 +140,4 @@ jobs:
           path: fc-out/
           retention-days: 14
           if-no-files-found: ignore
+# Exercise the changed-workflow trust check.
