@@ -1,0 +1,142 @@
+#
+# This job runs pull request code, so it has no write token and no secrets
+# beyond a model credential. It posts nothing. The post job
+# (fc-post.yml) picks up its artifact once it finishes.
+#
+# Fork pull requests get no secrets and no OIDC token from GitHub, so they
+# end "not runnable" with reason no_model_credentials. A maintainer can opt
+# one in with the comment `/fc verify`.
+name: fc-verify
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('fc verify {0} {1}', inputs.pr, inputs.head_sha) || format('verify PR {0}', github.event.pull_request.number) }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: string
+      head_sha:
+        description: Exact head approved by the writer
+        required: true
+        type: string
+  pull_request:
+    paths: ["testdata/apps/**", ".github/workflows/fc-verify.yml"]
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fc-verify-${{ inputs.pr || github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    # Runs on the `verify` label. To also run on path triggers
+    # (`triggers.paths`), drop this `if:` so every pull request starts the
+    # job; fcx then reads the base branch's .feature-complete.yml, and with no
+    # matching label, path or slash command it exits 0 and posts nothing.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+      contains(github.event.pull_request.labels.*.name, 'verify')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      pull-requests: read
+      # Only needed for keyless Bedrock, Vertex or Azure models.
+      id-token: write
+    steps:
+      - name: Find the merge base
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ inputs.head_sha || github.event.pull_request.head.sha }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            [[ $PR =~ ^[1-9][0-9]*$ && $HEAD =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || exit 1
+            info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+            BASE=$(jq -er '.base.sha' <<< "$info")
+            if [[ $(jq -er '.head.repo.full_name' <<< "$info") != "$GITHUB_REPOSITORY" ]]; then
+              echo "fork=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" --jq '.merge_base_commit.sha')
+          [[ $sha =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || exit 1
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Install gVisor for a fork opt-in
+        # The CLI refuses to run without runsc and still writes a report.
+        continue-on-error: true
+        if: steps.merge.outputs.fork == 'true'
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          url=https://storage.googleapis.com/gvisor/releases/release/20261214.0/x86_64/gvisor.tar.zstd
+          curl -fsSL --max-time 120 --retry 2 "$url" -o gvisor.tar.zstd
+          echo '0017f87e94d855d103158a2d506933ba9ea047010d3edeaba5c8e93a6813a18c5fdb0e9e6c98b9605d8e8377244a121a9937eb0aec4154b4fa6d3c3bef6c51fb  gvisor.tar.zstd' | sha512sum -c -
+          sudo tar --zstd -xf gvisor.tar.zstd -C /usr/local/bin runsc gvisor-bin
+          sudo /usr/local/bin/runsc install
+          sudo systemctl reload docker
+
+      # The base branch supplies the manifest and Feature Map. Never the head.
+      - name: Check out base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.merge.outputs.sha }}
+          path: base
+          persist-credentials: false
+
+      # The head is the code under test. It is only ever built and run
+      # inside the sandbox that fc-runner starts.
+      - name: Check out head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+
+      - name: Restore run state and evidence
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .fc-verify/.fc/state/
+            .fc-verify/evidence/
+          key: fc-${{ github.event_name }}-state-${{ inputs.pr || github.event.pull_request.number }}-${{ inputs.head_sha || github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            fc-${{ github.event_name }}-state-${{ inputs.pr || github.event.pull_request.number }}-${{ inputs.head_sha || github.event.pull_request.head.sha }}-
+
+      - name: Verify
+        timeout-minutes: 35
+        uses: MattJColes/feature-complete@63f3608b710282a737646ff28714bd6fe03778044faf86b52136a89dd9fe6832 # v0.19.0
+        with:
+          command: verify
+          base-path: base
+          head-path: head
+          output: fc-out
+          # The model credential is the only secret this job sees.
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
+      # One artifact: run-result.json, report.*, evidence/. The post job
+      # treats every byte of it as hostile.
+      - name: Save run state and evidence
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .fc-verify/.fc/state/
+            .fc-verify/evidence/
+          key: fc-${{ github.event_name }}-state-${{ inputs.pr || github.event.pull_request.number }}-${{ inputs.head_sha || github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fc-result
+          path: fc-out/
+          retention-days: 14
+          if-no-files-found: ignore

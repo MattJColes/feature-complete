@@ -219,3 +219,45 @@ Sonnet 5.5's cost. Sonnet was more careful: it said when it could not set up
 a Given instead of failing the criterion. One change is too few to choose a
 default. The benchmark repo should compare them on many changes, with and
 without a Feature Map.
+
+## Phase 2, invoices on a pull request
+
+On 18 December 2026, adding `verify` to [the CSV fixture](https://github.com/MattJColes/feature-complete/pull/122)
+started no verification before the three workflows were installed. The
+fixture claims both ends of a date range work. Its new test only sums
+an invoice and can pass on the base.
+
+The [first Action run](https://github.com/MattJColes/feature-complete/actions/runs/50253482791/attempts/1)
+used v0.17.0 and DeepSeek V4.1 Flash. The three-minute step timeout caught
+criterion 8. The cache saved 232 KiB. The [second attempt](https://github.com/MattJColes/feature-complete/actions/runs/50253482791/attempts/2)
+reported recovery 1, booted again and replayed the first seven criteria.
+The interrupted child had already failed because it started before the
+parent had a sandbox. Neither attempt posted a verdict.
+
+A regression test kills the SQLite-backed runner during criterion 2.
+It reproduced the same failure. The recovered child now waits until the
+parent reaches that attempt. The test checks that criterion 1 keeps its
+evidence and criterion 2 retries in the new sandbox.
+
+A [fresh head on v0.18.0](https://github.com/MattJColes/feature-complete/actions/runs/50256207726)
+failed verification. Both app tests passed. Seven of twelve criteria
+verified. The estimate was US$0.087 for 104 model calls. Criteria 5, 6 and 7
+failed under C2. The March export included the February and April invoices.
+The new test also passed without the change.
+
+Criterion 2 was a false failure. The HTTP evidence showed the correct
+quoted filename. The model tried several substring checks, including an
+unquoted filename. A failed check was enough for C2. Criterion 3 ran out
+of turns. Neither result establishes another app bug.
+
+The [post job](https://github.com/MattJColes/feature-complete/actions/runs/50257134332)
+first tried the default branch's v0.19.0 image while it was still building.
+The three installed workflows pin a published Action by commit.
+
+After publication, [posting the same result](https://github.com/MattJColes/feature-complete/actions/runs/50257134332/attempts/2)
+put a failed [check](https://github.com/MattJColes/feature-complete/runs/155014307849)
+on the pull request head and left [one summary](https://github.com/MattJColes/feature-complete/pull/122#issuecomment-7835308338).
+The tests line counted one new test passing without the change. The
+inline revert finding landed on line 5 of export_test.go. The weak test
+finding landed on line 6. The downloaded fc-report contained report.html
+and the failed date check at evidence/ac-7/a1/t07-c2-check.json.

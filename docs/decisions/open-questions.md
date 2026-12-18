@@ -78,11 +78,11 @@ the maintainer's call.
     composite Action writes a federated token file and sets
     `AZURE_FEDERATED_TOKEN_FILE`, as lgtmaybe's federation port does for
     Forgejo.
-14. **Check runs created from `workflow_run`.** Which check suite a check run
-    created with `GITHUB_TOKEN` in a `workflow_run` job lands in is not
-    documented. **Default:** create it with `head_sha` set to the pull
-    request head; the Phase 2 end-to-end test confirms it shows on the pull
-    request.
+14. **Check runs created from `workflow_run`.** Resolved on
+    [the CSV pull request](https://github.com/MattJColes/feature-complete/pull/122).
+    The post job used `GITHUB_TOKEN` and set `head_sha` to the pull request
+    head. The [failed check](https://github.com/MattJColes/feature-complete/runs/155014307849)
+    appeared in the pull request checks.
 15. **Base screenshots cache.** **Default:** cached per main commit, keyed by
     page, viewport and manifest hash, in the CI cache. Never shared across
     repos.
