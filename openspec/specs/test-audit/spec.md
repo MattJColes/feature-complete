@@ -10,25 +10,23 @@ test that still passes without the change is not testing it.
 
 ### Requirement: The suite runs inside the sandbox
 
-`fc-runner` SHALL run `tests.command` inside the sandbox on the head build,
-with `tests.timeout`, and record the result as a `test_result` item (JUnit or
-JSON when the runner can produce it, else a `log` transcript). A failing
-suite SHALL be a `tests` finding, not a failed run on its own.
+`fc-runner` SHALL run `tests.command` in the head build's sandbox with
+`tests.timeout`. It SHALL record a `test_result` item (JUnit or JSON when
+available, else a `log` transcript) and keep the full output as a `log`
+beside the report. A failed suite SHALL produce a `tests` finding without
+failing the run on its own.
 
 <!-- anchor: test-audit.suite -->
 
-`tests.command` is a `docker compose run` or `exec` on the compose files
-`app.start` names, checked before the sandbox boots. The whole output is
-kept as a `log` transcript beside the report.
+#### Scenario: checking the command before boot
+- **WHEN** the runner validates `tests.command` before booting the sandbox
+- **THEN** it requires `docker compose run` or `exec` using the compose files named by `app.start`
 
-The finding points at the first failing test the head checkout holds: a Go
-test by its package and function, a JUnit case by its `file` attribute, a
-pytest case by its module. The tests run in the app's own image, whose
-working folder is not known. A `file` given as an absolute path or `file://`
-URL there points at its longest tail that is a file in the checkout. A base
-name alone counts only when that file names the test. When none is found it
-points at the line of `tests.command` in `.feature-complete.yml`, so it
-always has a location.
+#### Scenario: locating failures in the head checkout
+- **WHEN** the suite fails in the app's image with an unknown working folder
+- **THEN** the finding points to the first failing test found by Go package and function, JUnit `file` or pytest module
+- **AND** an absolute path or `file://` URL resolves to the longest suffix that is a file in the checkout, accepting a basename alone only if the file names the test
+- **AND** if none is found, the finding cites the `tests.command` line in `.feature-complete.yml`
 
 #### Scenario: a failing test
 - **WHEN** one test fails on head
@@ -44,16 +42,17 @@ always has a location.
 
 ### Requirement: New and changed tests are found from the diff
 
-The test audit SHALL list test files the change adds or modifies, using path
-conventions per language (`*_test.go`, `test_*.py`, `*.test.ts`, `*_spec.rb`
-and similar) and the test command's own discovery. It SHALL map each test to
-the criteria it exercises, using the model over test names and bodies.
+The audit SHALL list added or modified test files using language conventions
+(`*_test.go`, `test_*.py`, `*.test.ts`, `*_spec.rb` and similar) and the
+test command's discovery. It SHALL use the model to map test names and
+bodies to criteria and list gaps in `tests.untested_criteria`.
 
 <!-- anchor: test-audit.new-tests -->
 
-A Go test is new when the change adds a line inside its function. In other
-languages a test is matched by the file the test report places it in.
-Untested criteria are listed in the result's `tests.untested_criteria`.
+#### Scenario: matching changed tests
+- **WHEN** the audit matches tests to the diff
+- **THEN** a Go test is new when a line is added inside its function
+- **AND** other languages match by the file named in the test report
 
 #### Scenario: a criterion with no test
 - **WHEN** no new test maps to criterion 3
@@ -65,19 +64,21 @@ Untested criteria are listed in the result's `tests.untested_criteria`.
 
 ### Requirement: The revert check runs new tests without the change
 
-When `tests.revert_check` is true, the runner SHALL build a third tree: base
-source plus the head versions of the new and changed test files, run only
-those tests there, and record which pass. A new test that passes without the
-change SHALL be a `tests` finding at `medium` with rule `revert-check-pass`.
-A tree that does not build SHALL skip the check with a reason, not fail it.
+With `tests.revert_check` enabled, the runner SHALL boot a build-only third tree
+of base source plus head versions of new and changed test files, run only
+those tests and record which pass. A passing new test SHALL produce a
+`medium` `tests` finding with rule `revert-check-pass`. If the build fails
+or the new tests do not run, the check SHALL skip with a reason.
 
 <!-- anchor: test-audit.revert-check -->
 
-The third tree boots build-only. Go tests are narrowed with a `-run`
-pattern and other runners get the test files. New tests that do not run
-there skip the check too. A finding points at the test's line: where a Go
-test function starts, or where another file names the test, else the
-file's first line, so it always has the location the finding schema needs.
+#### Scenario: targeting tests in the third tree
+- **WHEN** the runner selects tests for the revert check
+- **THEN** it narrows Go tests with a `-run` pattern and passes test files to other runners
+
+#### Scenario: locating a revert finding
+- **WHEN** the audit reports a test that passes on base
+- **THEN** it cites the Go function's first line or the line naming the test in another language, falling back to the file's first line
 
 #### Scenario: a test that checks nothing new
 - **WHEN** `test_export_headers` passes with the source change reverted
@@ -89,16 +90,17 @@ file's first line, so it always has the location the finding schema needs.
 
 ### Requirement: Weak test patterns are flagged
 
-The audit SHALL flag a new test that only snapshots output, mocks the unit it
-claims to test, or covers only the happy path of a criterion with an error
-case, using lgtmaybe's weak-test patterns. Each flag SHALL be a `tests`
-finding at `low` with the test's path and line.
+The audit SHALL flag new tests using lgtmaybe's weak-test patterns:
+`assertion_free`, `mocks_unit`, `flaky`, `happy_path_only`, `smoke_only`,
+`bypass` and `snapshot_only`. These include mocking the unit under test,
+only snapshotting output or testing only success when a criterion has an
+error case. Each flag SHALL be a `low` `tests` finding with path and line.
 
 <!-- anchor: test-audit.weak-tests -->
 
-The patterns are `assertion_free`, `mocks_unit`, `flaky`,
-`happy_path_only`, `smoke_only`, `bypass` and `snapshot_only`. The model
-reads the source and nothing runs, so the finding is unconfirmed.
+#### Scenario: source-only review
+- **WHEN** the model inspects test source for weak patterns
+- **THEN** no code runs and each finding is unconfirmed
 
 #### Scenario: a mock of the thing under test
 - **WHEN** a new test mocks `exportInvoices` and asserts the mock was called

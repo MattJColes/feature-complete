@@ -11,15 +11,20 @@ ADR 0005 (target lock), ADR 0012 (browser and media). Schema:
 
 ### Requirement: The agent gets a fixed tool set locked to the sandbox
 
-The exercise loop SHALL offer only these tools: `browser` (navigate, click,
-fill, select, press, upload a fixture, read ARIA snapshot, screenshot),
-`http` (one request to an allowed origin, whose redirect it records and does not follow), `shell` (a command in a fresh
-container of a named sandbox service, never in a running one) and `check` (assert a condition over recorded data). Each
-tool MUST refuse any origin other than `app.base_url` and
-`app.extra_origins`, and each tool SHALL declare its replay class. `check`
-SHALL assert an exchange's status and response headers, matched by name in
-any case, and text that a body, transcript or page snapshot contains or
-lacks. Its text conditions SHALL NOT read headers.
+The exercise loop SHALL offer only `browser`, `http`, `shell` and `check`.
+Each MUST declare its replay class and refuse origins outside `app.base_url`
+and `app.extra_origins`. Each `http` call makes one request, recording
+redirects without following them. Each `shell` command runs in a fresh
+container of a named sandbox service, never in a running one.
+
+#### Scenario: browser actions
+- **WHEN** the agent uses `browser`
+- **THEN** it can navigate, click, fill, select, press, upload a fixture, read the ARIA snapshot and take a screenshot
+
+#### Scenario: checking recorded data
+- **WHEN** the agent uses `check`
+- **THEN** it can assert exchange status and response headers by case-insensitive name
+- **AND** it can assert text presence or absence in a body, transcript or page snapshot without reading headers
 
 #### Scenario: the page links out
 - **WHEN** the agent clicks a link to `https://example.com`
