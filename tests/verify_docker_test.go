@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -65,6 +66,8 @@ func exerciseScript(criterion string) []loopTurn {
 		}
 	case "ac-2":
 		return []loopTurn{
+			{"http", `{"url": "/api/invoices"}`},
+			{"check", `{"evidence_id": "{{ev}}", "status": 200, "absent": "Acme"}`},
 			post("Acme", "2026-01-10"),
 			post("Birch", "2026-03-15"),
 			{"http", `{"url": "/api/invoices/export?from=2026-03-01&to=2026-03-31"}`},
@@ -389,14 +392,14 @@ func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
 	if err := json.Unmarshal(raw, &idx); err != nil {
 		t.Fatal(err)
 	}
-	var failedCheck bool
+	var checks []string
 	for _, it := range idx.Items {
-		if it.CriterionID == "ac-2" && it.Kind == contract.EvidenceCheck && it.Outcome == "fail" {
-			failedCheck = true
+		if it.CriterionID == "ac-2" && it.Kind == contract.EvidenceCheck {
+			checks = append(checks, it.Outcome)
 		}
 	}
-	if !failedCheck {
-		t.Error("the evidence index has no failed check for ac-2")
+	if !slices.Equal(checks, []string{"pass", "fail"}) {
+		t.Errorf("ac-2 checks %v, want no invoice from ac-1 followed by the failed filter check", checks)
 	}
 
 	html, err := os.ReadFile(filepath.Join(dir, "report.html"))

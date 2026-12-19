@@ -146,10 +146,16 @@ func (s *session) bootBase(ctx context.Context) (sweep.BaseSession, error) {
 func (s *session) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string,
 	limit budget.Limit,
 ) (agent.AttemptResult, error) {
+	if epoch != s.Epoch() {
+		return agent.AttemptResult{Attempt: attempt, Stale: true}, nil
+	}
 	dir := fmt.Sprintf("%s/a%d", c.ID, attempt)
 	if synth := s.st.synth; synth != nil {
 		synth.setCriterion(c)
 		defer synth.setCriterion(contract.Criterion{})
+	}
+	if err := s.prepareAttempt(ctx, dir); err != nil {
+		return agent.AttemptResult{}, err
 	}
 	if err := s.out.begin(ctx, dir); err != nil {
 		return agent.AttemptResult{}, err

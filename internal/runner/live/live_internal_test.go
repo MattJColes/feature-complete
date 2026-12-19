@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/run"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -128,5 +130,13 @@ func TestOrphanAgeIsTwiceTheTimeBudget(t *testing.T) {
 				t.Errorf("the sandbox's OrphanAge = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestResumedAttemptFromOldProjectLeavesNewAppAlone(t *testing.T) {
+	s := &session{sb: &sandbox.Sandbox{}, st: New(Options{})}
+	got, err := s.Attempt(t.Context(), nil, contract.Criterion{}, 1, "old-project", budget.Limit{})
+	if err != nil || !got.Stale || got.Attempt != 1 {
+		t.Fatalf("old attempt returned %+v, %v", got, err)
 	}
 }
