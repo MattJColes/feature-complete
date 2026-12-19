@@ -102,7 +102,7 @@ func (f *postFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, `[{"number":482,"head":{"sha":%q},"base":{"repo":{"full_name":"acme/ledgerly"}}}]`, postHead)
 	case "/pulls/482":
 		if strings.Contains(r.Header.Get("Accept"), "diff") {
-			fmt.Fprint(w, "diff --git a/tests/export.test.ts b/tests/export.test.ts\n@@ -33,0 +34 @@\n+expect(response.ok)\n")
+			fmt.Fprint(w, "diff --git a/tests/export.test.ts b/tests/export.test.ts\n--- a/tests/export.test.ts\n+++ b/tests/export.test.ts\n@@ -33,0 +34 @@\n+expect(response.ok)\n")
 			return
 		}
 		repo := "acme/ledgerly"
@@ -328,5 +328,22 @@ func TestDispatchPostChecksCurrentRunAndApprovedHead(t *testing.T) {
 				t.Fatalf("unexpected comments: %d", len(f.comments))
 			}
 		})
+	}
+}
+
+func TestGitHubPostKeepsOffDiffFindingInSummaryOnly(t *testing.T) {
+	f := setupPost(t, postEvent{})
+	const path = "fc-in/run-result.json"
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, strings.Replace(string(raw), `"line": 34`, `"line": 1`, 1))
+	runPost(t, 0)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.inline) != 0 || len(f.checks) != 1 || len(f.comments) != 1 ||
+		!strings.Contains(fmt.Sprint(f.comments[0]["body"]), "answers the export request") {
+		t.Fatalf("inline=%v checks=%d summaries=%v", f.inline, len(f.checks), f.comments)
 	}
 }

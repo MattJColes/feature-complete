@@ -220,3 +220,24 @@ func TestAttemptedFailureCannotBecomeDocsOnly(t *testing.T) {
 		t.Fatal("accepted skipped run after exercise")
 	}
 }
+
+func TestInlineRespectsHunkSidesAndPaths(t *testing.T) {
+	const diff = "--- a/old.go\n+++ b/new.go\n@@ -4,2 +5,2 @@\n-old\n+new\n kept\n--- a/gone.go\n+++ /dev/null\n@@ -1 +0,0 @@\n-gone\n"
+	safe := &Trusted{}
+	safe.result.Findings = []contract.Finding{
+		{Path: "new.go", Line: 4, Side: "LEFT", Title: "removed"},
+		{Path: "new.go", Line: 4, Side: "RIGHT", Title: "wrong side"},
+		{Path: "old.go", Line: 5, Title: "wrong path"},
+		{Path: "new.go", Line: 5, Title: "added"},
+		{Path: "new.go", Line: 6, Title: "context"},
+		{Path: "gone.go", Line: 1, Side: "LEFT", Title: "deleted file"},
+	}
+	got := safe.Inline(diff)
+	var titles []string
+	for _, f := range got {
+		titles = append(titles, f.Title)
+	}
+	if strings.Join(titles, ",") != "removed,added,context,deleted file" {
+		t.Fatalf("inline titles %v", titles)
+	}
+}

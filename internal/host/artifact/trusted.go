@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/comment"
+	"github.com/MattJColes/feature-complete/internal/core/unified"
 )
 
 // Snapshot the checked documents so later changes to the caller's slices
@@ -55,11 +57,32 @@ func clean(value any) any {
 	return value
 }
 
-// Inline returns only the cleaned fields needed to post line comments.
-func (t *Trusted) Inline() []contract.Finding {
+// Inline keeps findings outside the pull request diff in the report only.
+// GitHub rejects line comments there, even on a valid line of a changed file.
+func (t *Trusted) Inline(diff string) []contract.Finding {
+	type location struct {
+		path string
+		line int
+		left bool
+	}
+	targets := map[location]bool{}
+	for _, f := range t.result.Findings {
+		if f.Path != "" && f.Line > 0 && (f.Anchored == nil || *f.Anchored) {
+			targets[location{f.Path, f.Line, strings.EqualFold(f.Side, "LEFT")}] = false
+		}
+	}
+	if len(targets) == 0 {
+		return nil
+	}
+	for line := range unified.Lines(diff) {
+		key := location{line.Path, line.Number, line.Deleted}
+		if _, wanted := targets[key]; wanted {
+			targets[key] = true
+		}
+	}
 	var lines []contract.Finding
 	for _, f := range t.result.Findings {
-		if f.Path == "" || f.Line < 1 || (f.Anchored != nil && !*f.Anchored) {
+		if (f.Anchored != nil && !*f.Anchored) || !targets[location{f.Path, f.Line, strings.EqualFold(f.Side, "LEFT")}] {
 			continue
 		}
 		lines = append(lines, contract.Finding{Rule: f.Rule, Path: f.Path, Line: f.Line, Side: f.Side, Category: f.Category, Title: f.Title, Body: f.Body, Anchor: f.Anchor})

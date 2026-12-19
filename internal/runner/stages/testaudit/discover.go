@@ -8,10 +8,10 @@ import (
 	"path"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/unified"
 )
 
 // testName matches test file names by each language's convention.
@@ -36,79 +36,18 @@ func IsTestFile(p string) bool {
 	return scriptExt.MatchString(p) && slices.Contains(strings.Split(path.Dir(p), "/"), "__tests__")
 }
 
-// hunkHeader is a unified diff hunk header; a missing count means one line.
-var hunkHeader = regexp.MustCompile(`^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
-
 // AddedLines reads a unified diff and returns, per new path, the line
 // numbers the change added. A deleted file has no entry. The diff is
 // untrusted: a line inside a hunk is content until the hunk's counts run
 // out, whatever it looks like.
 func AddedLines(diff string) map[string][]int {
 	out := map[string][]int{}
-	var (
-		file          string
-		oldLeft, left int
-		line          int
-	)
-	for raw := range strings.SplitSeq(diff, "\n") {
-		if oldLeft > 0 || left > 0 {
-			switch {
-			case strings.HasPrefix(raw, "+"):
-				if file != "" {
-					out[file] = append(out[file], line)
-				}
-				line++
-				left--
-			case strings.HasPrefix(raw, "-"):
-				oldLeft--
-			case strings.HasPrefix(raw, `\`):
-			default:
-				line++
-				left--
-				oldLeft--
-			}
-			continue
-		}
-		switch {
-		case strings.HasPrefix(raw, "+++ "):
-			file = diffPath(strings.TrimPrefix(raw, "+++ "))
-		case strings.HasPrefix(raw, "@@ "):
-			m := hunkHeader.FindStringSubmatch(raw)
-			if m == nil {
-				continue
-			}
-			oldLeft, left = count(m[1]), count(m[3])
-			line, _ = strconv.Atoi(m[2])
+	for line := range unified.Lines(diff) {
+		if line.Added {
+			out[line.Path] = append(out[line.Path], line.Number)
 		}
 	}
 	return out
-}
-
-// count reads a hunk count, which is one when absent.
-func count(s string) int {
-	if s == "" {
-		return 1
-	}
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		return 0
-	}
-	return n
-}
-
-// diffPath reads the path from a +++ line: b/path or a quoted "b/path". A
-// deleted file's /dev/null needs no case: its hunks add nothing.
-func diffPath(s string) string {
-	s = strings.TrimSuffix(s, "\r")
-	if i := strings.IndexByte(s, '\t'); i >= 0 {
-		s = s[:i]
-	}
-	if strings.HasPrefix(s, `"`) {
-		if u, err := strconv.Unquote(s); err == nil {
-			s = u
-		}
-	}
-	return strings.TrimPrefix(s, "b/")
 }
 
 // TestFile is a test file the change added or modified.
