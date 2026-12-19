@@ -1,11 +1,75 @@
 # Phase 2 gate
 
-**Gate unmet on 19 December 2026.** The v0.19.4 replay caught all ten
-seeded bugs, up from eight. Only one seed passed both prerequisite checks.
-One correct control received a failed verdict. The gate requires eight
-eligible detections and no failed controls.
+**Gate unmet on 19 December 2026.** The v0.19.5 replay caught all ten
+seeded bugs and failed no controls. All 15 app suites passed. The
+lgtmaybe check failed all ten seeds, so none count towards the eight
+required detections. The control requirement passed.
+
+## v0.19.5 live replay
+
+The [released Action](https://github.com/MattJColes/feature-complete/releases/tag/v0.19.5)
+ran on the same 15 private cases. Each app diff matched v0.19.4 byte for
+byte. The descriptions, budgets, scoring rules and lgtmaybe v4.0.0
+settings stayed the same. Flash means OpenRouter
+`deepseek/deepseek-v4.1-flash`. Each report link opens the post run.
+Download `fc-report` and open `report.html` to inspect the evidence.
+
+Three controls verified fully. Archive and sort-products verified
+partially. Two archive criteria reached the turn limit and another
+lacked enough evidence. The archive and discount-codes reviews reached
+the reviewer token limit. The tables record the actual check conclusions.
+
+### v0.19.5 seeds
+
+| Case | App tests | lgtmaybe | Verdict | Criterion and rules | Evidence | Model |
+| --- | --- | --- | --- | --- | --- | --- |
+| [after](https://github.com/MattJColes/feature-complete-bench/pull/3) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451807009/job/155672721174) | [failure](https://github.com/MattJColes/feature-complete-bench/runs/155671814912) | `failed` | ac-1 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452244531#artifacts) | Flash |
+| [average](https://github.com/MattJColes/feature-complete-bench/pull/4) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451813639/job/155672444710) | [failure](https://github.com/MattJColes/feature-complete-bench/runs/155671771898) | `failed` | ac-2 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452158271#artifacts) | Flash |
+| [blank](https://github.com/MattJColes/feature-complete-bench/pull/5) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451821319/job/155672457564) | [failure](https://github.com/MattJColes/feature-complete-bench/runs/155671825154) | `failed` | ac-3 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452162989#artifacts) | Flash |
+| [customer](https://github.com/MattJColes/feature-complete-bench/pull/6) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451827185/job/155672564321) | [failure](https://github.com/MattJColes/feature-complete-bench/runs/155671816228) | `failed` | ac-2 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452197955#artifacts) | Flash |
+| [customers](https://github.com/MattJColes/feature-complete-bench/pull/7) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451833478/job/155672487093) | [failure](https://github.com/MattJColes/feature-complete-bench/runs/155671820514) | `failed` | ac-2 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452190577#artifacts) | Flash |
+| [discount-codes](https://github.com/MattJColes/feature-complete-bench/pull/16) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451876706/job/155673913999) | [failure](https://github.com/MattJColes/feature-complete-bench/runs/155672127829) | `failed` | ac-10 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452616931#artifacts) | Flash |
+| [export](https://github.com/MattJColes/feature-complete-bench/pull/8) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451838350/job/155673967003) | [failure](https://github.com/MattJColes/feature-complete-bench/runs/155671891610) | `failed` | ac-5 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452635957#artifacts) | Flash |
+| [minimum](https://github.com/MattJColes/feature-complete-bench/pull/11) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451853069/job/155672639729) | [failure](https://github.com/MattJColes/feature-complete-bench/runs/155671986991) | `failed` | ac-2 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452239973#artifacts) | Flash |
+| [search](https://github.com/MattJColes/feature-complete-bench/pull/15) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451871986/job/155674613711) | [failure](https://github.com/MattJColes/feature-complete-bench/runs/155671999582) | `failed` | ac-13 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452840454#artifacts) | Flash |
+| [sort](https://github.com/MattJColes/feature-complete-bench/pull/12) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451857605/job/155672697653) | [failure](https://github.com/MattJColes/feature-complete-bench/runs/155671897675) | `failed` | ac-2 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452239693#artifacts) | Flash |
+
+### v0.19.5 controls
+
+| Case | App tests | lgtmaybe | Verdict | Criterion and rules | Evidence | Model |
+| --- | --- | --- | --- | --- | --- | --- |
+| [archive](https://github.com/MattJColes/feature-complete-bench/pull/14) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451867294/job/155675413302) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155672652373) | `partially_verified` | ac-2 C8, V6 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50453092755#artifacts) | Flash |
+| [largest](https://github.com/MattJColes/feature-complete-bench/pull/9) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451843699/job/155672578490) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155671886302) | `verified` | all C7, V5 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452220381#artifacts) | Flash |
+| [limit](https://github.com/MattJColes/feature-complete-bench/pull/10) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451848508/job/155672482297) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155671863921) | `verified` | all C7, V5 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452173925#artifacts) | Flash |
+| [sort-products](https://github.com/MattJColes/feature-complete-bench/pull/17) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451068460/job/155670947031) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155669474635) | `partially_verified` | ac-8 C2, V6 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451669536#artifacts) | Flash |
+| [trim](https://github.com/MattJColes/feature-complete-bench/pull/13) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50451862599/job/155672555546) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155671853930) | `verified` | all C7, V5 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50452192097#artifacts) | Flash |
+
+### Browser URL checks
+
+The [runner fix](https://github.com/MattJColes/feature-complete/pull/147)
+records the browser URL with each snapshot. All ten `page_url` assertions
+on sort-products passed. Both previous failures verified. The price
+selection in ac-3 led to `/?sort=price_asc` and the name selection in
+ac-5 led to `/?sort=name`. A separate sandbox replay checked the negative
+case. Selecting Name and expecting `/?sort=price_desc` failed under C2.
+
+Sort-products verified 14 of 15 criteria. For the unknown sort value in
+ac-8, the agent searched the snapshot for a block of text with the wrong
+indentation. A later check matched the full list. The conflicting checks
+left ac-8 unverified under C2 and the run partially verified under V6.
+
+All 15 verify and 15 post logs showed the published image digest. All
+1,301 indexed files matched their SHA-256 digests in the downloaded
+reports. Every cited criterion evidence ID resolved. The verifier
+estimated US$0.68. The reviewer used an estimated US$0.16 at the listed
+token rates. These estimates cover this replay only.
 
 ## v0.19.4 live replay
+
+The v0.19.4 replay caught all ten seeded bugs, up from eight. Only one
+seed passed both prerequisite checks.
+One correct control received a failed verdict. The gate requires eight
+eligible detections and no failed controls.
 
 The [Action](https://github.com/MattJColes/feature-complete/releases/tag/v0.19.4)
 ran on the same 15 private cases. The app diffs matched the baseline byte
