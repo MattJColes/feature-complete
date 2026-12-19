@@ -247,5 +247,5 @@ nothing.
 - **Docs:** `plan/README.md` (gate met, with a link to the record).
 
 - [x] 42.1 Red: cases and controls in the bench repo, record template
-- [ ] 42.2 Green: gate unmet, no seed passed both checks
+- [ ] 42.2 Green: gate unmet, one eligible seed and one failed control on v0.19.4
 - [x] 42.3 Record and plan update
