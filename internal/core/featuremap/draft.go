@@ -318,3 +318,50 @@ func plural(n int, one, many string) string {
 	}
 	return many
 }
+
+// Refresh appends the new route groups from a map init draft. Existing text
+// belongs to the author, even when a page disappears or its title changes.
+func Refresh(current, draft string) (string, error) {
+	if problems := Lint(current); len(problems) > 0 {
+		return "", fmt.Errorf("current map: %s", problems[0])
+	}
+	if problems := Lint(draft); len(problems) > 0 {
+		return "", fmt.Errorf("crawl draft: %s", problems[0])
+	}
+	_, existing := parse(current)
+	_, fresh := parse(draft)
+	var out strings.Builder
+	out.WriteString(current)
+	for _, entry := range fresh {
+		if !entry.feature {
+			continue
+		}
+		// Draft always writes the group path before examples and link labels.
+		if len(entry.routes) == 0 {
+			return "", fmt.Errorf("crawl draft has no route for %q", entry.title)
+		}
+		if covers(existing, entry.routes[0]) {
+			continue
+		}
+		if !strings.HasSuffix(out.String(), "\n") {
+			out.WriteByte('\n')
+		}
+		fmt.Fprintf(&out, "\n## %s\n%s", entry.title, entry.text)
+		existing = append(existing, entry)
+	}
+	return out.String(), nil
+}
+
+func covers(sections []section, path []string) bool {
+	for _, s := range sections {
+		if !s.feature {
+			continue
+		}
+		for _, r := range s.routes {
+			if matches(r, path) || slices.Equal(route(GroupKey("/"+strings.Join(r, "/"))), path) {
+				return true
+			}
+		}
+	}
+	return false
+}

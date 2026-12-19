@@ -119,3 +119,43 @@ func TestGroupKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestRefreshPreservesEditedMapAndAddsOnlyNewRoutes(t *testing.T) {
+	c := crawled()
+	original := strings.TrimSpace(strings.ReplaceAll(featuremap.Draft(c), "TODO", "Hand-written"))
+	original = strings.ReplaceAll(original, "\n", "\r\n")
+	c.Pages = append(c.Pages, featuremap.Page{Path: "/invoices/93", Heading: "Another invoice"}, featuremap.Page{Path: "/reports", Heading: "Reports"})
+	draft := featuremap.Draft(c)
+	merged, err := featuremap.Refresh(original, draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(merged, original+"\n\n## Reports\n") || strings.Count(merged, "### Sub-features") != strings.Count(original, "### Sub-features")+1 {
+		t.Fatalf("unexpected proposal: %s", merged)
+	}
+	if issues := featuremap.Lint(merged); len(issues) != 0 {
+		t.Fatal(issues)
+	}
+	if again, err := featuremap.Refresh(merged, draft); err != nil || again != merged {
+		t.Fatalf("second refresh changed map: %v", err)
+	}
+}
+
+func TestRefreshDoesNotDuplicateAParameterisedRoute(t *testing.T) {
+	c := featuremap.Crawl{Pages: []featuremap.Page{{Path: "/items/42", Heading: "Items"}}}
+	current := strings.ReplaceAll(featuremap.Draft(c), "/items/:id", "/items/{number}")
+	c.Pages[0].Path = "/items/73"
+	c.Pages[0].Heading = "Renamed"
+	if got, err := featuremap.Refresh(current, featuremap.Draft(c)); err != nil || got != current {
+		t.Fatalf("unexpected change: %v\n%s", err, got)
+	}
+}
+
+func TestRefreshRefusesInvalidMaps(t *testing.T) {
+	valid := featuremap.Draft(crawled())
+	for _, inputs := range [][2]string{{"broken", valid}, {valid, "broken"}} {
+		if _, err := featuremap.Refresh(inputs[0], inputs[1]); err == nil {
+			t.Fatal("accepted invalid map")
+		}
+	}
+}
