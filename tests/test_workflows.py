@@ -160,3 +160,26 @@ def test_writer_dispatch_posts_after_a_failed_or_successful_verification(prefix:
     (step,) = [s for s in job["steps"] if s.get("with", {}).get("command") == "post"]
     assert "github.run_id" in step["with"]["run-id"]
     assert "github.sha" in step["with"]["head-sha"]
+
+
+def test_refresh_proposes_only_the_map_on_one_review_branch() -> None:
+    path = _ROOT / "examples/github/map-refresh.yml"
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert workflow[True] == {"push": None}
+    assert workflow["permissions"] == {"contents": "read"}
+    job = workflow["jobs"]["refresh"]
+    assert "github.ref_name == github.event.repository.default_branch" in job["if"]
+    assert "github.ref_type == 'branch'" in job["if"]
+    assert job["concurrency"] == "fc-map-refresh"
+    checkout, install, crawl, create = job["steps"]
+    assert checkout["with"]["persist-credentials"] is False
+    assert "sha256sum --check" in install["run"]
+    assert "fcx map refresh" in crawl["run"]
+    assert "git apply" in crawl["run"]
+    assert "github.token" not in str(crawl)
+    assert create["uses"].startswith("peter-evans/create-pull-request@")
+    assert create["with"]["add-paths"] == ".feature-complete/feature-map.md"
+    assert create["with"]["base"] == "${{ github.event.repository.default_branch }}"
+    assert create["with"]["branch"] == "codex/fc-map-refresh"
+    assert "github.ref_name != 'codex/fc-map-refresh'" in job["if"]
+    assert all(_PINNED.match(line) for line in _uses_lines(path))

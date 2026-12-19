@@ -14,7 +14,7 @@ Keep untrusted app code in the runner sandbox and all forge tokens in fcx.
 
 - [x] 52. Merge new route groups from a crawl into the existing map. Preserve manual text byte for byte and prove a second refresh is a no-op.
 - [x] 53. Run the read-only crawl from `fcx map refresh` on the default branch. Test unchanged maps, new routes and a non-default branch.
-- [ ] 54. Open or update one refresh pull request in CI. Never write to the default branch.
+- [x] 54. Open or update one refresh pull request in CI. Never write to the default branch.
 
 ## Runtime evidence
 
