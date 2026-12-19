@@ -654,17 +654,18 @@ func TestProposalCoversExplicitAPIChange(t *testing.T) {
 
 func TestProposalCannotVerifyAnUnrelatedBehaviour(t *testing.T) {
 	for name, change := range map[string][2]string{
-		"unrelated endpoint": {"/api/summary", "/api/summary/details"},
-		"path suffix":        {"/api/summary", "/api/summary:preview"},
-		"wrong method":       {"GET", "POST"},
-		"UI mention":         {"\"api\"", "\"ui\""},
-		"field only quoted":  {"customer_count is", "old_customer_count is"},
+		"unrelated endpoint":       {"/api/summary", "/api/summary/details"},
+		"path suffix":              {"/api/summary", "/api/summary:preview"},
+		"wrong method":             {"GET", "POST"},
+		"route contradicts action": {"I GET", "I POST"},
+		"UI mention":               {"\"api\"", "\"ui\""},
+		"field only quoted":        {"customer_count is", "old_customer_count is"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			req, m := customers(t)
 			m.replies[2] = json.RawMessage(strings.ReplaceAll(string(m.replies[2]), change[0], change[1]))
 			out, ev := run(t, req, m, intent.Options{})
-			if !out.Skip || out.Reason != "no_criteria_attempted" || len(out.Criteria) != 0 || len(ev.got) != 0 {
+			if len(m.sent) != 3 || !out.Skip || out.Reason != "no_criteria_attempted" || len(out.Criteria) != 0 || len(ev.got) != 0 {
 				t.Fatalf("unrelated proposal escaped: %+v, events = %v", out, ev.got)
 			}
 			if _, ok := warning(out, "criterion_dropped"); !ok {
@@ -688,7 +689,7 @@ func TestProposalMustCoverEachExplicitResponse(t *testing.T) {
 	req, m := customers(t)
 	req.Change.Body += "\n`GET /stats` now returns `visits`."
 	out, _ := run(t, req, m, intent.Options{})
-	if out.Reason != "no_criteria_attempted" {
+	if _, warned := warning(out, "criterion_dropped"); !warned || len(m.sent) != 3 || len(out.Criteria) != 0 || out.Reason != "no_criteria_attempted" {
 		t.Fatalf("the proposal missed the second claim: %+v", out.Criteria)
 	}
 }
@@ -712,5 +713,16 @@ func TestProposalAcceptsQuotedFieldNames(t *testing.T) {
 	out, _ := run(t, req, m, intent.Options{})
 	if out.Skip || len(out.Criteria) != 1 || !strings.Contains(out.Criteria[0].Then, "`customer_count`") {
 		t.Fatalf("criteria: %+v", out)
+	}
+}
+
+func TestAPIMentionInSetupDoesNotBlockUI(t *testing.T) {
+	req, m := customers(t)
+	req.Manifest.Surfaces.API = &contract.APISurface{Enabled: false}
+	req.Change.Title = "Update Team page"
+	req.Change.Body = "On /settings/team, deleting a member leaves the page unchanged.\nFor setup, GET /api/summary returns customer_count."
+	out, _ := run(t, req, m, intent.Options{})
+	if out.Skip || len(out.Criteria) != 1 || out.Criteria[0].Route != "/settings/team" {
+		t.Fatalf("criteria: %+v, stopped: %q", out.Criteria, out.Stopped)
 	}
 }

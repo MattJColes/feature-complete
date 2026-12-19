@@ -174,12 +174,12 @@ func (o *Outcome) stop(reason string) []contract.Warning {
 
 const httpMethod = `\b(?:GET|POST|PUT|PATCH|DELETE) /`
 
+const responseField = `(?:\x60\w+\x60|[a-z]\w*(?:_[a-z]|[A-Z])\w*\b)`
+
 // responseClaim recognises concrete claims such as "GET /stats returns
 // visit_count". A path used for setup or an ordinary prose description does
 // not establish a response field. A quote alone is never an assertion.
-const responseField = `(?:\x60\w+\x60|[a-z]\w*(?:_[a-z]|[A-Z])\w*\b)`
-
-var responseClaim = regexp.MustCompile(`(` + httpMethod + `[\w/~.-]+)\x60?\s+(?:now\s+)?(?:returns|includes)\s+(` + responseField + `)`)
+var responseClaim = regexp.MustCompile(`(?m)(?:^|[.!?]\s+|^Title: )\s*(?:[-*] |[0-9]+\. )?\x60?(` + httpMethod + `[\w/~.-]+)\x60?\s+(?:now\s+)?(?:returns|includes)\s+(` + responseField + `)`)
 
 // Read the whole path so /stats:preview cannot stand in for /stats.
 var endpointPattern = regexp.MustCompile(httpMethod + `[^\s?\x60]*`)
@@ -195,7 +195,11 @@ func coversResponses(claims [][]string, criteria []contract.Criterion) bool {
 			continue
 		}
 		fields := identifierPattern.FindAllString(c.Then, -1)
-		for _, raw := range endpointPattern.FindAllString(c.When+"\n"+c.Route, -1) {
+		actions := endpointPattern.FindAllString(c.When, -1)
+		if len(actions) == 0 {
+			actions = endpointPattern.FindAllString(c.Route, -1)
+		}
+		for _, raw := range actions {
 			path := strings.TrimRight(raw, ".,;)")
 			assertions[path] = append(assertions[path], fields)
 		}
