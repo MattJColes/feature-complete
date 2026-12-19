@@ -1,4 +1,4 @@
-## ADDED Requirements
+## MODIFIED Requirements
 
 ### Requirement: The post job takes its target and gate from trusted sources
 
@@ -8,6 +8,8 @@ dispatched run's pull request and head SHALL come from the run name that the
 base branch's workflow sets. The post job SHALL read `gate.fail_on` and
 `gate.partial` from the base branch's manifest through the forge API, and
 MUST refuse a result whose `run_key` is not that pull request's and head's.
+
+<!-- anchor: forge-posting.target -->
 
 #### Scenario: an artifact that names another pull request
 - **WHEN** the artifact's `run_key` names pull request 17 and the event's run is for pull request 482
@@ -24,6 +26,8 @@ file under `.github/actions/`, the post job MUST NOT post the result's
 verdict, because GitHub ran the pull request's copy of the workflow. It
 SHALL set the check run to `action_required` and say that a writer can run
 `/fc verify`, which runs the base branch's workflow.
+
+<!-- anchor: forge-posting.workflow-edits -->
 
 #### Scenario: a pull request that edits the verify workflow
 - **WHEN** a pull request changes `.github/workflows/fc-verify.yml` and its artifact says `verified`

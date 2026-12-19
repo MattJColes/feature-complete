@@ -13,10 +13,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The living specs must stay valid: every requirement leads with SHALL or
-  # MUST and has a WHEN/THEN scenario.
   specs:
+    name: OpenSpec archive dry runs
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,9 +26,14 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - name: Validate OpenSpec specs
-        # Pinned so a new OpenSpec release cannot fail an unrelated pull request.
-        run: npx -y @fission-ai/openspec@2.4.1 validate --specs
+          package-manager-cache: false
+      - name: Validate specs and rehearse each active archive
+        run: |
+          tools="$(mktemp -d)"
+          trap 'rm -rf "$tools"' EXIT
+          npm install --prefix "$tools" --ignore-scripts --no-audit --no-fund @fission-ai/openspec@2.4.1
+          export PATH="$tools/node_modules/.bin:$PATH"
+          node --test --test-reporter=spec .github/scripts/openspec-archives.test.mjs
 
   # Schemas, examples, docs gates and spec shape, all in Python.
   repo-checks:
