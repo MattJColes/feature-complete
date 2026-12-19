@@ -181,6 +181,13 @@ func TestCriteriaFailsLoudly(t *testing.T) {
 			edit: func(r map[string]any) { delete(r, "model"); delete(r["manifest"].(map[string]any), "model") },
 			want: "name no model",
 		},
+		"no criterion for the response": {
+			deps: scriptedDeps(&replies{by: map[string]string{"propose_criteria": twoCriteria, "classify_change": `{"class": "runtime", "reason": "code"}`}}),
+			edit: func(r map[string]any) {
+				r["change"].(map[string]any)["body"] = "GET /api/summary includes customer_count."
+			},
+			want: "API response",
+		},
 		"a model that fails": {
 			deps: scriptedDeps(&replies{by: map[string]string{"classify_change": `{"class": "runtime", "reason": "code"}`}}),
 			want: "unscripted call propose_criteria",
@@ -238,4 +245,19 @@ func executeWith(t *testing.T, args []string, stdout, stderr *bytes.Buffer, deps
 		return exitToolFailure
 	}
 	return 0
+}
+
+func TestRunStopsBeforeBootIfCriteriaMissTheClaimTwice(t *testing.T) {
+	path, dir := criteriaRequest(t, func(r map[string]any) {
+		r["change"].(map[string]any)["body"] = "GET /api/summary includes customer_count."
+	})
+	m := &replies{by: map[string]string{"propose_criteria": twoCriteria, "classify_change": `{"class": "runtime", "reason": "code"}`}}
+	var stdout, stderr bytes.Buffer
+	if err := runRequest(t.Context(), path, &stdout, &stderr, scriptedDeps(m)); err != nil {
+		t.Fatalf("runRequest: %v\n%s", err, stderr.String())
+	}
+	res, _ := checkOutput(t, stdout.Bytes(), dir)
+	if res.Verdict != contract.VerdictNotRunnable || res.VerdictRule != "V3" || res.Reason != "no_criteria_attempted" || len(m.calls) != 3 {
+		t.Fatalf("verdict %s (%s) by %s after %v", res.Verdict, res.Reason, res.VerdictRule, m.calls)
+	}
 }

@@ -133,14 +133,16 @@ func Run(ctx context.Context, s Stage, req contract.Request, opts Options) (Outc
 	if len(req.Criteria) > 0 {
 		out.Criteria, dropped = keepAuthorCriteria(req.Criteria, &req.Manifest)
 	} else {
-		proposed, usage, err := propose(ctx, s.Model, req.Model.Model, in, &req.Manifest)
-		out.spent(req.Model.Model, usage)
+		var err error
+		dropped, err = out.generate(ctx, s.Model, req.Model.Model, in, &req.Manifest)
 		if err != nil {
 			return Outcome{}, err
 		}
-		out.Criteria, dropped = settle(proposed, in.intent, &req.Manifest)
 	}
 	out.Warnings = append(out.Warnings, dropped...)
+	if out.Stopped != "" {
+		return out, nil
+	}
 
 	if err := validate(out.Criteria); err != nil {
 		return Outcome{}, err
