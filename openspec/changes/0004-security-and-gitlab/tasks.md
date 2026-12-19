@@ -23,4 +23,4 @@ Keep untrusted app code in the runner sandbox and all forge tokens in fcx.
 
 ## Team gate
 
-- [ ] 57. Register the team sample and acceptance threshold before scoring. Record each head, outcome, evidence and adjudication. Report incomplete runs separately. Count wrong failures against correct changes and record the denominator.
+- [x] 57. Register the team sample and acceptance threshold before scoring. Record each head, outcome, evidence and adjudication. Report incomplete runs separately. Count wrong failures against correct changes and record the denominator.

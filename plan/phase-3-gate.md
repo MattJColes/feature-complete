@@ -2,7 +2,7 @@
 
 ## Registration
 
-Status: **unmeasured**. These rules and the ten heads below are fixed before
+Status: **gate open**. These rules and the ten heads below are fixed before
 running the verifier. This is a pilot on one public team app. It cannot
 estimate the error rate across repositories.
 
@@ -47,4 +47,56 @@ Do not replace hard cases, change thresholds or count fixture runs.
 
 ## Results
 
-No verified outcomes yet. The false failure rate is undefined.
+**Gate open.** Four failed verdicts and six partial verdicts. No case
+finished with proof of all its intended behaviour. There are **zero**
+fully adjudicated correct, completed changes, so the false failure rate
+is **undefined**. Do not report 0%, or treat four failures out of ten
+as a false failure rate.
+
+The [private harness](https://github.com/MattJColes/feature-complete-bench/pull/59)
+used release 0.19.5 and OpenRouter `deepseek/deepseek-v4.1-flash`.
+It rebuilt the two trees with an identical build and manifest, using the
+original PR title as the change description. It did not post upstream.
+The default build had no Feature Map. This measures local verification
+on team changes, not GitLab delivery or a released Phase 3 binary.
+
+Each run link needs bench access. Open its `team-proof` artifact for
+`run-result.json` and `evidence/evidence.json`. The harness retains
+artifacts for 30 days. All 767 indexed files matched their SHA-256 sums.
+The ten reports record 695 model calls and an estimated US$1.8242.
+The first XML attempt stopped without usage data. Its cost is unknown.
+The run limits of 15 minutes, US$0.50 estimated spend and 20 turns
+were starting values, not measured ceilings.
+
+| Change | Run | Verdict | Verified / total | Review of the evidence |
+| --- | --- | --- | --- | --- |
+| #1369 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50473332605) | failed | 1/6 | ac-2 checked the wrong link. The follow banner defaults to hidden. ev-0026 shows the navigation label without the hyphen, as specified for navigation. The spend limit left two criteria untouched. |
+| #1368 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50474917378) | failed | 0/4 | ac-2 searched the compiled JavaScript in ev-0024 for a literal string. This cannot show whether following a saved tool opens its page. |
+| #1363 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50474918592) | partially_verified | 0/4 | The editor attempts ran out of turns or time. No decisive heading check. |
+| #1360 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50474919760) | partially_verified | 0/7 | The time limit left three criteria untouched. The earlier attempts did not prove the drag and drop behaviour. |
+| #1359 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50476356874) | partially_verified | 1/5 | Four disputed checks on displayed JSON or error text. Only the alias copy passed. |
+| #1337 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50476434277) | partially_verified | 0/4 | The time limit left two checks untouched. Neither of the first two established the language change. |
+| #1243 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50476428212) | partially_verified | 6/7 | The normalisation examples passed. The empty input check reached its turn limit. |
+| #1231 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50478176907) | failed | 5/8 | Mixed. ev-0062 shows the expected attribute values with escaped quotes. ev-0085 and the ac-7 final photo show empty output but no expected error for malformed XML. |
+| #1213 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50478053097) | partially_verified | 2/3 | Refresh worked. The run did not establish whether the settings were preserved. |
+| #1202 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50477396711) | failed | 1/6 | ac-1 and ac-2 searched the compiled JavaScript in ev-0006, ev-0007, ev-0026 and ev-0027. That cannot establish favourites persistence across languages or migration of old values. |
+
+The [first XML run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50477224310)
+ended with `sandbox_unavailable`. The table uses the single infrastructure
+retry on the same head. No completed result was replaced.
+
+### Adjudication
+
+Of 54 criteria, 16 verified, six failed and 32 remained unverified.
+The unverified group includes 20 inconclusive attempts, five disputed
+checks and seven unattempted checks. Five of the six failed criteria
+used evidence that did not support the failure. The sixth, the missing
+XML validation message, has visible support. A bad assertion does not
+prove that the entire change is correct. Track the 49 accessibility
+observations from the sweep separately. Their presence does not establish
+that these changes introduced them.
+
+Keep the gate open. The next investigation should distinguish checks on
+app behaviour from searches of bundled source, verify the intended control
+is visible, and compare displayed values without mistaking snapshot
+escaping for user-visible characters. Keep the raw outcomes above.

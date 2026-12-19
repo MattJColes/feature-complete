@@ -74,6 +74,8 @@ Scoped security probe, GitLab MR adapter with uploaded media, Feature Map
 refresh, base vs head visuals.
 
 **Gate:** low false positives on real team PRs.
+[The ten-change pilot](phase-3-gate.md) left the gate open. Four verdicts
+failed and six were partial. There was no complete, correct denominator.
 
 The [Phase 3 tasks](../openspec/changes/0004-security-and-gitlab/tasks.md)
 continue from task 47. See the [proposal](../openspec/changes/0004-security-and-gitlab/proposal.md)
