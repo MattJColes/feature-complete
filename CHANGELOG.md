@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.19.5](https://github.com/MattJColes/feature-complete/compare/v0.19.4...v0.19.5) (2026-12-19)
+
+
+### Bug Fixes
+
+* check navigation against the recorded browser URL ([5829bbf](https://github.com/MattJColes/feature-complete/commit/5829bbfebde8968e94202536df88e6f90e52020f993b27f6376eb3bae0beb7e2))
+* check navigation against the recorded browser URL ([ea4d8e5](https://github.com/MattJColes/feature-complete/commit/ea4d8e527d3d19361ca7451a1c9b98d1141a102cade5a8fc238067af26c219c3))
+* reject malformed URL assertions before recording a check ([fe8d075](https://github.com/MattJColes/feature-complete/commit/fe8d0754a0e69e17e86faf207e5650ba2c691fb9e2ee54ece6eebf023f91b881))
+* use a purple viewfinder badge on GitHub Marketplace ([dd13880](https://github.com/MattJColes/feature-complete/commit/dd1388046571d52d46adb56a971e041f70a174a301d3a52da765c31f2a438c81))
+
 ## [0.19.4](https://github.com/MattJColes/feature-complete/compare/v0.19.3...v0.19.4) (2026-12-19)
 
 
