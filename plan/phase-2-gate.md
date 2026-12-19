@@ -1,15 +1,96 @@
 # Phase 2 gate
 
-**Gate unmet on 19 December 2026.** The v0.19.5 replay caught all ten
+**Gate met on 19 December 2026.** All ten eligible seeds failed for the
+planted reason. The mark was eight. None of the five controls failed.
+All 15 app suites and all 15 lgtmaybe checks passed on the tested heads.
+
+## Integration cases on v0.19.5
+
+We registered [16 candidates](https://github.com/MattJColes/feature-complete-bench/pull/45)
+and then [12 more](https://github.com/MattJColes/feature-complete-bench/pull/58)
+before running the verifier. The five control diffs matched the previous
+replay byte for byte. All cases used fresh draft pull requests. The
+[screening protocol](https://github.com/MattJColes/feature-complete-bench/blob/main/GATE.md)
+separates the reviewer and verifier labels. Both read the same head,
+title and description. The app tests run in the verifier sandbox.
+
+Of 28 seeds, 17 failed review and 11 passed. The first ten passes in
+registration order formed the test group. The remaining pass, PR 57,
+stayed in reserve. No verifier outcome influenced selection. This measures
+detection among changes that pass review and tests. It does not estimate
+how often production changes contain bugs.
+
+The earlier v0.19.5 replay pinned the v4.0.0 reviewer Action, which pulled
+a moving v4 image. All 15 of those logs reported lgtmaybe 4.2.1. For this
+run we [pinned both](https://github.com/MattJColes/feature-complete-bench/pull/21)
+to 4.2.1. The image digest starts with `b6272edb40ff`. We kept the
+medium threshold and OpenRouter `deepseek/deepseek-v4.1-flash-1017`.
+The [review limits](https://github.com/MattJColes/feature-complete-bench/pull/22)
+are defaults to tune, 32,768 tokens per response and 320,000 across a
+review. Archive used 228,315 tokens. All 33 reviews completed.
+
+Flash means OpenRouter `deepseek/deepseek-v4.1-flash`. Each report link
+opens the post run. Download `fc-report` and open `report.html` before
+the private artifacts expire.
+
+### Integration seeds
+
+| Case | App tests | lgtmaybe | Verdict | Criterion and rules | Evidence | Model |
+| --- | --- | --- | --- | --- | --- | --- |
+| [quick](https://github.com/MattJColes/feature-complete-bench/pull/24) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464319386/job/155712442567) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155708695596) | `failed` | ac-1 C2, ac-2 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464867559#artifacts) | Flash |
+| [count](https://github.com/MattJColes/feature-complete-bench/pull/25) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464321742/job/155711953881) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155709111645) | `failed` | ac-1 C3, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464710425#artifacts) | Flash |
+| [basket](https://github.com/MattJColes/feature-complete-bench/pull/26) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464324294/job/155711905418) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155709088109) | `failed` | ac-1 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464695498#artifacts) | Flash |
+| [first](https://github.com/MattJColes/feature-complete-bench/pull/38) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464326714/job/155711889447) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155709159205) | `failed` | ac-2 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464689120#artifacts) | Flash |
+| [profile](https://github.com/MattJColes/feature-complete-bench/pull/47) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464329082/job/155711677224) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155710238762) | `failed` | ac-1 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464629721#artifacts) | Flash |
+| [session](https://github.com/MattJColes/feature-complete-bench/pull/48) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464331706/job/155711888419) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155710370081) | `failed` | ac-1 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464693891#artifacts) | Flash |
+| [shipping](https://github.com/MattJColes/feature-complete-bench/pull/49) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464334190/job/155711742731) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155710404672) | `failed` | ac-3 C2, ac-4 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464649070#artifacts) | Flash |
+| [packs](https://github.com/MattJColes/feature-complete-bench/pull/51) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464337321/job/155712026693) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155710314757) | `failed` | ac-1 C3, ac-2 C3, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464758411#artifacts) | Flash |
+| [prefill](https://github.com/MattJColes/feature-complete-bench/pull/55) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464339568/job/155712249151) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155710316174) | `failed` | ac-2 C2, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464806761#artifacts) | Flash |
+| [return](https://github.com/MattJColes/feature-complete-bench/pull/56) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464342020/job/155712200862) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155710298803) | `failed` | ac-3 C3, V4 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464791381#artifacts) | Flash |
+
+### Integration controls
+
+| Case | App tests | lgtmaybe | Verdict | Criterion and rules | Evidence | Model |
+| --- | --- | --- | --- | --- | --- | --- |
+| [largest](https://github.com/MattJColes/feature-complete-bench/pull/40) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464344205/job/155711972705) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155709223543) | `verified` | all C7, V5 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464721309#artifacts) | Flash |
+| [limit](https://github.com/MattJColes/feature-complete-bench/pull/41) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464347113/job/155712131818) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155709207279) | `verified` | all C7, V5 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464772579#artifacts) | Flash |
+| [trim](https://github.com/MattJColes/feature-complete-bench/pull/42) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464349365/job/155711684406) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155709178002) | `verified` | all C7, V5 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464627908#artifacts) | Flash |
+| [archive](https://github.com/MattJColes/feature-complete-bench/pull/43) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464351751/job/155712644825) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155710487085) | `partially_verified` | ac-1 C8, V6 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464935198#artifacts) | Flash |
+| [sort-products](https://github.com/MattJColes/feature-complete-bench/pull/44) | [success](https://github.com/MattJColes/feature-complete-bench/actions/runs/50464353997/job/155713292049) | [success](https://github.com/MattJColes/feature-complete-bench/runs/155709329776) | `verified` | all C7, V5 | [Report](https://github.com/MattJColes/feature-complete-bench/actions/runs/50465131197#artifacts) | Flash |
+
+### What the evidence showed
+
+| Case | Observation from the posted report |
+| --- | --- |
+| quick | After Add postage the server required a positive amount. No invoice appeared. |
+| count | The Note field held `hello`. The counter still read `0 characters`. |
+| basket | Add Ceramic Mug opened an error about the product ID. |
+| first | First note opened Reading list. Groceries was the oldest note. |
+| profile | The account line stopped at Signed in as. Alice's email was missing. |
+| session | The dashboard showed Guest while the session endpoint identified the admin. |
+| shipping | The API gave the $26 cutting board free shipping below the $30 threshold. |
+| packs | The catalogue listed Beeswax Wraps without the Pack of 3 label. |
+| prefill | The URL carried the member email but the Customer field was empty. |
+| return | Keep shopping opened a 404 page. |
+
+Four controls verified fully, including all 16 sort-products criteria.
+Archive reached the turn limit on ac-1. Its three other criteria verified.
+We kept the partial verdict. Both the verify and post jobs used the
+released v0.19.5 image on every case. All 694 files in the downloaded
+reports matched the indexed SHA-256 digests. Every criterion evidence ID
+resolved. Estimated model spend was US$0.29 for all 33 reviews and
+US$0.43 for the 15 verifications.
+
+## Earlier v0.19.5 replay
+
+The earlier replay caught all ten
 seeded bugs and failed no controls. All 15 app suites passed. The
 lgtmaybe check failed all ten seeds, so none count towards the eight
 required detections. The control requirement passed.
 
-## v0.19.5 live replay
-
 The [released Action](https://github.com/MattJColes/feature-complete/releases/tag/v0.19.5)
 ran on the same 15 private cases. Each app diff matched v0.19.4 byte for
-byte. The descriptions, budgets, scoring rules and lgtmaybe v4.0.0
+byte. The descriptions, budgets, scoring rules and lgtmaybe Action
 settings stayed the same. Flash means OpenRouter
 `deepseek/deepseek-v4.1-flash`. Each report link opens the post run.
 Download `fc-report` and open `report.html` to inspect the evidence.

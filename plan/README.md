@@ -65,8 +65,8 @@ The change proposal is
 and its [task list](../openspec/changes/0002-ci-and-github/tasks.md)
 carries on from MVP task 24, one task per pull request. The gate runs its
 cases in `MattJColes/feature-complete-bench`. The [gate record](phase-2-gate.md)
-tracks the ten seeds and five controls. The v0.19.5 replay caught all ten seeds.
-No control failed. The gate remains open because no seed passed both checks.
+shows the gate passed on 19 December 2026. All ten eligible seeds failed
+for the planted reason. None of the five controls failed.
 
 ## Phase 3: Security and GitLab
 
