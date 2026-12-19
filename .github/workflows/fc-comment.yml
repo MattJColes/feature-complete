@@ -13,6 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: MattJColes/feature-complete@8fc6e802ed2a6c164dc6518800025ac597eb93f2b666cb624aa46bc34ccb2c6e # v0.19.3
+      - uses: MattJColes/feature-complete@c7dc5b60af29d12c5a547bbf47bbcafc657dd18ff92e6402dc323b4f3b3ed6f4 # v0.19.4
         with:
           command: comment
