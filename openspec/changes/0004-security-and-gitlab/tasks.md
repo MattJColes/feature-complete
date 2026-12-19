@@ -6,7 +6,7 @@ Keep untrusted app code in the runner sandbox and all forge tokens in fcx.
 ## GitLab
 
 - [x] 48. Read merge request context through the GitLab API. Check nested projects, forks, pagination, changed revisions and incomplete diffs with a fixture server.
-- [ ] 49. Create and update a bot-owned summary note. Post the commit status and check duplicate runs and stale heads.
+- [x] 49. Create and update a bot-owned summary note. Post the commit status and check duplicate runs and stale heads.
 - [ ] 50. Upload validated media through the project API and render inline previews. Refuse foreign URLs and test the artifact fallback.
 - [ ] 51. Wire GitLab CI verification and trusted posting. Test a merge request from checkout through report delivery, including an artifact for a different project. Document the pipeline.
 
