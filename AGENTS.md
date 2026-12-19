@@ -9,9 +9,10 @@ to look. For how a feature behaves, follow its pointer (`docs/explanation/`,
 ## Finding work
 
 [Phase gates](plan/README.md) track progress. For CI and GitHub work,
-use the unchecked items in the [phase 2 task list](openspec/changes/0002-ci-and-github/tasks.md)
-in order, one task per pull request. Check the [gate record](plan/phase-2-gate.md)
-before claiming the benchmark passed.
+see the [Phase 2 gate record](plan/phase-2-gate.md) and the deferred bot
+probe in the [Phase 2 tasks](openspec/changes/0002-ci-and-github/tasks.md).
+For Phase 3, follow the [task list](openspec/changes/0004-security-and-gitlab/tasks.md)
+in order, one task per pull request.
 
 ## What This Is
 
