@@ -87,7 +87,7 @@ func githubPost(ctx context.Context, input string, id int64, head string) error 
 	if err := publishReport(ctx, gw, head, report, checked.conclusion, opts); err != nil {
 		return err
 	}
-	if lines := report.Inline(); len(lines) > 0 {
+	if lines := report.Inline(pr.Diff); len(lines) > 0 {
 		return gw.PostInlineFindings(ctx, head, lines)
 	}
 	return nil
