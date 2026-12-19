@@ -75,6 +75,10 @@ refresh, base vs head visuals.
 
 **Gate:** low false positives on real team PRs.
 
+The [Phase 3 tasks](../openspec/changes/0004-security-and-gitlab/tasks.md)
+continue from task 47. See the [proposal](../openspec/changes/0004-security-and-gitlab/proposal.md)
+for the GitLab trust boundary.
+
 ## Phase 4: Scale
 
 Parallel criteria runs, remote sandboxes, CLI and worker apps, fix
