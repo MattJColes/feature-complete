@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.20.0](https://github.com/MattJColes/feature-complete/compare/v0.19.5...v0.20.0) (2026-12-19)
+
+
+### Features
+
+* post bot-owned GitLab notes and commit statuses ([927e4de](https://github.com/MattJColes/feature-complete/commit/927e4deae7980ab324c127574c3480c7d0c44fb4575aa3a9d4c50346bc8d7ce0))
+* post bot-owned GitLab notes and commit statuses ([2b12ee9](https://github.com/MattJColes/feature-complete/commit/2b12ee9a7460596947cc459321c4da2e1195482599e3a6330330ba0ef0e353f7))
+* preserve manual feature map entries during refresh ([c2a21c1](https://github.com/MattJColes/feature-complete/commit/c2a21c1c659ea64de48b0dce1c1d0866b95d42b074b68c55781a919acdf00cff))
+* preserve manual feature map entries during refresh ([20708e6](https://github.com/MattJColes/feature-complete/commit/20708e6d437899b02791c66f12e040327c6a5737d7921ee493647323b10d4566))
+* propose feature map updates from the default branch ([c3451d9](https://github.com/MattJColes/feature-complete/commit/c3451d937bf6673041756d01422b8fab9485656091f0d139cef2b46e40f604cf))
+* propose feature map updates from the default branch ([215ef30](https://github.com/MattJColes/feature-complete/commit/215ef30afffa1f9fadbec88d9835b3278eb5edf9d3fca42770944fc9b9a9270e))
+* read GitLab merge request context at a stable revision ([0687bf5](https://github.com/MattJColes/feature-complete/commit/0687bf5a9bba5316d252d57299745e796aa682a40fdded0932e2255c2e591a62))
+* read GitLab merge request context at a stable revision ([f819184](https://github.com/MattJColes/feature-complete/commit/f8191847f10aef4808304651ab05b73751609e07254651b506ef7dd4a1fa9255))
+* report passive response redaction coverage in the sweep ([04143ba](https://github.com/MattJColes/feature-complete/commit/04143ba090cd58f8346fb322f2bfef07c8216456ebe0ae01b9172a91f0aab82e))
+* report passive response redaction coverage in the sweep ([e5c914b](https://github.com/MattJColes/feature-complete/commit/e5c914b853a167c32c67a696d8ea2ad11cfed3167b4fbe6b839365cf04357cc8))
+* upload validated GitLab previews and photos ([2e4b5d3](https://github.com/MattJColes/feature-complete/commit/2e4b5d396a3c0f2aa8b489135f393a024e2a0e527b9735fecdd3035fba956e44))
+* upload validated GitLab previews and photos ([9017c69](https://github.com/MattJColes/feature-complete/commit/9017c69cc2b9bda377e0b5d5fa8c453fe267adaeb9b9231f06ec6144086d44de))
+
+
+### Bug Fixes
+
+* skip visual comparisons when a base checkout is missing ([34d6128](https://github.com/MattJColes/feature-complete/commit/34d61284adf3054724cae082ccde7be42f328112f722fd37407a77b292c13a13))
+* skip visual comparisons when a base checkout is missing ([452143d](https://github.com/MattJColes/feature-complete/commit/452143d079e482e85d53f0add82871858e8d1f2e53e62f9c47feee3cd7f46abe))
+
 ## [0.19.5](https://github.com/MattJColes/feature-complete/compare/v0.19.4...v0.19.5) (2026-12-19)
 
 
