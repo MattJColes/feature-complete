@@ -1,5 +1,8 @@
 name: feature-complete
 description: Verify a pull request in a sandbox or publish a checked report
+branding:
+  icon: maximize
+  color: purple
 inputs:
   post-identity:
     description: Use github-token or opt in to github-app on the post job
