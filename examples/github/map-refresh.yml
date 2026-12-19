@@ -1,0 +1,59 @@
+# Copy to .github/workflows/map-refresh.yml. Reserve codex/fc-map-refresh
+# for the bot. Set FC_VERSION (without v) and FC_LINUX_AMD64_SHA256 from
+# a release that includes map refresh. Adjust both map paths if needed.
+name: Refresh Feature Map
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    if: >-
+      github.ref_type == 'branch' &&
+      github.ref_name == github.event.repository.default_branch &&
+      github.ref_name != 'codex/fc-map-refresh'
+    concurrency: fc-map-refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install the pinned release
+        env:
+          VERSION: ${{ vars.FC_VERSION }}
+          SHA256: ${{ vars.FC_LINUX_AMD64_SHA256 }}
+        run: |
+          set -eu
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$SHA256" =~ ^[a-f0-9]{64}$ ]]
+          cd "$RUNNER_TEMP"
+          curl --fail --location --max-time 120 --proto '=https' -o fc.tar.gz \
+            "https://github.com/MattJColes/feature-complete/releases/download/v$VERSION/feature-complete_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  fc.tar.gz" | sha256sum --check
+          tar -xzf fc.tar.gz fcx fc-runner
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Draft the change
+        run: |
+          set -eu
+          git symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$GITHUB_REF_NAME"
+          patch=$(mktemp)
+          fcx map refresh > "$patch"
+          if [ -s "$patch" ]; then
+            git apply --include='.feature-complete/feature-map.md' "$patch"
+            fcx map lint
+          fi
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          base: ${{ github.event.repository.default_branch }}
+          branch: codex/fc-map-refresh
+          add-paths: .feature-complete/feature-map.md
+          commit-message: 'docs: refresh the Feature Map'
+          title: 'docs: refresh the Feature Map'
+          body: Review the new routes and fill in the TODOs before merging.
+          draft: true
