@@ -26,6 +26,8 @@ type session struct {
 	client  *http.Client
 	states  map[string]*playwright.StorageState
 	firstUI string
+	// exercised tracks writes to this boot, irrespective of replayed results.
+	exercised bool
 	// secrets are the test users' passwords, for redacting anything the
 	// session writes outside the evidence writer.
 	secrets []string
@@ -146,6 +148,31 @@ func (s *session) login(ctx context.Context, sb *sandbox.Sandbox, br *browser.Br
 // Epoch names the sandbox. A new boot is a new project, so a resumed
 // attempt from an old sandbox comes back stale.
 func (s *session) Epoch() string { return s.sb.Project() }
+
+// prepareAttempt only runs for child workflows that actually execute.
+// A completed criterion replayed after a crash left no data in this boot.
+func (s *session) prepareAttempt(ctx context.Context, dir string) error {
+	if !s.exercised {
+		s.exercised = true
+		return nil
+	}
+	if s.client != nil {
+		s.client.CloseIdleConnections()
+	}
+	// Setup and login must not consume another attempt's ordered fakes.
+	if err := s.out.begin(ctx, dir+"/setup"); err != nil {
+		return err
+	}
+	if err := s.sb.ResetApp(ctx); err != nil {
+		return fmt.Errorf("live: reset the app between criteria: %w", err)
+	}
+	if s.br == nil {
+		return nil
+	}
+	clear(s.states)
+	s.secrets = nil
+	return s.login(ctx, s.sb, s.br)
+}
 
 // cookieHeader is the role's session cookies for the app, for the HTTP
 // tool. An unknown role or no cookies gives no header.

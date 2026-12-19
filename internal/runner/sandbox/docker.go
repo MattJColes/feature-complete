@@ -350,6 +350,19 @@ func (s *Sandbox) boot(ctx context.Context, p plan) error {
 		}
 		return nil
 	}
+	return s.startApp(ctx, p)
+}
+
+// ResetApp replaces the app and its data without reopening build egress.
+// The frozen compose model keeps the run network and gateway CA external.
+func (s *Sandbox) ResetApp(ctx context.Context) error {
+	if err := s.removeApp(ctx); err != nil {
+		return err
+	}
+	return s.startApp(ctx, s.plan)
+}
+
+func (s *Sandbox) startApp(ctx context.Context, p plan) error {
 	if err := s.start(ctx, p.start); err != nil {
 		return err
 	}
@@ -849,12 +862,22 @@ func (s *Sandbox) removeLabelled(ctx context.Context) error {
 // down removes the app's containers and volumes, then the images compose
 // built for it: down keeps those, since the frozen model names each one.
 func (s *Sandbox) down(ctx context.Context) error {
-	res, err := s.docker.run(ctx, nil, s.compose("down", "-v", "--remove-orphans", "-t", "5")...)
-	if err != nil || res.exit != 0 {
-		return fmt.Errorf("compose down: exit %d: %w", res.exit, err)
+	if err := s.removeApp(ctx); err != nil {
+		return err
 	}
 	if _, err := removeImages(ctx, s.docker, composeProjectLabel+"="+s.project); err != nil {
 		return err
+	}
+	return nil
+}
+
+func (s *Sandbox) removeApp(ctx context.Context) error {
+	res, err := s.docker.run(ctx, nil, s.compose("down", "-v", "--remove-orphans", "-t", "5")...)
+	if err != nil {
+		return fmt.Errorf("compose down: %w", err)
+	}
+	if res.exit != 0 {
+		return fmt.Errorf("compose down: exit %d", res.exit)
 	}
 	return nil
 }

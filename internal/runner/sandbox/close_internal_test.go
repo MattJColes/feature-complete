@@ -151,3 +151,14 @@ func TestCloseRemovesEveryContainerItLabelled(t *testing.T) {
 		t.Errorf("the run network was removed at %d, before the labelled containers at %d", net, rm)
 	}
 }
+
+func TestResetAppRefusesToStartWhenVolumesCannotBeRemoved(t *testing.T) {
+	f, d := newFakeDocker(t, rule{pattern: "compose *down -v*", code: 1})
+	sb := booted(t, d)
+	if err := sb.ResetApp(t.Context()); err == nil {
+		t.Fatal("reset succeeded after compose down failed")
+	}
+	if calls := f.calls(); len(calls) != 1 {
+		t.Errorf("expected just compose down, got %v", calls)
+	}
+}

@@ -47,9 +47,14 @@ For each criterion, the runner SHALL start a fresh browser context logged in
 as the criterion's role, with video, HAR and tracing on, run the agent loop
 until it proposes `verified`, `failed` or `unverified` or reaches
 `budget.max_turns`, then stop recording. The attempt's window is from context
-start to recording stop.
+start to recording stop. Between criteria the runner SHALL recreate app
+containers and volumes, repeat setup and login, and stop on reset failure.
 
 <!-- anchor: exercise-and-evidence.attempt -->
+
+#### Scenario: one criterion writes data
+- **WHEN** one criterion creates invoices and the next checks an aggregate
+- **THEN** the second criterion starts with the manifest's seed data and none of the first criterion's invoices
 
 #### Scenario: the agent runs out of turns
 - **WHEN** an attempt reaches `max_turns` without a proposal
