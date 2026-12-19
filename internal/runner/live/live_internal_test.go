@@ -14,6 +14,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/run"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
+	"github.com/MattJColes/feature-complete/internal/runner/stages/sweep"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -138,5 +139,16 @@ func TestResumedAttemptFromOldProjectLeavesNewAppAlone(t *testing.T) {
 	got, err := s.Attempt(t.Context(), nil, contract.Criterion{}, 1, "old-project", budget.Limit{})
 	if err != nil || !got.Stale || got.Attempt != 1 {
 		t.Fatalf("old attempt returned %+v, %v", got, err)
+	}
+}
+
+func TestHeadPhotosWithoutBaseDoNotClaimZeroChanges(t *testing.T) {
+	s := &session{st: New(Options{})}
+	vis, err := s.visual(t.Context(), make([]sweep.Shot, 2), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if vis.Count() != nil || vis.Skipped != 2 || len(vis.Warnings) != 1 || vis.Warnings[0].Code != sweep.WarnBasePhotosMissing {
+		t.Errorf("missing base must skip both comparisons with one warning, got %+v", vis)
 	}
 }
