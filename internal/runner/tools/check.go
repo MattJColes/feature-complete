@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
@@ -126,10 +127,8 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		if pageURL == "" {
 			return failed("record a new browser snapshot to check page_url"), nil
 		}
-		want, err := resolve(env.BaseURL, in.PageURL)
-		path := strings.HasPrefix(in.PageURL, "/") && !strings.HasPrefix(in.PageURL, "//")
-		absolute := strings.HasPrefix(in.PageURL, "https://") || strings.HasPrefix(in.PageURL, "http://")
-		if err != nil || (!path && !absolute) {
+		want, valid := expectedPageURL(env.BaseURL, in.PageURL)
+		if !valid {
 			return failed("page_url needs a path starting with / or a full HTTP URL"), nil
 		}
 		pass = pageURL == want
@@ -179,6 +178,18 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	}
 	content := fmt.Sprintf("Recorded as %s: %s.\n%s", rec.ID, outcome, strings.Join(detail, "\n"))
 	return Result{Content: content, Items: []contract.EvidenceItem{rec}}, nil
+}
+
+// Compare what the browser recorded, without rewriting the path or query.
+func expectedPageURL(base, target string) (string, bool) {
+	u, err := url.Parse(target)
+	if err != nil {
+		return "", false
+	}
+	if strings.HasPrefix(target, "/") && !strings.HasPrefix(target, "//") {
+		return strings.TrimSuffix(base, "/") + target, true
+	}
+	return target, (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && u.User == nil
 }
 
 // checkHeaderOf matches the named header in any case and, when asked, a

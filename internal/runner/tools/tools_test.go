@@ -687,6 +687,8 @@ func TestCheckPageURLUsesRecordedSnapshot(t *testing.T) {
 		{`"page_url":"/?sort=name","contains":"Export CSV"`, "pass"},
 		{`"page_url":"/?sort=price_asc"`, "fail"},
 		{`"page_url":"/?sort=nam"`, "fail"},
+		{`"page_url":"http://app:3000/?sort=name"`, "pass"},
+		{`"page_url":"/?sort=name#details"`, "fail"},
 		{`"absent":"?sort=name"`, "pass"},
 	} {
 		r := call(t, tools.Check{}, env, fmt.Sprintf("t02-c%d", i+1), fmt.Sprintf(`{"evidence_id":%q,%s}`, snap.Items[0].ID, tc.condition))
@@ -729,5 +731,17 @@ func TestCheckPageURLRefusesRedactedValues(t *testing.T) {
 	r := call(t, tools.Check{}, env, "t02-c1", fmt.Sprintf(`{"evidence_id":%q,"page_url":"/?token=[REDACTED]"}`, snap.Items[0].ID))
 	if !r.IsError || len(r.Items) != 0 {
 		t.Fatalf("redacted URL counted as proof: %+v", r)
+	}
+}
+
+func TestCheckPageURLRejectsInvalidTargets(t *testing.T) {
+	env := newEnv(t, "http://app:3000")
+	env.Page = &fakePage{url: "http://app:3000/?sort=name"}
+	snap := call(t, tools.Browser{}, env, "t01-c1", `{"action":"snapshot"}`)
+	for i, target := range []string{"sort=name", "//example.test/", "http:///missing-host", "/%xx"} {
+		r := call(t, tools.Check{}, env, fmt.Sprintf("t02-c%d", i+1), fmt.Sprintf(`{"evidence_id":%q,"page_url":%q}`, snap.Items[0].ID, target))
+		if !r.IsError || len(r.Items) != 0 {
+			t.Errorf("%q: %+v", target, r)
+		}
 	}
 }
