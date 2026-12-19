@@ -1,4 +1,6 @@
-# Prompt: Spec Out feature-complete
+# Historical brief for the initial specification
+
+> This work is complete. For current instructions, read [AGENTS.md](../AGENTS.md).
 
 You are writing the specification and documentation for a new open-source tool called **feature-complete**, in a new repository named `feature-complete`, with its docs site hosted at `https://feature-complete.coles.codes/`.
 
