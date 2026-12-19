@@ -79,15 +79,16 @@ This change implements the Phase 2 parts of these capabilities:
 - `test-audit`: the audit in CI.
 - `sandbox-hardening`: the hostile artifact, and gVisor for forks.
 
-Seven requirements change or are added, each under `specs/` in this
-folder:
+Seven requirements are tracked under `specs/` in this folder. The posting and
+verdict requirements already exist in the living specs. Retain their anchors
+when applying the updates.
 
-- `forge-posting`, ADDED: the post job takes its target and gate from
+- `forge-posting`, MODIFIED: the post job takes its target and gate from
   trusted sources. The pull request comes from the event, the gate settings
   from the base branch.
-- `forge-posting`, ADDED: a pull request that edits the verify workflow gets
+- `forge-posting`, MODIFIED: a pull request that edits the verify workflow gets
   no verdict posted.
-- `verdict-and-gating`, ADDED: the post job re-derives the facts the rules
+- `verdict-and-gating`, MODIFIED: the post job re-derives the facts the rules
   read, using `attempt_windows` and the shared parsers.
 - `durability`, MODIFIED: CI resume saves state and evidence together on
   every exit, under keys that a re-run can add to.

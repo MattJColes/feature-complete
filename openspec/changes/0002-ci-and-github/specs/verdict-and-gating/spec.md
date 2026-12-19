@@ -1,4 +1,4 @@
-## ADDED Requirements
+## MODIFIED Requirements
 
 ### Requirement: The post job re-derives the facts the rules read
 
@@ -8,6 +8,8 @@ attempt's window from the result's optional `attempt_windows` (contract
 http exchanges with the readers `fc-runner` uses, kept in `internal/core`. It
 MUST NOT take a hash, a runtime error or a gate field on trust, and SHALL
 refuse a result without `attempt_windows` as one it cannot re-check.
+
+<!-- anchor: verdict-and-gating.runtime-facts -->
 
 #### Scenario: a hidden page error
 - **WHEN** the result says criterion 1 is `verified` by C7 and its trace in the bundle records a `pageError` inside attempt 1's window
