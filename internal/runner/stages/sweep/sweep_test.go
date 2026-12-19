@@ -432,3 +432,40 @@ func TestAWriteErrorThatIsNotADropFailsTheSweep(t *testing.T) {
 		t.Error("a console log that could not be written did not fail the sweep")
 	}
 }
+
+func TestPassiveCoverageOnlyCountsInScopeResponses(t *testing.T) {
+	for _, tc := range []struct {
+		name, level, want string
+		exclude           []string
+	}{
+		{"one clean and one redacted", "baseline", "Responses checked: 2. Redaction matches: 1", nil},
+		{"excluded", "standard", "Responses checked: 1. Redaction matches: 0", []string{"/api/sum*"}},
+		{"disabled", "off", "", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			deps, _, _ := newSweep(t)
+			deps.Security = &contract.SecurityConfig{Level: tc.level, ExcludePaths: tc.exclude}
+			deps.Evidence.AddSecrets("internal")
+			out, err := sweep.Run(t.Context(), deps, []string{"/api/summary", "/api/invoices", "//elsewhere"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.want == "" {
+				if len(out.Warnings) != 0 {
+					t.Fatal(out.Warnings)
+				}
+				return
+			}
+			if len(out.Warnings) != 1 || out.Warnings[0].Code != "probe_tool_missing" ||
+				!strings.Contains(out.Warnings[0].Message, tc.want) || strings.Contains(out.Warnings[0].Message, "internal") {
+				t.Fatalf("coverage: %+v", out.Warnings)
+			}
+			for _, item := range out.Items {
+				_, data, err := deps.Evidence.Read(item.ID)
+				if err != nil || strings.Contains(string(data), "internal") {
+					t.Fatalf("unredacted %s or read error: %v", item.ID, err)
+				}
+			}
+		})
+	}
+}
