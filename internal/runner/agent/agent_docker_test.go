@@ -85,6 +85,7 @@ func TestCriteriaAgainstTheInvoicesApp(t *testing.T) {
 			{use("browser", `{"action": "fill", "role": "spinbutton", "name": "Amount (cents)", "value": "500"}`)},
 			{use("browser", `{"action": "click", "role": "button", "name": "Create invoice"}`)},
 			{use("browser", `{"action": "snapshot"}`)},
+			{use("check", `{"evidence_id":"{{first}}","page_url":"/"}`)},
 			{use("propose", `{"status": "verified", "evidence_ids": ["{{first}}"], "reasoning": "the list shows the new invoice"}`)},
 		}}
 		cfg := agent.Config{Runtime: rt, Model: m, ModelName: "main-model", Tools: all, MaxTurns: 8}
@@ -117,6 +118,9 @@ func TestCriteriaAgainstTheInvoicesApp(t *testing.T) {
 		kinds := map[contract.EvidenceKind]contract.EvidenceItem{}
 		for _, it := range out.Items {
 			kinds[it.Kind] = it
+		}
+		if kinds[contract.EvidenceCheck].Outcome != "pass" {
+			t.Errorf("expected a recorded redirect back to the list: %s", describe(out.Items))
 		}
 		photo, video, trace := kinds[contract.EvidencePhoto], kinds[contract.EvidenceVideo], kinds[contract.EvidenceTrace]
 		if photo.AfterLastAction == nil || !*photo.AfterLastAction {

@@ -673,3 +673,61 @@ func TestAWriteErrorThatIsNotADropEndsTheCall(t *testing.T) {
 		t.Error("a transcript that could not be written did not end the call")
 	}
 }
+
+func TestCheckPageURLUsesRecordedSnapshot(t *testing.T) {
+	env := newEnv(t, "http://app:3000")
+	page := &fakePage{url: "http://app:3000/?sort=name"}
+	env.Page = page
+	snap := call(t, tools.Browser{}, env, "t01-c1", `{"action":"snapshot"}`)
+	if !strings.Contains(snap.Content, "Page URL: http://app:3000/?sort=name") {
+		t.Errorf("snapshot omitted URL: %s", snap.Content)
+	}
+	page.url = "http://app:3000/?sort=price_asc"
+	for i, tc := range []struct{ condition, outcome string }{
+		{`"page_url":"/?sort=name","contains":"Export CSV"`, "pass"},
+		{`"page_url":"/?sort=price_asc"`, "fail"},
+		{`"page_url":"/?sort=nam"`, "fail"},
+		{`"absent":"?sort=name"`, "pass"},
+	} {
+		r := call(t, tools.Check{}, env, fmt.Sprintf("t02-c%d", i+1), fmt.Sprintf(`{"evidence_id":%q,%s}`, snap.Items[0].ID, tc.condition))
+		if r.IsError || len(r.Items) != 1 || r.Items[0].Outcome != tc.outcome {
+			t.Errorf("%s: %+v", tc.condition, r)
+		}
+	}
+}
+
+func TestCheckRejectsTextSearchOnPhotos(t *testing.T) {
+	env := newEnv(t, "http://app:3000")
+	env.Page = &fakePage{url: "http://app:3000/?sort=name"}
+	photo := call(t, tools.Browser{}, env, "t01-c1", `{"action":"screenshot"}`)
+	for i, condition := range []string{`"contains":"?sort=name"`, `"absent":"error"`} {
+		r := call(t, tools.Check{}, env, fmt.Sprintf("t02-c%d", i+1), fmt.Sprintf(`{"evidence_id":%q,%s}`, photo.Items[0].ID, condition))
+		if !r.IsError || len(r.Items) != 0 || !strings.Contains(r.Content, "snapshot") {
+			t.Errorf("%s: %+v", condition, r)
+		}
+	}
+}
+
+func TestCheckRejectsPageURLOnHTTP(t *testing.T) {
+	a := newApp(t)
+	env := newEnv(t, a.srv.URL)
+	ex := call(t, tools.HTTP{}, env, "t01-c1", `{"url":"/api/invoices"}`)
+	r := call(t, tools.Check{}, env, "t02-c1", fmt.Sprintf(`{"evidence_id":%q,"status":200,"page_url":"/api/invoices"}`, ex.Items[0].ID))
+	if !r.IsError || len(r.Items) != 0 {
+		t.Errorf("HTTP exchange accepted as browser navigation: %+v", r)
+	}
+}
+
+func TestCheckPageURLRefusesRedactedValues(t *testing.T) {
+	env := newEnv(t, "http://app:3000")
+	env.Evidence.AddSecrets(seeded)
+	env.Page = &fakePage{url: "http://app:3000/?token=" + seeded}
+	snap := call(t, tools.Browser{}, env, "t01-c1", `{"action":"snapshot"}`)
+	if strings.Contains(snap.Content, seeded) || strings.Contains(read(t, env, snap.Items[0].ID), seeded) {
+		t.Fatal("snapshot leaked a secret")
+	}
+	r := call(t, tools.Check{}, env, "t02-c1", fmt.Sprintf(`{"evidence_id":%q,"page_url":"/?token=[REDACTED]"}`, snap.Items[0].ID))
+	if !r.IsError || len(r.Items) != 0 {
+		t.Fatalf("redacted URL counted as proof: %+v", r)
+	}
+}

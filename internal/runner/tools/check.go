@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 )
@@ -18,6 +19,7 @@ type Check struct{}
 
 type checkInput struct {
 	EvidenceID string       `json:"evidence_id"`
+	PageURL    string       `json:"page_url,omitempty"`
 	Status     *int         `json:"status,omitempty"`
 	Header     *checkHeader `json:"header,omitempty"`
 	Contains   string       `json:"contains,omitempty"`
@@ -34,13 +36,14 @@ type checkHeader struct {
 func (Check) Spec() model.Tool {
 	return model.Tool{
 		Name:        "check",
-		Description: "Assert conditions over evidence this attempt recorded. status and header apply to an HTTP exchange only: header matches a response header by name in any case, and its contains is a substring of the value (omit it to assert the header is present). contains and absent look at an exchange's response body, or the text of a transcript or page snapshot, never at headers. The outcome is recorded; a failing check fails the criterion.",
+		Description: "Assert conditions over evidence this attempt recorded. page_url compares the exact browser URL recorded in a snapshot, including query and fragment. Give a path starting with / or a full URL. status and header apply to an HTTP exchange only: header matches a response header by name in any case, and its contains is a substring of the value (omit it to assert the header is present). contains and absent look at an exchange's response body, or the text of a transcript or page snapshot, never at headers, the page URL or photos. The outcome is recorded; a failing check fails the criterion.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
   "required": ["evidence_id"],
   "properties": {
     "evidence_id": {"type": "string", "pattern": "^ev-[0-9]{4,}$"},
+    "page_url": {"type":"string","minLength":1},
     "status": {"type": "integer", "minimum": 100, "maximum": 599},
     "header": {
       "type": "object",
@@ -74,8 +77,8 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	if r, ok := decode(call.Input, &in); !ok {
 		return r, nil
 	}
-	if in.Status == nil && in.Header == nil && in.Contains == "" && in.Absent == "" {
-		return failed("give at least one of status, header, contains or absent"), nil
+	if in.PageURL == "" && in.Status == nil && in.Header == nil && in.Contains == "" && in.Absent == "" {
+		return failed("give at least one of page_url, status, header, contains or absent"), nil
 	}
 	if in.Header != nil && strings.TrimSpace(in.Header.Name) == "" {
 		return failed("header needs a name"), nil
@@ -88,7 +91,12 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		return failed("%s was not recorded by a tool in this attempt", in.EvidenceID), nil
 	}
 
+	snapshot := item.Kind == contract.EvidenceLog && item.Subkind == "aria_snapshot"
+	if in.PageURL != "" && !snapshot {
+		return failed("page_url needs a browser snapshot, not %s", item.Kind), nil
+	}
 	text := string(data)
+	var pageURL string
 	status := 0
 	var headers map[string]string
 	if item.Kind == contract.EvidenceNetwork && item.Subkind == "exchange" {
@@ -99,10 +107,34 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		text, status, headers = ex.Response.Body, ex.Response.Status, ex.Response.Headers
 	} else if in.Status != nil || in.Header != nil {
 		return failed("%s is a %s item; only an HTTP exchange has a status or headers", item.ID, item.Kind), nil
+	} else if snapshot {
+		// Separate browser metadata from the page's own text. A link in the
+		// accessibility tree cannot prove where the browser navigated.
+		if body, ok := strings.CutPrefix(text, pageURLPrefix); ok {
+			pageURL, text, _ = strings.Cut(body, "\n")
+		}
+	} else if item.Kind != contract.EvidenceLog || item.Subkind != "transcript" {
+		return failed("cannot search %s for text; use a browser snapshot, HTTP exchange or shell transcript", item.Kind), nil
 	}
 
 	var detail []string
 	pass := true
+	if in.PageURL != "" {
+		if strings.Contains(pageURL, redact.Placeholder) || strings.Contains(env.redact(in.PageURL), redact.Placeholder) {
+			return failed("cannot compare a redacted page URL"), nil
+		}
+		if pageURL == "" {
+			return failed("record a new browser snapshot to check page_url"), nil
+		}
+		want, err := resolve(env.BaseURL, in.PageURL)
+		path := strings.HasPrefix(in.PageURL, "/") && !strings.HasPrefix(in.PageURL, "//")
+		absolute := strings.HasPrefix(in.PageURL, "https://") || strings.HasPrefix(in.PageURL, "http://")
+		if err != nil || (!path && !absolute) {
+			return failed("page_url needs a path starting with / or a full HTTP URL"), nil
+		}
+		pass = pageURL == want
+		detail = append(detail, fmt.Sprintf("page_url %q: %s", in.PageURL, word(pass)))
+	}
 	if in.Status != nil {
 		ok := status == *in.Status
 		pass = pass && ok
