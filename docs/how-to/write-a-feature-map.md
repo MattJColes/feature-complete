@@ -188,3 +188,25 @@ the map.
 - [Security model](../explanation/security-model.md): the map reaches the
   model as untrusted text
 - [How a run works](../explanation/how-a-run-works.md)
+
+## Refresh the map after a merge
+
+Check out the up-to-date default branch. Run the same read-only crawl
+against the committed app and save the patch.
+
+```sh
+patch=$(mktemp)
+fcx map refresh > "$patch"
+```
+
+An empty patch means the map covers the routes the crawl found. Review
+a non-empty patch before you apply it.
+
+```sh
+git apply --check "$patch"
+git apply "$patch"
+fcx map lint
+```
+
+Fill in the new TODOs and commit the map on a review branch. The patch
+adds new routes. It leaves your existing text and gotchas in place.

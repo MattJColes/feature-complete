@@ -23,14 +23,6 @@ commands:
         default: ""
         description: Log in as this manifest role first.
 
-  - name: fcx map refresh
-    task: later
-    summary: Propose Feature Map updates for routes the map does not cover.
-    usage: fcx map refresh
-    description: >-
-      Prints a patch. It never edits the map in place.
-    flags: []
-
   - name: fcx mcp
     task: later
     summary: Serve verify_changes over MCP stdio for coding agents.

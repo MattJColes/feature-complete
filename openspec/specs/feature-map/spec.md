@@ -67,6 +67,7 @@ while crawling, and the browser refuses any request other than GET or HEAD.
 the current map, and write a proposed map that keeps every hand-written
 section. In CI it SHALL open or update one pull request with the change,
 never push to the default branch.
+<!-- anchor: feature-map.refresh -->
 
 #### Scenario: a new page appears
 - **WHEN** a merged change adds `/reports`

@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -29,7 +30,7 @@ func newMapCmd() *cobra.Command {
 		Use:   "map",
 		Short: "Work with the Feature Map",
 	}
-	cmd.AddCommand(newMapInitCmd())
+	cmd.AddCommand(newMapInitCmd(), newMapRefreshCmd())
 	cmd.AddCommand(&cobra.Command{
 		Use:   "lint [path]",
 		Short: "Check a Feature Map against the feature entry contract",
@@ -86,9 +87,23 @@ const DefaultMapPages = 50
 var ErrMapExists = errors.New("a Feature Map is already there; pass --force to replace it")
 
 type mapInitOptions struct {
-	output         string
-	maxPages       int
-	force, useHead bool
+	output                  string
+	maxPages                int
+	force, useHead, refresh bool
+}
+
+func newMapRefreshCmd() *cobra.Command {
+	o := mapInitOptions{refresh: true}
+	cmd := &cobra.Command{
+		Use: "refresh", Short: "Print a patch for routes missing from the Feature Map",
+		Long: "refresh crawls the default branch in the sandbox, using the same read-only crawl as map init. It prints a patch for new routes and leaves the working tree map alone. With no new routes it prints nothing.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return mapInit(cmd.Context(), o, cmd.OutOrStdout(), cmd.ErrOrStderr())
+		},
+	}
+	cmd.Flags().IntVar(&o.maxPages, "max-pages", DefaultMapPages, "Most pages to open for each role. A default to tune.")
+	return cmd
 }
 
 func newMapInitCmd() *cobra.Command {
@@ -129,6 +144,9 @@ func mapInit(ctx context.Context, o mapInitOptions, stdout, stderr io.Writer) er
 	if err != nil {
 		return err
 	}
+	if o.refresh && (pr.Base.Ref == "HEAD" || pr.Head.Ref != strings.TrimPrefix(pr.Base.Ref, "origin/") || pr.Head.SHA != pr.Base.SHA) {
+		return fmt.Errorf("map refresh needs the default branch at its base revision")
+	}
 	key, err := gw.RunKey(ctx)
 	if err != nil {
 		return err
@@ -141,11 +159,21 @@ func mapInit(ctx context.Context, o mapInitOptions, stdout, stderr io.Writer) er
 	if err != nil {
 		return err
 	}
+	var current []byte
+	if o.refresh {
+		current, err = showAt(ctx, root, pr.Base.SHA, loaded.Manifest.FeatureMapPath())
+		if err != nil {
+			return fmt.Errorf("read current Feature Map: %w", err)
+		}
+		if current == nil {
+			return fmt.Errorf("no Feature Map to refresh; draft one with fcx map init")
+		}
+	}
 	target := o.output
 	if target == "" {
 		target = filepath.Join(root, filepath.FromSlash(loaded.Manifest.FeatureMapPath()))
 	}
-	if _, err := os.Lstat(target); err == nil && !o.force {
+	if _, err := os.Lstat(target); err == nil && !o.force && !o.refresh {
 		return fmt.Errorf("%s: %w", relative(wd, target), ErrMapExists)
 	}
 	if err := ignoreRuns(root); err != nil {
@@ -173,6 +201,9 @@ func mapInit(ctx context.Context, o mapInitOptions, stdout, stderr io.Writer) er
 	if err != nil {
 		return fmt.Errorf("fc-runner map init wrote no draft: %w", err)
 	}
+	if o.refresh {
+		return mapPatch(ctx, stdout, loaded.Manifest.FeatureMapPath(), string(current), string(draft))
+	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 		return fmt.Errorf("write the draft: %w", err)
 	}
@@ -195,4 +226,47 @@ func short(sha string) string {
 		return sha[:12]
 	}
 	return sha
+}
+
+// Use git's own patch format so paths, line endings and missing final
+// newlines round-trip through git apply.
+func mapPatch(ctx context.Context, out io.Writer, path, current, draft string) error {
+	proposed, err := featuremap.Refresh(current, draft)
+	if err != nil {
+		return err
+	}
+	if proposed == current {
+		return nil
+	}
+	if !filepath.IsLocal(path) {
+		return fmt.Errorf("invalid Feature Map path")
+	}
+	dir, err := os.MkdirTemp("", "fc-map-*")
+	if err != nil {
+		return fmt.Errorf("create patch directory: %w", err)
+	}
+	defer os.RemoveAll(dir)
+	for side, text := range map[string]string{"a": current, "b": proposed} {
+		file := filepath.Join(dir, side, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			return fmt.Errorf("create map directory: %w", err)
+		}
+		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+			return fmt.Errorf("write map for comparison: %w", err)
+		}
+	}
+	cmd := exec.CommandContext(ctx, "git", "diff", "--no-index", "--no-prefix", "--no-ext-diff", "--no-textconv", "--no-color", "--", "a", "b")
+	cmd.Dir = dir
+	patch, err := cmd.Output()
+	var exit *exec.ExitError
+	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
+		return fmt.Errorf("cannot generate Feature Map patch: %w", err)
+	}
+	if len(patch) == 0 {
+		return fmt.Errorf("empty Feature Map patch")
+	}
+	if _, err := out.Write(patch); err != nil {
+		return fmt.Errorf("write Feature Map patch: %w", err)
+	}
+	return nil
 }
