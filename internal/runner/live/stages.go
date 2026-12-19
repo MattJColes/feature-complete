@@ -90,8 +90,16 @@ func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (_ r
 // is nothing to compare.
 func (s *session) visual(ctx context.Context, shots []sweep.Shot, boot func(context.Context) (sweep.BaseSession, error)) (sweep.VisualOutcome, error) {
 	req := s.st.o.Request
-	if req.Workspace.BaseDir == "" || len(shots) == 0 {
+	if len(shots) == 0 {
 		return sweep.VisualOutcome{}, nil
+	}
+	if req.Workspace.BaseDir == "" {
+		return sweep.VisualOutcome{
+			Skipped: len(shots),
+			Warnings: []contract.Warning{{
+				Code: sweep.WarnBasePhotosMissing, Message: "Skipped visual comparison because there is no base checkout.",
+			}},
+		}, nil
 	}
 	repo := "local"
 	if req.Forge != nil {
