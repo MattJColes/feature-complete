@@ -25,10 +25,13 @@ func Lines(diff string) iter.Seq[Line] {
 		var file, previous string
 		var old, next, removed, remaining int
 		for raw := range strings.SplitSeq(diff, "\n") {
+			if strings.HasPrefix(raw, "diff --git ") {
+				file, previous = "", ""
+				removed, remaining = 0, 0
+				continue
+			}
 			if removed <= 0 && remaining <= 0 {
 				switch {
-				case strings.HasPrefix(raw, "diff --git "):
-					file, previous = "", ""
 				case strings.HasPrefix(raw, "--- "):
 					previous = diffPath(raw[4:], "a/")
 				case strings.HasPrefix(raw, "+++ "):

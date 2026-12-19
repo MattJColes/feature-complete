@@ -241,3 +241,12 @@ func TestInlineRespectsHunkSidesAndPaths(t *testing.T) {
 		t.Fatalf("inline titles %v", titles)
 	}
 }
+
+func TestInlineStopsTruncatedHunkAtNextFile(t *testing.T) {
+	const diff = "--- a/x\n+++ b/x\n@@ -1,6 +1,6 @@\n unchanged\ndiff --git a/y b/y\n--- a/y\n+++ b/y\n@@ -0,0 +1 @@\n+new\n"
+	safe := &Trusted{}
+	safe.result.Findings = []contract.Finding{{Path: "x", Line: 2}, {Path: "y", Line: 1}}
+	if got := safe.Inline(diff); len(got) != 1 || got[0].Path != "y" {
+		t.Fatalf("inline %v", got)
+	}
+}
