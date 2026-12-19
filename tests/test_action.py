@@ -53,6 +53,11 @@ _STORE = {
 }
 
 
+def test_marketplace_badge_matches_the_purple_viewfinder() -> None:
+    action = yaml.safe_load((_ROOT / "action.yml").read_text(encoding="utf-8"))
+    assert action["branding"] == {"icon": "maximize", "color": "purple"}
+
+
 def _step() -> dict:
     action = yaml.safe_load((_ROOT / "action.yml").read_text())
     assert action["runs"]["using"] == "composite"
