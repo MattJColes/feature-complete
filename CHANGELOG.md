@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.19.4](https://github.com/MattJColes/feature-complete/compare/v0.19.3...v0.19.4) (2026-12-19)
+
+
+### Bug Fixes
+
+* distinguish API assertions from setup and conflicting routes ([ec1e9f3](https://github.com/MattJColes/feature-complete/commit/ec1e9f3d5af53f151ce466db45f74565cbd3084599a2ec5b75c5c11c4358fcd5))
+* end incomplete hunks at the next Git file header ([78d70fa](https://github.com/MattJColes/feature-complete/commit/78d70fa17286e94d5e8e225502843526996e0c3dce9efc8f89b602480eab7db8))
+* only post inline findings on lines in the GitHub diff ([016ff9f](https://github.com/MattJColes/feature-complete/commit/016ff9f563276b18bfdd11026434eea481ac9fb96a699525b5647394ab3d4573))
+* only post inline findings on lines in the GitHub diff ([da4dff8](https://github.com/MattJColes/feature-complete/commit/da4dff825138c4f2e85efa482a63d1ae5c5d0d859c882f5ff8c6c8ffe7735c48))
+* require generated criteria to cover named API responses ([111040d](https://github.com/MattJColes/feature-complete/commit/111040dc982ea9df002d9243746c6980aef08ced70d866c172e8e65f83fd513f))
+* require generated criteria to cover named API responses ([514c8bf](https://github.com/MattJColes/feature-complete/commit/514c8bf930d65bb04c8e1d682a0f61ab9c03dcfaaa4a293921b7da3ce2cf4ccc))
+* reset sandbox data between acceptance criteria ([90800f9](https://github.com/MattJColes/feature-complete/commit/90800f98b274f7b2aa2bd996e68c46f8758d5b5b2d6ba6868309e1f27f3b2f31))
+* reset sandbox data between acceptance criteria ([da08270](https://github.com/MattJColes/feature-complete/commit/da08270c3ffa4907ed2c26e5dbc7f1f93ff657ee92c4cee5bcae5b77c139b4e4))
+
 ## [0.19.3](https://github.com/MattJColes/feature-complete/compare/v0.19.2...v0.19.3) (2026-12-18)
 
 
