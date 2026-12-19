@@ -50,7 +50,7 @@ type browserInput struct {
 func (Browser) Spec() model.Tool {
 	return model.Tool{
 		Name:        "browser",
-		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). click, fill and select find an element by its ARIA role and accessible name. press takes a key such as Enter. snapshot records and returns the page's accessibility tree; screenshot records a photo. Other origins are refused.",
+		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). click, fill and select find an element by its ARIA role and accessible name. press takes a key such as Enter. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
@@ -138,13 +138,17 @@ func needTarget(t Target, do func() error) error {
 	return do()
 }
 
+const pageURLPrefix = "Page URL: "
+
 func snapshot(ctx context.Context, env *Env, call Call) (Result, error) {
 	text, err := env.Page.Snapshot(ctx)
 	if err != nil {
 		return failed("snapshot failed: %s", env.redact(err.Error())), nil
 	}
+	pageURL := env.redact(env.Page.URL())
+	text = pageURLPrefix + pageURL + "\n" + text
 	meta := env.meta(contract.EvidenceLog, "aria_snapshot", "text/plain", "browser",
-		"Accessibility snapshot of "+env.redact(env.Page.URL()))
+		"Accessibility snapshot of "+pageURL)
 	item, note, err := env.record(ctx, env.rel(call, "snapshot.txt"), []byte(text), meta, "the snapshot")
 	if err != nil {
 		return Result{}, fmt.Errorf("browser: record the snapshot: %w", err)

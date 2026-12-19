@@ -19,7 +19,15 @@ tool MUST refuse any origin other than `app.base_url` and
 `app.extra_origins`, and each tool SHALL declare its replay class. `check`
 SHALL assert an exchange's status and response headers, matched by name in
 any case, and text that a body, transcript or page snapshot contains or
-lacks. Its text conditions SHALL NOT read headers.
+lacks. Its text conditions SHALL NOT read headers, the page URL or binary
+files. A snapshot SHALL record the browser URL. The `page_url` condition
+SHALL compare that URL with an exact URL or app path, including the query
+and fragment. Unsupported evidence or a redacted URL SHALL return a tool
+error without recording a passing or failing check.
+
+#### Scenario: the browser changes the query
+- **WHEN** a snapshot records `/?order=name` and the browser then moves to `/?order=price`
+- **THEN** checking the snapshot for `/?order=name` passes and checking it for `/?order=price` fails
 
 #### Scenario: the page links out
 - **WHEN** the agent clicks a link to `https://example.com`
