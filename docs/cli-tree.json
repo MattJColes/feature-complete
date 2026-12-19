@@ -146,6 +146,40 @@
       ]
     },
     {
+      "name": "fcx gitlab-ci post",
+      "summary": "Validate and post a GitLab merge request report",
+      "usage": "fcx gitlab-ci post [flags]",
+      "description": "Validate the artifact against the current head and merge base manifest. Render a clean report and publish the note and commit status without a checkout.",
+      "flags": [
+        {
+          "name": "--input",
+          "type": "path",
+          "default": "fc-out",
+          "description": "Verify job artifact"
+        }
+      ]
+    },
+    {
+      "name": "fcx gitlab-ci verify",
+      "summary": "Verify a merge request with a read-only token",
+      "usage": "fcx gitlab-ci verify [flags]",
+      "description": "Read the manifest and Feature Map from the merge base. Run the head in the sandbox and write a job artifact without posting.",
+      "flags": [
+        {
+          "name": "--output",
+          "type": "path",
+          "default": "fc-out",
+          "description": "New folder for the run artifact"
+        },
+        {
+          "name": "--repo",
+          "type": "path",
+          "default": ".",
+          "description": "Head checkout with merge base history"
+        }
+      ]
+    },
+    {
       "name": "fcx init",
       "summary": "Draft a .feature-complete.yml for this repo",
       "usage": "fcx init [flags]",

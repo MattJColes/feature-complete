@@ -119,6 +119,35 @@ Read the pull_request event and the merge base manifest. Run only for a matching
 | `--head-path` | path | `head` | Checkout at the pull request head. |
 | `--output` | path | `fc-out` | New folder for the run artifact. |
 
+## `fcx gitlab-ci post`
+
+Validate and post a GitLab merge request report.
+
+```text
+fcx gitlab-ci post [flags]
+```
+
+Validate the artifact against the current head and merge base manifest. Render a clean report and publish the note and commit status without a checkout.
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--input` | path | `fc-out` | Verify job artifact. |
+
+## `fcx gitlab-ci verify`
+
+Verify a merge request with a read-only token.
+
+```text
+fcx gitlab-ci verify [flags]
+```
+
+Read the manifest and Feature Map from the merge base. Run the head in the sandbox and write a job artifact without posting.
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--output` | path | `fc-out` | New folder for the run artifact. |
+| `--repo` | path | `.` | Head checkout with merge base history. |
+
 ## `fcx init`
 
 Draft a .feature-complete.yml for this repo.
