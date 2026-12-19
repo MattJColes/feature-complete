@@ -199,6 +199,20 @@
       "flags": []
     },
     {
+      "name": "fcx map refresh",
+      "summary": "Print a patch for routes missing from the Feature Map",
+      "usage": "fcx map refresh [flags]",
+      "description": "refresh crawls the default branch in the sandbox, using the same read-only crawl as map init. It prints a patch for new routes and leaves the working tree map alone. With no new routes it prints nothing.",
+      "flags": [
+        {
+          "name": "--max-pages",
+          "type": "int",
+          "default": "50",
+          "description": "Most pages to open for each role. A default to tune."
+        }
+      ]
+    },
+    {
       "name": "fcx report",
       "summary": "Re-render the reports from a result folder",
       "usage": "fcx report \u003cresult folder\u003e [flags]",

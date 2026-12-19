@@ -160,6 +160,20 @@ fcx map lint [path]
 
 lint prints one feature_map_invalid warning per break of the feature entry contract, as a run would, and exits 1 when there is any. path defaults to .feature-complete/feature-map.md.
 
+## `fcx map refresh`
+
+Print a patch for routes missing from the Feature Map.
+
+```text
+fcx map refresh [flags]
+```
+
+refresh crawls the default branch in the sandbox, using the same read-only crawl as map init. It prints a patch for new routes and leaves the working tree map alone. With no new routes it prints nothing.
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--max-pages` | int | `50` | Most pages to open for each role. A default to tune. |
+
 ## `fcx report`
 
 Re-render the reports from a result folder.

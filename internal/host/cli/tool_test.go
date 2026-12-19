@@ -318,3 +318,34 @@ func TestMapInitRefusesBadFlagsAndSaysWhyItFailed(t *testing.T) {
 		t.Errorf("a crash: exit %d, stderr %q", out.code, out.stderr)
 	}
 }
+
+func TestMapRefreshProposesAnApplicablePatch(t *testing.T) {
+	root := repo(t, manifestYAML, "initial", "")
+	gitIn(t, root, "checkout", "main")
+	path := filepath.Join(root, contract.DefaultFeatureMap)
+	current := featuremap.Draft(featuremap.Crawl{Pages: []featuremap.Page{{Path: "/", Heading: "Home"}}}) + "\nA hand-written gotcha.\n"
+	writeFile(t, path, current)
+	gitIn(t, root, "add", contract.DefaultFeatureMap)
+	gitIn(t, root, "commit", "-m", "docs: map the home page")
+	out := fcx(t, "map", "refresh")
+	if out.code != 0 || !strings.Contains(out.stdout, "+## Team") {
+		t.Fatalf("exit %d: %s\n%s", out.code, out.stdout, out.stderr)
+	}
+	if raw, err := os.ReadFile(path); err != nil || string(raw) != current {
+		t.Fatalf("changed original: %v", err)
+	}
+	patch := filepath.Join(t.TempDir(), "refresh.patch")
+	writeFile(t, patch, out.stdout)
+	gitIn(t, root, "apply", patch)
+	gitIn(t, root, "commit", "-am", "docs: apply refresh")
+	if out := fcx(t, "map", "refresh"); out.code != 0 || out.stdout != "" {
+		t.Fatalf("second refresh: %+v", out)
+	}
+}
+
+func TestMapRefreshRequiresDefaultBranch(t *testing.T) {
+	repo(t, manifestYAML, "initial", "")
+	if out := fcx(t, "map", "refresh"); out.code == 0 || !strings.Contains(out.stderr, "default branch") {
+		t.Fatalf("unexpected result: %+v", out)
+	}
+}

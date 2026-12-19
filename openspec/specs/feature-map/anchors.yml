@@ -22,3 +22,10 @@ feature-map.crawl:
     kind: function_declaration
     has: { field: name, regex: '^Run$' }
   files: [internal/runner/stages/crawl/crawl.go]
+
+feature-map.refresh:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^newMapRefreshCmd$' }
+  files: [internal/host/cli/map.go]
