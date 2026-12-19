@@ -19,7 +19,7 @@ Keep untrusted app code in the runner sandbox and all forge tokens in fcx.
 ## Runtime evidence
 
 - [x] 55. Exercise the existing base and head comparison end to end. Check an explained change, an unexplained change and a missing base photo.
-- [ ] 56. Check passive response evidence on changed routes. Test redaction, scope and clean controls. Track remaining security probe coverage explicitly.
+- [x] 56. Check passive response evidence on changed routes. Test redaction, scope and clean controls. Track remaining security probe coverage explicitly.
 
 ## Team gate
 

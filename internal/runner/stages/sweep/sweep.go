@@ -109,7 +109,8 @@ type Visitor interface {
 
 // Deps is what the sweep needs.
 type Deps struct {
-	Browser Visitor
+	Security *contract.SecurityConfig
+	Browser  Visitor
 	// State is the storage state of the role the sweep visits as.
 	State *playwright.StorageState
 	// Client reaches the app, such as one dialling through the sandbox.
@@ -167,6 +168,7 @@ type sweeper struct {
 // counts are what the sweep saw, summed over its routes.
 type counts struct {
 	pages, console, failed, server, axe int
+	checked, redacted                   int
 }
 
 // Run sweeps each path. A path the lock refuses is skipped. A page is
@@ -186,6 +188,12 @@ func Run(ctx context.Context, deps Deps, paths []string) (Outcome, error) {
 		if err := s.route(ctx, p, target); err != nil {
 			return Outcome{}, err
 		}
+	}
+	if deps.Security != nil && deps.Security.Level != "off" {
+		s.out.Warnings = append(s.out.Warnings, contract.Warning{
+			Code:    "probe_tool_missing",
+			Message: fmt.Sprintf("The security probe is unavailable. Only sweep response bodies were checked for redaction. Responses checked: %d. Redaction matches: %d.", s.n.checked, s.n.redacted),
+		})
 	}
 	Renumber(s.out.Findings)
 	s.out.evidence = deps.Evidence
@@ -209,6 +217,11 @@ func (s *sweeper) route(ctx context.Context, p, target string) error {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, bodyCap))
 	_ = resp.Body.Close()
 	s.n.pages++
+	if resp.Request != nil && resp.Request.URL.String() == target {
+		if err := s.checkRedaction(p, body); err != nil {
+			return err
+		}
+	}
 
 	html := strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html")
 	failed := -1
@@ -229,6 +242,29 @@ func (s *sweeper) route(ctx context.Context, p, target string) error {
 		}
 	}
 	return s.serverLog(ctx, p, since, failed)
+}
+
+// Check only the bounded response already read by the sweep. A redaction
+// match alone says nothing about whether a security defect exists.
+func (s *sweeper) checkRedaction(p string, body []byte) error {
+	cfg := s.deps.Security
+	if cfg == nil || cfg.Level == "off" {
+		return nil
+	}
+	for _, pattern := range cfg.ExcludePaths {
+		match, err := path.Match(pattern, p)
+		if err != nil {
+			return fmt.Errorf("invalid security exclusion: %w", err)
+		}
+		if match {
+			return nil
+		}
+	}
+	s.n.checked++
+	if text := string(body); s.deps.Evidence.Redact(text) != text {
+		s.n.redacted++
+	}
+	return nil
 }
 
 // pages visits a page at each viewport and raises one finding per problem
