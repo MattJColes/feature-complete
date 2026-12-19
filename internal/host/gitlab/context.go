@@ -145,3 +145,12 @@ func (g *Gateway) PRContext(ctx context.Context) (*forge.PRContext, error) {
 	}
 	return result, nil
 }
+
+// Manifest reads the merge base configuration without a checkout.
+func (g *Gateway) Manifest(ctx context.Context, sha string) ([]byte, error) {
+	if (len(sha) != 40 && len(sha) != 64) || strings.Trim(sha, "0123456789abcdef") != "" {
+		return nil, fmt.Errorf("invalid GitLab manifest revision")
+	}
+	raw, _, err := g.get(ctx, g.project+"/repository/files/.feature-complete.yml/raw?ref="+sha)
+	return raw, err
+}

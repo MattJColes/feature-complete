@@ -83,6 +83,7 @@ func newRoot(stdout, stderr io.Writer) *cobra.Command {
 	root.AddCommand(newInitCmd(), newDoctorCmd())
 	root.AddCommand(newMapCmd())
 	root.AddCommand(newGithubCmd(quiet))
+	root.AddCommand(newGitLabCmd(quiet))
 	root.AddCommand(newVerifyCmd(configPath, quiet, noColour))
 	root.AddCommand(newReportCmd(noColour))
 	root.AddCommand(newCriteriaCmd(configPath, quiet))
