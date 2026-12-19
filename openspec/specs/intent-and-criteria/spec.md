@@ -74,6 +74,14 @@ is never parsed.
 - **WHEN** one sentence of the description states a sort order, its default and an error for an unknown value
 - **THEN** the model is asked for a criterion for each, and to start each at a route the description, the diff or the Feature Map names
 
+#### Scenario: an explicit API response claim
+- **WHEN** the API surface is enabled and the change says `GET /stats returns visit_count`, but no generated API criterion checks that field on that endpoint
+- **THEN** the runner asks once for corrected criteria, and a second miss stops before boot as `not_runnable` with `no_criteria_attempted`
+
+#### Scenario: an API response with the API surface off
+- **WHEN** the change says `GET /stats returns visit_count` and `surfaces.api` is false
+- **THEN** the runner stops before generating criteria and names the disabled surface instead of verifying an unrelated screen
+
 ### Requirement: Pull request text reaches the model only inside markers
 
 Title, body, commit messages and the diff SHALL be redacted and wrapped in

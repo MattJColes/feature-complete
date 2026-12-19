@@ -69,6 +69,9 @@ func criteria(ctx context.Context, path string, stdout, stderr io.Writer, deps r
 			return err
 		}
 	}
+	if out.Stopped != "" {
+		return fail(errors.New(out.Stopped))
+	}
 	if out.Skip {
 		return finish("skipped", out.Reason)
 	}

@@ -613,3 +613,104 @@ func TestEmptyProposalEmitsAnArray(t *testing.T) {
 		t.Fatalf("empty proposal = %s, %v", raw, err)
 	}
 }
+
+// A real proposal checked only the unrelated Team page at the end of the
+// Feature Map. The evidence verified that interaction and missed the claim.
+func customers(t *testing.T) (contract.Request, *scripted) {
+	t.Helper()
+	req, m := recorded(t, "vague")
+	req.Change.Title = "Count distinct billing customers"
+	req.Change.Body = "GET /api/summary includes customer_count, the number of distinct customers ignoring case. The three rows Acme, ACME and North should give customer_count 2 with count 3.\n\nCreate invoices with POST /invoices using form fields customer and amount_cents."
+	req.Change.Files = []contract.ChangedFile{{Path: "main.go", Status: "modified"}}
+	if err := os.WriteFile(filepath.Join(req.Workspace.Dir, "change.diff"), []byte("+ response[\"customer_count\"] = len(customers)\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	copyFile(t, "../../../../testdata/apps/invoices/.feature-complete/feature-map.md", filepath.Join(req.Workspace.Dir, "feature-map.md"))
+	m.replies = []json.RawMessage{m.replies[0], json.RawMessage(`{"criteria":[{
+	    "given":"the app is running and at least one invoice exists",
+	    "when":"I open /settings/team and choose Delete",
+	    "then":"the page still lists member@fc.test with its Delete button and no error is shown",
+	    "surface":"ui","risk":"high","source":"assumed","route":"/settings/team","role":"member"}]}`),
+		json.RawMessage(`{"criteria":[{
+	    "given":"invoices for Acme, ACME and North",
+	    "when":"I GET /api/summary","then":"customer_count is 2 and count is 3",
+	    "surface":"api","risk":"medium","source":"stated","quote":"GET /api/summary includes customer_count","route":"GET /api/summary"}]}`)}
+	return req, m
+}
+
+func TestProposalCoversExplicitAPIChange(t *testing.T) {
+	req, m := customers(t)
+	out, ev := run(t, req, m, intent.Options{})
+	if len(out.Criteria) != 1 || out.Criteria[0].Route != "GET /api/summary" {
+		t.Fatalf("criteria = %+v, want customer counts on the summary endpoint", out.Criteria)
+	}
+	if len(ev.got) != 1 || len(m.sent) != 3 || out.Usage.InputTokens != 300 {
+		t.Fatalf("events = %v, calls = %d, usage = %+v", ev.got, len(m.sent), out.Usage)
+	}
+	if m.sent[1].System == m.sent[2].System || !strings.Contains(m.sent[2].System, "exact response field") {
+		t.Error("a retry needs corrective instructions")
+	}
+}
+
+func TestProposalCannotVerifyAnUnrelatedBehaviour(t *testing.T) {
+	for name, change := range map[string][2]string{
+		"unrelated endpoint": {"/api/summary", "/api/summary/details"},
+		"path suffix":        {"/api/summary", "/api/summary:preview"},
+		"wrong method":       {"GET", "POST"},
+		"UI mention":         {"\"api\"", "\"ui\""},
+		"field only quoted":  {"customer_count is", "old_customer_count is"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			req, m := customers(t)
+			m.replies[2] = json.RawMessage(strings.ReplaceAll(string(m.replies[2]), change[0], change[1]))
+			out, ev := run(t, req, m, intent.Options{})
+			if !out.Skip || out.Reason != "no_criteria_attempted" || len(out.Criteria) != 0 || len(ev.got) != 0 {
+				t.Fatalf("unrelated proposal escaped: %+v, events = %v", out, ev.got)
+			}
+			if _, ok := warning(out, "criterion_dropped"); !ok {
+				t.Fatalf("missing reason for dropping the criteria: %+v", out.Warnings)
+			}
+		})
+	}
+}
+
+func TestProposalKeepsFeatureMapRoutesForUIChanges(t *testing.T) {
+	req, m := customers(t)
+	req.Change.Body = "On /settings/team, deleting a member leaves the page unchanged. Use POST /invoices for setup."
+	req.Change.Title = "Update Team page"
+	out, _ := run(t, req, m, intent.Options{})
+	if len(m.sent) != 2 || len(out.Criteria) != 1 || out.Criteria[0].Route != "/settings/team" {
+		t.Fatalf("criteria = %+v, calls = %d", out.Criteria, len(m.sent))
+	}
+}
+
+func TestProposalMustCoverEachExplicitResponse(t *testing.T) {
+	req, m := customers(t)
+	req.Change.Body += "\n`GET /stats` now returns `visits`."
+	out, _ := run(t, req, m, intent.Options{})
+	if out.Reason != "no_criteria_attempted" {
+		t.Fatalf("the proposal missed the second claim: %+v", out.Criteria)
+	}
+}
+
+func TestDisabledAPICannotVerifyAnUnrelatedScreen(t *testing.T) {
+	req, m := customers(t)
+	req.Manifest.Surfaces.API = &contract.APISurface{Enabled: false}
+	out, ev := run(t, req, m, intent.Options{})
+	if !out.Skip || out.Reason != "no_criteria_attempted" || len(out.Criteria) != 0 || len(ev.got) != 0 {
+		t.Fatalf("unrelated UI escaped: %+v, events = %v", out.Criteria, ev.got)
+	}
+	if !strings.Contains(out.Stopped, "surfaces.api") || len(m.sent) != 1 {
+		t.Fatalf("stopped = %q, want disabled API after triage, calls = %d", out.Stopped, len(m.sent))
+	}
+}
+
+func TestProposalAcceptsQuotedFieldNames(t *testing.T) {
+	req, m := customers(t)
+	req.Change.Body = "GET /api/summary includes `customer_count`."
+	m.replies[2] = json.RawMessage(strings.ReplaceAll(string(m.replies[2]), "customer_count is", "`customer_count` is"))
+	out, _ := run(t, req, m, intent.Options{})
+	if out.Skip || len(out.Criteria) != 1 || !strings.Contains(out.Criteria[0].Then, "`customer_count`") {
+		t.Fatalf("criteria: %+v", out)
+	}
+}

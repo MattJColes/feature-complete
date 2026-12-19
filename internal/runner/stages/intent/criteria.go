@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -52,15 +53,15 @@ type proposal struct {
 }
 
 // propose asks the main model for criteria.
-func propose(ctx context.Context, c model.Client, name string, in inputs, m *contract.Manifest) ([]proposal, model.Usage, error) {
+func propose(ctx context.Context, c model.Client, name, system, prompt string) ([]proposal, model.Usage, error) {
 	schema, err := replySchema("intent-reply.schema.json")
 	if err != nil {
 		return nil, model.Usage{}, err
 	}
 	raw, resp, err := model.CompleteJSON(ctx, c, model.Request{
 		Model:     name,
-		System:    criteriaSystem,
-		Messages:  []model.Message{{Role: model.RoleUser, Text: criteriaPrompt(in, m)}},
+		System:    system,
+		Messages:  []model.Message{{Role: model.RoleUser, Text: prompt}},
 		MaxTokens: criteriaMaxTokens,
 		Output:    &model.Output{Name: "propose_criteria", Schema: schema},
 	})
@@ -139,4 +140,73 @@ func quoted(text, quote string) bool {
 
 func squash(s string) string {
 	return strings.ToLower(strings.Join(strings.Fields(s), " "))
+}
+
+// generate gives the model one chance to correct an off-topic proposal.
+// Check the criteria left after disabled surfaces have been removed.
+func (o *Outcome) generate(ctx context.Context, c model.Client, name string, in inputs, m *contract.Manifest) ([]contract.Warning, error) {
+	claims := responseClaim.FindAllStringSubmatch(in.intent, -1)
+	if len(claims) > 0 && !m.SurfaceOn(contract.SurfaceAPI) {
+		return o.stop("The change names an API response but surfaces.api is off."), nil
+	}
+	prompt := criteriaPrompt(in, m)
+	var dropped []contract.Warning
+	for _, system := range []string{criteriaSystem, criteriaSystem + responseCorrection} {
+		proposed, usage, err := propose(ctx, c, name, system, prompt)
+		o.spent(name, usage)
+		if err != nil {
+			return nil, err
+		}
+		o.Criteria, dropped = settle(proposed, in.intent, m)
+		if coversResponses(claims, o.Criteria) {
+			return dropped, nil
+		}
+	}
+	warning := o.stop("Neither proposal checked the API response named in the change. Supply criteria that check the endpoint and response field.")
+	return append(dropped, warning...), nil
+}
+
+func (o *Outcome) stop(reason string) []contract.Warning {
+	o.Criteria = nil
+	o.Skip, o.Reason, o.Stopped = true, "no_criteria_attempted", reason
+	return []contract.Warning{{Code: "criterion_dropped", Message: reason}}
+}
+
+const httpMethod = `\b(?:GET|POST|PUT|PATCH|DELETE) /`
+
+// responseClaim recognises concrete claims such as "GET /stats returns
+// visit_count". A path used for setup or an ordinary prose description does
+// not establish a response field. A quote alone is never an assertion.
+const responseField = `(?:\x60\w+\x60|[a-z]\w*(?:_[a-z]|[A-Z])\w*\b)`
+
+var responseClaim = regexp.MustCompile(`(` + httpMethod + `[\w/~.-]+)\x60?\s+(?:now\s+)?(?:returns|includes)\s+(` + responseField + `)`)
+
+// Read the whole path so /stats:preview cannot stand in for /stats.
+var endpointPattern = regexp.MustCompile(httpMethod + `[^\s?\x60]*`)
+var identifierPattern = regexp.MustCompile(`\w+`)
+
+func coversResponses(claims [][]string, criteria []contract.Criterion) bool {
+	if len(claims) == 0 {
+		return true
+	}
+	assertions := make(map[string][][]string)
+	for _, c := range criteria {
+		if c.Surface != contract.SurfaceAPI {
+			continue
+		}
+		fields := identifierPattern.FindAllString(c.Then, -1)
+		for _, raw := range endpointPattern.FindAllString(c.When+"\n"+c.Route, -1) {
+			path := strings.TrimRight(raw, ".,;)")
+			assertions[path] = append(assertions[path], fields)
+		}
+	}
+	for _, match := range claims {
+		key := strings.Trim(match[2], "`")
+		if !slices.ContainsFunc(assertions[match[1]], func(fields []string) bool {
+			return slices.Contains(fields, key)
+		}) {
+			return false
+		}
+	}
+	return true
 }

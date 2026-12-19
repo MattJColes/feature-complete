@@ -183,6 +183,7 @@ const criteriaSystem = `You turn a pull request into acceptance criteria. A test
 
 Write each criterion as Given, When, Then, about behaviour a user or client can see. Use only the surfaces you are told are on.
 Write one criterion for each behaviour the INTENT block states. Split a sentence that states several behaviours, and give a default, an error case or a limit its own criterion.
+Use the FEATUREMAP for navigation and setup only. Its examples are not acceptance criteria. For a stated API response, use the api surface when enabled, put the HTTP method and path in when and name the response field in then.
 Never invent a route: start each criterion at a page or endpoint the INTENT, the DIFF or the FEATUREMAP names.
 Mark a criterion stated only when the INTENT block says it, and copy its words exactly into quote. Mark it assumed when you inferred it from the diff or a lead.
 For each lead about runtime behaviour, write an assumed criterion that would catch the bug it describes, and set lead to its ID.
@@ -233,3 +234,7 @@ func manifestRoles(m *contract.Manifest) []string {
 	}
 	return roles
 }
+
+const responseCorrection = `
+
+The previous proposal missed an explicit API response claim. For each such claim, include an api criterion with the exact HTTP method and path in when and the exact response field in then.`
