@@ -43,16 +43,17 @@ the verdict from them.
 
 ### Requirement: The runner writes one result and an evidence index
 
-On every exit path except a crash, `fc-runner` SHALL write
-`run-result.json` (valid against `run-result.schema.json`) and
-`evidence/evidence.json` (valid against `evidence.schema.json`), then exit
-0. A non-zero runner exit SHALL mean the runner itself failed, and `fcx`
-reports `not_runnable` with reason `sandbox_unavailable` when no result exists,
-unless `fcx` stopped the runner because it was interrupted, or the runner
-crashed after its run began: then `fcx` MUST NOT write a result, and SHALL
-exit 3 saying the next run resumes it.
+Unless it crashes, `fc-runner` SHALL write `run-result.json` and
+`evidence/evidence.json` valid against `run-result.schema.json` and
+`evidence.schema.json` respectively, then exit 0. Non-zero exit signals
+runner failure. Without a result, `fcx` SHALL report `not_runnable` with
+reason `sandbox_unavailable` except for resumable interruptions.
 
 <!-- anchor: run-contract.result -->
+
+#### Scenario: a resumable interruption
+- **WHEN** an interruption makes `fcx` stop the runner or the runner crashes after its run starts
+- **THEN** `fcx` MUST NOT write a result and SHALL exit 3 saying the next run resumes it
 
 #### Scenario: the app never boots
 - **WHEN** the health check times out

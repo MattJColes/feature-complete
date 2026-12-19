@@ -11,19 +11,18 @@ ADR 0005 (target lock), ADR 0012 (browser and media). Schema:
 
 ### Requirement: The agent gets a fixed tool set locked to the sandbox
 
-The exercise loop SHALL offer only these tools: `browser` (navigate, click,
-fill, select, press, upload a fixture, read ARIA snapshot, screenshot),
-`http` (one request to an allowed origin, whose redirect it records and does not follow), `shell` (a command in a fresh
-container of a named sandbox service, never in a running one) and `check` (assert a condition over recorded data). Each
-tool MUST refuse any origin other than `app.base_url` and
-`app.extra_origins`, and each tool SHALL declare its replay class. `check`
-SHALL assert an exchange's status and response headers, matched by name in
-any case, and text that a body, transcript or page snapshot contains or
-lacks. Its text conditions SHALL NOT read headers, the page URL or binary
-files. A snapshot SHALL record the browser URL. The `page_url` condition
-SHALL compare that URL with an exact URL or app path, including the query
-and fragment. Unsupported evidence or a redacted URL SHALL return a tool
-error without recording a passing or failing check.
+Only `browser`, `http`, `shell` and `check` SHALL be available. Each MUST declare its replay
+class and refuse origins outside `app.base_url` and `app.extra_origins`.
+`http` sends one request, recording redirects without following them. `shell` runs
+each command in a fresh container of a named sandbox service, never a running one.
+`browser` can navigate, click, fill, select, press, upload a fixture, read the ARIA snapshot and take a screenshot.
+
+#### Scenario: checking recorded data
+- **WHEN** the agent uses `check`
+- **THEN** it can assert exchange status and response headers by case-insensitive name
+- **AND** it can assert text presence or absence in a body, transcript or page snapshot without reading headers, the page URL or binary files
+- **AND** `page_url` compares the browser URL recorded by each snapshot with an exact URL or app path, including query and fragment
+- **AND** unsupported evidence or a redacted URL returns a tool error without recording a passing or failing check
 
 #### Scenario: the browser changes the query
 - **WHEN** a snapshot records `/?order=name` and the browser then moves to `/?order=price`

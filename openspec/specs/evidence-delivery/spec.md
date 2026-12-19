@@ -79,13 +79,12 @@ MUST NOT be used.
 
 ### Requirement: Size caps drop media, never fail the run
 
-Each file SHALL be checked against its kind's cap (defaults to tune: MP4 50
-MB, preview 5 MB, PNG 5 MB, trace 50 MB, HAR 25 MB, log 5 MB) and the whole
-bundle against 500 MB. An item over its cap SHALL be listed in `dropped`,
-raise an `evidence_dropped` warning that names it, be left out of comments,
-and the run SHALL carry on. A tool call, a `ui` attempt's recording, the
-baseline sweep and the test audit carry on past a dropped item; a finding
-left with no evidence to cite is unconfirmed.
+The runner SHALL enforce tunable defaults of 500 MB per bundle and per-file
+caps of 50 MB for MP4 and trace, 25 MB for HAR and 5 MB for preview, PNG
+and log. It SHALL list over-cap items in `dropped`, name them in an
+`evidence_dropped` warning and omit them from comments. The run, tool
+calls, `ui` recording, baseline sweep and test audit SHALL continue.
+Findings left without evidence are unconfirmed.
 
 <!-- anchor: evidence-delivery.caps -->
 

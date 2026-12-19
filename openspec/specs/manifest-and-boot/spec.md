@@ -47,15 +47,17 @@ manifest that fails the schema SHALL end `not_runnable` with reason
 
 ### Requirement: Boot runs build, start, health and setup in order
 
-`fc-runner` SHALL run `app.build` in the build phase, then `app.start` on the
-internal network, then poll `app.health` until it returns 2xx or
-`app.boot_timeout` passes, then run each `setup` command in order. Any step
-that fails SHALL end the run `not_runnable` with reason `boot_failed`, the
-failing step's name, its exit code and the last 200 lines of its output.
-Each command SHALL be a `docker compose` call that `fc-runner` runs without a
-shell, against a hardened copy of the compose model it froze before boot.
+`fc-runner` SHALL freeze a hardened compose model before boot and run each
+command against it via `docker compose` without a shell. It SHALL run
+`app.build` in the build phase, run `app.start` on the internal network,
+poll `app.health` for 2xx until `app.boot_timeout`, then run `setup`
+commands in order.
 
 <!-- anchor: manifest-and-boot.boot -->
+
+#### Scenario: a boot step fails
+- **WHEN** any step fails
+- **THEN** the run MUST end `not_runnable` with reason `boot_failed`, the step name, exit code and last 200 lines of output
 
 #### Scenario: a shell command
 - **WHEN** `app.start` is `npm start && npm run seed`
@@ -120,13 +122,12 @@ overwrite an existing manifest without `--force`.
 
 ### Requirement: fcx init drafts a Dockerfile when the repo has none
 
-`fcx init` SHALL draft a Dockerfile at the repo root for a Rails, Go, Python
-or Node repo (checked in that order) that has none, and MUST NOT overwrite
-one. The first line MUST be a `# TODO:` to review it. The draft MUST pin its
-base images by tag, install packages only at build time, run as a non-root
-user, listen on `0.0.0.0` on the port the manifest draft uses, and write
-nothing outside `/tmp`. The manifest's `egress.build` MUST list the
-registries the draft needs. `fcx init` MUST say it wrote the Dockerfile.
+`fcx init` SHALL check for Rails, Go, Python and Node in that order.
+For a match it SHALL draft a root Dockerfile if absent, report writing it
+and MUST NOT overwrite one. The first line MUST be a `# TODO:` requesting review.
+The draft MUST pin base images by tag, install packages only at build time,
+run as non-root, listen on `0.0.0.0` at the draft manifest port and write
+only under `/tmp`. Manifest `egress.build` MUST list required registries.
 
 <!-- anchor: manifest-and-boot.init-dockerfile -->
 

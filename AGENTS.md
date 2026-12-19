@@ -215,14 +215,14 @@ against the current task, schemas, tests and code before changing behaviour.
 
 - Each requirement's first line contains SHALL or MUST (the validator reads
   only that line), and each has at least one `#### Scenario:` in WHEN/THEN
-  form. Keep a requirement section under 40 lines; split it rather than let
-  it grow.
+  form. Keep requirement text within 500 characters and the whole section
+  under 40 lines. Move edge cases into scenarios.
 - **Anchors.** As in lgtmaybe, a requirement is bound to its code by an
   `<!-- anchor: <id> -->` comment in its section and an ast-grep rule (Go
   grammar) under that id in the capability's `anchors.yml`.
   `tests/specs/test_anchors.py` checks the ids match and each rule matches
   exactly one place. A requirement gets its anchor in the task that builds
   it; one whose code does not exist yet has none.
-- `npx -y @fission-ai/openspec@latest validate --specs` must stay green.
+- `npx -y @fission-ai/openspec@2.4.1 validate --all --strict` must stay green.
 - At the end of a task, update the requirement sections your change made
   stale, as targeted edits. Most tasks need no spec change.

@@ -24,17 +24,20 @@ every push by default. Without a trigger it SHALL exit 0 and post nothing.
 ### Requirement: Budgets stop the run cleanly
 
 `fc-runner` SHALL track elapsed minutes and estimated model spend, emit
-`budget` events, and stop starting new work when either `budget.max_minutes`
-or `budget.max_usd` is reached, including the next model turn of a running
-attempt. A stopped run SHALL finish the verdict with the evidence it has,
-mark unstarted criteria `not_attempted`, and warn `budget_exhausted`.
+`budget` events and stop starting work at `budget.max_minutes` or
+`budget.max_usd`, including the next model turn of a running attempt.
+A stopped run SHALL skip the test audit, finish the verdict with existing evidence,
+mark unstarted criteria `not_attempted` and warn `budget_exhausted`.
 
 <!-- anchor: cost-and-budget.budgets -->
 
-Checks run before each criterion, once after the last, and before each
-model turn of an attempt. Each records its reading as a step, so a resume
-replays it. A running tool call is never cut short. A stopped attempt
-proposes `unverified`. A stopped run skips the test audit.
+#### Scenario: recording budget checks
+- **WHEN** the runner checks the budget before each criterion, once after the last and before each model turn
+- **THEN** it records each reading as a step for replay on resume
+
+#### Scenario: a tool call reaches the limit
+- **WHEN** a budget runs out during a tool call
+- **THEN** the call finishes and every stopped attempt proposes `unverified`
 
 #### Scenario: the money runs out mid-run
 - **WHEN** spend reaches `max_usd` after criterion 3 of 5
@@ -50,24 +53,27 @@ proposes `unverified`. A stopped run skips the test audit.
 
 ### Requirement: Spend is the reported cost or an estimate from list prices
 
-The runner SHALL count each model call's spend as the cost the provider
-reported for it, or, when the provider reported none, estimate it from the
-call's input, output and cache tokens and the model's list price per million
-tokens. A call it cannot price MUST NOT be given an invented price: its
-tokens are counted, the operator is warned once that `budget.max_usd`
-cannot hold the run, and the result leaves out `usage.estimated_usd`.
+The runner SHALL use the reported cost of each model call or estimate it
+from input, output and cache tokens at the model's list price per million.
+It MUST NOT invent a price. For an unpriced call it SHALL count tokens,
+warn the operator once that `budget.max_usd` cannot limit the run and omit
+`usage.estimated_usd` from the result.
 
 <!-- anchor: cost-and-budget.estimate -->
 
-OpenRouter reports each call's cost as `usage.cost`, so the runner asks for
-usage accounting there and counts that figure. A local ollama call costs
-nothing, so ollama reports a cost of zero. No other provider reports one.
-A reported cost that is not a number of zero or more is no report. The prices
-are Anthropic's first-party list prices and are defaults to tune. Bedrock
-model IDs such as `us.anthropic.claude-sonnet-5-5-v1:0`, Vertex names, and
-OpenRouter names such as `anthropic/claude-sonnet-5.5`, map to the model they
-serve. Cache reads count at a tenth of the input price and
-cache writes at a quarter more.
+#### Scenario: provider cost accounting
+- **WHEN** the runner calls OpenRouter
+- **THEN** it requests usage accounting and takes the cost from `usage.cost`
+- **AND** it treats any cost other than a non-negative number as missing
+
+#### Scenario: local inference
+- **WHEN** the runner calls local ollama
+- **THEN** it counts the reported cost of zero
+
+#### Scenario: estimating a call without a valid reported cost
+- **WHEN** the report is invalid or absent, as with providers other than OpenRouter and ollama
+- **THEN** the runner maps Bedrock IDs such as `us.anthropic.claude-sonnet-5-5-v1:0`, Vertex names and OpenRouter names such as `anthropic/claude-sonnet-5.5` to the model served
+- **AND** it uses Anthropic's first-party list prices as tunable defaults, with cache reads at 10% and writes at 125% of input price
 
 #### Scenario: a model from another provider
 - **WHEN** the run uses a model the price table does not list, through a provider that reports no cost

@@ -75,17 +75,21 @@ stated ones.
 
 ### Requirement: The verdict stage gathers the facts the rules read
 
-The runner's verdict stage SHALL measure the SHA-256 and size of every
-indexed file, and SHALL count a runtime error in an attempt when its trace
-holds an uncaught page error or its HAR or http exchanges hold a 5xx from the
-sandbox origin. Only the attempt whose proposal stands SHALL count. It SHALL
-number findings from every stage `f-1` onwards before applying the rules.
+The runner's verdict stage SHALL measure SHA-256 and size for every indexed
+file. Only the attempt whose proposal stands SHALL count. An uncaught page
+error in its trace or a sandbox-origin 5xx in its HAR or HTTP exchanges
+SHALL count as a runtime error in that attempt. Before applying the rules it SHALL number
+findings from all stages starting at `f-1`.
 
 <!-- anchor: verdict-and-gating.facts -->
 
-A file that is gone is left out of the measure, so its item does not count.
-An item that is a link, or an exchange over its cap, stops the stage with an
-error: the runner wrote neither, so the evidence folder cannot be trusted.
+#### Scenario: evidence is missing
+- **WHEN** an indexed file is gone
+- **THEN** it is omitted from measurements and its item does not count
+
+#### Scenario: the evidence folder contains unexpected data
+- **WHEN** an item is a link or an exchange exceeds its cap
+- **THEN** the stage stops with an error because the runner wrote neither and the evidence cannot be trusted
 
 #### Scenario: an uncaught error behind a passing claim
 - **WHEN** the model proposes `verified` with sufficient evidence and the attempt's trace records a `pageError` event

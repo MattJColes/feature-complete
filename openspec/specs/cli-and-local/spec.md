@@ -30,19 +30,23 @@ and `evidence/` under `--output` (default `.fc/runs/<run id>/`).
 
 ### Requirement: fcx runs fc-runner on the host or in the release image
 
-`fcx` SHALL start `fc-runner` in the release image of its own version when
-`FC_RUNNER` is `container`, the default on macOS, and as a process beside it
-when `FC_RUNNER` is `host`, the default elsewhere. Without an explicit mode,
-`criteria` and the `doctor --no-boot` runner check SHALL use the host on
-every platform. `FC_RUNNER_IMAGE` SHALL
-override the image. In container mode the container MUST get the Docker
-socket, the run folder at its host path and only the allowlisted
-environment, passed by name, and no credential file. For `bedrock`, `fcx`
-resolves the AWS chain on the host and passes the keys. Cancelling stops the
-container with `docker stop` and the cleanup grace. `fcx doctor` names the
-mode in its `fc-runner` check.
+`fcx` SHALL start `fc-runner` in its matching release image for
+`FC_RUNNER=container` (default on macOS) or as a sibling process for
+`FC_RUNNER=host` (default elsewhere). Without an explicit mode, `criteria`
+and the `doctor --no-boot` runner check SHALL use the host on all platforms.
+`FC_RUNNER_IMAGE` SHALL override the image. The `fc-runner` check in
+`fcx doctor` SHALL name the mode.
 
 <!-- anchor: cli-and-local.runner-mode -->
+
+#### Scenario: starting a runner container
+- **WHEN** `fcx` starts the container
+- **THEN** it MUST mount the Docker socket and run folder at its host path, pass only allowlisted environment variables by name and mount no credential file
+- **AND** for `bedrock`, `fcx` resolves the AWS chain on the host and passes the keys
+
+#### Scenario: cancelling a container run
+- **WHEN** the run is cancelled
+- **THEN** `fcx` stops the container with `docker stop` and the cleanup grace
 
 #### Scenario: a Mac without Docker
 - **WHEN** a developer runs `fcx criteria` with no `FC_RUNNER` set
