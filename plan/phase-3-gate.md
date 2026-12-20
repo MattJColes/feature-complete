@@ -410,3 +410,20 @@ remained unverified.
 | #682 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50620874879) | partially_verified | 0/2 | The translated card tag remained unverified. |
 | #680 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50620878770) | failed | 5/9 | The copy checks failed on contractions. The remaining paragraphs were unverified. |
 | #679 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50620881469) | verified | 4/4 | The missing route showed the translated heading, both messages and the working Back home button. |
+
+## Fourth extension results
+
+**Gate open.** Five partial verdicts and one failed verdict left seven
+qualifying changes out of 72. All 598 indexed files matched their sizes
+and SHA-256 digests. The six reports recorded 561 calls and estimated
+US$1.5932. Of 32 criteria, eight verified, one failed and 23 remained
+unverified.
+
+| Change | Run | Verdict | Verified / total | Review of the evidence |
+| --- | --- | --- | --- | --- |
+| #669 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50625952362) | failed | 4/7 | The tab title check failed. The run did not establish the enabled state of the buttons. |
+| #668 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50625955769) | partially_verified | 0/3 | The exact aria-label and removal of the description attribute remained unverified. |
+| #667 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50625959135) | partially_verified | 0/3 | Neither the supplied nor default table description was verified. |
+| #665 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50625962498) | partially_verified | 2/9 | Header visibility and row contents remained unresolved. |
+| #664 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50625965642) | partially_verified | 0/6 | Demo menu selection and navigation remained unresolved. |
+| #663 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50625969082) | partially_verified | 2/4 | Icon sizing and the user agent fields remained unverified. |
