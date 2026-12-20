@@ -23,6 +23,7 @@ type Target struct {
 // lock with a *browser.BlockedError.
 type Page interface {
 	Goto(ctx context.Context, url string) error
+	Hover(ctx context.Context, t Target) error
 	Click(ctx context.Context, t Target) error
 	Fill(ctx context.Context, t Target, value string) error
 	Select(ctx context.Context, t Target, value string) error
@@ -50,13 +51,13 @@ type browserInput struct {
 func (Browser) Spec() model.Tool {
 	return model.Tool{
 		Name:        "browser",
-		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). click, fill and select find an element by its ARIA role and accessible name. press takes a key such as Enter. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
+		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). hover reveals tooltips without clicking. hover, click, fill and select find an element by its ARIA role and accessible name. press takes a key such as Enter. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
   "required": ["action"],
   "properties": {
-    "action": {"enum": ["navigate", "click", "fill", "select", "press", "snapshot", "screenshot"]},
+    "action": {"enum": ["navigate", "hover", "click", "fill", "select", "press", "snapshot", "screenshot"]},
     "url": {"type": "string"},
     "role": {"type": "string"},
     "name": {"type": "string"},
@@ -99,6 +100,8 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 			return failed("the url is not valid: %v", rerr), nil
 		}
 		err = p.Goto(ctx, target)
+	case "hover":
+		err = needTarget(t, func() error { return p.Hover(ctx, t) })
 	case "click":
 		err = needTarget(t, func() error { return p.Click(ctx, t) })
 	case "fill":
