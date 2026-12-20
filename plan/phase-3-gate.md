@@ -441,3 +441,49 @@ unverified.
 | #665 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50625962498) | partially_verified | 2/9 | Header visibility and row contents remained unresolved. |
 | #664 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50625965642) | partially_verified | 0/6 | Demo menu selection and navigation remained unresolved. |
 | #663 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50625969082) | partially_verified | 2/4 | Icon sizing and the user agent fields remained unverified. |
+
+## Fifth extension results
+
+**Gate open.** Two partial verdicts and one failure left the number of
+qualifying changes at seven. The first About page run lacked usage data.
+The three reports recorded 270 calls and estimated US$0.6901. All 350
+indexed files matched their sizes and SHA-256 digests.
+
+| Change | Run | Verdict | Verified / total | Review of the evidence |
+| --- | --- | --- | --- | --- |
+| #662 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50630702210), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/50632466631) | partially_verified | 3/5 | Desktop visual judgement returned incomplete JSON. The retry verified three criteria but left links and layout unresolved. |
+| #661 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50630705517) | partially_verified | 2/16 | The run did not establish the hover tooltips. |
+| #657 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50630708354) | failed | 9/11 | The route loaded in ev-0008. The title check failed and the quantity attempt exhausted its turns. |
+
+## Combined results on v0.20.1
+
+**Gate open.** Of 75 registered heads, seven had complete evidence of
+correct behaviour (#1024, #911, #746, #715, #708, #688 and #679).
+None of those seven failed. The required denominator is at least ten.
+The sample cannot establish the target false failure rate.
+
+| Verdict | Heads |
+| --- | ---: |
+| Verified | 7 |
+| Partially verified | 43 |
+| Failed | 18 |
+| Not runnable | 5 |
+| Not applicable | 2 |
+
+There were 166 verified, 25 failed and 248 unverified criteria.
+The reports recorded 4,572 model calls. All 5,250 indexed evidence files
+matched their sizes and SHA-256 digests. Keep the earlier versions out
+of these counts. The failed verdicts include incomplete exercises,
+unsupported assertions and the reproduced XML defect. Counting all 18
+as false failures would misstate the evidence.
+
+Reported estimates across all versions total US$15.6216. Fourteen
+attempts lack usage records. Reserving US$8.40 for those attempts leaves
+US$0.9784 of the US$25 budget. Actual billing remains unknown. Only one
+new attempt fits the US$0.60 planning allowance. At least three more
+correct completed changes are needed, even if every new attempt succeeds.
+
+The browser cannot yet drag or hover. Searching page text for a tab title,
+CSS property or element attribute also leaves a gap in the evidence.
+These limits recur across the sample. Preserve the failed checks and
+address those capabilities before repeating the benchmark.
