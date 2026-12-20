@@ -154,3 +154,39 @@ All 699 indexed files matched their sizes and SHA-256 digests. The ten
 rerun reports recorded 598 model calls and estimated US$1.9040. Both sets
 of usable reports total US$3.7281 against the US$25 budget. The original
 infrastructure failure did not report usage. This is not a billing total.
+
+## Same heads on v0.20.1
+
+**Gate open.** Seven partial verdicts and three failed verdicts left zero
+correct, completed changes. The false failure rate remains undefined.
+The same private harness, model and limits ran all ten original heads.
+
+| Change | Run | Verdict | Verified / total | Review of the evidence |
+| --- | --- | --- | --- | --- |
+| #1369 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50589818525) | partially_verified | 0/6 | The icon and banner attempts ran out of turns. The spend limit stopped the run during the theme check. |
+| #1368 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50589822082) | partially_verified | 0/4 | Repeated browser errors left the state of the favourite button unresolved. |
+| #1363 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50589825389) | failed | 0/5 | ev-0018 has unnamed buttons. Searching for “Heading 3” cannot establish a toggle back to a paragraph. |
+| #1360 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50589828910) | failed | 0/6 | Searching ev-0033 for “Favorite” cannot test persistence of a reordered list. The browser tool lacks a drag action. |
+| #1359 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50591374711) | partially_verified | 3/4 | The empty output check passed in ev-0003. Conflicting whitespace checks over ev-0005 left ac-1 disputed. |
+| #1337 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50591199286) | partially_verified | 0/4 | The run did not establish the Norwegian language selection before timeout. |
+| #1243 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50591296886) | partially_verified | 4/7 | Page text was disputed. Empty and clear operations exhausted their turns. |
+| #1231 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50593429885) | failed | 8/9 | Default and edited examples passed. Malformed XML produced empty output with no validation message. |
+| #1213 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50592774570) | partially_verified | 3/4 | Refresh and copy passed. Preservation of settings remains unverified. |
+| #1202 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50591294095) | partially_verified | 0/4 | All four attempts exhausted their turns without proving favourite state or migration. |
+
+The [first XML attempt](https://github.com/MattJColes/feature-complete-bench/actions/runs/50592343114)
+returned `sandbox_unavailable` after an incomplete model reply during
+mobile visual judgement. Only this infrastructure failure was retried.
+
+On the retry, ac-8 entered `<a><b></a>`. Both ev-0089 and the turn 15 photo
+show a blank result without the error specified by the
+[XML tool at this head](https://github.com/CorentinTh/it-tools/blob/489b3a6eebce87448c22fda163a907348a86324d/src/tools/xml-to-json/xml-to-json.vue).
+The same behaviour appeared on v0.19.5. Exclude this defect from the
+correct-change count. At most nine of the registered ten can qualify.
+The other two failed verdicts lack support for the claimed defects.
+
+Of 53 criteria, 18 verified, three failed and 32 remained unverified,
+including nine never attempted. All 697 indexed files matched their sizes
+and SHA-256 digests. The ten reports recorded 623 model calls and estimated
+US$1.9809. Across three rounds, reported estimates total US$5.7090.
+Two interrupted XML runs lack usage data. Actual spend is unknown.
