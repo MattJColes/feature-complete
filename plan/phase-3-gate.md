@@ -100,3 +100,57 @@ Keep the gate open. The next investigation should distinguish checks on
 app behaviour from searches of bundled source, verify the intended control
 is visible, and compare displayed values without mistaking snapshot
 escaping for user-visible characters. Keep the raw outcomes above.
+
+## Same heads on v0.20.0
+
+**Gate still open.** Two failed verdicts and eight partial verdicts.
+None of the ten changes had complete evidence of correctness, so the
+denominator is still zero and the false failure rate is undefined.
+
+The [release](https://github.com/MattJColes/feature-complete/releases/tag/v0.20.0)
+includes the [snapshot text](https://github.com/MattJColes/feature-complete/pull/163),
+[script evidence](https://github.com/MattJColes/feature-complete/pull/164)
+and [conditional UI](https://github.com/MattJColes/feature-complete/pull/165)
+fixes. The private runs used the same ten pairs, harness commit
+`45df508`, titles, model and budgets. Each version generated its own
+criteria. Compare the PRs directly, not the criterion numbers.
+
+| Change | v0.19.5 verified / total | v0.20.0 verified / total | v0.20.0 verdict and proof | Review |
+| --- | --- | --- | --- | --- |
+| #1369 | 1/6 | 1/7 | [partially_verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/50574348147) | The navigation label verified. The hidden banner was a prerequisite in ac-3 and ac-4. The spend limit left two locale checks untouched. |
+| #1368 | 0/4 | 0/1 | [partially_verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/50574350450) | The one generated criterion reached the turn limit. The first run had four criteria. |
+| #1363 | 0/4 | 0/4 | [partially_verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/50574353167) | No decisive heading check before the time limit. |
+| #1360 | 0/7 | 0/5 | [partially_verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/50574356144) | The attempt did not establish reordering before the time limit. |
+| #1359 | 1/5 | 4/5 | [failed](https://github.com/MattJColes/feature-complete-bench/actions/runs/50575282800) | Four conversions verified. The negative assertion in ac-3 searched the whole page. |
+| #1337 | 0/4 | 0/5 | [partially_verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/50575563814) | The time limit left the language change unverified. |
+| #1243 | 6/7 | 6/8 | [partially_verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/50575844912) | Six examples verified. The three-line and empty input cases remain open. |
+| #1231 | 5/8 | 7/11 | [failed](https://github.com/MattJColes/feature-complete-bench/actions/runs/50576122907) | Seven verified. The assumed ac-4 paired an empty object with unrelated XML attributes. |
+| #1213 | 2/3 | 3/4 | [partially_verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/50576998331) | The button, first refresh and clipboard verified. Repeated refresh remains open. |
+| #1202 | 1/6 | 0/1 | [partially_verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/50575918663) | One criterion covered switching language. The first run had six. Persistence remains unverified. |
+
+### What changed
+
+There were 21 verified, two failed and 28 unverified criteria out of 51.
+Seven were never attempted. The two favourites changes together went
+from ten criteria to two. Fewer failed verdicts do not establish a lower
+false failure rate. The 62 accessibility observations remain separate
+from the verdict comparison.
+
+Both failed assertions lacked support for the claimed defect.
+
+- **#1359, ac-3.** The output was empty in ev-0022 and ev-0028.
+  The checks matched the placeholder or the supplied YAML input.
+  A page-wide absence check cannot prove the output contains a value.
+- **#1231, ac-4.** The generated input was `{}`. The expected output
+  required an element with two attributes absent from that input.
+  The snapshot ev-0058 confirms the empty object was entered.
+
+A separate replay applied the updated check tool to the original
+21 failed assertions. Twelve matched displayed text, five JavaScript
+body checks were refused and four still failed. These are tool outcomes,
+not live verdicts. No original result was replaced.
+
+All 699 indexed files matched their sizes and SHA-256 digests. The ten
+rerun reports recorded 598 model calls and estimated US$1.9040. Both sets
+of usable reports total US$3.7281 against the US$25 budget. The original
+infrastructure failure did not report usage. This is not a billing total.
