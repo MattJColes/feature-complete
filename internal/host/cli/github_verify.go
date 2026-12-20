@@ -124,6 +124,10 @@ func (r *run) githubVerify(ctx context.Context, output string) error {
 	if err != nil || (!active && !r.dispatched) {
 		return err
 	}
+	return r.verifyCI(ctx, loaded, reason, output)
+}
+
+func (r *run) verifyCI(ctx context.Context, loaded *config.Loaded, reason, output string) error {
 	var req contract.Request
 	if reason == "" {
 		if loaded.ConfigChanged {

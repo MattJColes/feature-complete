@@ -127,7 +127,9 @@ func (p *checkedPost) delivery(ctx context.Context, repo, run, input string, pri
 	return evidencestore.Publish(ctx, store, run, input, p.items)
 }
 
-func validatePost(ctx context.Context, gw *github.Gateway, pr *forge.PRContext, input string) (*checkedPost, error) {
+func validatePost(ctx context.Context, gw interface {
+	Manifest(context.Context, string) ([]byte, error)
+}, pr *forge.PRContext, input string) (*checkedPost, error) {
 	key, err := forge.PRRunKey(*pr.Forge, pr.Head.SHA)
 	if err != nil {
 		return nil, err

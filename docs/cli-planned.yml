@@ -30,25 +30,3 @@ commands:
     description: >-
       The same pipeline as fcx verify, exposed as one MCP tool.
     flags: []
-
-  - name: fcx gitlab-ci verify
-    task: later
-    summary: The GitLab verify job.
-    usage: fcx gitlab-ci verify [flags]
-    description: Reads the manifest from the target branch with git show.
-    flags:
-      - name: --output
-        type: path
-        default: fc-out
-        description: Folder kept as the job artifact.
-
-  - name: fcx gitlab-ci post
-    task: later
-    summary: The GitLab post job.
-    usage: fcx gitlab-ci post [flags]
-    description: Validates the verify job's artifact and posts the result to the merge request.
-    flags:
-      - name: --input
-        type: path
-        default: fc-out
-        description: The verify job's artifact.

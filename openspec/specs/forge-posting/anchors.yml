@@ -43,3 +43,10 @@ forge-posting.workflow-edits:
     kind: function_declaration
     has: { field: name, regex: '^WorkflowEdited$' }
   files: [internal/host/github/workflow.go]
+
+forge-posting.gitlab:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^gitLabPost$' }
+  files: [internal/host/cli/gitlab.go]

@@ -183,3 +183,20 @@ def test_refresh_proposes_only_the_map_on_one_review_branch() -> None:
     assert create["with"]["branch"] == "codex/fc-map-refresh"
     assert "github.ref_name != 'codex/fc-map-refresh'" in job["if"]
     assert all(_PINNED.match(line) for line in _uses_lines(path))
+
+
+def test_gitlab_posts_only_from_the_verify_artifact() -> None:
+    template = _ROOT / "examples/gitlab/.gitlab-ci.yml"
+    jobs = yaml.safe_load(template.read_text(encoding="utf-8"))
+    rule = jobs["workflow"]["rules"][0]["if"]
+    assert "$CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID" in rule
+    assert '$CI_MERGE_REQUEST_EVENT_TYPE == "detached"' in rule
+    verify, post = jobs["fc-verify"], jobs["fc-post"]
+    assert verify["environment"]["name"] == "fc-verify"
+    assert post["environment"]["name"] == "fc-post"
+    assert post["variables"]["GIT_STRATEGY"] == "empty"
+    assert post["needs"] == [{"job": "fc-verify", "artifacts": True}]
+    assert verify["artifacts"]["when"] == "always"
+    (folder,) = verify["artifacts"]["paths"]
+    assert post["script"] == [f"fcx gitlab-ci post --input {folder.rstrip('/')}"]
+    assert post["artifacts"]["paths"] == ["fc-report/"]

@@ -19,6 +19,7 @@
 - [Connect a model](https://feature-complete.coles.codes/how-to/connect-a-model/): Connect fcx to a model through Anthropic, OpenAI, OpenRouter, Z.ai, Bedrock, Vertex, Azure, ollama or any OpenAI-compatible server, and check the connection works.
 - [Verify before you push](https://feature-complete.coles.codes/how-to/verify-before-you-push/): The everyday loop - commit, run fcx verify on your branch or uncommitted edits, read the result, and run again after a fix.
 - [Verify pull requests in GitHub Actions](https://feature-complete.coles.codes/how-to/verify-pull-requests-in-github-actions/): Run the read-only verification job on GitHub Actions and keep its evidence separate from private runner state.
+- [Verify merge requests in GitLab](https://feature-complete.coles.codes/how-to/verify-merge-requests-in-gitlab/): Run a GitLab merge request in a sandbox and post a checked report from a separate job.
 - [Verify fork pull requests](https://feature-complete.coles.codes/how-to/verify-fork-pull-requests/): Let a writer opt a fork pull request into a sandboxed GitHub Actions run with gVisor.
 - [Harden runners for public repos](https://feature-complete.coles.codes/how-to/harden-runners-for-public-repos/): Separate GitHub jobs, limit access and require gVisor when a writer opts in a fork.
 - [Choose an evidence store](https://feature-complete.coles.codes/how-to/choose-an-evidence-store/): Choose who can see screenshots and previews in a pull request and how long their links work.

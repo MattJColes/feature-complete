@@ -55,6 +55,7 @@ GitHub SHALL get a check run with the summary as its output and a sticky
 comment. GitLab SHALL get media uploaded through the project uploads API and
 shown inline, a sticky note and a commit status. Gitea and Azure DevOps SHALL
 get a sticky comment with links and a commit status where supported.
+<!-- anchor: forge-posting.gitlab -->
 
 #### Scenario: a GitLab merge request
 - **WHEN** `fcx gitlab-ci post` runs with a project access token

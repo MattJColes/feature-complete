@@ -1,79 +1,60 @@
-# feature-complete on GitLab. Include from your .gitlab-ci.yml, or copy.
-#
-# Planned: not usable yet. The `fcx gitlab-ci verify` and `fcx gitlab-ci
-# post` commands these jobs run are not built. They arrive in phase 3.
-# Until then, run `fcx verify` locally.
-#
-# GitLab has no workflow_run, so verify and post are two stages of one
-# merge request pipeline. The verify job gets no write token. The post job
-# never runs pull request code: it uses only the verify job's artifact and
-# the release image.
-#
-# Variables, set up as lgtmaybe sets them up:
-# - FC_GITLAB_TOKEN: project access token, `api` scope, Developer role.
-#   CI_JOB_TOKEN cannot post notes or upload files. Masked, environment
-#   scope `fc-post`, so only the post job receives it.
-# - The model key, such as ANTHROPIC_API_KEY: masked, environment scope
-#   `fc-verify`, so only the verify job receives it.
-#
-# A merge request pipeline runs the CI file from the merge request's own
-# branch, so anyone who can push a branch can change these jobs. If not
-# everyone who can push is trusted with the secrets, keep this file in a
-# separate configuration project, or mark both variables Protected.
-# Merge requests from forks run in the fork and get neither variable.
+# Use this as the full trusted pipeline definition in a separate configuration
+# project. Do not include YAML, hooks or scripts from the merge request.
+# Set FC_IMAGE to a digest-pinned image with fcx gitlab-ci and fc-runner.
+# Set FC_GITLAB_SERVER to the HTTPS origin, for example https://gitlab.com.
+# Use two masked FC_GITLAB_TOKEN variables with distinct environment scopes:
+# fc-verify gets read_api, fc-post gets a Developer project token with api.
+# Scope the model key to fc-verify only. Use an isolated Linux runner with
+# Docker access for verification. The posting runner needs no Docker access.
+# Use evidence.store.kind: artifact in the base manifest to avoid project
+# uploads. Otherwise photos and previews can be shared by their upload URLs.
 
 stages: [verify, post]
 
-variables:
-  FC_IMAGE: ghcr.io/mattjcoles/feature-complete:1
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_EVENT_TYPE == "detached" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID && $CI_MERGE_REQUEST_LABELS =~ /(^|,)verify(,|$)/'
+
+default:
+  image:
+    name: $FC_IMAGE
+    entrypoint: [""]
 
 fc-verify:
   stage: verify
-  image: $FC_IMAGE
-  services:
-    # The sandbox needs a container runtime. Use a runner configured for
-    # Docker-in-Docker, or a shell runner with Docker and gVisor.
-    - name: docker:27-dind
-      alias: docker
-  variables:
-    DOCKER_HOST: tcp://docker:2376
-    DOCKER_TLS_CERTDIR: /certs
-    DOCKER_CERT_PATH: /certs/client
-    DOCKER_TLS_VERIFY: "1"
+  tags: [fc-sandbox]
   environment:
     name: fc-verify
     action: access
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)verify(,|$)/
-  # Keyless Vertex or AWS: request an ID token here and exchange it in fcx.
-  # id_tokens:
-  #   FC_OIDC_TOKEN:
-  #     aud: https://feature-complete.coles.codes
+  variables:
+    GIT_STRATEGY: clone
+    GIT_DEPTH: "0"
+    GIT_SUBMODULE_STRATEGY: none
   script:
-    # fcx reads the manifest and Feature Map from the target branch with
-    # `git show`, never from the merge request head.
-    - git fetch --depth=50 origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
-    - fcx gitlab-ci verify --output fc-out
+    - mkdir fc-work
+    - cd fc-work
+    - fcx gitlab-ci verify --repo "$CI_PROJECT_DIR" --output fc-out
   artifacts:
     when: always
     expire_in: 14 days
-    paths: [fc-out/]
+    paths: [fc-work/fc-out/]
     access: developer
 
 fc-post:
   stage: post
-  image: $FC_IMAGE
+  tags: [fc-post]
   needs:
     - job: fc-verify
       artifacts: true
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)verify(,|$)/
-      when: always
+  when: always
   environment:
     name: fc-post
     action: access
-  # Nothing from the merge request is checked out or run here.
   variables:
-    GIT_STRATEGY: none
+    GIT_STRATEGY: empty
   script:
-    - fcx gitlab-ci post --input fc-out
+    - fcx gitlab-ci post --input fc-work/fc-out
+  artifacts:
+    expire_in: 14 days
+    paths: [fc-report/]
+    access: developer
