@@ -338,3 +338,32 @@ matched their sizes and SHA-256 sums. Of 180 criteria, 69 verified,
 | #779 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50604177395) | failed | 3/8 | Empty input rendered null. The expected blank result was an assumption. The indentation check also failed. |
 | #757 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50604180249) | partially_verified | 0/1 | The Chinese favourites label remained unverified. |
 | #756 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50604183134) | partially_verified | 2/5 | The browser lacks hover support for the expected tooltips. |
+
+## Second extension results
+
+**Gate open.** Two more correct changes had complete proof, bringing
+the count to four out of 55. The other 13 in this group yielded nine
+partial and four failed verdicts. Keep all of them in the record.
+
+The same private harness ran v0.20.1. One infrastructure failure lacked
+usage data. The 15 reports recorded 1,073 calls and estimated US$2.8849.
+All 1,182 indexed files matched their sizes and SHA-256 digests. Of 96
+criteria, 35 verified, five failed and 56 remained unverified.
+
+| Change | Run | Verdict | Verified / total | Review of the evidence |
+| --- | --- | --- | --- | --- |
+| #753 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50610507762) | partially_verified | 5/9 | French content and rendered anchor attributes remained unverified. |
+| #752 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50610510540) | partially_verified | 0/7 | The French token generator copy remained unverified. |
+| #751 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50610513221) | failed | 8/18 | The quantity check failed before timeout. The run did not establish all version choices. |
+| #750 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50610516034) | partially_verified | 0/6 | The run did not confirm the download or filename. |
+| #748 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50610518521) | partially_verified | 2/4 | Word boundaries in the converted output remained unverified. |
+| #747 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50612291563) | partially_verified | 3/7 | Upload conversion remained unverified. |
+| #746 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50612294407) | verified | 2/2 | The added password keyword returned Token generator in ev-0007. The existing search term still worked. |
+| #745 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50612297386) | failed | 1/10 | The browser title check did not establish file handling or prove a defect. |
+| #737 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50612300563) | partially_verified | 1/2 | The run did not confirm the duration of the revised example. |
+| #729 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50612303525), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/50613971319) | failed | 7/10 | Mobile visual judgement returned incomplete JSON. On retry the tab title check failed and the output remained unverified. |
+| #721 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50613946840) | partially_verified | 0/1 | The label alignment remained unverified. |
+| #718 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50613949857) | partially_verified | 0/7 | Chinese category names remained unverified. |
+| #715 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50613952802) | verified | 1/1 | The calculator description in ev-0005 matched the new wording in the diff. |
+| #713 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50613955741) | failed | 3/6 | The run did not establish the font or resizing behaviour. |
+| #711 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50613958335) | partially_verified | 2/6 | The decryption error message remained unverified. |
