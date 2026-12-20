@@ -186,6 +186,15 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 		if tree, err := page.Snapshot(t.Context()); err != nil || !strings.Contains(tree, "Hover tip") {
 			t.Fatalf("after hover: %s, %v", tree, err)
 		}
+		if err := a.Page().SetContent(`<button draggable="true" ondragstart="event.dataTransfer.setData('text/plain',this.textContent)">Invoice</button><button ondragover="event.preventDefault()" ondrop="event.preventDefault();this.textContent='Filed '+event.dataTransfer.getData('text/plain')">Archive</button>`); err != nil {
+			t.Fatal(err)
+		}
+		if err := page.Drag(t.Context(), tools.Target{Role: "button", Name: "Invoice"}, tools.Target{Role: "button", Name: "Archive"}); err != nil {
+			t.Fatal(err)
+		}
+		if tree, err := page.Snapshot(t.Context()); err != nil || !strings.Contains(tree, "Filed Invoice") {
+			t.Fatalf("after drop: %s, %v", tree, err)
+		}
 	})
 	dir := t.TempDir()
 	t.Run("a local storage token starts a signed-in session", func(t *testing.T) {
