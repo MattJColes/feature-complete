@@ -267,3 +267,50 @@ including nine never attempted. All 697 indexed files matched their sizes
 and SHA-256 digests. The ten reports recorded 623 model calls and estimated
 US$1.9809. Across three rounds, reported estimates total US$5.7090.
 Two interrupted XML runs lack usage data. Actual spend is unknown.
+
+## First extension results
+
+**Gate open.** Two of the 30 added changes had complete evidence of
+correct behaviour. Including the original ten, two of 40 qualify.
+Neither qualifying head failed. A denominator of two cannot establish
+the required rate. Keep the unsupported checks below separate.
+
+The private harness ran every registered head on v0.20.1. For four
+infrastructure failures the table links both attempts and reports the
+retry verdict. Seven attempts returned no usage. The other reports
+recorded 1,651 calls and estimated US$3.7090. All 1,925 indexed files
+matched their sizes and SHA-256 sums. Of 180 criteria, 69 verified,
+11 failed and 100 remained unverified.
+
+| Change | Run | Verdict | Verified / total | Review of the evidence |
+| --- | --- | --- | --- | --- |
+| #1181 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50597698853) | failed | 2/4 | The search field cleared, but ev-0030 still showed filtered results. Debounce timing remains unresolved. |
+| #1095 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50597701689) | failed | 0/3 | Searching for CSS names in page text cannot prove vertical alignment on a small screen. |
+| #1038 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50597704101) | partially_verified | 0/4 | The German language switch was unverified. |
+| #1036 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50597706903) | failed | 7/10 | The support and thank-you copy changed in the locale file. The checks did not establish that the banner was visible. |
+| #1030 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50597709844) | partially_verified | 15/18 | Match rows and offsets were among the outstanding checks. |
+| #1024 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50597713037) | verified | 4/4 | The diff switches validation to decoder input. Invalid text produced the parse error and correcting it cleared the error. |
+| #987 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50599143628), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/50605796603) | not_runnable | 0/0 | The final browser photo timed out on both attempts. |
+| #916 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50599146216) | partially_verified | 5/8 | The HTML, clipboard and print checks remained unresolved. |
+| #911 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50599149059) | verified | 6/6 | The decoder reads the URL query parameter. Both valid examples produced the expected URL and invalid examples showed the error. |
+| #905 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50599151706) | failed | 3/8 | Searching page text for “disabled” does not establish the state of both controls. Download behaviour remains unresolved. |
+| #886 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50599154377) | failed | 0/11 | The input and font controls appeared. The expected output label was missing in ev-0051. |
+| #882 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50599156951), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/50605799494) | not_runnable | 0/0 | Desktop visual judgement returned no JSON twice. |
+| #881 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50600760322), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/50605802821) | not_runnable | 0/0 | Mobile visual judgement returned no JSON twice. |
+| #880 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50600763579) | partially_verified | 2/6 | Language changes on the token generator remained unverified. |
+| #876 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50600766744) | partially_verified | 0/9 | Vietnamese tool names and descriptions remained unverified. |
+| #874 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50600769683) | partially_verified | 0/13 | The Chinese file converter copy remained unverified. |
+| #872 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50600772706) | partially_verified | 7/8 | A disputed large integer check prevented completion. |
+| #863 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50600775754) | not_applicable | 0/0 | The runner classified the locale generation change as internal. |
+| #861 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50602430736), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/50605805989) | partially_verified | 7/11 | The first attempt stopped on incomplete JSON. The retry left translated tool headings unverified. |
+| #859 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50602433840) | partially_verified | 0/5 | The Vietnamese option remained unverified. |
+| #858 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50602436992) | failed | 4/8 | Page text and the original HTML cannot establish the live document title. |
+| #854 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50602439946) | partially_verified | 0/5 | Spanish category headings remained unverified. |
+| #827 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50602443745) | partially_verified | 0/11 | Ukrainian labels remained unverified. |
+| #813 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50602446797) | partially_verified | 0/7 | Portuguese language selection remained unverified. |
+| #799 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50604169170) | partially_verified | 2/3 | The run did not establish how the UI renders array claims. |
+| #787 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50604171780) | partially_verified | 0/2 | The run did not establish horizontal scrolling or clipping. |
+| #782 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50604174592) | partially_verified | 0/2 | Camera release and restart remained unverified. |
+| #779 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50604177395) | failed | 3/8 | Empty input rendered null. The expected blank result was an assumption. The indentation check also failed. |
+| #757 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50604180249) | partially_verified | 0/1 | The Chinese favourites label remained unverified. |
+| #756 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50604183134) | partially_verified | 2/5 | The browser lacks hover support for the expected tooltips. |
