@@ -26,6 +26,54 @@ the original head tree with the same sandbox harness on both sides.
 | [#1213](https://github.com/CorentinTh/it-tools/pull/1213) | `76a19d218da1599a528a71d97baaa1aef29f8ed5` | `685c768df871bd7ac9b4c167634103321455aea9` | Add button to refresh text lorem-ipsum |
 | [#1202](https://github.com/CorentinTh/it-tools/pull/1202) | `76a19d218da1599a528a71d97baaa1aef29f8ed5` | `44d7fa523e41e2b70ccb54182be2221b4473bbd2` | fix: store favorites regardless of languages |
 
+## Additional registration for v0.20.1
+
+Keep all ten original cases and their v0.20.1 results. Add the next
+30 merged changes with browser-visible behaviour, by descending PR number
+below #1202. The skipped changes are issue templates (#1078, #1077, #1048,
+#1046), generated imports (#1047) and a README edit (#762). Keep language
+changes, including locale files, even if the UI proves hard to drive.
+
+Run the full extension in order, subject to the Phase 3 US$25 cap.
+Use the same private harness, title, release, model and limits as the
+v0.20.1 run. Retain all attempts. Retry only an infrastructure failure
+once. Keep the gate open if the sample is incomplete. Apply the original
+scoring rules to the combined sample, including the ten completed correct
+changes minimum and the maximum false failure rate of one in ten.
+
+| PR | Base tip | Head | Behaviour |
+| --- | --- | --- | --- |
+| [#1181](https://github.com/CorentinTh/it-tools/pull/1181) | `b430baef4099a6004c66ad798f3a5a3455122fb6` | `df8d369f3b84ffeb640674d5de7e611ee7ae7798` | fix(Emoji picker): fix lags |
+| [#1095](https://github.com/CorentinTh/it-tools/pull/1095) | `e876d0360812eab1255e414102a44d65f7c1bfaf` | `50d780339cadc383576a8a505458a110658dda6d` | fix(JWT Parser): UI overflow on small screen |
+| [#1038](https://github.com/CorentinTh/it-tools/pull/1038) | `221ddfa75c5731d7a5dc1f0b03663ba4fd9e7965` | `b7eb0f9095477bf6caf45f2fdeeebbf3eda4423b` | feat(i18n): German translation |
+| [#1036](https://github.com/CorentinTh/it-tools/pull/1036) | `cb5b462e119d4231b5c07b4ef0ca24ec84ceee8b` | `5aebfb81dea90d44e06d2edc2947ef7c4711db4f` | fix(language): English language cleanup |
+| [#1030](https://github.com/CorentinTh/it-tools/pull/1030) | `87984e2081de4e436adac552f520c02e07e371ab` | `886d76feffa53b18dbc53427be7e9bd24af65d05` | feat(new tool): Regex Tester (and Cheatsheet) |
+| [#1024](https://github.com/CorentinTh/it-tools/pull/1024) | `9eac9cb2a9d23619b0d3c044f1bc1385aab427e4` | `934e98c79e0d18509f6557e405b0caa96c5014bd` | fix: typo in validation of url-encoder.vue |
+| [#987](https://github.com/CorentinTh/it-tools/pull/987) | `d3b32cc14ee127f2a996c5ab0957e20ddc36dd5e` | `b70f3cbfd7ef7af1fb52b7e1ce180f8d15bd04e6` | fix(bcrypt tool): allow salt rounds up to 100 |
+| [#916](https://github.com/CorentinTh/it-tools/pull/916) | `318fb6efb99fb916aee0418b7767a05a382b6275` | `c76caae4e91449d597c0335cddc9db61708a5828` | feat(new tool): Markdown to HTML |
+| [#911](https://github.com/CorentinTh/it-tools/pull/911) | `fe349ad69b6a14e0f4b56bef12a6d800c7e6fa1f` | `1427cdb84e7d02041afca2316e0091c3a7cbf6a9` | feat(new tool): Outlook Safelink Decoder |
+| [#905](https://github.com/CorentinTh/it-tools/pull/905) | `2852c30e1f9e5b0f1c4ce2c6f4bf039dda68f96a` | `a25bd8f4b0f20c351d52f1703ba204ae392709d0` | Base64 Enhancements (converter and file converter) |
+| [#886](https://github.com/CorentinTh/it-tools/pull/886) | `a07806cd15fdbd24c88afaf618a2d0c16d66bb3f` | `7a74c8569c779784dbb82c57d210f1ce70e944da` | feat(new tool): ascii art generator |
+| [#882](https://github.com/CorentinTh/it-tools/pull/882) | `10e56b35bb1bb96549be6ea2ad120525ed373e01` | `f5d58082eeefbb3a171d098b29599ddf974441e1` | refactor(home): lightened tool cards |
+| [#881](https://github.com/CorentinTh/it-tools/pull/881) | `dc0461595f1c3de0c475424a9f6e1a72fe4f11aa` | `f7c5f5bc1ddbf206ee41a113c5c7a99df73ad457` | refactor(home): removed n-grid to prevent layout shift |
+| [#880](https://github.com/CorentinTh/it-tools/pull/880) | `079aa2164c3836fce38ddeab7e79c2d51e0595b3` | `edea6c6acdc46030c4662b9689363eb63df7f5d3` | feat(i18n): get locales on build |
+| [#876](https://github.com/CorentinTh/it-tools/pull/876) | `7f5fa001473bca4c2a7cf7952c7586546e9da9a8` | `3cf305ca737fe641ab89df1fbdd57f3c526ebfa3` | Vietnamese translation |
+| [#874](https://github.com/CorentinTh/it-tools/pull/874) | `7f5fa001473bca4c2a7cf7952c7586546e9da9a8` | `d8f5aadfdfeee1b8e526c7d8aebdb70837ca47a0` | update zh.yml translate information |
+| [#872](https://github.com/CorentinTh/it-tools/pull/872) | `7f5fa001473bca4c2a7cf7952c7586546e9da9a8` | `6749d817b1820310c5b8cff428ea4c0b40b9a991` | fix(integer base converter): support bigint |
+| [#863](https://github.com/CorentinTh/it-tools/pull/863) | `1334bff30a8ce3fbd269438de774b5569dbee6ef` | `ae8b0eb44e73e6c29827471c387b04271f3da571` | feat(i18n): added missing locale files in tools |
+| [#861](https://github.com/CorentinTh/it-tools/pull/861) | `85b50bb8f0effc7de7f3050ee51b6e1d3b5acbf5` | `c42eb71e2074657eba3bbcf8ec242d03ec1edfc6` | refactor(i18n): added locales per tool |
+| [#859](https://github.com/CorentinTh/it-tools/pull/859) | `85b50bb8f0effc7de7f3050ee51b6e1d3b5acbf5` | `f8e5ac8ea313f88eeabffa030cc2d2366dd76781` | feat(i18n): added vietnamese translation |
+| [#858](https://github.com/CorentinTh/it-tools/pull/858) | `670f735501b5830ad31af52ef7cdaa17e9e51bab` | `e4861497be4a24aacaa44cc321abbd4a7e76dc55` | feat(new-tool): Implement Unicode Conversion Utilities |
+| [#854](https://github.com/CorentinTh/it-tools/pull/854) | `693f362e154fa700496b9c7da8619640f39b5a59` | `7aa309bdc9ceaa6fd58b64026ac5f95ee1be2748` | spanish |
+| [#827](https://github.com/CorentinTh/it-tools/pull/827) | `670f735501b5830ad31af52ef7cdaa17e9e51bab` | `2faa9cf59ad05a14526bd6cceecbf66a46907683` | Create uk.yml |
+| [#813](https://github.com/CorentinTh/it-tools/pull/813) | `693f362e154fa700496b9c7da8619640f39b5a59` | `1453cc3f7be435babf52ed0108aad551b578d47d` | Add Portuguese translation |
+| [#799](https://github.com/CorentinTh/it-tools/pull/799) | `80e46c92922c1a886be08f4747b6c9f791a625e8` | `c1656e3edd21cadd1e29f83cb2577d9f6e52bf30` | fix jwt claim array support |
+| [#787](https://github.com/CorentinTh/it-tools/pull/787) | `2852c30e1f9e5b0f1c4ce2c6f4bf039dda68f96a` | `2f14ab58fd774ae4677b165324f33d774c79dced` | fix(format-transformer): set overflow for output area width |
+| [#782](https://github.com/CorentinTh/it-tools/pull/782) | `7a70dbbe0cd2b6a0aa06708368fb3e1d1359a49e` | `eea958f274d95d548228df3bb375501136855bd1` | fix: stop camera recorder |
+| [#779](https://github.com/CorentinTh/it-tools/pull/779) | `80e46c92922c1a886be08f4747b6c9f791a625e8` | `47abf472353af99a39532af86cfbc3696211d732` | tool: yaml format |
+| [#757](https://github.com/CorentinTh/it-tools/pull/757) | `a1037cf8f12ce75a66033ced508774436faa3835` | `743e19493f4a88d01205ce724c0f785ccc21debe` | feat(i18n): improve chinese i18n |
+| [#756](https://github.com/CorentinTh/it-tools/pull/756) | `0fe9a2032982ce4de5b0b6570cbcff91b1514a49` | `e233f940bdc64b8299d6f0d4758ea1a993f553cf` | feat(i18n): add tooltip and favoriteButton i18n |
+
 ## Scoring
 
 Set a pilot target of at most one false failure per ten correct changes.
