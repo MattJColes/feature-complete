@@ -805,3 +805,47 @@ func TestCheckSearchesDisplayedCodeInSnapshot(t *testing.T) {
 		}
 	}
 }
+
+type converterPage struct {
+	fakePage
+	tree string
+}
+
+func (p *converterPage) Snapshot(context.Context) (string, error) { return p.tree, nil }
+
+func TestConverterOutputChecks(t *testing.T) {
+	const input = `- textbox "Your YAML":
+  - /placeholder: Paste your yaml here...
+  - text: "bad: { key: value"
+- text: Provided YAML is not valid. JSON from your YAML
+`
+	for _, tc := range []struct{ name, output, check, want string }{
+		{"unscoped absence", "- code", `"absent":"{"`, "error"},
+		{"unscoped presence", "- code", `"contains":"key"`, "error"},
+		{"explicit page", "- code", `"scope":"page","contains":"Provided YAML is not valid"`, "pass"},
+		{"empty output", "- code", `"scope":"code","empty":true`, "pass"},
+		{"input ignored", "- code", `"scope":"code","absent":"{"`, "pass"},
+		{"input cannot prove output", "- code", `"scope":"code","contains":"key"`, "fail"},
+		{"nonempty", "- code: error", `"scope":"code","empty":true`, "fail"},
+		{"escaped result", `- code: "{ \"n\": 3 }"`, `"scope":"code","contains":"\"n\": 3"`, "pass"},
+		{"missing", "", `"scope":"code","empty":true`, "error"},
+		{"ambiguous", "- code\n- code: error", `"scope":"code","empty":true`, "error"},
+		{"nested", "- code:\n  - text: error", `"scope":"code","empty":true`, "error"},
+		{"invalid scope", "- code", `"scope":"text","absent":"x"`, "error"},
+		{"page is not output", "- code", `"scope":"page","empty":true`, "error"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newEnv(t, "http://app:3000")
+			env.Page = &converterPage{tree: input + tc.output}
+			snap := call(t, tools.Browser{}, env, "t01-c1", `{"action":"snapshot"}`)
+			r := call(t, tools.Check{}, env, "t02-c1", fmt.Sprintf(`{"evidence_id":%q,%s}`, snap.Items[0].ID, tc.check))
+			if tc.want == "error" {
+				if !r.IsError || len(r.Items) != 0 {
+					t.Errorf("unexpected check: %+v", r)
+				}
+			} else if r.IsError || len(r.Items) != 1 || r.Items[0].Outcome != tc.want {
+				t.Errorf("want %s: %+v", tc.want, r)
+			}
+		})
+	}
+}
