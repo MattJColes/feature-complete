@@ -184,6 +184,7 @@ const criteriaSystem = `You turn a pull request into acceptance criteria. A test
 Write each criterion as Given, When, Then, about behaviour a user or client can see. Use only the surfaces you are told are on.
 Write one criterion for each behaviour the INTENT block states. Split a sentence that states several behaviours, and give a default, an error case or a limit its own criterion.
 Use the FEATUREMAP for navigation and setup only. Its examples are not acceptance criteria. For a stated API response, use the api surface when enabled, put the HTTP method and path in when and name the response field in then.
+For conversions, pair the input and output of the same example in the same direction. Never reuse default output after changing the input. Check the data that survives conversion without guessing formatting or escaping.
 Never invent a route: start each criterion at a page or endpoint the INTENT, the DIFF or the FEATUREMAP names.
 If a UI change applies only when a flag is on or a control is already visible, put that condition in Given. If the change promises to show the control, keep its appearance in Then.
 Mark a criterion stated only when the INTENT block says it, and copy its words exactly into quote. Mark it assumed when you inferred it from the diff or a lead.
@@ -239,3 +240,6 @@ func manifestRoles(m *contract.Manifest) []string {
 const responseCorrection = `
 
 The previous proposal missed an explicit API response claim. For each such claim, include an api criterion with the exact HTTP method and path in when and the exact response field in then.`
+
+const conversionCorrection = `
+The proposal paired empty JSON with XML attributes. Keep the conversion criterion and use a matching input and result grounded in the change. Never copy attributes from another example.`
