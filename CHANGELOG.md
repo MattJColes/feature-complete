@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.20.0](https://github.com/MattJColes/feature-complete/compare/v0.19.5...v0.20.0) (2026-12-20)
+
+
+### Features
+
+* post bot-owned GitLab notes and commit statuses ([927e4de](https://github.com/MattJColes/feature-complete/commit/927e4deae7980ab324c127574c3480c7d0c44fb4575aa3a9d4c50346bc8d7ce0))
+* post bot-owned GitLab notes and commit statuses ([2b12ee9](https://github.com/MattJColes/feature-complete/commit/2b12ee9a7460596947cc459321c4da2e1195482599e3a6330330ba0ef0e353f7))
+* preserve manual feature map entries during refresh ([c2a21c1](https://github.com/MattJColes/feature-complete/commit/c2a21c1c659ea64de48b0dce1c1d0866b95d42b074b68c55781a919acdf00cff))
+* preserve manual feature map entries during refresh ([20708e6](https://github.com/MattJColes/feature-complete/commit/20708e6d437899b02791c66f12e040327c6a5737d7921ee493647323b10d4566))
+* propose feature map updates from the default branch ([c3451d9](https://github.com/MattJColes/feature-complete/commit/c3451d937bf6673041756d01422b8fab9485656091f0d139cef2b46e40f604cf))
+* propose feature map updates from the default branch ([215ef30](https://github.com/MattJColes/feature-complete/commit/215ef30afffa1f9fadbec88d9835b3278eb5edf9d3fca42770944fc9b9a9270e))
+* read GitLab merge request context at a stable revision ([0687bf5](https://github.com/MattJColes/feature-complete/commit/0687bf5a9bba5316d252d57299745e796aa682a40fdded0932e2255c2e591a62))
+* read GitLab merge request context at a stable revision ([f819184](https://github.com/MattJColes/feature-complete/commit/f8191847f10aef4808304651ab05b73751609e07254651b506ef7dd4a1fa9255))
+* report passive response redaction coverage in the sweep ([04143ba](https://github.com/MattJColes/feature-complete/commit/04143ba090cd58f8346fb322f2bfef07c8216456ebe0ae01b9172a91f0aab82e))
+* report passive response redaction coverage in the sweep ([e5c914b](https://github.com/MattJColes/feature-complete/commit/e5c914b853a167c32c67a696d8ea2ad11cfed3167b4fbe6b839365cf04357cc8))
+* upload validated GitLab previews and photos ([2e4b5d3](https://github.com/MattJColes/feature-complete/commit/2e4b5d396a3c0f2aa8b489135f393a024e2a0e527b9735fecdd3035fba956e44))
+* upload validated GitLab previews and photos ([9017c69](https://github.com/MattJColes/feature-complete/commit/9017c69cc2b9bda377e0b5d5fa8c453fe267adaeb9b9231f06ec6144086d44de))
+* verify and publish GitLab merge requests in separate jobs ([2464efc](https://github.com/MattJColes/feature-complete/commit/2464efc6edeeca5b4f7bcc4fe353f3fef400bb9b0c08306b4310dd2b5337a363))
+* verify and publish GitLab merge requests in separate jobs ([c38853c](https://github.com/MattJColes/feature-complete/commit/c38853ca39f7956e1fb23449d147bf8762888f44f52ec7fb2d17e8cf7d00003d))
+
+
+### Bug Fixes
+
+* distinguish UI prerequisites from promised controls ([204d8d1](https://github.com/MattJColes/feature-complete/commit/204d8d1be9506592ae8b4e7ae2cc2d54a8bf31843b81d0e0fd5f96f83bdafef1))
+* distinguish UI prerequisites from promised controls ([7b7233d](https://github.com/MattJColes/feature-complete/commit/7b7233df938a05ea56e32ec3943858a65f7c5a424be03f4b1199189ae40265e6))
+* match displayed JSON in quoted browser snapshots ([957813c](https://github.com/MattJColes/feature-complete/commit/957813cfecde161cb13ba1159300e928439814232f34116f2226632f5ce68f88))
+* match displayed JSON in quoted browser snapshots ([d819a1a](https://github.com/MattJColes/feature-complete/commit/d819a1a845b45bd1fac06b9a6890c9f72ca1912dc89d0d9232fc5979ebeac6be))
+* reject script body searches as evidence of UI behaviour ([2a8db17](https://github.com/MattJColes/feature-complete/commit/2a8db17631852aa9cdcbd5b2e04744e21a2530ad576512aa3e0230d36c86705f))
+* reject script body searches as evidence of UI behaviour ([bd0dc10](https://github.com/MattJColes/feature-complete/commit/bd0dc10c460477a323887e94ad76870f0b4e256665ae4e0ecb1b3c07b735cd04))
+* skip visual comparisons when a base checkout is missing ([34d6128](https://github.com/MattJColes/feature-complete/commit/34d61284adf3054724cae082ccde7be42f328112f722fd37407a77b292c13a13))
+* skip visual comparisons when a base checkout is missing ([452143d](https://github.com/MattJColes/feature-complete/commit/452143d079e482e85d53f0add82871858e8d1f2e53e62f9c47feee3cd7f46abe))
+
 ## [0.19.5](https://github.com/MattJColes/feature-complete/compare/v0.19.4...v0.19.5) (2026-12-19)
 
 
