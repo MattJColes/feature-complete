@@ -74,10 +74,9 @@ Scoped security probe, GitLab MR adapter with uploaded media, Feature Map
 refresh, base vs head visuals.
 
 **Gate:** low false positives on real team PRs.
-[The ten-change pilot](phase-3-gate.md) left the gate open. The [v0.20.0 rerun](phase-3-gate.md#same-heads-on-v0200) had two failed
-verdicts and eight partial verdicts. The [v0.20.1 rerun](phase-3-gate.md#same-heads-on-v0201)
-had three failed verdicts and seven partial verdicts. A reproducible XML
-defect leaves fewer than ten eligible correct changes.
+The [75-change benchmark](phase-3-gate.md#combined-results-on-v0201)
+left the gate open. Seven correct changes had complete proof. The gate
+requires at least ten before judging the false failure rate.
 
 The [Phase 3 tasks](../openspec/changes/0004-security-and-gitlab/tasks.md)
 continue from task 47. See the [proposal](../openspec/changes/0004-security-and-gitlab/proposal.md)
