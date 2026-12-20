@@ -778,3 +778,30 @@ func TestCheckPageURLRejectsInvalidTargets(t *testing.T) {
 		}
 	}
 }
+
+type codePage struct{ fakePage }
+
+func (*codePage) Snapshot(context.Context) (string, error) {
+	return `- text: Converted JSON
+  - code: "{ \"a\": { \"_attributes\": { \"x\": \"1.234\" } } }"
+- text: plain \"literal\"
+- code: "truncated \"value\"`, nil
+}
+
+func TestCheckSearchesDisplayedCodeInSnapshot(t *testing.T) {
+	env := newEnv(t, "http://app:3000")
+	env.Page = &codePage{}
+	snap := call(t, tools.Browser{}, env, "t01-c1", `{"action":"snapshot"}`)
+	for i, tc := range []struct{ condition, outcome string }{
+		{`"contains":"\"a\": {"`, "pass"},
+		{`"absent":"\"x\": \"1.234\""`, "fail"},
+		{`"contains":"\"x\": \"1.235\""`, "fail"},
+		{`"contains":"\"literal\""`, "fail"},
+		{`"contains":"\"value\""`, "fail"},
+	} {
+		r := call(t, tools.Check{}, env, fmt.Sprintf("t02-c%d", i+1), fmt.Sprintf(`{"evidence_id":%q,%s}`, snap.Items[0].ID, tc.condition))
+		if r.IsError || len(r.Items) != 1 || r.Items[0].Outcome != tc.outcome {
+			t.Errorf("%s: %+v", tc.condition, r)
+		}
+	}
+}

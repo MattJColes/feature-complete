@@ -153,12 +153,12 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		detail = append(detail, line)
 	}
 	if in.Contains != "" {
-		ok := strings.Contains(text, in.Contains)
+		ok := containsText(text, in.Contains, snapshot)
 		pass = pass && ok
 		detail = append(detail, fmt.Sprintf("contains %q: %s", in.Contains, word(ok)))
 	}
 	if in.Absent != "" {
-		ok := !strings.Contains(text, in.Absent)
+		ok := !containsText(text, in.Absent, snapshot)
 		pass = pass && ok
 		detail = append(detail, fmt.Sprintf("does not contain %q: %s", in.Absent, word(ok)))
 	}
@@ -222,4 +222,26 @@ func word(ok bool) string {
 		return "yes"
 	}
 	return "no"
+}
+
+// Playwright quotes code and text containing YAML punctuation. Match the
+// displayed value too, without unescaping arbitrary page text or URLs.
+func containsText(text, want string, snapshot bool) bool {
+	if strings.Contains(text, want) {
+		return true
+	}
+	if !snapshot {
+		return false
+	}
+	for line := range strings.Lines(text) {
+		role, value, ok := strings.Cut(strings.TrimSpace(line), ": ")
+		if !ok || (role != "- code" && role != "- text") || !strings.HasPrefix(value, `"`) {
+			continue
+		}
+		var displayed string
+		if json.Unmarshal([]byte(value), &displayed) == nil && strings.Contains(displayed, want) {
+			return true
+		}
+	}
+	return false
 }
