@@ -75,7 +75,9 @@ refresh, base vs head visuals.
 
 **Gate:** low false positives on real team PRs.
 [The ten-change pilot](phase-3-gate.md) left the gate open. The [v0.20.0 rerun](phase-3-gate.md#same-heads-on-v0200) had two failed
-verdicts and eight partial verdicts. No change had complete proof of correctness.
+verdicts and eight partial verdicts. The [v0.20.1 rerun](phase-3-gate.md#same-heads-on-v0201)
+had three failed verdicts and seven partial verdicts. A reproducible XML
+defect leaves fewer than ten eligible correct changes.
 
 The [Phase 3 tasks](../openspec/changes/0004-security-and-gitlab/tasks.md)
 continue from task 47. See the [proposal](../openspec/changes/0004-security-and-gitlab/proposal.md)
