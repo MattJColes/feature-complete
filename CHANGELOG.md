@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.20.1](https://github.com/MattJColes/feature-complete/compare/v0.20.0...v0.20.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* keep generated JSON and XML examples paired ([1aea90b](https://github.com/MattJColes/feature-complete/commit/1aea90b16084bf6d42e5918f311fa362ef818b3d95fbb553abb9884f51d63e40))
+* keep generated JSON and XML examples paired ([b6248c9](https://github.com/MattJColes/feature-complete/commit/b6248c9b348e03b65d3ca54798632a95b5ecc384d35559786e2678e2543dc77f))
+* scope browser assertions to converter output ([0411ea8](https://github.com/MattJColes/feature-complete/commit/0411ea88ee1fd697a6887a21f011e23ce1ea854850e0b6fc4f2703fe62c5f555))
+* scope browser assertions to converter output ([308a1b6](https://github.com/MattJColes/feature-complete/commit/308a1b6ce4c3b7c5a5e7e0eda8f50f2f804f776f26d9dd813665a4178a27b889))
+
 ## [0.20.0](https://github.com/MattJColes/feature-complete/compare/v0.19.5...v0.20.0) (2026-12-20)
 
 
