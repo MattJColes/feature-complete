@@ -11,8 +11,7 @@ ADR 0005 (target lock), ADR 0012 (browser and media). Schema:
 
 ### Requirement: The agent gets a fixed tool set locked to the sandbox
 
-Only `browser`, `http`, `shell` and `check` SHALL be available. Each MUST declare its replay
-class and refuse origins outside `app.base_url` and `app.extra_origins`.
+Only `browser`, `http`, `shell` and `check` SHALL be available. Each MUST declare its replay class and refuse origins outside `app.base_url` and `app.extra_origins`.
 `http` sends one request, recording redirects without following them. `shell` runs
 each command in a fresh container of a named sandbox service, never a running one.
 `browser` can navigate, click, fill, select, press, upload a fixture, read the ARIA snapshot and take a screenshot.
@@ -21,6 +20,7 @@ each command in a fresh container of a named sandbox service, never a running on
 - **WHEN** the agent uses `check`
 - **THEN** it can assert exchange status and response headers by case-insensitive name
 - **AND** it can assert text presence or absence in a body, transcript or page snapshot without reading headers, the page URL or binary files
+- **AND** text checks on snapshots with a textbox and code require a scope, either the page or one plain code output which can also be checked for emptiness
 - **AND** `page_url` compares the browser URL recorded by each snapshot with an exact URL or app path, including query and fragment
 - **AND** unsupported evidence or a redacted URL returns a tool error without recording a passing or failing check
 - **AND** UI text checks on JavaScript responses ask for a browser snapshot and record no assertion

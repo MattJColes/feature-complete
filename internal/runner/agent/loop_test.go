@@ -407,7 +407,7 @@ func TestAFailedCheckLeftOutKeepsTheAttemptFromVerifying(t *testing.T) {
 	}
 }
 
-func TestAgentChecksTheGivenBeforeTestingAnOptionalControl(t *testing.T) {
+func TestAgentGuidesUIAssertions(t *testing.T) {
 	a := newVoidApp(t)
 	cfg, env, m, _ := setup(t, a.srv.URL,
 		[]model.ToolCall{use("propose", `{"status":"unverified","evidence_ids":[],"reasoning":"No banner"}`)},
@@ -418,7 +418,7 @@ func TestAgentChecksTheGivenBeforeTestingAnOptionalControl(t *testing.T) {
 	if _, err := agent.Loop(t.Context(), cfg, env, ""); err != nil {
 		t.Fatal(err)
 	}
-	for _, instruction := range []string{"confirm the Given", "different control", "propose unverified", "Then requires the control to appear"} {
+	for _, instruction := range []string{"confirm the Given", "different control", "propose unverified", "Then requires the control to appear", "scope code", "empty true"} {
 		if !strings.Contains(m.sent[0].System, instruction) {
 			t.Errorf("missing guidance: %s", instruction)
 		}

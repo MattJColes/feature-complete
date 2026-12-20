@@ -19,7 +19,16 @@ import (
 // whatever the model proposes.
 type Check struct{}
 
+type checkScope string
+
+const (
+	pageScope checkScope = "page"
+	codeScope checkScope = "code"
+)
+
 type checkInput struct {
+	Scope      checkScope   `json:"scope,omitempty"`
+	Empty      *bool        `json:"empty,omitempty"`
 	EvidenceID string       `json:"evidence_id"`
 	PageURL    string       `json:"page_url,omitempty"`
 	Status     *int         `json:"status,omitempty"`
@@ -38,13 +47,15 @@ type checkHeader struct {
 func (Check) Spec() model.Tool {
 	return model.Tool{
 		Name:        "check",
-		Description: "Assert conditions over evidence this attempt recorded. page_url compares the exact browser URL recorded in a snapshot, including query and fragment. Give a path starting with / or a full URL. status and header apply to an HTTP exchange only: header matches a response header by name in any case, and its contains is a substring of the value (omit it to assert the header is present). contains and absent look at an exchange's response body, or the text of a transcript or page snapshot, never at headers, the page URL or photos. The outcome is recorded; a failing check fails the criterion.",
+		Description: "Assert conditions over evidence this attempt recorded. page_url compares the exact browser URL recorded in a snapshot, including query and fragment. Give a path starting with / or a full URL. status and header apply to an HTTP exchange only: header matches a response header by name in any case, and its contains is a substring of the value (omit it to assert the header is present). contains and absent look at an exchange's response body, or the text of a transcript or page snapshot, never at headers, the page URL or photos. On a snapshot with a textbox and code output, set scope to code for the single output or page for page-wide text. Use scope code and empty true for an empty result, never a page-wide absence search. The outcome is recorded; a failing check fails the criterion.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
   "required": ["evidence_id"],
   "properties": {
     "evidence_id": {"type": "string", "pattern": "^ev-[0-9]{4,}$"},
+    "scope": {"type":"string","enum":["page","code"]},
+    "empty": {"type":"boolean"},
     "page_url": {"type":"string","minLength":1},
     "status": {"type": "integer", "minimum": 100, "maximum": 599},
     "header": {
@@ -79,8 +90,8 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	if r, ok := decode(call.Input, &in); !ok {
 		return r, nil
 	}
-	if in.PageURL == "" && in.Status == nil && in.Header == nil && in.Contains == "" && in.Absent == "" {
-		return failed("give at least one of page_url, status, header, contains or absent"), nil
+	if in.PageURL == "" && in.Status == nil && in.Header == nil && in.Contains == "" && in.Absent == "" && in.Empty == nil {
+		return failed("give at least one of page_url, status, header, contains, absent or empty"), nil
 	}
 	if in.Header != nil && strings.TrimSpace(in.Header.Name) == "" {
 		return failed("header needs a name"), nil
@@ -94,6 +105,9 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	}
 
 	snapshot := item.Kind == contract.EvidenceLog && item.Subkind == "aria_snapshot"
+	if (in.Scope != "" || in.Empty != nil) && !snapshot {
+		return failed("scope and empty require a browser snapshot"), nil
+	}
 	if in.PageURL != "" && !snapshot {
 		return failed("page_url needs a browser snapshot, not %s", item.Kind), nil
 	}
@@ -121,6 +135,12 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		// accessibility tree cannot prove where the browser navigated.
 		if body, ok := strings.CutPrefix(text, pageURLPrefix); ok {
 			pageURL, text, _ = strings.Cut(body, "\n")
+		}
+		if in.Contains != "" || in.Absent != "" || in.Scope != "" || in.Empty != nil {
+			text, err = in.snapshotText(text)
+			if err != nil {
+				return failed("%s", err), nil
+			}
 		}
 	} else if item.Kind != contract.EvidenceLog || item.Subkind != "transcript" {
 		return failed("cannot search %s for text; use a browser snapshot, HTTP exchange or shell transcript", item.Kind), nil
@@ -152,13 +172,18 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		pass = pass && ok
 		detail = append(detail, line)
 	}
+	if in.Empty != nil {
+		ok := (text == "") == *in.Empty
+		pass = pass && ok
+		detail = append(detail, fmt.Sprintf("empty %t: %s", *in.Empty, word(ok)))
+	}
 	if in.Contains != "" {
-		ok := containsText(text, in.Contains, snapshot)
+		ok := containsText(text, in.Contains, snapshot && in.Scope != codeScope)
 		pass = pass && ok
 		detail = append(detail, fmt.Sprintf("contains %q: %s", in.Contains, word(ok)))
 	}
 	if in.Absent != "" {
-		ok := !containsText(text, in.Absent, snapshot)
+		ok := !containsText(text, in.Absent, snapshot && in.Scope != codeScope)
 		pass = pass && ok
 		detail = append(detail, fmt.Sprintf("does not contain %q: %s", in.Absent, word(ok)))
 	}
@@ -244,4 +269,55 @@ func containsText(text, want string, snapshot bool) bool {
 		}
 	}
 	return false
+}
+
+// A converter can echo its input next to an empty output. Never use that
+// input or the placeholder to prove anything about the output.
+func (in checkInput) snapshotText(tree string) (string, error) {
+	if in.Empty != nil && in.Scope != codeScope {
+		return "", fmt.Errorf("empty requires scope code")
+	}
+	switch in.Scope {
+	case pageScope:
+		return tree, nil
+	case "":
+		if strings.Contains(tree, "- textbox") && strings.Contains(tree, "- code") {
+			return "", fmt.Errorf("choose scope code for the output or page for page-wide text")
+		}
+		return tree, nil
+	case codeScope:
+		return codeOutput(tree)
+	default:
+		return "", fmt.Errorf("scope must be page or code")
+	}
+}
+
+func codeOutput(tree string) (string, error) {
+	var output string
+	found := false
+	for line := range strings.Lines(tree) {
+		line = strings.TrimSpace(line)
+		if line != "- code" && !strings.HasPrefix(line, "- code:") {
+			continue
+		}
+		if found || line == "- code:" {
+			return "", fmt.Errorf("scope code needs a single plain code output")
+		}
+		found = true
+		if line == "- code" {
+			continue
+		}
+		value, ok := strings.CutPrefix(line, "- code: ")
+		if !ok {
+			return "", fmt.Errorf("invalid code output")
+		}
+		output = value
+		if strings.HasPrefix(value, `"`) && json.Unmarshal([]byte(value), &output) != nil {
+			return "", fmt.Errorf("invalid quoted code output")
+		}
+	}
+	if !found {
+		return "", fmt.Errorf("no code output in this snapshot")
+	}
+	return output, nil
 }
