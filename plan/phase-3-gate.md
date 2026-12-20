@@ -103,6 +103,30 @@ US$0.50 estimate. This is a planning allowance, not a billing guarantee.
 | [#713](https://github.com/CorentinTh/it-tools/pull/713) | `02b0d0d1a13cb8bcbf7f98339278fd874a0cbc19` | `9302ca70851a1a5e95011088a4efdc3de0c434bd` | refactor(math-evaluator): improved search and UX |
 | [#711](https://github.com/CorentinTh/it-tools/pull/711) | `4d5a67d96d68e8c7ce790cf95f34c8c15736845e` | `dfdbd30f5be4c0063837186062f7dadefb3f90d4` | fix(encryption): alert on decryption error |
 
+## Third registration for v0.20.1
+
+Keep the 55 outcomes. Four changes so far have complete proof of
+correctness. The reported US$12.3029 plus US$6 reserved for ten missing
+usage records leaves room for 11 more attempts at US$0.60 each.
+Take the next 11 merged browser changes below #711, excluding dependencies
+(#709 and #693) and Docker work (#700). Use the same harness, model,
+limits and scoring. Keep the original ten in the sample. Reserve for
+all remaining heads before allowing an infrastructure retry.
+
+| PR | Base tip | Head | Behaviour |
+| --- | --- | --- | --- |
+| [#710](https://github.com/CorentinTh/it-tools/pull/710) | `02b0d0d1a13cb8bcbf7f98339278fd874a0cbc19` | `fe085d15028ebbc85fb05586617d56cf7a749b90` | feat(i18n): language selector |
+| [#708](https://github.com/CorentinTh/it-tools/pull/708) | `015c673e09608c33ead2196c290be2057175c3f4` | `1569e5c1efd84a209b75688fbf24aba860608e04` | feat(command-palette): clear prompt on palette close |
+| [#705](https://github.com/CorentinTh/it-tools/pull/705) | `f5eb7a8c49d4eea1e9cf03011dadc61f1f19aca0` | `7809212ed98a5683670eea3a8f48ac0719719d15` | feat(case-converter): added mocking case |
+| [#704](https://github.com/CorentinTh/it-tools/pull/704) | `abb83350418a5a52255e437f3e553f5786a251a1` | `95645d498adef023e70767bea4d66c61d5b49ecb` | feat(date-converter): added excel date time format |
+| [#701](https://github.com/CorentinTh/it-tools/pull/701) | `020e9cbe41dcdef3daa7ab1ce481615e23b7a98a` | `df015b9e9a9b7c8efb1f090fa48c31dcf9328fe5` | refactor(color-converter): improved color-converter UX |
+| [#688](https://github.com/CorentinTh/it-tools/pull/688) | `4365226d0168b023160eb96dfd412d88e5bb662d` | `88567a85a76bfe6734f3808b408a778027968224` | feat(i18n): token generator |
+| [#687](https://github.com/CorentinTh/it-tools/pull/687) | `4365226d0168b023160eb96dfd412d88e5bb662d` | `093daa454cfd3b210732fac02d6e5f1afb36c84a` | feat(i18n): home page |
+| [#683](https://github.com/CorentinTh/it-tools/pull/683) | `720201aa7be87c65352ffd80926c9d91a22a5dd6` | `e729a51fd84d72d85f81c1846f5b3deca94c2cb5` | feat(i18n): support for i18n in .ts files |
+| [#682](https://github.com/CorentinTh/it-tools/pull/682) | `35563b8457e06028746a09881164e0504838f59a` | `fe29d11c02d3b463cb1ea671a5adf56619f9927a` | feat(i18n): tool card |
+| [#680](https://github.com/CorentinTh/it-tools/pull/680) | `35563b8457e06028746a09881164e0504838f59a` | `4d2ad5b666d4fc8838fff725a45f505f4d8762ab` | feat(i18n): about page |
+| [#679](https://github.com/CorentinTh/it-tools/pull/679) | `720201aa7be87c65352ffd80926c9d91a22a5dd6` | `432a2988d35ab549a910440ec0a6cf5afcf744d9` | feat(i18n): 404 page |
+
 ## Scoring
 
 Set a pilot target of at most one false failure per ten correct changes.
