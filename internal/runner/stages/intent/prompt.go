@@ -185,6 +185,7 @@ Write each criterion as Given, When, Then, about behaviour a user or client can 
 Write one criterion for each behaviour the INTENT block states. Split a sentence that states several behaviours, and give a default, an error case or a limit its own criterion.
 Use the FEATUREMAP for navigation and setup only. Its examples are not acceptance criteria. For a stated API response, use the api surface when enabled, put the HTTP method and path in when and name the response field in then.
 Never invent a route: start each criterion at a page or endpoint the INTENT, the DIFF or the FEATUREMAP names.
+If a UI change applies only when a flag is on or a control is already visible, put that condition in Given. If the change promises to show the control, keep its appearance in Then.
 Mark a criterion stated only when the INTENT block says it, and copy its words exactly into quote. Mark it assumed when you inferred it from the diff or a lead.
 For each lead about runtime behaviour, write an assumed criterion that would catch the bug it describes, and set lead to its ID.
 Set risk by how much harm a failure would do. Set role to one of the test user roles when the criterion needs a signed-in user. Set route to where the tester should start.
