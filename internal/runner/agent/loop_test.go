@@ -406,3 +406,21 @@ func TestAFailedCheckLeftOutKeepsTheAttemptFromVerifying(t *testing.T) {
 		t.Errorf("dropped = %+v", w.Index().Dropped)
 	}
 }
+
+func TestAgentChecksTheGivenBeforeTestingAnOptionalControl(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, m, _ := setup(t, a.srv.URL,
+		[]model.ToolCall{use("propose", `{"status":"unverified","evidence_ids":[],"reasoning":"No banner"}`)},
+	)
+	env.Criterion.Surface = contract.SurfaceUI
+	env.Criterion.Given = "the follow banner is enabled"
+	env.Criterion.Then = "its link is labelled X"
+	if _, err := agent.Loop(t.Context(), cfg, env, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, instruction := range []string{"confirm the Given", "different control", "propose unverified", "Then requires the control to appear"} {
+		if !strings.Contains(m.sent[0].System, instruction) {
+			t.Errorf("missing guidance: %s", instruction)
+		}
+	}
+}
