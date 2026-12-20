@@ -145,6 +145,20 @@ for 13 missing records and six planned attempts gives US$24.7382.
 | [#664](https://github.com/CorentinTh/it-tools/pull/664) | `99b1eb944dfc79500f2b81885582a5cb45057738` | `3cf507b11bd73db79621634e521941eeff915ef7` | refactor(ui): better ui demo preview menu |
 | [#663](https://github.com/CorentinTh/it-tools/pull/663) | `a757a5155a5320ee05646061e58e6400c108b185` | `8705bfda39580b6e94908baa89ea87401497731a` | refactor(ui): removed n-page-header component in user-agent parser |
 
+## Fifth registration for v0.20.1
+
+Keep all 72 heads. Seven have complete proof of correctness.
+Take the next three consecutive merged browser changes below #663.
+Keep the release, harness, model, limits, scoring and retry rules fixed.
+Reported estimates total US$14.9315. Reserve US$0.60 each for 13 missing
+records and three planned attempts, for a projected US$24.5315.
+
+| PR | Base tip | Head | Behaviour |
+| --- | --- | --- | --- |
+| [#662](https://github.com/CorentinTh/it-tools/pull/662) | `025f556023c29f8f31dc00870c80a9d790bbb2f4` | `98b83a7ccfaaf23938b6630af27093b665befbd7` | refactor(ui): removed n-p components in about page |
+| [#661](https://github.com/CorentinTh/it-tools/pull/661) | `2d2dffb14a2b51f931934055b5a59e51a070ff93` | `5b75345c657aa0686478f73bc66d4d7c8d56ab06` | refactor(ui): switched from naive tooltip components to custom ones |
+| [#657](https://github.com/CorentinTh/it-tools/pull/657) | `681f7bf644550c75f768d86dabf0b187402fa560` | `5be20923ed21e1e13892e45da74618e7146ec734` | feat(new tool): Random MAC address generator |
+
 ## Scoring
 
 Set a pilot target of at most one false failure per ten correct changes.
