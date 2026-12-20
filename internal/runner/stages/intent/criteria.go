@@ -151,19 +151,48 @@ func (o *Outcome) generate(ctx context.Context, c model.Client, name string, in 
 	}
 	prompt := criteriaPrompt(in, m)
 	var dropped []contract.Warning
-	for _, system := range []string{criteriaSystem, criteriaSystem + responseCorrection} {
-		proposed, usage, err := propose(ctx, c, name, system, prompt)
+	var correction, reason string
+	for range 2 {
+		proposed, usage, err := propose(ctx, c, name, criteriaSystem+correction, prompt)
 		o.spent(name, usage)
 		if err != nil {
 			return nil, err
 		}
 		o.Criteria, dropped = settle(proposed, in.intent, m)
-		if coversResponses(claims, o.Criteria) {
+		switch {
+		case !coversResponses(claims, o.Criteria):
+			correction = responseCorrection
+			reason = "Neither proposal checked the API response named in the change. Supply criteria that check the endpoint and response field."
+		case !pairedConversion(o.Criteria, correction == conversionCorrection):
+			correction = conversionCorrection
+			reason = "Could not establish a matching JSON input and XML result. Supply a paired example."
+		default:
 			return dropped, nil
 		}
 	}
-	warning := o.stop("Neither proposal checked the API response named in the change. Supply criteria that check the endpoint and response field.")
+	warning := o.stop(reason)
 	return append(dropped, warning...), nil
+}
+
+var emptyObject = regexp.MustCompile(`(?:^|[\s\x60'"])[{]\s*[}](?:$|[\s\x60'".,])`)
+var negativeExpectation = regexp.MustCompile(`(?i)\b(?:not|never|without|absent|no)\b|n't\b`)
+var xmlAttributes = regexp.MustCompile(`<[a-zA-Z_:][\w:.-]*\s+[\w:.-]+\s*=`)
+
+// A correction must keep the conversion, even if it uses a different example.
+func pairedConversion(criteria []contract.Criterion, required bool) bool {
+	found := false
+	for _, c := range criteria {
+		context := squash(c.Given + " " + c.When + " " + c.Then + " " + c.Route)
+		if !strings.Contains(context, "json") || !strings.Contains(context, "xml") {
+			continue
+		}
+		found = true
+		prefix, _, _ := strings.Cut(c.Then, "<")
+		if c.Source == "assumed" && emptyObject.MatchString(c.When) && xmlAttributes.MatchString(c.Then) && !negativeExpectation.MatchString(prefix) {
+			return false
+		}
+	}
+	return found || !required
 }
 
 func (o *Outcome) stop(reason string) []contract.Warning {

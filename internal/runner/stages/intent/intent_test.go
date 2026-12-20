@@ -726,3 +726,42 @@ func TestAPIMentionInSetupDoesNotBlockUI(t *testing.T) {
 		t.Fatalf("criteria: %+v, stopped: %q", out.Criteria, out.Stopped)
 	}
 }
+
+func TestGeneratedConversionKeepsInputAndOutputTogether(t *testing.T) {
+	const bad = `{"criteria":[{"given":"the JSON to XML converter is open","when":"the tester enters the JSON '{}' into the input","then":"the output panel shows '<a x=&quot;1.234&quot; y=&quot;It&apos;s&quot;/>'","surface":"ui","risk":"high","source":"assumed","route":"/json-to-xml"}]}`
+	const good = `{"criteria":[{"given":"the JSON to XML converter is open","when":"I enter the JSON '{\"a\":{\"_attributes\":{\"x\":\"1.234\"}}}'","then":"the converted XML contains '<a x=\"1.234\"/>'","surface":"ui","risk":"high","source":"assumed","route":"/json-to-xml"}]}`
+	for _, tc := range []struct {
+		name, first, second string
+		calls               int
+		stop                bool
+	}{
+		{"repair default output reused for empty input", bad, good, 2, false},
+		{"repeated mismatch stops", bad, bad, 2, true},
+		{"retry omits conversion", bad, `{"criteria":[{"given":"home","when":"I load the page","then":"the toolbar appears","surface":"ui","risk":"low","source":"assumed","route":"/"}]}`, 2, true},
+		{"negative expectation", strings.Replace(bad, "panel shows", "panel must not contain", 1), "", 1, false},
+		{"matching example", good, "", 1, false},
+		{"whitespace in empty object", strings.Replace(bad, "{}", "{  }", 1), good, 2, false},
+		{"empty result", strings.Replace(bad, "'<a x=&quot;1.234&quot; y=&quot;It&apos;s&quot;/>'", "no output", 1), "", 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req, m := recorded(t, "vague")
+			req.Change.Title = "Add conversion between JSON and XML"
+			req.Change.Body = ""
+			m.replies = []json.RawMessage{json.RawMessage(tc.first), json.RawMessage(tc.second)}
+			out, ev := run(t, req, m, intent.Options{Force: true})
+			if len(m.sent) != tc.calls || out.Skip != tc.stop {
+				t.Fatalf("calls %d, skip %t, criteria %+v", len(m.sent), out.Skip, out.Criteria)
+			}
+			if tc.calls == 2 && !strings.Contains(m.sent[1].System, "empty JSON") {
+				t.Error("missing correction")
+			}
+			if tc.stop {
+				if len(out.Criteria) != 0 || len(ev.got) != 0 || out.Reason != "no_criteria_attempted" || !strings.Contains(out.Stopped, "XML") {
+					t.Fatalf("unsafe proposal escaped: %+v", out)
+				}
+			} else if len(out.Criteria) != 1 || (tc.calls == 2 && strings.Contains(out.Criteria[0].Then, "&quot;")) {
+				t.Fatalf("wrong criteria: %+v", out.Criteria)
+			}
+		})
+	}
+}
