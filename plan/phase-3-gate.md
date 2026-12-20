@@ -385,3 +385,28 @@ criteria, 35 verified, five failed and 56 remained unverified.
 | #715 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50613952802) | verified | 1/1 | The calculator description in ev-0005 matched the new wording in the diff. |
 | #713 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50613955741) | failed | 3/6 | The run did not establish the font or resizing behaviour. |
 | #711 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50613958335) | partially_verified | 2/6 | The decryption error message remained unverified. |
+
+## Third extension results
+
+**Gate open.** Three more correct changes had complete proof. Seven
+of 66 now qualify. Two failed, three were partial, two were not runnable
+and one was inapplicable in this group. All earlier outcomes stand.
+
+Three attempts lacked usage data. The reports recorded 394 calls and
+estimated US$1.0353. All 498 indexed files matched their sizes and
+SHA-256 digests. Of 46 criteria, 22 verified, three failed and 21
+remained unverified.
+
+| Change | Run | Verdict | Verified / total | Review of the evidence |
+| --- | --- | --- | --- | --- |
+| #710 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50619155372) | partially_verified | 0/8 | The run did not confirm the language choices. |
+| #708 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50619158177) | verified | 2/2 | Searching for hash, closing and reopening the palette left the input empty, matching the reset in the diff. |
+| #705 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50619161065) | partially_verified | 3/4 | The separator behaviour in mixed case output remained unverified. |
+| #704 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50619164140) | not_runnable | 0/0 | Evidence exceeded 64 MiB. The cap stayed in effect and the case was not retried. |
+| #701 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50619167255), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/50620892650) | not_runnable | 0/0 | Mobile visual judgement returned no JSON. The infrastructure retry also returned no result. |
+| #688 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50619170154) | verified | 5/5 | The length label, translated buttons, placeholder, notification and tool entry matched the English locale. |
+| #687 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50620868401) | failed | 3/12 | The run could not establish hover tooltips. |
+| #683 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50620871779) | not_applicable | 0/0 | The runner classified the translation infrastructure as internal. |
+| #682 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50620874879) | partially_verified | 0/2 | The translated card tag remained unverified. |
+| #680 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50620878770) | failed | 5/9 | The copy checks failed on contractions. The remaining paragraphs were unverified. |
+| #679 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/50620881469) | verified | 4/4 | The missing route showed the translated heading, both messages and the working Back home button. |
