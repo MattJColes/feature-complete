@@ -74,6 +74,35 @@ changes minimum and the maximum false failure rate of one in ten.
 | [#757](https://github.com/CorentinTh/it-tools/pull/757) | `a1037cf8f12ce75a66033ced508774436faa3835` | `743e19493f4a88d01205ce724c0f785ccc21debe` | feat(i18n): improve chinese i18n |
 | [#756](https://github.com/CorentinTh/it-tools/pull/756) | `0fe9a2032982ce4de5b0b6570cbcff91b1514a49` | `e233f940bdc64b8299d6f0d4758ea1a993f553cf` | feat(i18n): add tooltip and favoriteButton i18n |
 
+## Second registration for v0.20.1
+
+The first extension yielded two fully verified changes. Keep all 40
+results and add the next 15 eligible changes below #756. Skip only Docker
+release work (#741, #722 and #716). Keep the same release, inputs, model,
+private harness, scoring and retry rules. Count every qualifying result
+across all 55 heads. Stop before a batch if its projected spend would
+exceed the original US$25 cap. Reserve US$0.60 per missing usage record
+and per planned attempt, allowing for the last model turn to cross the
+US$0.50 estimate. This is a planning allowance, not a billing guarantee.
+
+| PR | Base tip | Head | Behaviour |
+| --- | --- | --- | --- |
+| [#753](https://github.com/CorentinTh/it-tools/pull/753) | `38586caab78c3ae18fefe04886ee1195feb2b236` | `57758bcb0fb80fac6172b0312485c29e2d2379af` | refactor(about, i18n): improved i18n dx with markdown |
+| [#752](https://github.com/CorentinTh/it-tools/pull/752) | `38586caab78c3ae18fefe04886ee1195feb2b236` | `b1ecbfc14b196eaff1c41cb5279f6bf83ed1eaa8` | refactor(token, i18n): complete fr translation |
+| [#751](https://github.com/CorentinTh/it-tools/pull/751) | `043e4f0a08fa9e1966b9733c58f33ca93d45da50` | `06dabe71fef1af7b383253001b97776406e9bc2f` | refactor(uuid generator): uuid version picker |
+| [#750](https://github.com/CorentinTh/it-tools/pull/750) | `ca43a25569d514e11a89b2ce2943c8918835b073` | `b82787a47074479d67ce8d89101a48d00b773af1` | fix(base64-file-converter): fix downloading of index.html content without data preambula |
+| [#748](https://github.com/CorentinTh/it-tools/pull/748) | `16ffe6b5c9da1c18aa252314169813c646d4367f` | `498c04df32f4b512f5983a1bfed8419822a0708d` | refactor(case converter): no split on lowercase, uppercase and mocking case |
+| [#747](https://github.com/CorentinTh/it-tools/pull/747) | `16ffe6b5c9da1c18aa252314169813c646d4367f` | `eeac40d139bae68323d72f82e1fcb5f7fb390dc4` | refactor(ui): replaced legacy n-upload with c-file-upload |
+| [#746](https://github.com/CorentinTh/it-tools/pull/746) | `478192065e6a251579a08089235ad1f26e0cc9c9` | `6603930f7f195fbe7f5341dcdf3ae23ced05c180` | refactor(token): added password in token generator keywords |
+| [#745](https://github.com/CorentinTh/it-tools/pull/745) | `205e360400d588a5f9ddc9595fca29db68a07bf6` | `36b06d328a2404c78324a2f5a37f0c5126611052` | feat(new tool): pdf signature checker |
+| [#737](https://github.com/CorentinTh/it-tools/pull/737) | `093ff311fd7c765d2a26ff754a465618f1ac6741` | `d592b235d02dfb120be40b1e9dc8d8cab76b5d19` | Corrected example for ETA calculation. |
+| [#729](https://github.com/CorentinTh/it-tools/pull/729) | `fe1de8c5c97ba819faf5fc753b36e53785f62d81` | `d1f6ce2e6486ad1a46ad8229a3c4d4fb46414d9c` | feat(new tool): numeronym generator |
+| [#721](https://github.com/CorentinTh/it-tools/pull/721) | `b2614990e3ebf25da47e1ffe99fda967dc1fdbd2` | `5a6025f03a7faf4d21575b496939b059358b6009` | refactor(bcrypt): fix input label align |
+| [#718](https://github.com/CorentinTh/it-tools/pull/718) | `b2614990e3ebf25da47e1ffe99fda967dc1fdbd2` | `06d72fe32a3d998c9de45530a76695d02f1f879d` | Add Chinese translation |
+| [#715](https://github.com/CorentinTh/it-tools/pull/715) | `e86fd96ae3b5787252d41b8c49491bb4011d4527` | `b49f5e108eb22ab16f9c9ee44f37833b4c30ebe4` | Update index.ts |
+| [#713](https://github.com/CorentinTh/it-tools/pull/713) | `02b0d0d1a13cb8bcbf7f98339278fd874a0cbc19` | `9302ca70851a1a5e95011088a4efdc3de0c434bd` | refactor(math-evaluator): improved search and UX |
+| [#711](https://github.com/CorentinTh/it-tools/pull/711) | `4d5a67d96d68e8c7ce790cf95f34c8c15736845e` | `dfdbd30f5be4c0063837186062f7dadefb3f90d4` | fix(encryption): alert on decryption error |
+
 ## Scoring
 
 Set a pilot target of at most one false failure per ten correct changes.
