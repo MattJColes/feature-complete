@@ -127,6 +127,24 @@ all remaining heads before allowing an infrastructure retry.
 | [#680](https://github.com/CorentinTh/it-tools/pull/680) | `35563b8457e06028746a09881164e0504838f59a` | `4d2ad5b666d4fc8838fff725a45f505f4d8762ab` | feat(i18n): about page |
 | [#679](https://github.com/CorentinTh/it-tools/pull/679) | `720201aa7be87c65352ffd80926c9d91a22a5dd6` | `432a2988d35ab549a910440ec0a6cf5afcf744d9` | feat(i18n): 404 page |
 
+## Fourth registration for v0.20.1
+
+Retain the 66 outcomes, seven with complete proof of correctness.
+Add six consecutive eligible heads below #679. Exclude dependencies
+(#674 and #673) and CI maintenance (#666). The two table changes have
+distinct heads. Keep the same harness, model, limits, retry rules and
+scoring. Reported estimates total US$13.3382. Reserving US$0.60 each
+for 13 missing records and six planned attempts gives US$24.7382.
+
+| PR | Base tip | Head | Behaviour |
+| --- | --- | --- | --- |
+| [#669](https://github.com/CorentinTh/it-tools/pull/669) | `b408df82c1d8a0123e552048421b37afcf5189c6` | `77f4020396e3da954ea6b9e7019c541048f5805a` | feat(new tool): text to ascii converter |
+| [#668](https://github.com/CorentinTh/it-tools/pull/668) | `95a01d4fa6e2db9ff4e9fdfa4355a7025cc9c0c2` | `2ee311e7bd4d063ebc708e6e276670c64d1357f1` | refactor(c-table): added description on c-table for accessibility |
+| [#667](https://github.com/CorentinTh/it-tools/pull/667) | `88b881880c0b307e3a0c1954dc2f5474f39a144b` | `741626b1f6077078aea068c990e7ac60b30516aa` | refactor(c-table): added description on c-table for accessibility |
+| [#665](https://github.com/CorentinTh/it-tools/pull/665) | `cbf58fdd28fc88cde8179eec090a403a0f2a409f` | `69a0a09969f446371b852b4ce2a30daf9a634999` | refactor(ui): new c-table ui component |
+| [#664](https://github.com/CorentinTh/it-tools/pull/664) | `99b1eb944dfc79500f2b81885582a5cb45057738` | `3cf507b11bd73db79621634e521941eeff915ef7` | refactor(ui): better ui demo preview menu |
+| [#663](https://github.com/CorentinTh/it-tools/pull/663) | `a757a5155a5320ee05646061e58e6400c108b185` | `8705bfda39580b6e94908baa89ea87401497731a` | refactor(ui): removed n-page-header component in user-agent parser |
+
 ## Scoring
 
 Set a pilot target of at most one false failure per ten correct changes.
