@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net/url"
 	"strings"
 
@@ -106,6 +107,13 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 			return Result{}, fmt.Errorf("check: read exchange %s: %w", item.ID, err)
 		}
 		text, status, headers = ex.Response.Body, ex.Response.Status, ex.Response.Headers
+		if env.Criterion.Surface == contract.SurfaceUI && (in.Contains != "" || in.Absent != "") {
+			// Bundled source cannot establish what the user saw or did.
+			media, _, err := mime.ParseMediaType(headers["content-type"])
+			if err == nil && (media == "application/javascript" || media == "text/javascript") {
+				return failed("use a browser snapshot to check UI behaviour, not JavaScript source"), nil
+			}
+		}
 	} else if in.Status != nil || in.Header != nil {
 		return failed("%s is a %s item; only an HTTP exchange has a status or headers", item.ID, item.Kind), nil
 	} else if snapshot {

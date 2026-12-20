@@ -710,6 +710,39 @@ func TestCheckRejectsTextSearchOnPhotos(t *testing.T) {
 	}
 }
 
+func TestScriptBodyDoesNotProveUIBehaviour(t *testing.T) {
+	for _, tc := range []struct {
+		surface                   contract.Surface
+		media, condition, outcome string
+	}{
+		{contract.SurfaceUI, "application/javascript; charset=utf-8", `"contains":"favourites"`, ""},
+		{contract.SurfaceUI, "text/javascript", `"absent":"favourites"`, ""},
+		{contract.SurfaceUI, "text/javascript", `"contains":"bundle"`, ""},
+		{contract.SurfaceUI, "text/javascript", `"status":200`, "pass"},
+		{contract.SurfaceAPI, "text/javascript", `"contains":"favourites"`, "fail"},
+		{contract.SurfaceUI, "application/json", `"contains":"favourites"`, "fail"},
+	} {
+		t.Run(string(tc.surface)+tc.media+tc.condition, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", tc.media)
+				fmt.Fprint(w, `"bundle"`)
+			}))
+			defer srv.Close()
+			env := newEnv(t, srv.URL)
+			env.Criterion.Surface = tc.surface
+			ex := call(t, tools.HTTP{}, env, "t01-c1", `{"url":"/assets/index.js"}`)
+			r := call(t, tools.Check{}, env, "t02-c1", fmt.Sprintf(`{"evidence_id":%q,%s}`, ex.Items[0].ID, tc.condition))
+			if tc.outcome == "" {
+				if !r.IsError || len(r.Items) != 0 || !strings.Contains(r.Content, "browser snapshot") {
+					t.Errorf("expected guidance without a check, got %+v", r)
+				}
+			} else if r.IsError || len(r.Items) != 1 || r.Items[0].Outcome != tc.outcome {
+				t.Errorf("expected %s, got %+v", tc.outcome, r)
+			}
+		})
+	}
+}
+
 func TestCheckRejectsPageURLOnHTTP(t *testing.T) {
 	a := newApp(t)
 	env := newEnv(t, a.srv.URL)

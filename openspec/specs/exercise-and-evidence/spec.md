@@ -23,6 +23,7 @@ each command in a fresh container of a named sandbox service, never a running on
 - **AND** it can assert text presence or absence in a body, transcript or page snapshot without reading headers, the page URL or binary files
 - **AND** `page_url` compares the browser URL recorded by each snapshot with an exact URL or app path, including query and fragment
 - **AND** unsupported evidence or a redacted URL returns a tool error without recording a passing or failing check
+- **AND** UI text checks on JavaScript responses ask for a browser snapshot and record no assertion
 
 #### Scenario: the browser changes the query
 - **WHEN** a snapshot records `/?order=name` and the browser then moves to `/?order=price`
