@@ -36,15 +36,15 @@ spec, with its anchor, in the task that builds it.
 
 ## 60. Mutation Tools Image
 
-- **Side:** release (`Dockerfile.mutation-tools`, `.goreleaser.yaml`)
+- **Side:** release (`Dockerfile.mutation-tools`, the `mutation-tools` workflow) and runner (`internal/runner/sandbox`)
 - **Spec:** sandbox-hardening, "Mutation tools come from the release, never the network" (delta)
 - **Outputs:** an image with the gremlins binary, a mutmut wheelhouse and an offline npm cache for Stryker and its runner plugins, published by digest and pinned in `fc-runner` at build time.
 - **Acceptance test:** a Docker test pulls the image, checks the digest, installs each tool with no network and refuses an image with another digest.
 - **Docs:** ADR 0016 for shipping tools in a pinned image; `docs/explanation/security-model.md`.
 
-- [ ] 60.1 Red
-- [ ] 60.2 Green
-- [ ] 60.3 Docs and ADR
+- [x] 60.1 Red
+- [x] 60.2 Green
+- [x] 60.3 Docs and ADR
 
 ## 61. Mutation Check With the Go Adapter
 

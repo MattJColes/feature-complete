@@ -122,6 +122,15 @@ into the mutation tree, because its Vitest runner loads the app's own
 Vitest, and it needs `ps`: an app image without it skips TypeScript and
 JavaScript with that reason.
 
+Task 60 settled the rest ([ADR 0016](../../../docs/decisions/0016-mutation-tools-in-a-pinned-image.md)).
+The image is published by its own workflow on `main`, not by GoReleaser,
+because `fc-runner` must pin a digest that exists before it is built. Each
+Python minor has its own hashed lock, because pip reads a lock's markers
+for the Python it runs on. npm's cache also holds the registry documents an
+offline `npm install` needs, resolved as of a fixed date so the offline
+install asks only for the locked versions. npm writes to its cache, so the
+install copies it to scratch first.
+
 *Alternative considered:* installing tools through the build proxy.
 Rejected: it would add package hosts to every repo's allowlist, and the
 version would float.

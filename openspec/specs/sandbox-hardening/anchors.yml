@@ -36,3 +36,10 @@ sandbox-hardening.artifact:
     kind: function_declaration
     has: { field: name, regex: '^Open$' }
   files: [internal/host/artifact/open.go]
+
+sandbox-hardening.mutation-tools:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^prepareTools$' }
+  files: [internal/runner/sandbox/mutationtools.go]

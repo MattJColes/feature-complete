@@ -161,3 +161,4 @@ nav:
           - 0013 Security probe tooling: decisions/0013-security-probe-tooling.md
           - 0014 Fakes for outside calls: decisions/0014-fakes-for-outside-calls.md
           - 0015 The runner in a container on macOS: decisions/0015-runner-in-a-container-on-macos.md
+          - 0016 Mutation tools in a pinned image: decisions/0016-mutation-tools-in-a-pinned-image.md

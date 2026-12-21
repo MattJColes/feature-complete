@@ -166,6 +166,16 @@ a random token, so the app on the same network cannot drive it. Chrome's own
 policy turns proxies off, so browser traffic never leaves through a proxy set
 on your machine.
 
+### Mutation Tools
+
+The mutation check's tools come from an image pinned by digest in
+`fc-runner` ([0016](../decisions/0016-mutation-tools-in-a-pinned-image.md)),
+never from the network. `fc-runner` checks the pulled image's digest and
+skips the check if it differs. It unpacks the tools into a volume in a
+container with no network, and the mutation container mounts that volume
+read-only. Neither the manifest nor the change can choose a tool version or
+add a host for one.
+
 ### A Known Gap: Your Host
 
 On Linux, a container on an `--internal` network can still reach the host

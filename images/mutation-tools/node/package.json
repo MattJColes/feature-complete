@@ -1,0 +1,10 @@
+{
+  "name": "fc-mutation-tools",
+  "private": true,
+  "description": "Stryker and its test runner plugins, cached for offline install into a mutation tree.",
+  "dependencies": {
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/jest-runner": "10.2.0",
+    "@stryker-mutator/vitest-runner": "10.2.0"
+  }
+}
