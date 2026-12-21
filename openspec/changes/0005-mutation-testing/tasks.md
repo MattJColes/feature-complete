@@ -31,8 +31,8 @@ spec, with its anchor, in the task that builds it.
 - **Outputs:** for gremlins, mutmut and Stryker at the versions to pin: whether each limits itself to line ranges, how it installs with no network, whether it can run a subset of mutants, and what it writes when stopped mid-run. A short record with the commands that showed each answer.
 - **Acceptance test:** the record answers all four questions for all three tools. Where a tool cannot do one, `design.md` decisions 2 and 6 are updated before task 61.
 
-- [ ] 59.1 Spike and record
-- [ ] 59.2 Update `design.md` if needed
+- [x] 59.1 Spike and record
+- [x] 59.2 Update `design.md` if needed
 
 ## 60. Mutation Tools Image
 
