@@ -243,8 +243,11 @@ func TestTheForwardCheckFindsATestEditedToPass(t *testing.T) {
 	}
 	var edit *contract.Finding
 	for i, f := range out.Findings {
-		if f.Rule == "test-edited-to-pass" {
+		switch f.Rule {
+		case "test-edited-to-pass":
 			edit = &out.Findings[i]
+		case "revert-check-pass":
+			t.Errorf("finding %+v, want the forward check's diagnosis of the edited test alone", f)
 		}
 	}
 	if edit == nil || edit.Severity != contract.SeverityMedium || edit.Path != "total_test.go" || edit.Line != 5 || !edit.Confirmed {
@@ -270,10 +273,20 @@ func TestTheForwardCheckLeavesAnAskedForChangeAtInfo(t *testing.T) {
 	out, _, log := auditChange(t, "total-asked", totalCriterion("it shows Total: 300 cents, each invoice counted in whole dollars"),
 		`{"tests": [{"id": "total_test.go::TestTotalSums", "criteria": ["ac-1"], "reason": "ac-1 asks for whole-dollar totals."}]}`, totalMapped)
 
+	asked := 0
 	for _, f := range out.Findings {
 		if f.Severity == contract.SeverityMedium || f.Severity == contract.SeverityHigh {
 			t.Errorf("finding %+v, want no medium or higher finding\n%s", f, log)
 		}
+		if f.Rule == "test-edited-as-described" {
+			asked++
+			if f.Severity != contract.SeverityInfo || f.Path != "total_test.go" || !strings.Contains(f.Body, "ac-1") {
+				t.Errorf("finding = %+v, want an info finding at total_test.go naming ac-1", f)
+			}
+		}
+	}
+	if asked != 1 {
+		t.Errorf("findings = %+v, want one test-edited-as-described", out.Findings)
 	}
 	if fc := out.Tests.ForwardCheck; fc == nil || !slices.Equal(fc.ChangedAsDescribed, []string{"total_test.go::TestTotalSums"}) {
 		t.Errorf("forward check = %+v, want TestTotalSums changed as described", fc)
