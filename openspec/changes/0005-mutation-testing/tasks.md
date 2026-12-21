@@ -17,9 +17,9 @@ spec, with its anchor, in the task that builds it.
 
 - **Side:** shared (`internal/core/mutation`, `schemas/`)
 - **Spec:** cost-and-budget, "Mutation runs only on a risky change or on request" (delta); run-contract, "Contract 4.3 carries the risk level and the mutation summary" (delta)
-- **Outputs:** `ShouldRun(mode, level) (bool, reason)`; the `tests.mutation` manifest block (`mode`, `max_mutants`, `timeout`, `lgtmaybe_author`); request `risk` and result `tests.mutation` in contract 4.3; updated `examples/`.
+- **Outputs:** `ShouldRun(cfg, risk) (bool, reason)`, which applies the block's defaults; the `tests.mutation` manifest block (`mode`, `max_mutants`, `timeout`, `lgtmaybe_author`); request `risk` and result `tests.mutation` in contract 4.3; updated `examples/`.
 - **Acceptance test:** a table over every mode and level, including a missing level; a 4.1 request reads as `unknown`; `scripts/validate_examples.py` passes.
-- **Docs:** regenerate `docs/reference/manifest.md` and `docs/reference/run-contract.md`.
+- **Docs:** regenerate `docs/reference/run-contract.md`. The manifest reference keeps `tests.mutation` hidden as unbuilt until task 66 ships the check's report.
 
 - [x] 58.1 Red
 - [x] 58.2 Green

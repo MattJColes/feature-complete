@@ -7134,7 +7134,10 @@ Version 4.3 adds two optional fields for the mutation check. The request's
 `medium`, `high` or `critical`) and its `source`. The result's
 `tests.mutation` says whether the check ran, counts the mutants it ran,
 killed, let survive, timed out and left unrun, and gives any skip or stop
-reason. A 4.2 document still loads, with the risk read as `unknown`.
+reason. `partial` is true when the check stopped early, at its time limit
+or the run's budget, and kept the results it had. `skipped_languages`
+names the languages the change touched that the check has no tool for. A
+4.2 document still loads, with the risk read as `unknown`.
 
 Both binaries do this through the Go package
 [`internal/contract`](https://github.com/MattJColes/feature-complete/tree/main/internal/contract).

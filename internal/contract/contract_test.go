@@ -642,7 +642,10 @@ func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {
 	if err := json.Unmarshal(old, &oldResult); err != nil {
 		t.Fatal(err)
 	}
-	if oldResult.Tests != nil && oldResult.Tests.Mutation != nil {
+	if oldResult.Tests == nil {
+		t.Fatal("a 4.2 result lost its tests object")
+	}
+	if oldResult.Tests.Mutation != nil {
 		t.Fatal("invented a mutation summary for an old result")
 	}
 }
