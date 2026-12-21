@@ -108,8 +108,8 @@ type compareView struct {
 }
 
 type testsView struct {
-	Command, Outcome, Counts, Revert, Untested string
-	Stale                                      []string
+	Command, Outcome, Counts, Revert, Forward, Untested string
+	Stale                                               []string
 }
 
 type securityView struct {
@@ -358,6 +358,8 @@ func newTestsView(r contract.Result) *testsView {
 			tv.Stale = rc.PassWithoutChange
 		}
 	}
+	tv.Forward = strings.Join(forwardSentences(t.ForwardCheck, func(n string) string { return n },
+		func(r string) string { return strings.ReplaceAll(r, "_", " ") }), " ")
 	if len(t.UntestedCriteria) > 0 {
 		numbers := map[string]int{}
 		for _, c := range r.Criteria {

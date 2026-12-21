@@ -3118,7 +3118,7 @@ The examples on this page come from a sample run with made-up data.
     Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
     ```
 
-    It reads in up to four parts:
+    It reads in up to five parts:
 
     - Your manifest's `tests.command`, run in the
       [sandbox](../reference/glossary.md#sandbox) on your branch, and its
@@ -3128,11 +3128,17 @@ The examples on this page come from a sample run with made-up data.
       that still passes there does not test your change.
     - The tests that passed without the change, by file and name. This
       sample has none, so the part is missing.
+    - The [forward check](../reference/glossary.md#forward-check), when
+      your change edited or deleted tests. It runs their base versions
+      against your code, and names any test edited to pass and any deleted
+      test that now fails. This sample only adds tests, so the part is
+      missing.
     - The criteria that no new test covers.
 
     `not run.` means the manifest has no `tests.command`, the budget ran
     out first, or the run stopped before it. `The revert check did not
-    run:` gives the reason it was skipped.
+    run:` and `The forward check did not run:` give the reason each was
+    skipped.
 
 7. **Read the Runtime line.** It counts what the baseline sweep saw:
 
@@ -4526,9 +4532,13 @@ If the manifest sets `tests.command`, the
 sandbox. It finds the tests your change added and maps them to criteria. The
 [revert check](../reference/glossary.md#revert-check) then runs those new
 tests against the base source. A new test that still passes does not test the
-change. If the model's answer about which criteria the tests cover does not
-fit its schema, the run keeps the suite and revert check results. A
-`mapping-failed` finding says the tests were not mapped.
+change. The [forward check](../reference/glossary.md#forward-check) does
+the reverse. It runs the base versions of the tests your change edited or
+deleted against your source. An edited test that no criterion explains, or
+a deleted test that fails, becomes a finding. If the model's answer about
+which criteria the tests cover does not fit its schema, the run keeps the
+suite and revert check results. A `mapping-failed` finding says the tests
+were not mapped.
 [Evidence and verdicts](evidence-and-verdicts.md#test-audit) has the detail.
 
 ## Verdict and Reports
@@ -4787,6 +4797,27 @@ only the new tests there. A test that still passes without the change is not
 testing it. It becomes a `medium` finding. If that tree does not build, for
 example because a new helper came with the change, the check is skipped with
 a reason.
+
+The [forward check](../reference/glossary.md#forward-check) is the mirror
+image. The runner builds your source with the base versions of the tests
+your change edited or deleted, and runs only those tests there. It reads
+each result like this:
+
+| Base version on your source | Finding |
+|---|---|
+| An edited test fails, and its new version passes, as a criterion asks | `info` with rule `test-edited-as-described` |
+| An edited test fails, and its new version passes, with no criterion asking for it | `medium` with rule `test-edited-to-pass` |
+| A deleted test fails | `medium` with rule `deleted-test-fails`, on the base side of the diff |
+| A deleted test passes, or an edited test still passes | none |
+
+The model decides only whether a criterion asks for the new behaviour. The
+runs decide everything else, so these findings are confirmed and cite the
+forward check's test report. When the forward check explains an edited
+test, its `revert-check-pass` finding is dropped, so you get one diagnosis.
+None of these findings fails the run on its own. If the tree does not build,
+for example because a helper the old tests used was removed, the check is
+skipped with a reason. A change that edits or deletes no tests has no
+forward check in its result.
 
 The model also flags weak tests, such as a test with no assertions, one that
 mocks the unit it tests, or one that covers only the happy path. Each is a
@@ -6079,7 +6110,7 @@ The summary has a fixed shape, in this order:
 1. A heading: `## feature-complete: <verdict> (<n> of <m> criteria verified)`.
 2. For a `not_runnable` or `not_applicable` run, a `**Reason:**` line, such as `boot failed`.
 3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(assumed)` for an [assumed criterion](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
-4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), and any criterion no new test covers. It reads `not run.` when there was no test audit.
+4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), the [forward check](glossary.md#forward-check) when the change edited or deleted tests, and any criterion no new test covers. It reads `not run.` when there was no test audit.
 5. A `**Security:**` line, only when a [security probe](glossary.md#security-probe) ran. This version of `fcx` does not probe, so its reports have no Security line.
 6. A `**Runtime:**` line with the [baseline sweep](glossary.md#baseline-sweep) counts: pages, console errors, failed requests, server log errors, axe violations and visual changes. Visual changes are left out when no page could be compared with base.
 7. One `**Warning (<code>):**` line per [warning](#warnings).
@@ -6212,7 +6243,7 @@ The fields a run fills in are:
 | `model` | The `provider`, `model` and `triage_model` that answered |
 | `criteria` | One entry per criterion: the criterion, `proposed_status`, `status`, `rule`, `reason_code`, the model's `reasoning`, how many `attempts` started, and the valid `evidence_ids` |
 | `findings` | Every [finding](glossary.md#finding). See [Findings](#findings) |
-| `tests` | The test audit: `command`, `outcome`, counts, `revert_check` and `untested_criteria` |
+| `tests` | The test audit: `command`, `outcome`, counts, `revert_check`, `forward_check` and `untested_criteria` |
 | `sweep` | The baseline sweep counts |
 | `usage` | Minutes, model calls, tokens and the estimated spend, for [budgets](../how-to/set-a-budget.md). Never shown in a report |
 | `warnings` | Each [warning](#warnings), with its `code` and `message` |
@@ -6236,6 +6267,9 @@ says the evidence was left out.
 | `sweep` | `accessibility` | `axe:<rule id>` | `medium` when any violation is serious or critical, else `low` |
 | `sweep` | `visual` | `visual` | `low`, for a page that changed and no criterion explains |
 | `test_audit` | `tests` | `revert-check-pass` | `medium`, for a new test that passes without the change |
+| `test_audit` | `tests` | `test-edited-to-pass` | `medium`, for an edited test whose base version fails on your change when no criterion asks for the new behaviour |
+| `test_audit` | `tests` | `test-edited-as-described` | `info`, for an edited test whose base version fails on your change because a criterion asks for the new behaviour |
+| `test_audit` | `tests` | `deleted-test-fails` | `medium`, for a deleted test that fails on your change. It points at the base side of the diff |
 | `test_audit` | `tests` | `suite-failed` | `medium`, when the test suite fails or does not build on your branch |
 | `test_audit` | `tests` | `weak-test` | `low` and unconfirmed, for a test that checks too little |
 | `test_audit` | `tests` | `mapping-failed` | `info` and unconfirmed, when the model's answer about which criteria the new tests cover did not fit its schema. The suite and the revert check still count |
@@ -6367,6 +6401,8 @@ attempt number. Evidence that serves the whole run sits under its stage.
   test_audit/suite.xml
   test_audit/revert-check.log
   test_audit/revert-check.xml
+  test_audit/forward-check.log
+  test_audit/forward-check.xml
 ```
 
 A file the agent's tools write is named after the tool call:
@@ -6433,7 +6469,7 @@ Some items also have:
 | `log` | `failed_requests` | `sweep/<page>/failed-requests.json` | Requests a page made that failed |
 | `log` | `server` | `sweep/<page>/server.log` | Error lines the app's server logged while a page loaded |
 | `metric` | `axe` | `sweep/<page>/axe.json` | Accessibility violations found by axe-core |
-| `test_result` | `junit` or `go_test_json` | `test_audit/*.xml`, `test_audit/*.ndjson` | A test report from your test command, for the suite or the [revert check](glossary.md#revert-check) |
+| `test_result` | `junit` or `go_test_json` | `test_audit/*.xml`, `test_audit/*.ndjson` | A test report from your test command, for the suite, the [revert check](glossary.md#revert-check) or the [forward check](glossary.md#forward-check) |
 | `check` | | `*-check.json` | A pass or fail assertion over another item, such as "the response status is 403" |
 
 A `check` names the item it checks in its `of` field. It records what it
@@ -6638,6 +6674,17 @@ The code host a pull request lives on, such as GitHub. `fcx` reads your
 change from your local git repository, not from a forge. These docs never
 call a code host a provider: a model has a provider.
 
+## Forward Check
+
+A [test audit](#test-audit) step, the mirror of the
+[revert check](#revert-check). feature-complete keeps your change's source,
+puts back the base branch's versions of the tests your change edited or
+deleted, and runs them in the [sandbox](#sandbox). An edited test whose old
+version now fails, while its new version passes, checks behaviour the change
+altered. If no criterion asks for that, the test may have been edited to
+pass, and it becomes a finding. A deleted test that fails becomes a finding
+too.
+
 ## Gate
 
 How a [verdict](#verdict) and its findings become an exit code.
@@ -6811,7 +6858,7 @@ elsewhere.
 
 The [stage](#stage) that checks your change's tests. It runs them in the
 [sandbox](#sandbox), maps them to criteria, and runs the
-[revert check](#revert-check).
+[revert check](#revert-check) and the [forward check](#forward-check).
 
 ## Trace
 
@@ -6954,7 +7001,7 @@ One JSON object. The main fields:
 stderr, never stdout. Each event has an envelope:
 
 ```json
-{"contract_version": "4.1", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+{"contract_version": "4.2", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
 ```
 
 `seq` goes up by one per event. After a resume it carries on from the last

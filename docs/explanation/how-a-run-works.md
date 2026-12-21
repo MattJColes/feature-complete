@@ -198,9 +198,13 @@ If the manifest sets `tests.command`, the
 sandbox. It finds the tests your change added and maps them to criteria. The
 [revert check](../reference/glossary.md#revert-check) then runs those new
 tests against the base source. A new test that still passes does not test the
-change. If the model's answer about which criteria the tests cover does not
-fit its schema, the run keeps the suite and revert check results. A
-`mapping-failed` finding says the tests were not mapped.
+change. The [forward check](../reference/glossary.md#forward-check) does
+the reverse. It runs the base versions of the tests your change edited or
+deleted against your source. An edited test that no criterion explains, or
+a deleted test that fails, becomes a finding. If the model's answer about
+which criteria the tests cover does not fit its schema, the run keeps the
+suite and revert check results. A `mapping-failed` finding says the tests
+were not mapped.
 [Evidence and verdicts](evidence-and-verdicts.md#test-audit) has the detail.
 
 ## Verdict and Reports

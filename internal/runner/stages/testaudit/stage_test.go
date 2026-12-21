@@ -105,7 +105,7 @@ func newStage(t *testing.T) *stage {
 		BaseDir: writeTree(t, map[string]string{"go.mod": "module m\n", "x.go": "package x // base\n", "x_test.go": "package x\n"}),
 		WorkDir: t.TempDir(),
 		Head:    s.head,
-		BootRevert: func(_ context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
+		BootTree: func(_ context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
 			s.booted = append(s.booted, dir)
 			if s.bootErr != nil {
 				return nil, nil, s.bootErr
@@ -284,8 +284,8 @@ func TestNewTestsThatCannotBeReadSkipTheRevertCheck(t *testing.T) {
 
 func TestARevertSandboxThatWillNotCloseIsAnError(t *testing.T) {
 	s := newStage(t)
-	boot := s.deps.BootRevert
-	s.deps.BootRevert = func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
+	boot := s.deps.BootTree
+	s.deps.BootTree = func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
 		tester, _, err := boot(ctx, dir)
 		return tester, func(context.Context) error { return errors.New("compose down failed") }, err
 	}

@@ -16,6 +16,22 @@ unified diff.
   filter criterion fails. It holds only `change.diff`, applied with `git
   apply`, so it still applies when `main.go` changes elsewhere.
 
+The `total-*` changes are for the test audit's forward check. Each makes
+`GET /api/summary` and the invoices page use `total`, holds only
+`change.diff` and `description.md`, and applies with `git apply`.
+
+- `total-edited` breaks `total`, which now drops each invoice's cents, and
+  edits `TestTotalSums` to expect the wrong total, 300. Its description
+  asks for the sum, 350. The forward check reports `test-edited-to-pass`.
+- `total-asked` is the control: the same diff, with a description that asks
+  for whole-dollar billing and a total of 300. The forward check reports
+  the edit as `info` only.
+- `total-deleted` makes the same mistake and deletes `total_test.go`. The
+  deleted `TestTotalSums` fails on the change, so the forward check reports
+  `deleted-test-fails`.
+- `total-deleted-passes` keeps `total` correct and deletes
+  `total_test.go`. The deleted test still passes, so nothing is reported.
+
 `export/description.md` is the change's pull request description. The demo
 workflow (`.github/workflows/demo.yml`, through `scripts/demo.sh`) commits
 the change with it as the message and runs `fcx verify` with a real model.

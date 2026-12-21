@@ -369,3 +369,53 @@ func TestSummaryCountsTestsThatPassWithoutTheChange(t *testing.T) {
 		t.Fatal(line)
 	}
 }
+
+func forwardSample(t *testing.T) (contract.Result, contract.EvidenceIndex) {
+	t.Helper()
+	r, idx := sample(t)
+	one := 1
+	r.Tests.ForwardCheck = &contract.ForwardCheck{
+		Ran: true, ChangedTests: &one, DeletedTests: &one,
+		EditedToPass: []string{"total_test.go::TestTotalSums"}, DeletedFailing: []string{"old_test.go::TestOld"},
+	}
+	return r, idx
+}
+
+func TestSummaryReportsTheForwardCheck(t *testing.T) {
+	r, idx := forwardSample(t)
+	md := Markdown(r, idx, MarkdownOptions{})
+	line, _, _ := strings.Cut(strings.SplitN(md, "**Tests:** ", 2)[1], "\n")
+	for _, want := range []string{
+		"Forward check: the base versions of 1 edited test and 1 deleted test ran on the change.",
+		"Edited to pass, with no criterion asking for the change: `total_test.go::TestTotalSums`.",
+		"Deleted, and failing on the change: `old_test.go::TestOld`.",
+	} {
+		if !strings.Contains(line, want) {
+			t.Errorf("tests line = %s\nwant %q", line, want)
+		}
+	}
+	r.Tests.ForwardCheck = &contract.ForwardCheck{SkippedReason: "the tree with the base tests does not build"}
+	md = Markdown(r, idx, MarkdownOptions{})
+	if !strings.Contains(md, "The forward check did not run: the tree with the base tests does not build.") {
+		t.Errorf("summary = %s, want the skip and its reason", md)
+	}
+}
+
+// The agent format lists findings, not the tests summary, so it shows the
+// forward check through its findings.
+func TestEveryRendererShowsTheForwardCheck(t *testing.T) {
+	r, idx := forwardSample(t)
+	page, err := HTML(r, idx, HTMLOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, out := range map[string]string{
+		"markdown": Markdown(r, idx, MarkdownOptions{}),
+		"human":    Human(r, idx, HumanOptions{}),
+		"html":     string(page),
+	} {
+		if !strings.Contains(out, "Edited to pass") || !strings.Contains(out, "TestTotalSums") {
+			t.Errorf("%s does not show the forward check:\n%s", name, out)
+		}
+	}
+}

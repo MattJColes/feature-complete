@@ -1,0 +1,89 @@
+diff --git a/Dockerfile b/Dockerfile
+index d48a3cb..488a6a4 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -2,7 +2,7 @@
+ # sandbox tests boot it without a package registry.
+ FROM golang:1.26-alpine AS build
+ WORKDIR /src
+-COPY go.mod main.go ./
++COPY go.mod *.go ./
+ RUN CGO_ENABLED=0 go build -trimpath -o /out/invoices . && mkdir -p /out/data
+ 
+ FROM scratch
+diff --git a/main.go b/main.go
+index 34c0237..8bbe726 100644
+--- a/main.go
++++ b/main.go
+@@ -115,6 +115,7 @@ var page = template.Must(template.New("page").Parse(`<!doctype html>
+ {{if .Head}}<aside style="padding:24px;background:#fff3cd">Summary loading</aside>{{end}}
+ <h1>Invoices</h1>
+ <ul>{{range .Invoices}}<li>#{{.ID}} {{.Customer}}: {{.Cents}} cents</li>{{end}}</ul>
++<p>Total: {{.Total}} cents</p>
+ <form method="post" action="/invoices">
+   <label>Customer <input name="customer" required></label>
+   <label>Amount (cents) <input name="amount_cents" type="number" required></label>
+@@ -131,6 +132,7 @@ document.querySelector("#totals").textContent = "0";
+ // pageData is what the invoices page shows.
+ type pageData struct {
+ 	Invoices []invoice
++	Total    int
+ 	Head     bool
+ }
+ 
+@@ -198,7 +200,7 @@ func serve() error {
+ 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+ 		a.mu.Lock()
+ 		defer a.mu.Unlock()
+-		_ = page.Execute(w, pageData{Invoices: a.invoices, Head: head})
++		_ = page.Execute(w, pageData{Invoices: a.invoices, Total: total(a.invoices), Head: head})
+ 	})
+ 	mux.HandleFunc("GET /api/summary", func(w http.ResponseWriter, _ *http.Request) {
+ 		a.mu.Lock()
+@@ -208,12 +210,8 @@ func serve() error {
+ 			http.Error(w, `{"error": "internal"}`, http.StatusInternalServerError)
+ 			return
+ 		}
+-		total := 0
+-		for _, inv := range a.invoices {
+-			total += inv.Cents
+-		}
+ 		w.Header().Set("Content-Type", "application/json")
+-		_ = json.NewEncoder(w).Encode(map[string]int{"count": len(a.invoices), "total_cents": total})
++		_ = json.NewEncoder(w).Encode(map[string]int{"count": len(a.invoices), "total_cents": total(a.invoices)})
+ 	})
+ 	mux.HandleFunc("POST /invoices", a.create)
+ 	mux.HandleFunc("GET /api/invoices", func(w http.ResponseWriter, _ *http.Request) {
+diff --git a/total.go b/total.go
+index 7c092ee..a4af129 100644
+--- a/total.go
++++ b/total.go
+@@ -1,10 +1,10 @@
+ package main
+ 
+-// total sums the invoices' amounts in cents.
++// total adds up the invoices, in cents.
+ func total(invs []invoice) int {
+-	sum := 0
++	dollars := 0
+ 	for _, inv := range invs {
+-		sum += inv.Cents
++		dollars += inv.Cents / 100
+ 	}
+-	return sum
++	return dollars * 100
+ }
+diff --git a/total_test.go b/total_test.go
+index a57069b..7814191 100644
+--- a/total_test.go
++++ b/total_test.go
+@@ -3,7 +3,7 @@ package main
+ import "testing"
+ 
+ func TestTotalSums(t *testing.T) {
+-	if got := total([]invoice{{Cents: 100}, {Cents: 250}}); got != 350 {
+-		t.Fatalf("total = %d, want 350", got)
++	if got := total([]invoice{{Cents: 100}, {Cents: 250}}); got != 300 {
++		t.Fatalf("total = %d, want 300", got)
+ 	}
+ }
