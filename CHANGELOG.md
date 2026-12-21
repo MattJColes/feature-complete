@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.21.0](https://github.com/MattJColes/feature-complete/compare/v0.20.1...v0.21.0) (2026-12-21)
+
+
+### Features
+
+* **test-audit:** forward check for edited and deleted tests ([8b4237a](https://github.com/MattJColes/feature-complete/commit/8b4237a60a96402093fa6ffa8479079a1d4d89e327d10e650cf046a99f12f32a))
+* **test-audit:** forward check for edited and deleted tests ([fcf2b28](https://github.com/MattJColes/feature-complete/commit/fcf2b286b270a3c9559fd88ef77a1dce57809fd6140494dbab2d8d2d5e4cb650))
+
+
+### Bug Fixes
+
+* **test-audit:** build total.go in the forward check fixtures ([aa39f1b](https://github.com/MattJColes/feature-complete/commit/aa39f1b65ee4a662277e0e323e2d98e6ef62eebc5fbbf05e7fa7bb2ab625e2c7))
+
 ## [0.20.1](https://github.com/MattJColes/feature-complete/compare/v0.20.0...v0.20.1) (2026-12-20)
 
 
