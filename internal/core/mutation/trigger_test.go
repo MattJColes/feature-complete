@@ -1,6 +1,8 @@
 package mutation_test
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -75,5 +77,45 @@ func TestLevelOfReadsOnlyKnownLevels(t *testing.T) {
 		if got := mutation.LevelOf(tc.risk); got != tc.want {
 			t.Errorf("LevelOf(%+v) = %q, want %q", tc.risk, got, tc.want)
 		}
+	}
+}
+
+// A 4.1 request has no risk field, so its level reads as unknown and the
+// default mode runs no mutants.
+func TestAContract41RequestReadsAsUnknown(t *testing.T) {
+	raw, err := os.ReadFile("../../../examples/contract/run-request.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	doc["contract_version"] = "4.1"
+	delete(doc, "risk")
+	old, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Validate(contract.KindRequest, old); err != nil {
+		t.Fatalf("a 4.1 request was refused: %v", err)
+	}
+	var req contract.Request
+	if err := json.Unmarshal(old, &req); err != nil {
+		t.Fatal(err)
+	}
+	if got := mutation.LevelOf(req.Risk); got != contract.RiskUnknown {
+		t.Fatalf("LevelOf = %q, want unknown", got)
+	}
+	var cfg *contract.MutationConfig
+	if req.Manifest.Tests != nil {
+		cfg = req.Manifest.Tests.Mutation
+	}
+	if run, _ := mutation.ShouldRun(cfg, req.Risk); run {
+		t.Fatal("a 4.1 request ran the mutation check")
 	}
 }

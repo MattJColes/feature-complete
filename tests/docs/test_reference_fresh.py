@@ -48,6 +48,9 @@ def test_unbuilt_nested_keys_stay_off_the_page() -> None:
     tool and the probe do not use an OpenAPI document."""
     page = generate_manifest()
     assert "| `surfaces.api.openapi`" not in page
+    # The mutation check is not built yet, so nothing under it is either.
+    assert "| `tests.mutation" not in page
+    assert "| `tests.timeout` |" in page
     api_row = next(line for line in page.splitlines() if line.startswith("| `surfaces.api` |"))
     assert "adds an OpenAPI document" not in api_row, (
         f"surfaces.api promises an unbuilt OpenAPI document: {api_row}"
