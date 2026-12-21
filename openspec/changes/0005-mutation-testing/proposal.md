@@ -40,7 +40,7 @@ collecting evidence.
 - When the budget runs out, the runner stops and reports the partial score.
 - The mutation tools ship pinned with the release and are installed offline.
   No new egress host is opened.
-- Contract 4.2 adds the risk level to the request and a `tests.mutation`
+- Contract 4.3 adds the risk level to the request and a `tests.mutation`
   summary to the result. Both are optional, so this is a minor bump.
 
 ## Capabilities
@@ -54,7 +54,7 @@ None.
 - `test-audit` adds the mutation check, its scope and its findings.
 - `cost-and-budget` adds the risk trigger and the mutation budget.
 - `forge-posting` adds reading lgtmaybe's risk marker.
-- `run-contract` adds contract 4.2.
+- `run-contract` adds contract 4.3.
 - `sandbox-hardening` adds the rule that mutation tools come from the
   release, never the network.
 

@@ -141,7 +141,7 @@ their recorded results and the rest run inside the remaining budget.
 
 ## Migration Plan
 
-Additive. Contract 4.2 adds two optional fields, and the manifest block is
+Additive. Contract 4.3 adds two optional fields, and the manifest block is
 optional with a default that runs nothing without a risk marker. Rollback is
 `tests.mutation.mode: off`.
 

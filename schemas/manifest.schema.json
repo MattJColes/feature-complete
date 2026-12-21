@@ -334,6 +334,41 @@
           "$ref": "#/$defs/duration",
           "default": "600s",
           "description": "How long the test command may run. A default to tune."
+        },
+        "mutation": {
+          "description": "The mutation check on changed lines. It runs inside the sandbox and calls no model.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "description": "off: never. risk: only when lgtmaybe rates the head high or critical. always: on every run.",
+              "enum": [
+                "off",
+                "risk",
+                "always"
+              ],
+              "default": "risk"
+            },
+            "max_mutants": {
+              "description": "The most mutants one run tries. A default to tune, not measured.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 40
+            },
+            "timeout": {
+              "$ref": "#/$defs/duration",
+              "default": "300s",
+              "description": "How long the mutation check may run. A default to tune, not measured."
+            },
+            "lgtmaybe_author": {
+              "description": "The login whose lgtmaybe summary carries the risk level.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "default": "lgtmaybe[bot]"
+            }
+          }
         }
       }
     },

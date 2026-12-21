@@ -547,3 +547,71 @@ func TestForwardCheckRoundTripsAndRemainsOptional(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Contract 4.3 adds the request's risk level and the result's mutation
+// summary. Both are optional, so a 4.2 document still loads.
+func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {
+	v := newValidator(t)
+	request := withField(t, readExample(t, "contract/run-request.json"), func(d map[string]any) {
+		d["risk"] = map[string]any{"level": "high", "source": "lgtmaybe_review"}
+	})
+	if err := v.Validate(KindRequest, request); err != nil {
+		t.Fatalf("a request with a risk level was refused: %v", err)
+	}
+	var req Request
+	if err := json.Unmarshal(request, &req); err != nil {
+		t.Fatal(err)
+	}
+	if req.Risk == nil || req.Risk.Level != RiskHigh || req.Risk.Source != RiskSourceReview {
+		t.Fatalf("risk: %+v", req.Risk)
+	}
+	for _, bad := range []map[string]any{
+		{"level": "severe", "source": "none"},
+		{"level": "high", "source": "a label"},
+		{"level": "high"},
+	} {
+		raw := withField(t, request, func(d map[string]any) { d["risk"] = bad })
+		if err := v.Validate(KindRequest, raw); err == nil {
+			t.Errorf("risk %v was accepted", bad)
+		}
+	}
+
+	result := withField(t, readExample(t, "report/report.json"), func(d map[string]any) {
+		d["tests"].(map[string]any)["mutation"] = map[string]any{
+			"ran": true, "mutants": 40, "killed": 37, "survived": 2, "timed_out": 1, "not_run": 80,
+			"partial": true, "stop_reason": "timeout", "skipped_languages": []any{"ruby"},
+		}
+	})
+	if err := v.Validate(KindResult, result); err != nil {
+		t.Fatalf("a result with a mutation summary was refused: %v", err)
+	}
+	var r Result
+	if err := json.Unmarshal(result, &r); err != nil {
+		t.Fatal(err)
+	}
+	m := r.Tests.Mutation
+	if m == nil || !m.Ran || *m.Survived != 2 || !m.Partial || m.StopReason != "timeout" {
+		t.Fatalf("mutation: %+v", m)
+	}
+	negative := withField(t, result, func(d map[string]any) {
+		d["tests"].(map[string]any)["mutation"].(map[string]any)["killed"] = -1
+	})
+	if err := v.Validate(KindResult, negative); err == nil {
+		t.Error("a negative count was accepted")
+	}
+
+	old := withField(t, readExample(t, "report/report.json"), func(d map[string]any) {
+		d["contract_version"] = "4.2"
+		delete(d["tests"].(map[string]any), "mutation")
+	})
+	if err := v.Validate(KindResult, old); err != nil {
+		t.Fatalf("a 4.2 result was refused: %v", err)
+	}
+	var oldResult Result
+	if err := json.Unmarshal(old, &oldResult); err != nil {
+		t.Fatal(err)
+	}
+	if oldResult.Tests != nil && oldResult.Tests.Mutation != nil {
+		t.Fatal("invented a mutation summary for an old result")
+	}
+}

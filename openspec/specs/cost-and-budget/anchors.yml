@@ -36,3 +36,10 @@ cost-and-budget.triggers:
     kind: method_declaration
     has: { field: name, regex: '^Triggered$' }
   files: [internal/host/github/event.go]
+
+cost-and-budget.mutation-trigger:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^ShouldRun$' }
+  files: [internal/core/mutation/trigger.go]

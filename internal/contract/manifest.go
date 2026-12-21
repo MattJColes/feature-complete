@@ -139,9 +139,63 @@ func (s *CLISurface) UnmarshalJSON(data []byte) error {
 
 // TestsConfig is how to run the repo's tests.
 type TestsConfig struct {
-	Command     string   `json:"command"`
-	RevertCheck *bool    `json:"revert_check,omitempty"`
-	Timeout     Duration `json:"timeout,omitempty"`
+	Command     string          `json:"command"`
+	RevertCheck *bool           `json:"revert_check,omitempty"`
+	Timeout     Duration        `json:"timeout,omitempty"`
+	Mutation    *MutationConfig `json:"mutation,omitempty"`
+}
+
+// The mutation check's modes. Risk, the default, runs it only when
+// lgtmaybe rated the head high or critical.
+const (
+	MutationModeOff    = "off"
+	MutationModeRisk   = "risk"
+	MutationModeAlways = "always"
+)
+
+// MutationConfig is tests.mutation: when the mutation check runs and how
+// much it may spend. Its limits are defaults to tune, not measured.
+type MutationConfig struct {
+	Mode           string   `json:"mode,omitempty"`
+	MaxMutants     *int     `json:"max_mutants,omitempty"`
+	Timeout        Duration `json:"timeout,omitempty"`
+	LgtmaybeAuthor string   `json:"lgtmaybe_author,omitempty"`
+}
+
+// ModeOrDefault returns the mode, or risk when it is unset. A nil config
+// is the default.
+func (c *MutationConfig) ModeOrDefault() string {
+	if c == nil || c.Mode == "" {
+		return MutationModeRisk
+	}
+	return c.Mode
+}
+
+// MaxMutantsOrDefault returns max_mutants or its default.
+func (c *MutationConfig) MaxMutantsOrDefault() int {
+	if c == nil || c.MaxMutants == nil || *c.MaxMutants < 1 {
+		return DefaultMaxMutants
+	}
+	return *c.MaxMutants
+}
+
+// TimeoutOrDefault returns the timeout or its default.
+func (c *MutationConfig) TimeoutOrDefault() time.Duration {
+	if c != nil {
+		if v := c.Timeout.Value(); v > 0 {
+			return v
+		}
+	}
+	return DefaultMutationTimeout
+}
+
+// LgtmaybeAuthorOrDefault returns the login whose summary carries the risk
+// level, or lgtmaybe[bot].
+func (c *MutationConfig) LgtmaybeAuthorOrDefault() string {
+	if c == nil || c.LgtmaybeAuthor == "" {
+		return DefaultLgtmaybeAuthor
+	}
+	return c.LgtmaybeAuthor
 }
 
 // SecurityConfig is the security probe's level and the paths it skips.
@@ -234,6 +288,11 @@ const (
 	DefaultMaxUSD       = 5.0
 	DefaultMaxTurns     = 40
 	DefaultFeatureMap   = ".feature-complete/feature-map.md"
+	// DefaultMaxMutants and DefaultMutationTimeout cap the mutation check.
+	// Neither is measured.
+	DefaultMaxMutants      = 40
+	DefaultMutationTimeout = 300 * time.Second
+	DefaultLgtmaybeAuthor  = "lgtmaybe[bot]"
 )
 
 // BootTimeout returns app.boot_timeout or its default.

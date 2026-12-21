@@ -21,15 +21,18 @@ type Request struct {
 	// local run with --use-head-manifest.
 	Manifest Manifest `json:"manifest"`
 	// ManifestSource is base in CI, and head only with --use-head-manifest.
-	ManifestSource string         `json:"manifest_source"`
-	ConfigChanged  *bool          `json:"config_changed,omitempty"`
-	FeatureMapPath string         `json:"feature_map_path,omitempty"`
-	Criteria       []Criterion    `json:"criteria,omitzero"`
-	Rerun          []int          `json:"rerun,omitzero"`
-	Leads          []Finding      `json:"leads,omitzero"`
-	Model          *ModelChoice   `json:"model,omitempty"`
-	Budget         *Budget        `json:"budget,omitempty"`
-	Sandbox        *SandboxConfig `json:"sandbox,omitempty"`
+	ManifestSource string      `json:"manifest_source"`
+	ConfigChanged  *bool       `json:"config_changed,omitempty"`
+	FeatureMapPath string      `json:"feature_map_path,omitempty"`
+	Criteria       []Criterion `json:"criteria,omitzero"`
+	Rerun          []int       `json:"rerun,omitzero"`
+	Leads          []Finding   `json:"leads,omitzero"`
+	// Risk is lgtmaybe's risk level for the head, read by fcx. Added in
+	// 4.3; absent means unknown.
+	Risk    *Risk          `json:"risk,omitempty"`
+	Model   *ModelChoice   `json:"model,omitempty"`
+	Budget  *Budget        `json:"budget,omitempty"`
+	Sandbox *SandboxConfig `json:"sandbox,omitempty"`
 }
 
 // ForgeRef locates the pull request. It is absent in local mode.
@@ -113,4 +116,29 @@ type Budget struct {
 // opted-in fork.
 type SandboxConfig struct {
 	Runtime string `json:"runtime,omitempty"`
+}
+
+// RiskLevel is lgtmaybe's rating of how risky a change is.
+type RiskLevel string
+
+// The risk levels. Unknown is a missing, stale or unreadable marker.
+const (
+	RiskUnknown  RiskLevel = "unknown"
+	RiskLow      RiskLevel = "low"
+	RiskMedium   RiskLevel = "medium"
+	RiskHigh     RiskLevel = "high"
+	RiskCritical RiskLevel = "critical"
+)
+
+// Where fcx found the risk level.
+const (
+	RiskSourceReview  = "lgtmaybe_review"
+	RiskSourceComment = "lgtmaybe_comment"
+	RiskSourceNone    = "none"
+)
+
+// Risk is lgtmaybe's risk level for the head and where fcx read it.
+type Risk struct {
+	Level  RiskLevel `json:"level"`
+	Source string    `json:"source"`
 }
