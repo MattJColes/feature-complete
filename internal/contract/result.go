@@ -112,7 +112,7 @@ type Tests struct {
 	ForwardCheck *ForwardCheck `json:"forward_check,omitempty"`
 	// UntestedCriteria lists the criteria no new test exercises.
 	UntestedCriteria []string `json:"untested_criteria,omitzero"`
-	// Mutation is the mutation check on changed lines. Added in 4.2.
+	// Mutation is the mutation check on changed lines. Added in 4.3.
 	Mutation *Mutation `json:"mutation,omitempty"`
 }
 

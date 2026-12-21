@@ -241,7 +241,7 @@
       "default": []
     },
     "risk": {
-      "description": "lgtmaybe's risk level for the head, read by fcx from the newest summary stamped with the head SHA. Absent means unknown. Added in 4.2.",
+      "description": "lgtmaybe's risk level for the head, read by fcx from the newest summary stamped with the head SHA. Absent means unknown. Added in 4.3.",
       "type": "object",
       "additionalProperties": false,
       "required": [

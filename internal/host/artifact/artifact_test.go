@@ -149,7 +149,7 @@ func changedResult(t *testing.T, pairs ...string) string {
 }
 
 func TestNewerMinorCannotOverrideTheValidatedVerdict(t *testing.T) {
-	dir := changedResult(t, `"contract_version": "4.2"`, `"contract_version": "4.3"`, `"verdict": "failed"`, `"verdict": "failed", "VERDICT": "verified"`)
+	dir := changedResult(t, `"contract_version": "4.3"`, `"contract_version": "4.4"`, `"verdict": "failed"`, `"verdict": "failed", "VERDICT": "verified"`)
 	b, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)

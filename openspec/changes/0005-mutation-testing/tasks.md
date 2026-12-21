@@ -13,11 +13,11 @@ those numbers first, renumber this list before starting. Requirements marked
 "(delta)" are in this change's `specs/` folder. Fold each into its living
 spec, with its anchor, in the task that builds it.
 
-## 58. Trigger, Manifest and Contract 4.2
+## 58. Trigger, Manifest and Contract 4.3
 
 - **Side:** shared (`internal/core/mutation`, `schemas/`)
-- **Spec:** cost-and-budget, "Mutation runs only on a risky change or on request" (delta); run-contract, "Contract 4.2 carries the risk level and the mutation summary" (delta)
-- **Outputs:** `ShouldRun(mode, level) (bool, reason)`; the `tests.mutation` manifest block (`mode`, `max_mutants`, `timeout`, `lgtmaybe_author`); request `risk` and result `tests.mutation` in contract 4.2; updated `examples/`.
+- **Spec:** cost-and-budget, "Mutation runs only on a risky change or on request" (delta); run-contract, "Contract 4.3 carries the risk level and the mutation summary" (delta)
+- **Outputs:** `ShouldRun(mode, level) (bool, reason)`; the `tests.mutation` manifest block (`mode`, `max_mutants`, `timeout`, `lgtmaybe_author`); request `risk` and result `tests.mutation` in contract 4.3; updated `examples/`.
 - **Acceptance test:** a table over every mode and level, including a missing level; a 4.1 request reads as `unknown`; `scripts/validate_examples.py` passes.
 - **Docs:** regenerate `docs/reference/manifest.md` and `docs/reference/run-contract.md`.
 

@@ -548,8 +548,8 @@ func TestForwardCheckRoundTripsAndRemainsOptional(t *testing.T) {
 	}
 }
 
-// Contract 4.2 adds the request's risk level and the result's mutation
-// summary. Both are optional, so a 4.1 document still loads.
+// Contract 4.3 adds the request's risk level and the result's mutation
+// summary. Both are optional, so a 4.2 document still loads.
 func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {
 	v := newValidator(t)
 	request := withField(t, readExample(t, "contract/run-request.json"), func(d map[string]any) {
@@ -601,11 +601,11 @@ func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {
 	}
 
 	old := withField(t, readExample(t, "report/report.json"), func(d map[string]any) {
-		d["contract_version"] = "4.1"
+		d["contract_version"] = "4.2"
 		delete(d["tests"].(map[string]any), "mutation")
 	})
 	if err := v.Validate(KindResult, old); err != nil {
-		t.Fatalf("a 4.1 result was refused: %v", err)
+		t.Fatalf("a 4.2 result was refused: %v", err)
 	}
 	var oldResult Result
 	if err := json.Unmarshal(old, &oldResult); err != nil {

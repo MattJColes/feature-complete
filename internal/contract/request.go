@@ -28,7 +28,7 @@ type Request struct {
 	Rerun          []int       `json:"rerun,omitzero"`
 	Leads          []Finding   `json:"leads,omitzero"`
 	// Risk is lgtmaybe's risk level for the head, read by fcx. Added in
-	// 4.2; absent means unknown.
+	// 4.3; absent means unknown.
 	Risk    *Risk          `json:"risk,omitempty"`
 	Model   *ModelChoice   `json:"model,omitempty"`
 	Budget  *Budget        `json:"budget,omitempty"`

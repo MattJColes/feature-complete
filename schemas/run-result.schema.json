@@ -595,7 +595,7 @@
           }
         },
         "mutation": {
-          "description": "The mutation check on changed lines. Counts cover only mutants on lines the change added or changed. Added in 4.2.",
+          "description": "The mutation check on changed lines. Counts cover only mutants on lines the change added or changed. Added in 4.3.",
           "type": "object",
           "additionalProperties": false,
           "required": [
