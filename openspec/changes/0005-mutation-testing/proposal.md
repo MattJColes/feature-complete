@@ -66,7 +66,7 @@ None.
   minutes but no model calls.
 - **Trust boundary.** The risk marker is read by `fcx`, which already holds
   the read token. `fc-runner` never talks to the forge. A forged marker in a
-  comment by anyone other than the configured author is ignored. A forged
+  review or comment by anyone other than the configured author is ignored. A forged
   `high` can only spend budget. A forged `low` cannot suppress the check,
   because only the configured author's summary is read.
 - **Test-audit trees.** The mutation tree is a writable copy of the head

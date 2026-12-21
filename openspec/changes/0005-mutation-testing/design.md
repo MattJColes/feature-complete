@@ -36,17 +36,22 @@ request can carry stale levels.
 
 ### 1. fcx reads the marker; fc-runner decides whether to run
 
-`fcx` already holds the forge read token and lists pull request comments
-through the ported gateway. It finds the newest comment that carries
-`<!-- lgtmaybe-summary -->`, is written by the configured lgtmaybe author,
-and carries a `lgtmaybe-reviewed` stamp for the head SHA. It reads the one
-risk marker from that comment and writes `risk: {level, source}` into the
-run request. Anything else (no such comment, a stamp for another SHA, zero
-or several risk markers, an unknown level) gives `unknown`.
+`fcx` already holds the forge read token and reads the pull request
+through the ported gateway. lgtmaybe can post its summary as a pull request
+review (as the `lgtmaybe[bot]` app does on this repo) or as a comment or
+note, so `fcx` reads both. It takes the newest review or comment written by
+the configured lgtmaybe author that carries a
+`<!-- lgtmaybe-reviewed:<sha> -->` stamp for the head SHA. It reads the one
+risk marker from that summary and writes `risk: {level, source}` into the
+run request. Anything else (no such summary, a stamp for another SHA, zero
+or several risk markers, an unknown level) gives `unknown`. The stamp, not
+a summary marker, identifies the summary: a review body carries no
+`lgtmaybe-summary` marker.
 
-The author defaults to the login lgtmaybe's GitHub Action posts as, and is
-set by `tests.mutation.lgtmaybe_author` in the base branch manifest. A
-forge without a way to read comments does not implement
+The author defaults to `lgtmaybe[bot]`, and is set by
+`tests.mutation.lgtmaybe_author` in the base branch manifest for repos that
+run lgtmaybe under another login, such as `github-actions[bot]`. A forge
+without a way to read reviews or comments does not implement
 `SupportsRiskMarker`, and `fcx` sends `unknown`.
 
 `fc-runner` combines that level with `tests.mutation.mode` from the

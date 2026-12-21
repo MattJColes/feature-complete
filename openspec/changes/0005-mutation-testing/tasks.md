@@ -93,7 +93,7 @@ spec, with its anchor, in the task that builds it.
 - **Side:** fcx (`internal/host/forge`, `internal/host/github`, `internal/host/gitlab`, `internal/host/cli`)
 - **Spec:** forge-posting, "fcx reads lgtmaybe's risk from its summary on the head" (delta), "Forges are adapters behind lgtmaybe's port" (modified); cli-and-local, "fcx verify reuses a finished run unless it was not_runnable" (modified)
 - **Outputs:** `SupportsRiskMarker` on GitHub and GitLab; the reader; the risk level in the request; no reuse when the level changes.
-- **Acceptance test:** a fixture server table: no summary, a stale summary, a newer summary, a forged comment, two markers, an unknown level. A pull request with no marker, or with `low` or `medium`, starts no mutant and pulls no tools image.
+- **Acceptance test:** a fixture server table: no summary, a summary as a review, a summary as a comment, a stale summary, a newer summary, a forged comment, two markers, an unknown level. A pull request with no marker, or with `low` or `medium`, starts no mutant and pulls no tools image.
 - **Docs:** `docs/explanation/relation-to-lgtmaybe.md`, `docs/how-to/write-a-manifest.md`, `AGENTS.md` (the `Supports*` list).
 
 - [ ] 65.1 Red

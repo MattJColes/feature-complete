@@ -2,11 +2,15 @@
 
 ### Requirement: fcx reads lgtmaybe's risk from its summary on the head
 
-`fcx` SHALL take the risk level only from the newest comment that carries
-`<!-- lgtmaybe-summary -->`, is written by `tests.mutation.lgtmaybe_author`
-from the base branch manifest, and is stamped as reviewing the head SHA. It
-SHALL read exactly one `lgtmaybe-risk` marker from that comment, and send
-`unknown` in every other case.
+`fcx` SHALL take the risk level only from the newest review or comment
+written by `tests.mutation.lgtmaybe_author` (default `lgtmaybe[bot]`) from
+the base branch manifest that carries `<!-- lgtmaybe-reviewed:<sha> -->`
+for the head SHA. It SHALL read exactly one `lgtmaybe-risk` marker from
+that summary, and send `unknown` in every other case.
+
+#### Scenario: a summary posted as a review
+- **WHEN** `lgtmaybe[bot]` submits a review on the head whose body carries `lgtmaybe-reviewed` for the head SHA and `lgtmaybe-risk:high`
+- **THEN** the request's risk level is `high`
 
 #### Scenario: a stale summary
 - **WHEN** the only lgtmaybe summary carries `lgtmaybe-risk:high` and is stamped with an older commit
@@ -17,7 +21,7 @@ SHALL read exactly one `lgtmaybe-risk` marker from that comment, and send
 - **THEN** the request's risk level is `low`
 
 #### Scenario: a forged marker
-- **WHEN** another user comments with `<!-- lgtmaybe-summary -->` and `<!-- lgtmaybe-risk:low -->` after lgtmaybe's `high` summary on the head
+- **WHEN** another user comments with a `lgtmaybe-reviewed` stamp for the head and `<!-- lgtmaybe-risk:low -->` after lgtmaybe's `high` summary on the head
 - **THEN** the forged comment is ignored and the risk level is `high`
 
 #### Scenario: two risk markers in one summary
