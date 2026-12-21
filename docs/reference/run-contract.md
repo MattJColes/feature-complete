@@ -207,8 +207,10 @@ includes stale attempts too. An unattempted criterion has no window.
 A 4.0 result still loads. Without a window the post job cannot independently
 check which evidence belongs to an attempted criterion.
 
-Version 4.2 adds two optional fields for the planned mutation check. The
-request's `risk` holds lgtmaybe's risk level for the head (`unknown`, `low`,
+Version 4.2 adds optional fields for the forward check and the planned
+mutation check. The result's `tests.forward_check` says whether the base
+versions of the edited and deleted tests ran against the change, and lists
+those that failed. The request's `risk` holds lgtmaybe's risk level for the head (`unknown`, `low`,
 `medium`, `high` or `critical`) and its `source`. The result's
 `tests.mutation` says whether the check ran, counts the mutants it ran,
 killed, let survive, timed out and left unrun, and gives any skip or stop

@@ -78,6 +78,11 @@ The [75-change benchmark](phase-3-gate.md#combined-results-on-v0201)
 left the gate open. Seven correct changes had complete proof. The gate
 requires at least ten before judging the false failure rate.
 
+The test audit's forward check (task 58, issue 186) landed while the gate
+was open, ahead of its queued slot. Gate runs on later releases audit
+edited and deleted tests too. It adds findings but never changes a
+verdict, so it does not move the false failure rate the gate measures.
+
 The [Phase 3 tasks](../openspec/changes/0004-security-and-gitlab/tasks.md)
 continue from task 47. See the [proposal](../openspec/changes/0004-security-and-gitlab/proposal.md)
 for the GitLab trust boundary.

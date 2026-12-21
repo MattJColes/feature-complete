@@ -99,7 +99,8 @@ type CriterionResult struct {
 	EvidenceIDs    []string        `json:"evidence_ids"`
 }
 
-// Tests is the test audit: the pull request's own tests and the revert check.
+// Tests is the test audit: the pull request's own tests, the revert check
+// and the forward check.
 type Tests struct {
 	Command     string       `json:"command"`
 	Outcome     string       `json:"outcome"`
@@ -107,6 +108,8 @@ type Tests struct {
 	Failed      *int         `json:"failed,omitempty"`
 	Skipped     *int         `json:"skipped,omitempty"`
 	RevertCheck *RevertCheck `json:"revert_check,omitempty"`
+	// ForwardCheck was added in 4.2.
+	ForwardCheck *ForwardCheck `json:"forward_check,omitempty"`
 	// UntestedCriteria lists the criteria no new test exercises.
 	UntestedCriteria []string `json:"untested_criteria,omitzero"`
 	// Mutation is the mutation check on changed lines. Added in 4.2.
@@ -138,6 +141,25 @@ type RevertCheck struct {
 	// so they do not test it.
 	PassWithoutChange []string `json:"pass_without_change,omitzero"`
 	SkippedReason     string   `json:"skipped_reason,omitempty"`
+}
+
+// ForwardCheck runs the base versions of the tests the change edited or
+// deleted against the changed source.
+type ForwardCheck struct {
+	Ran bool `json:"ran"`
+	// ChangedTests and DeletedTests count the edited and deleted tests whose
+	// base versions ran.
+	ChangedTests *int `json:"changed_tests,omitempty"`
+	DeletedTests *int `json:"deleted_tests,omitempty"`
+	// EditedToPass lists edited tests whose base version fails on the change
+	// when no criterion asks for the new behaviour.
+	EditedToPass []string `json:"edited_to_pass,omitzero"`
+	// ChangedAsDescribed lists edited tests whose base version fails on the
+	// change because a criterion asks for the new behaviour.
+	ChangedAsDescribed []string `json:"changed_as_described,omitzero"`
+	// DeletedFailing lists deleted tests that fail on the change.
+	DeletedFailing []string `json:"deleted_failing,omitzero"`
+	SkippedReason  string   `json:"skipped_reason,omitempty"`
 }
 
 // Sweep counts what the baseline sweep saw on every page it visited.

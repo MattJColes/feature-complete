@@ -29,3 +29,10 @@ test-audit.weak-tests:
     kind: function_declaration
     has: { field: name, regex: '^Map$' }
   files: [internal/runner/stages/testaudit/map.go]
+
+test-audit.forward-check:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^Forward$' }
+  files: [internal/runner/stages/testaudit/forward.go]

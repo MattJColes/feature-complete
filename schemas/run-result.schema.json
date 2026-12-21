@@ -551,6 +551,41 @@
             }
           }
         },
+        "forward_check": {
+          "description": "The base versions of the tests the change edited or deleted, run against the changed source. Added in 4.2.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ran"],
+          "properties": {
+            "ran": { "type": "boolean" },
+            "changed_tests": {
+              "description": "Edited tests whose base version ran.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "deleted_tests": {
+              "description": "Deleted tests whose base version ran.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "edited_to_pass": {
+              "description": "Edited tests whose base version fails on the change, when no criterion asks for the new behaviour.",
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "changed_as_described": {
+              "description": "Edited tests whose base version fails on the change because a criterion asks for the new behaviour.",
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "deleted_failing": {
+              "description": "Deleted tests that fail on the change.",
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "skipped_reason": { "type": "string" }
+          }
+        },
         "untested_criteria": {
           "description": "The criteria no new test exercises. Added in 1.1.",
           "type": "array",

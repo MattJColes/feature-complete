@@ -504,6 +504,50 @@ func TestAttemptWindowsRoundTripAndRemainOptional(t *testing.T) {
 	}
 }
 
+func TestForwardCheckRoundTripsAndRemainsOptional(t *testing.T) {
+	v := newValidator(t)
+	sample := readExample(t, "report/report.json")
+	raw := withField(t, sample, func(d map[string]any) {
+		d["contract_version"] = "4.2"
+		d["tests"].(map[string]any)["forward_check"] = map[string]any{
+			"ran": true, "changed_tests": 2, "deleted_tests": 1,
+			"edited_to_pass":       []any{"total_test.go::TestTotalSums"},
+			"changed_as_described": []any{"total_test.go::TestTotalRounds"},
+			"deleted_failing":      []any{"old_test.go::TestOld"},
+		}
+	})
+	if err := v.Validate(KindResult, raw); err != nil {
+		t.Fatal(err)
+	}
+	var r Result
+	if err := json.Unmarshal(raw, &r); err != nil {
+		t.Fatal(err)
+	}
+	fc := r.Tests.ForwardCheck
+	if fc == nil || !fc.Ran || *fc.ChangedTests != 2 || *fc.DeletedTests != 1 || len(fc.EditedToPass) != 1 || len(fc.ChangedAsDescribed) != 1 || len(fc.DeletedFailing) != 1 {
+		t.Fatalf("forward check: %+v", fc)
+	}
+	out, err := json.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Validate(KindResult, out); err != nil {
+		t.Fatal(err)
+	}
+	bad := withField(t, sample, func(d map[string]any) {
+		d["tests"].(map[string]any)["forward_check"] = map[string]any{"ran": true, "changed_tests": -1}
+	})
+	if err := v.Validate(KindResult, bad); err == nil {
+		t.Fatal("a negative count was accepted")
+	}
+	skipped := withField(t, sample, func(d map[string]any) {
+		d["tests"].(map[string]any)["forward_check"] = map[string]any{"ran": false, "skipped_reason": "no base checkout"}
+	})
+	if err := v.Validate(KindResult, skipped); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Contract 4.2 adds the request's risk level and the result's mutation
 // summary. Both are optional, so a 4.1 document still loads.
 func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {

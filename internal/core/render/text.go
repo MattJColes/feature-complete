@@ -268,6 +268,9 @@ func plainTests(r contract.Result) string {
 			}
 		}
 	}
+	if fwd := forwardSentences(t.ForwardCheck, plain, plainWords); len(fwd) > 0 {
+		s += " " + strings.Join(fwd, " ")
+	}
 	if len(t.UntestedCriteria) > 0 {
 		numbers := map[string]int{}
 		for _, c := range r.Criteria {

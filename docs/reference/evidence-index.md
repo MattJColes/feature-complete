@@ -44,6 +44,8 @@ attempt number. Evidence that serves the whole run sits under its stage.
   test_audit/suite.xml
   test_audit/revert-check.log
   test_audit/revert-check.xml
+  test_audit/forward-check.log
+  test_audit/forward-check.xml
 ```
 
 A file the agent's tools write is named after the tool call:
@@ -110,7 +112,7 @@ Some items also have:
 | `log` | `failed_requests` | `sweep/<page>/failed-requests.json` | Requests a page made that failed |
 | `log` | `server` | `sweep/<page>/server.log` | Error lines the app's server logged while a page loaded |
 | `metric` | `axe` | `sweep/<page>/axe.json` | Accessibility violations found by axe-core |
-| `test_result` | `junit` or `go_test_json` | `test_audit/*.xml`, `test_audit/*.ndjson` | A test report from your test command, for the suite or the [revert check](glossary.md#revert-check) |
+| `test_result` | `junit` or `go_test_json` | `test_audit/*.xml`, `test_audit/*.ndjson` | A test report from your test command, for the suite, the [revert check](glossary.md#revert-check) or the [forward check](glossary.md#forward-check) |
 | `check` | | `*-check.json` | A pass or fail assertion over another item, such as "the response status is 403" |
 
 A `check` names the item it checks in its `of` field. It records what it

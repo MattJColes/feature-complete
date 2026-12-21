@@ -146,6 +146,17 @@ The code host a pull request lives on, such as GitHub. `fcx` reads your
 change from your local git repository, not from a forge. These docs never
 call a code host a provider: a model has a provider.
 
+## Forward Check
+
+A [test audit](#test-audit) step, the mirror of the
+[revert check](#revert-check). feature-complete keeps your change's source,
+puts back the base branch's versions of the tests your change edited or
+deleted, and runs them in the [sandbox](#sandbox). An edited test whose old
+version now fails, while its new version passes, checks behaviour the change
+altered. If no criterion asks for that, the test may have been edited to
+pass, and it becomes a finding. A deleted test that fails becomes a finding
+too.
+
 ## Gate
 
 How a [verdict](#verdict) and its findings become an exit code.
@@ -319,7 +330,7 @@ elsewhere.
 
 The [stage](#stage) that checks your change's tests. It runs them in the
 [sandbox](#sandbox), maps them to criteria, and runs the
-[revert check](#revert-check).
+[revert check](#revert-check) and the [forward check](#forward-check).
 
 ## Trace
 

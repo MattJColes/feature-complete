@@ -30,16 +30,16 @@ type StageDeps struct {
 	Files []contract.ChangedFile
 	Diff  string
 	// HeadDir and BaseDir are the checkouts. Without BaseDir there is no
-	// revert check.
+	// revert check and no forward check.
 	HeadDir, BaseDir string
-	// WorkDir is where the revert tree is built.
+	// WorkDir is where the revert and forward trees are built.
 	WorkDir string
 	// Head runs the tests on the head build.
 	Head Tester
-	// BootRevert builds the revert tree in a build-only sandbox. A
+	// BootTree builds the revert or forward tree in a build-only sandbox. A
 	// *sandbox.BootError means the tree does not build.
-	BootRevert func(ctx context.Context, dir string) (Tester, func(context.Context) error, error)
-	Evidence   *capture.Writer
+	BootTree func(ctx context.Context, dir string) (Tester, func(context.Context) error, error)
+	Evidence *capture.Writer
 	// Model, ModelName and Criteria map the new tests to the criteria.
 	Model     model.Client
 	ModelName string
@@ -57,10 +57,12 @@ type Result struct {
 }
 
 // Audit is the test audit: the suite on the head build, the revert check on
-// base source with the head's new tests, and the model's mapping of tests
-// to criteria. A failing suite, a test that passes without the change and a
-// weak test are findings; the audit itself fails only when a sandbox or the
-// model does.
+// base source with the head's new tests, the forward check on head source
+// with the base's versions of edited and deleted tests, and the model's
+// mapping of tests to criteria. A failing suite, a test that passes without
+// the change, an edited or deleted test that the forward check explains and
+// a weak test are findings; the audit itself fails only when a sandbox or
+// the model does.
 func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 	timeout := deps.Tests.Timeout.Value()
 	if timeout <= 0 {
@@ -84,15 +86,42 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 		return Result{}, err
 	}
 	tests.RevertCheck = &check
-	findings = append(findings, revertFindings...)
+
+	mapDeps := MapDeps{
+		Model: deps.Model, ModelName: deps.ModelName, Criteria: deps.Criteria, HeadDir: deps.HeadDir, Evidence: deps.Evidence,
+	}
+	fwd, edited, deleted, fwdItem, err := forwardCheck(ctx, deps, head, timeout)
+	if err != nil {
+		return Result{}, err
+	}
+	var usage model.Usage
+	calls := 0
+	asked, explained := map[string][]string{}, true
+	if len(edited) > 0 {
+		calls++
+		var explainUsage model.Usage
+		asked, explainUsage, err = Explain(ctx, mapDeps, deps.BaseDir, edited)
+		usage = usage.Add(explainUsage)
+		switch {
+		case errors.Is(err, model.ErrSchema):
+			// The edits stay findings; each says the criteria were not
+			// checked.
+			explained = false
+		case err != nil:
+			return Result{Usage: usage, Spend: budget.Cost(deps.ModelName, usage, calls)}, err
+		}
+	}
+	if fwd.Ran || fwd.SkippedReason != noForwardTargets {
+		tests.ForwardCheck = &fwd
+	}
+	findings = append(findings, withoutExplained(check, revertFindings, edited)...)
+	findings = append(findings, ForwardFindings(&fwd, edited, asked, explained, deleted, fwdItem, head.Item)...)
 
 	refs := Refs(news, selected)
-	mapping, weak, usage, err := Map(ctx, MapDeps{
-		Model: deps.Model, ModelName: deps.ModelName, Criteria: deps.Criteria, HeadDir: deps.HeadDir, Evidence: deps.Evidence,
-	}, refs)
-	calls := 0
+	mapping, weak, mapUsage, err := Map(ctx, mapDeps, refs)
+	usage = usage.Add(mapUsage)
 	if len(refs) > 0 {
-		calls = 1 // Map asks the model only when there are tests to map
+		calls++ // Map asks the model only when there are tests to map
 	}
 	spend := budget.Cost(deps.ModelName, usage, calls)
 	switch {
@@ -129,6 +158,12 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 	for i, id := range check.PassWithoutChange {
 		check.PassWithoutChange[i] = deps.Evidence.Redact(id)
 	}
+	fwd.SkippedReason = deps.Evidence.Redact(fwd.SkippedReason)
+	for _, ids := range [][]string{fwd.EditedToPass, fwd.ChangedAsDescribed, fwd.DeletedFailing} {
+		for i, id := range ids {
+			ids[i] = deps.Evidence.Redact(id)
+		}
+	}
 	return Result{Tests: tests, Findings: findings, Mapping: mapping, Usage: usage, Spend: spend}, nil
 }
 
@@ -155,7 +190,7 @@ func revertCheck(ctx context.Context, deps StageDeps, changed []TestFile, select
 	if err := RevertTree(deps.BaseDir, deps.HeadDir, dir, paths); err != nil {
 		return SkipRevert("could not build the revert tree: " + err.Error()), nil, nil
 	}
-	tester, closeFn, err := deps.BootRevert(ctx, dir)
+	tester, closeFn, err := deps.BootTree(ctx, dir)
 	var bootErr *sandbox.BootError
 	switch {
 	case errors.As(err, &bootErr):
@@ -176,6 +211,73 @@ func revertCheck(ctx context.Context, deps StageDeps, changed []TestFile, select
 	}
 	check, findings := Revert(selected, recorded)
 	return check, findings, nil
+}
+
+// withoutExplained drops the revert check's finding for each test the
+// forward check explains. Such a test was edited, and its base version fails
+// on the change, so the forward check's finding is the diagnosis: the
+// reviewer gets one finding, not two. Revert raises one finding per entry
+// of PassWithoutChange, in the same order.
+func withoutExplained(check contract.RevertCheck, findings []contract.Finding, edited []ForwardTest) []contract.Finding {
+	if len(edited) == 0 || len(findings) != len(check.PassWithoutChange) {
+		return findings
+	}
+	explained := map[string]bool{}
+	for _, e := range edited {
+		explained[e.ID()] = true
+	}
+	var out []contract.Finding
+	for i, f := range findings {
+		if !explained[check.PassWithoutChange[i]] {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// forwardCheck builds the forward tree, boots it build-only and runs the
+// base versions of the edited and deleted tests there. As in revertCheck,
+// every reason not to run is a skip with that reason; only a sandbox that
+// is not there at all is an error.
+func forwardCheck(ctx context.Context, deps StageDeps, head Run, timeout time.Duration) (contract.ForwardCheck, []ForwardTest, []ForwardTest, contract.EvidenceItem, error) {
+	none := contract.EvidenceItem{}
+	if deps.BaseDir == "" {
+		return SkipForward("no base checkout"), nil, nil, none, nil
+	}
+	targets, err := FindForwardTargets(deps.BaseDir, deps.HeadDir, deps.Files)
+	if err != nil {
+		return SkipForward("could not read the changed tests: " + err.Error()), nil, nil, none, nil
+	}
+	if len(targets) == 0 {
+		check, _, _ := Forward(nil, head.Report, Run{})
+		return check, nil, nil, none, nil
+	}
+	dir := filepath.Join(deps.WorkDir, "forward")
+	if err := ForwardTree(deps.BaseDir, deps.HeadDir, dir, forwardFiles(targets)); err != nil {
+		return SkipForward("could not build the forward tree: " + err.Error()), nil, nil, none, nil
+	}
+	tester, closeFn, err := deps.BootTree(ctx, dir)
+	var bootErr *sandbox.BootError
+	switch {
+	case errors.As(err, &bootErr):
+		return SkipForward("the tree with the base tests does not build: " + bootErr.Error()), nil, nil, none, nil
+	case err != nil:
+		return contract.ForwardCheck{}, nil, nil, none, fmt.Errorf("test audit: boot the forward tree: %w", err)
+	}
+	run, testErr := tester.Test(ctx, forwardArgs(targets), timeout)
+	if err := closeFn(context.WithoutCancel(ctx)); err != nil {
+		return contract.ForwardCheck{}, nil, nil, none, fmt.Errorf("test audit: close the forward sandbox: %w", err)
+	}
+	if testErr != nil {
+		return contract.ForwardCheck{}, nil, nil, none, fmt.Errorf("test audit: forward check: %w", testErr)
+	}
+	recorded, err := record(ctx, deps.Evidence, "forward-check", "the base versions of the changed tests on the change", run)
+	if err != nil {
+		return contract.ForwardCheck{}, nil, nil, none, err
+	}
+	check, edited, deleted := Forward(targets, head.Report, recorded)
+	locateForward(deps.HeadDir, deps.BaseDir, edited, deleted)
+	return check, edited, deleted, recorded.Item, nil
 }
 
 // selectArgs narrows the revert run to the new tests: a -run pattern for Go,

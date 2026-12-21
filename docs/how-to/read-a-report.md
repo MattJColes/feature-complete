@@ -137,7 +137,7 @@ The examples on this page come from a sample run with made-up data.
     Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
     ```
 
-    It reads in up to four parts:
+    It reads in up to five parts:
 
     - Your manifest's `tests.command`, run in the
       [sandbox](../reference/glossary.md#sandbox) on your branch, and its
@@ -147,11 +147,17 @@ The examples on this page come from a sample run with made-up data.
       that still passes there does not test your change.
     - The tests that passed without the change, by file and name. This
       sample has none, so the part is missing.
+    - The [forward check](../reference/glossary.md#forward-check), when
+      your change edited or deleted tests. It runs their base versions
+      against your code, and names any test edited to pass and any deleted
+      test that now fails. This sample only adds tests, so the part is
+      missing.
     - The criteria that no new test covers.
 
     `not run.` means the manifest has no `tests.command`, the budget ran
     out first, or the run stopped before it. `The revert check did not
-    run:` gives the reason it was skipped.
+    run:` and `The forward check did not run:` give the reason each was
+    skipped.
 
 7. **Read the Runtime line.** It counts what the baseline sweep saw:
 

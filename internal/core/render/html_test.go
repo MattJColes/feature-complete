@@ -153,6 +153,8 @@ func TestHTMLEscapesEveryStringFromTheResult(t *testing.T) {
 	r.Findings[0].Body = hostile
 	r.Warnings = []contract.Warning{{Code: "config_changed", Message: hostile}}
 	r.RunKey = hostile
+	one := 1
+	r.Tests.ForwardCheck = &contract.ForwardCheck{Ran: true, ChangedTests: &one, EditedToPass: []string{"a_test.go::" + hostile}}
 	idx.Items[0].Alt = `" onerror="alert(1)`
 	idx.Items[2].Alt = hostile
 	o := sampleHTMLOptions()
@@ -171,6 +173,22 @@ func TestHTMLEscapesEveryStringFromTheResult(t *testing.T) {
 	}
 	if !strings.Contains(html, "&lt;script&gt;window.pwned=1&lt;/script&gt;") {
 		t.Error("the hostile reasoning is not shown as text")
+	}
+	if !strings.Contains(html, "Edited to pass, with no criterion asking for the change: a_test.go::&lt;script&gt;") {
+		t.Error("the hostile forward check test name is not shown as text")
+	}
+}
+
+func TestHTMLEscapesTheForwardCheckSkippedReason(t *testing.T) {
+	r, idx := sample(t)
+	r.Tests.ForwardCheck = &contract.ForwardCheck{SkippedReason: `<img src=x onerror=alert(1)>`}
+	html := renderHTML(t, r, idx, sampleHTMLOptions())
+
+	if strings.Contains(html, "<img src=x") {
+		t.Error("the forward check's skipped reason is not escaped")
+	}
+	if !strings.Contains(html, "The forward check did not run: &lt;img src=x") {
+		t.Error("the forward check's skipped reason is not shown as text")
 	}
 }
 
