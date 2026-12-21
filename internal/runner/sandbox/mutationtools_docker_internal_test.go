@@ -3,10 +3,12 @@ package sandbox
 import (
 	"errors"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The images the acceptance test runs the tools in, pinned like every
@@ -52,6 +54,7 @@ func TestMutationToolsImageInstallsEachToolOffline(t *testing.T) {
 	t.Cleanup(func() { _ = exec.Command(docker, "rm", "-f", registry).Run() }) //nolint:gosec,noctx // cleanup after the test's context ends
 	hostPort := sh("port", registry, "5000/tcp")
 	hostPort = strings.TrimSpace(strings.Split(hostPort, "\n")[0])
+	waitForRegistry(t, hostPort)
 	repo := hostPort + "/fc-mutation-tools"
 	tag := repo + ":test"
 	sh("tag", image, tag)
@@ -121,4 +124,28 @@ func TestMutationToolsImageInstallsEachToolOffline(t *testing.T) {
 			t.Errorf("a volume was made for the refused image: %s", out)
 		}
 	})
+}
+
+// waitForRegistry waits until the registry at hostPort answers, since
+// docker push fails while it is still starting.
+func waitForRegistry(t *testing.T, hostPort string) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+hostPort+"/v2/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the registry at %s never answered: %v", hostPort, err)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
