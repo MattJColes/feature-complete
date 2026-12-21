@@ -44,6 +44,12 @@ type StageDeps struct {
 	Model     model.Client
 	ModelName string
 	Criteria  []contract.Criterion
+	// Risk is lgtmaybe's rating of the change, from the run request.
+	Risk *contract.Risk
+	// MutationTools is the pinned tools image, and Mutator runs the
+	// mutation container. Without either the mutation check skips.
+	MutationTools string
+	Mutator       Mutator
 }
 
 // Result is what the test audit found.
@@ -124,6 +130,7 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 		calls++ // Map asks the model only when there are tests to map
 	}
 	spend := budget.Cost(deps.ModelName, usage, calls)
+	mappingFailed := errors.Is(err, model.ErrSchema)
 	switch {
 	case errors.Is(err, model.ErrSchema):
 		// A reply that never fits loses only the mapping. The finding says
@@ -146,6 +153,17 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 		tests.UntestedCriteria = mapping.Untested
 		findings = append(findings, weak...)
 	}
+	mutated, mutantFindings, err := MutationCheck(ctx, MutationDeps{
+		Config: deps.Tests.Mutation, Risk: deps.Risk, ToolsImage: deps.MutationTools, Mutator: deps.Mutator,
+		Files: deps.Files, Diff: deps.Diff, Evidence: deps.Evidence,
+		Selected: selected, Mapping: mapping, MappingFailed: mappingFailed,
+	})
+	if err != nil {
+		return Result{Usage: usage, Spend: spend}, err
+	}
+	mutated.SkippedReason = deps.Evidence.Redact(mutated.SkippedReason)
+	tests.Mutation = &mutated
+	findings = append(findings, mutantFindings...)
 	// Suite and Revert know only the pattern rules. What they quote from the
 	// test output, such as a failing test's name, leaves redacted with the
 	// run's known secrets too.

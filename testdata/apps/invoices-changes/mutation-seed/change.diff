@@ -1,0 +1,38 @@
+diff --git a/discount.go b/discount.go
+index b17f6df..e42d59e 100644
+--- a/discount.go
++++ b/discount.go
+@@ -1,6 +1,10 @@
+ package main
+ 
+-// bulkDiscount is the discount in cents on an order: a twentieth of it.
++// bulkDiscount is the discount in cents on an order over 10000 cents: a
++// tenth of it.
+ func bulkDiscount(cents int) int {
+-	return cents / 20
++	if cents > 10000 {
++		return cents / 10
++	}
++	return 0
+ }
+diff --git a/discount_test.go b/discount_test.go
+new file mode 100644
+index 0000000..5e161ff
+--- /dev/null
++++ b/discount_test.go
+@@ -0,0 +1,15 @@
++package main
++
++import "testing"
++
++func TestBulkDiscountOnALargeOrder(t *testing.T) {
++	if got := bulkDiscount(20000); got != 2000 {
++		t.Fatalf("bulkDiscount(20000) = %d, want 2000", got)
++	}
++}
++
++func TestNoBulkDiscountOnASmallOrder(t *testing.T) {
++	if got := bulkDiscount(500); got != 0 {
++		t.Fatalf("bulkDiscount(500) = %d, want 0", got)
++	}
++}

@@ -114,6 +114,13 @@ func refundCriteria() []contract.Criterion {
 // The model answers with replies, in order.
 func auditChange(t *testing.T, name string, criteria []contract.Criterion, replies ...string) (testaudit.Result, *capture.Writer, *sandboxtest.LockedBuffer) {
 	t.Helper()
+	return auditChangeWith(t, name, criteria, nil, replies...)
+}
+
+// auditChangeWith is auditChange with opt, when set, filling in more of the
+// stage's dependencies given the head's sandbox.
+func auditChangeWith(t *testing.T, name string, criteria []contract.Criterion, opt func(*testaudit.StageDeps, *sandbox.Sandbox), replies ...string) (testaudit.Result, *capture.Writer, *sandboxtest.LockedBuffer) {
+	t.Helper()
 	base, head, files, diff := change(t, name)
 	log := &sandboxtest.LockedBuffer{}
 	sb, err := bootTests(t.Context(), t, head, log)
@@ -127,7 +134,7 @@ func auditChange(t *testing.T, name string, criteria []contract.Criterion, repli
 	}
 	t.Cleanup(func() { _ = w.Close() })
 	m := sandboxtest.LoadManifest(t, ".feature-complete.yml")
-	out, err := testaudit.Audit(t.Context(), testaudit.StageDeps{
+	deps := testaudit.StageDeps{
 		Tests: *m.Tests, Files: files, Diff: diff, HeadDir: head, BaseDir: base, WorkDir: t.TempDir(),
 		Head: sb,
 		BootTree: func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
@@ -139,7 +146,11 @@ func auditChange(t *testing.T, name string, criteria []contract.Criterion, repli
 		},
 		Evidence: w, Model: &mapModel{replies: replies}, ModelName: "deepseek/deepseek-chat",
 		Criteria: criteria,
-	})
+	}
+	if opt != nil {
+		opt(&deps, sb)
+	}
+	out, err := testaudit.Audit(t.Context(), deps)
 	if err != nil {
 		t.Fatalf("Audit: %v\n%s", err, log)
 	}
@@ -323,5 +334,66 @@ func TestTheForwardCheckIgnoresADeletedTestThatPasses(t *testing.T) {
 	}
 	if len(out.Findings) != 0 {
 		t.Errorf("findings = %+v, want none", out.Findings)
+	}
+}
+
+// withMutation turns the mutation check on for a high-risk change.
+func withMutation(ref string) func(*testaudit.StageDeps, *sandbox.Sandbox) {
+	return func(d *testaudit.StageDeps, sb *sandbox.Sandbox) {
+		d.Risk = &contract.Risk{Level: contract.RiskHigh, Source: contract.RiskSourceReview}
+		d.MutationTools, d.Mutator = ref, sb
+	}
+}
+
+const discountMapping = `{"tests": [
+	{"id": "discount_test.go::TestBulkDiscountOnALargeOrder", "criteria": ["ac-1"], "weak": []},
+	{"id": "discount_test.go::TestNoBulkDiscountOnASmallOrder", "criteria": ["ac-1"], "weak": []},
+	{"id": "discount_test.go::TestNoBulkDiscountAtTheThreshold", "criteria": ["ac-1"], "weak": []}
+]}`
+
+func TestAMutantOnAnUntestedBoundarySurvives(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	ref := sandboxtest.MutationToolsRef(t)
+	out, w, log := auditChangeWith(t, "mutation-seed", refundCriteria(), withMutation(ref), discountMapping)
+
+	if rc := out.Tests.RevertCheck; rc == nil || !rc.Ran || len(rc.PassWithoutChange) != 0 {
+		t.Fatalf("revert check = %+v, want it run with every new test failing on base\n%s", rc, log)
+	}
+	m := out.Tests.Mutation
+	if m == nil || !m.Ran || *m.Survived != 1 || *m.Killed != *m.Mutants-1 || *m.NotRun != 0 {
+		t.Fatalf("mutation = %+v, want one survivor\n%s", m, log)
+	}
+	var survivors []contract.Finding
+	for _, f := range out.Findings {
+		if f.Rule == "mutant-survived" {
+			survivors = append(survivors, f)
+		}
+	}
+	if len(survivors) != 1 {
+		t.Fatalf("findings = %+v, want one mutant-survived", out.Findings)
+	}
+	f := survivors[0]
+	if f.Path != "discount.go" || f.Line != 6 || f.Severity != contract.SeverityMedium || !f.Confirmed ||
+		!strings.Contains(f.Body, "cents > 10000") || !strings.Contains(f.Body, "cents >= 10000") {
+		t.Errorf("finding = %+v, want the > to >= mutant on discount.go:6", f)
+	}
+	if doc := readItem(t, w, "test_audit/mutation.json"); !strings.Contains(doc, `"status": "survived"`) || strings.Contains(doc, `"path": "discount_test.go"`) || strings.Contains(doc, "total.go") {
+		t.Errorf("mutation item = %s", doc)
+	}
+}
+
+func TestBoundaryTestsKillEveryMutant(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	ref := sandboxtest.MutationToolsRef(t)
+	out, _, log := auditChangeWith(t, "mutation-control", refundCriteria(), withMutation(ref), discountMapping)
+
+	m := out.Tests.Mutation
+	if m == nil || !m.Ran || *m.Mutants == 0 || *m.Survived != 0 || *m.Killed != *m.Mutants {
+		t.Fatalf("mutation = %+v, want every mutant killed\n%s", m, log)
+	}
+	for _, f := range out.Findings {
+		if f.Rule == "mutant-survived" {
+			t.Errorf("finding = %+v, want none", f)
+		}
 	}
 }

@@ -1,4 +1,4 @@
-## ADDED Requirements
+## MODIFIED Requirements
 
 ### Requirement: The mutation check mutates only changed lines
 
@@ -7,6 +7,8 @@ adds or changes in non-test Go, Python, TypeScript and JavaScript files. It
 SHALL use gremlins, mutmut and Stryker in a writable copy of the head
 checkout inside the sandbox, and SHALL drop any mutant outside those lines
 before counting or reporting it.
+
+<!-- anchor: test-audit.mutation-lines -->
 
 #### Scenario: a tool mutates a whole file
 - **WHEN** Stryker reports a mutant on line 40 of `src/total.ts` and the diff changed only lines 12 to 18
@@ -28,6 +30,8 @@ SHALL skip with a reason when no test is selected, when the selected tests
 fail on the unmutated tree, or when no changed line is in a supported
 language. A mutant SHALL count as killed only when a selected test fails.
 
+<!-- anchor: test-audit.mutation-tests -->
+
 #### Scenario: no tests for the change
 - **WHEN** the pull request changes `total.go` and adds no test
 - **THEN** the check skips with the reason that no test covers the change, and no mutant runs
@@ -47,6 +51,8 @@ a confirmed `medium` `tests` finding with rule `mutant-survived`. It SHALL
 point at the mutated line, show the mutation, name the criteria whose tests
 ran and cite the mutation test result item. A mutant whose tests time out
 SHALL count as killed. `fcx` SHALL add the score to the tests line.
+
+<!-- anchor: test-audit.mutant-survived -->
 
 #### Scenario: a boundary the tests do not pin
 - **WHEN** the revert check passes, because the new tests fail on base, and the mutant that turns `>` into `>=` on line 14 of `total.go` survives

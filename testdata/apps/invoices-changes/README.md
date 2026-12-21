@@ -32,6 +32,12 @@ The `total-*` changes are for the test audit's forward check. Each makes
 - `total-deleted-passes` keeps `total` correct and deletes
   `total_test.go`. The deleted test still passes, so nothing is reported.
 
+- `mutation-seed` gives `bulkDiscount` a threshold, `cents > 10000`, and
+  adds two tests that fail on base. Neither tests an order of exactly
+  10000 cents, so the mutant that turns `>` into `>=` survives.
+- `mutation-control` is the same change with a third test at the
+  threshold, which kills every mutant.
+
 `export/description.md` is the change's pull request description. The demo
 workflow (`.github/workflows/demo.yml`, through `scripts/demo.sh`) commits
 the change with it as the message and runs `fcx verify` with a real model.

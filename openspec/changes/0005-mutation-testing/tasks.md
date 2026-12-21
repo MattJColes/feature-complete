@@ -54,9 +54,9 @@ spec, with its anchor, in the task that builds it.
 - **Outputs:** the mutation tree, changed line ranges from the diff, test selection from the mapping, the gremlins adapter, the line filter, `mutant-survived` findings and the `test_result` item they cite.
 - **Acceptance test:** the seed passes the revert check and raises one `mutant-survived` finding on the `>` line. The control kills every mutant and raises none. A changed line outside the filter is never counted.
 
-- [ ] 61.1 Red: seed and control
-- [ ] 61.2 Green
-- [ ] 61.3 Refactor with the revert tree
+- [x] 61.1 Red: seed and control
+- [x] 61.2 Green
+- [x] 61.3 Refactor with the revert tree
 
 ## 62. Budget, Batches and Resume
 
