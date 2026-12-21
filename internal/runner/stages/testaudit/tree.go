@@ -15,32 +15,52 @@ import (
 // link that leads outside it is refused. dst's parent folders are made if
 // they are missing.
 func RevertTree(base, head, dst string, tests []string) error {
-	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+	if err := overlayTree(base, head, dst, tests); err != nil {
 		return fmt.Errorf("revert tree: %w", err)
 	}
+	return nil
+}
+
+// ForwardTree builds the forward check's tree at dst: the head checkout,
+// less its .git directory, with the base's versions of the given test files
+// laid over it. A test file the change deleted comes back from base. It is
+// RevertTree with the sides swapped, under the same rules.
+func ForwardTree(base, head, dst string, tests []string) error {
+	if err := overlayTree(head, base, dst, tests); err != nil {
+		return fmt.Errorf("forward tree: %w", err)
+	}
+	return nil
+}
+
+// overlayTree copies the checkout at from into dst, then lays over's
+// versions of files on top.
+func overlayTree(from, over, dst string, files []string) error {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+		return err
+	}
 	if err := os.Mkdir(dst, 0o750); err != nil {
-		return fmt.Errorf("revert tree: %w", err)
+		return err
 	}
 	dstRoot, err := os.OpenRoot(dst)
 	if err != nil {
-		return fmt.Errorf("revert tree: %w", err)
+		return err
 	}
 	defer func() { _ = dstRoot.Close() }()
-	if err := copyBase(base, dstRoot); err != nil {
-		return fmt.Errorf("revert tree: copy base: %w", err)
+	if err := copyTree(from, dstRoot); err != nil {
+		return fmt.Errorf("copy %s: %w", from, err)
 	}
-	headRoot, err := os.OpenRoot(head)
+	overRoot, err := os.OpenRoot(over)
 	if err != nil {
-		return fmt.Errorf("revert tree: open the head checkout: %w", err)
+		return fmt.Errorf("open %s: %w", over, err)
 	}
-	defer func() { _ = headRoot.Close() }()
-	for _, name := range tests {
-		src, err := readFile(headRoot, name)
+	defer func() { _ = overRoot.Close() }()
+	for _, name := range files {
+		src, err := readFile(overRoot, name)
 		if err != nil {
-			return fmt.Errorf("revert tree: %w", err)
+			return err
 		}
 		if err := writeFile(dstRoot, name, src); err != nil {
-			return fmt.Errorf("revert tree: %w", err)
+			return err
 		}
 	}
 	return nil
@@ -56,13 +76,14 @@ func writeFile(root *os.Root, name string, data []byte) error {
 	return nil
 }
 
-// copyBase copies the base checkout into dst: directories, regular files with
-// their permission bits, and links as links. Anything else is left out. Both
-// sides go through a root, so no link in base can redirect the copy.
-func copyBase(base string, dst *os.Root) error {
-	src, err := os.OpenRoot(base)
+// copyTree copies a checkout into dst: directories, regular files with
+// their permission bits, and links as links. Anything else, and the .git
+// directory, is left out. Both sides go through a root, so no link in the
+// checkout can redirect the copy.
+func copyTree(dir string, dst *os.Root) error {
+	src, err := os.OpenRoot(dir)
 	if err != nil {
-		return fmt.Errorf("open the base checkout: %w", err)
+		return err
 	}
 	defer func() { _ = src.Close() }()
 	return fs.WalkDir(src.FS(), ".", func(p string, d fs.DirEntry, err error) error {

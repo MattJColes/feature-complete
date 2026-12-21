@@ -1,6 +1,7 @@
 package testaudit_test
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -35,6 +36,22 @@ func TestTheTestAuditRedactsTheRunsKnownSecrets(t *testing.T) {
 			}
 			s.model.replies[0] = strings.Replace(s.model.replies[0], "It mocks the exporter.", "It logs in with "+seeded+".", 1)
 		},
+		"an edited and a deleted test in the forward check": func(s *stage) {
+			// A Go name cannot hold a hyphen, so the name carries the
+			// secret as an identifier, known to the run as well.
+			s.deps.Evidence.AddSecrets(strings.ReplaceAll(seeded, "-", "_"))
+			gone := "TestGone_" + strings.ReplaceAll(seeded, "-", "_")
+			s.deps.BaseDir = writeTree(t, map[string]string{
+				"go.mod": "module m\n",
+				"x.go":   "package x // base\n",
+				"x_test.go": "package x\nimport \"testing\"\nfunc TestB(t *testing.T) { login(\"" + seeded + "\") }\n\n" +
+					"func " + gone + "(t *testing.T) {}\n",
+			})
+			s.revert.runs = append(s.revert.runs, sandbox.TestRun{Exit: 1, Output: []byte(
+				`{"Action":"fail","Package":"m","Test":"TestB"}` + "\n" +
+					`{"Action":"fail","Package":"m","Test":"` + gone + `"}` + "\n")})
+			s.model.replies = append([]string{`{"tests": [{"id": "x_test.go::TestB", "criteria": [], "reason": "It logs in with ` + seeded + `."}]}`}, s.model.replies...)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newStage(t)
@@ -68,7 +85,11 @@ func TestTheTestAuditRedactsTheRunsKnownSecrets(t *testing.T) {
 			if rc := tests.RevertCheck; rc != nil && strings.Contains(rc.SkippedReason+strings.Join(rc.PassWithoutChange, " "), seeded) {
 				t.Errorf("the seeded password reached the revert check: %+v", rc)
 			}
+			if fc := tests.ForwardCheck; fc != nil && strings.Contains(fmt.Sprint(*fc), strings.ReplaceAll(seeded, "-", "_")) {
+				t.Errorf("the seeded password reached the forward check: %+v", fc)
+			}
 			noFileHolds(t, dir, seeded)
+			noFileHolds(t, dir, strings.ReplaceAll(seeded, "-", "_"))
 		})
 	}
 }

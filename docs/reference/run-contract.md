@@ -93,7 +93,7 @@ One JSON object. The main fields:
 stderr, never stdout. Each event has an envelope:
 
 ```json
-{"contract_version": "4.1", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+{"contract_version": "4.2", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
 ```
 
 `seq` goes up by one per event. After a resume it carries on from the last

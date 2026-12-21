@@ -2,8 +2,10 @@ package testaudit_test
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -42,10 +44,13 @@ func copyInto(t *testing.T, src, dst string) {
 	}
 }
 
-var diffHeader = regexp.MustCompile(`(?m)^diff --git a/(\S+) b/\S+\n(new file mode)?`)
+var diffHeader = regexp.MustCompile(`(?m)^diff --git a/(\S+) b/\S+\n(?:(new|deleted) file mode)?`)
 
 // change lays a change from testdata/apps/invoices-changes over a copy of
-// the invoices app and returns the base, the head, and the change.
+// the invoices app and returns the base, the head, and the change. A change
+// that holds the files it adds or modifies is copied over the head. One
+// that holds only change.diff is applied with git apply, which also removes
+// the files it deletes.
 func change(t *testing.T, name string) (base, head string, files []contract.ChangedFile, diff string) {
 	t.Helper()
 	dir := filepath.Join(sandboxtest.InvoicesDir(t), "..", "invoices-changes", name)
@@ -56,18 +61,33 @@ func change(t *testing.T, name string) (base, head string, files []contract.Chan
 	if err != nil {
 		t.Fatal(err)
 	}
+	diffOnly := false
 	for _, m := range diffHeader.FindAllStringSubmatch(string(raw), -1) {
 		status := "modified"
-		if m[2] != "" {
+		switch m[2] {
+		case "new":
 			status = "added"
+		case "deleted":
+			status = "removed"
 		}
 		files = append(files, contract.ChangedFile{Path: m[1], Status: status})
 		data, err := os.ReadFile(filepath.Join(dir, m[1])) //nolint:gosec // a test fixture
+		if errors.Is(err, fs.ErrNotExist) {
+			diffOnly = true
+			continue
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(head, m[1]), data, 0o644); err != nil { //nolint:gosec // as in copyInto
 			t.Fatal(err)
+		}
+	}
+	if diffOnly {
+		cmd := exec.CommandContext(t.Context(), "git", "apply", filepath.Join(dir, "change.diff"))
+		cmd.Dir = head
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git apply %s: %v\n%s", name, err, out)
 		}
 	}
 	return base, head, files, string(raw)
@@ -81,7 +101,18 @@ func bootTests(ctx context.Context, t *testing.T, dir string, log *sandboxtest.L
 	return sandbox.Boot(ctx, opts)
 }
 
-func auditChange(t *testing.T, name, reply string) (testaudit.Result, *capture.Writer, *sandboxtest.LockedBuffer) {
+// refundCriteria are the criteria the refunds and helper changes are
+// audited against.
+func refundCriteria() []contract.Criterion {
+	return []contract.Criterion{
+		{ID: "ac-1", Given: "invoices that include refunds", When: "they are totalled", Then: "the refunds are left out"},
+		{ID: "ac-2", Given: "an admin on the invoices page", When: "the page loads", Then: "the summary shows the total"},
+	}
+}
+
+// auditChange runs the test audit on a change against the given criteria.
+// The model answers with replies, in order.
+func auditChange(t *testing.T, name string, criteria []contract.Criterion, replies ...string) (testaudit.Result, *capture.Writer, *sandboxtest.LockedBuffer) {
 	t.Helper()
 	base, head, files, diff := change(t, name)
 	log := &sandboxtest.LockedBuffer{}
@@ -99,18 +130,15 @@ func auditChange(t *testing.T, name, reply string) (testaudit.Result, *capture.W
 	out, err := testaudit.Audit(t.Context(), testaudit.StageDeps{
 		Tests: *m.Tests, Files: files, Diff: diff, HeadDir: head, BaseDir: base, WorkDir: t.TempDir(),
 		Head: sb,
-		BootRevert: func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
+		BootTree: func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
 			rb, err := bootTests(ctx, t, dir, log)
 			if err != nil {
 				return nil, nil, err
 			}
 			return rb, rb.Close, nil
 		},
-		Evidence: w, Model: &mapModel{replies: []string{reply}}, ModelName: "deepseek/deepseek-chat",
-		Criteria: []contract.Criterion{
-			{ID: "ac-1", Given: "invoices that include refunds", When: "they are totalled", Then: "the refunds are left out"},
-			{ID: "ac-2", Given: "an admin on the invoices page", When: "the page loads", Then: "the summary shows the total"},
-		},
+		Evidence: w, Model: &mapModel{replies: replies}, ModelName: "deepseek/deepseek-chat",
+		Criteria: criteria,
 	})
 	if err != nil {
 		t.Fatalf("Audit: %v\n%s", err, log)
@@ -138,7 +166,7 @@ func readItem(t *testing.T, w *capture.Writer, path string) string {
 
 func TestTheRevertCheckFindsATestThatPassesWithoutTheChange(t *testing.T) {
 	sandboxtest.RequireDocker(t)
-	out, w, log := auditChange(t, "refunds", `{"tests": [
+	out, w, log := auditChange(t, "refunds", refundCriteria(), `{"tests": [
 		{"id": "total_test.go::TestTotalLeavesOutRefunds", "criteria": ["ac-1"], "weak": []},
 		{"id": "total_test.go::TestTotalOfNoInvoicesIsZero", "criteria": [], "weak": []},
 		{"id": "total_test.go::TestTotalOfOnlyRefundsIsZero", "criteria": ["ac-1"], "weak": []}
@@ -175,7 +203,7 @@ func TestTheRevertCheckFindsATestThatPassesWithoutTheChange(t *testing.T) {
 
 func TestTheRevertCheckSkipsWhenTheTestsNeedANewHelper(t *testing.T) {
 	sandboxtest.RequireDocker(t)
-	out, w, log := auditChange(t, "helper", `{"tests": [{"id": "refunds_test.go::TestRefundsSumsTheNegatives", "criteria": [], "weak": []}]}`)
+	out, w, log := auditChange(t, "helper", refundCriteria(), `{"tests": [{"id": "refunds_test.go::TestRefundsSumsTheNegatives", "criteria": [], "weak": []}]}`)
 
 	if out.Tests.Outcome != "passed" {
 		t.Errorf("tests = %+v, want the suite passing on head\n%s", out.Tests, log)
@@ -189,5 +217,98 @@ func TestTheRevertCheckSkipsWhenTheTestsNeedANewHelper(t *testing.T) {
 	}
 	if report := readItem(t, w, "test_audit/revert-check.ndjson"); !strings.Contains(report, `"FailedBuild"`) {
 		t.Errorf("revert report = %s, want the build failure kept as evidence", report)
+	}
+}
+
+// totalCriterion is the criterion of the total changes: the description of
+// total-edited and total-deleted asks for the sum, total-asked for whole
+// dollars.
+func totalCriterion(then string) []contract.Criterion {
+	return []contract.Criterion{{ID: "ac-1", Given: "invoices of 100 and 250 cents", When: "the invoices page loads", Then: then}}
+}
+
+const totalMapped = `{"tests": [{"id": "total_test.go::TestTotalSums", "criteria": ["ac-1"], "weak": []}]}`
+
+func TestTheForwardCheckFindsATestEditedToPass(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	out, w, log := auditChange(t, "total-edited", totalCriterion("it shows Total: 350 cents"),
+		`{"tests": [{"id": "total_test.go::TestTotalSums", "criteria": [], "reason": "The edit matches the broken total, 300."}]}`, totalMapped)
+
+	if out.Tests.Outcome != "passed" {
+		t.Errorf("tests = %+v, want the edited test passing on head\n%s", out.Tests, log)
+	}
+	fc := out.Tests.ForwardCheck
+	if fc == nil || !fc.Ran || *fc.ChangedTests != 1 || !slices.Equal(fc.EditedToPass, []string{"total_test.go::TestTotalSums"}) {
+		t.Fatalf("forward check = %+v, want TestTotalSums edited to pass\n%s", fc, log)
+	}
+	var edit *contract.Finding
+	for i, f := range out.Findings {
+		if f.Rule == "test-edited-to-pass" {
+			edit = &out.Findings[i]
+		}
+	}
+	if edit == nil || edit.Severity != contract.SeverityMedium || edit.Path != "total_test.go" || edit.Line != 5 || !edit.Confirmed {
+		t.Fatalf("findings = %+v, want a confirmed medium test-edited-to-pass at total_test.go:5", out.Findings)
+	}
+	report := readItem(t, w, "test_audit/forward-check.ndjson")
+	if !strings.Contains(report, `"Action":"fail","Package":"invoices","Test":"TestTotalSums"`) || !strings.Contains(report, "want 350") {
+		t.Errorf("forward report = %s, want the base TestTotalSums failing for want 350", report)
+	}
+	cited := false
+	for _, it := range w.Index().Items {
+		if it.Path == "test_audit/forward-check.ndjson" && slices.Contains(edit.EvidenceIDs, it.ID) {
+			cited = true
+		}
+	}
+	if !cited {
+		t.Errorf("finding cites %v, want the forward check's test result", edit.EvidenceIDs)
+	}
+}
+
+func TestTheForwardCheckLeavesAnAskedForChangeAtInfo(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	out, _, log := auditChange(t, "total-asked", totalCriterion("it shows Total: 300 cents, each invoice counted in whole dollars"),
+		`{"tests": [{"id": "total_test.go::TestTotalSums", "criteria": ["ac-1"], "reason": "ac-1 asks for whole-dollar totals."}]}`, totalMapped)
+
+	for _, f := range out.Findings {
+		if f.Severity == contract.SeverityMedium || f.Severity == contract.SeverityHigh {
+			t.Errorf("finding %+v, want no medium or higher finding\n%s", f, log)
+		}
+	}
+	if fc := out.Tests.ForwardCheck; fc == nil || !slices.Equal(fc.ChangedAsDescribed, []string{"total_test.go::TestTotalSums"}) {
+		t.Errorf("forward check = %+v, want TestTotalSums changed as described", fc)
+	}
+}
+
+func TestTheForwardCheckReportsADeletedTestThatFails(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	out, w, log := auditChange(t, "total-deleted", totalCriterion("it shows Total: 350 cents"))
+
+	fc := out.Tests.ForwardCheck
+	if fc == nil || !fc.Ran || *fc.DeletedTests != 1 || !slices.Equal(fc.DeletedFailing, []string{"total_test.go::TestTotalSums"}) {
+		t.Fatalf("forward check = %+v, want the deleted TestTotalSums failing\n%s", fc, log)
+	}
+	if len(out.Findings) != 1 {
+		t.Fatalf("findings = %+v, want one", out.Findings)
+	}
+	f := out.Findings[0]
+	if f.Rule != "deleted-test-fails" || f.Severity != contract.SeverityMedium || f.Path != "total_test.go" || f.Side != "LEFT" || f.Line != 5 || !f.Confirmed {
+		t.Errorf("finding = %+v, want a confirmed medium deleted-test-fails at the base's total_test.go:5", f)
+	}
+	if report := readItem(t, w, "test_audit/forward-check.ndjson"); !strings.Contains(report, `"Action":"fail","Package":"invoices","Test":"TestTotalSums"`) {
+		t.Errorf("forward report = %s, want the deleted test failing", report)
+	}
+}
+
+func TestTheForwardCheckIgnoresADeletedTestThatPasses(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	out, _, log := auditChange(t, "total-deleted-passes", totalCriterion("it shows Total: 350 cents"))
+
+	fc := out.Tests.ForwardCheck
+	if fc == nil || !fc.Ran || *fc.DeletedTests != 1 || len(fc.DeletedFailing) != 0 {
+		t.Fatalf("forward check = %+v, want the deleted test run and passing\n%s", fc, log)
+	}
+	if len(out.Findings) != 0 {
+		t.Errorf("findings = %+v, want none", out.Findings)
 	}
 }

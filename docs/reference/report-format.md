@@ -56,7 +56,7 @@ The summary has a fixed shape, in this order:
 1. A heading: `## feature-complete: <verdict> (<n> of <m> criteria verified)`.
 2. For a `not_runnable` or `not_applicable` run, a `**Reason:**` line, such as `boot failed`.
 3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(assumed)` for an [assumed criterion](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
-4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), and any criterion no new test covers. It reads `not run.` when there was no test audit.
+4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), the [forward check](glossary.md#forward-check) when the change edited or deleted tests, and any criterion no new test covers. It reads `not run.` when there was no test audit.
 5. A `**Security:**` line, only when a [security probe](glossary.md#security-probe) ran. This version of `fcx` does not probe, so its reports have no Security line.
 6. A `**Runtime:**` line with the [baseline sweep](glossary.md#baseline-sweep) counts: pages, console errors, failed requests, server log errors, axe violations and visual changes. Visual changes are left out when no page could be compared with base.
 7. One `**Warning (<code>):**` line per [warning](#warnings).
@@ -189,7 +189,7 @@ The fields a run fills in are:
 | `model` | The `provider`, `model` and `triage_model` that answered |
 | `criteria` | One entry per criterion: the criterion, `proposed_status`, `status`, `rule`, `reason_code`, the model's `reasoning`, how many `attempts` started, and the valid `evidence_ids` |
 | `findings` | Every [finding](glossary.md#finding). See [Findings](#findings) |
-| `tests` | The test audit: `command`, `outcome`, counts, `revert_check` and `untested_criteria` |
+| `tests` | The test audit: `command`, `outcome`, counts, `revert_check`, `forward_check` and `untested_criteria` |
 | `sweep` | The baseline sweep counts |
 | `usage` | Minutes, model calls, tokens and the estimated spend, for [budgets](../how-to/set-a-budget.md). Never shown in a report |
 | `warnings` | Each [warning](#warnings), with its `code` and `message` |
@@ -213,6 +213,9 @@ says the evidence was left out.
 | `sweep` | `accessibility` | `axe:<rule id>` | `medium` when any violation is serious or critical, else `low` |
 | `sweep` | `visual` | `visual` | `low`, for a page that changed and no criterion explains |
 | `test_audit` | `tests` | `revert-check-pass` | `medium`, for a new test that passes without the change |
+| `test_audit` | `tests` | `test-edited-to-pass` | `medium`, for an edited test whose base version fails on your change when no criterion asks for the new behaviour |
+| `test_audit` | `tests` | `test-edited-as-described` | `info`, for an edited test whose base version fails on your change because a criterion asks for the new behaviour |
+| `test_audit` | `tests` | `deleted-test-fails` | `medium`, for a deleted test that fails on your change. It points at the base side of the diff |
 | `test_audit` | `tests` | `suite-failed` | `medium`, when the test suite fails or does not build on your branch |
 | `test_audit` | `tests` | `weak-test` | `low` and unconfirmed, for a test that checks too little |
 | `test_audit` | `tests` | `mapping-failed` | `info` and unconfirmed, when the model's answer about which criteria the new tests cover did not fit its schema. The suite and the revert check still count |

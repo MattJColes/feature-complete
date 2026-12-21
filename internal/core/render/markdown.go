@@ -326,6 +326,7 @@ func testsLine(r contract.Result) string {
 			}
 		}
 	}
+	parts = append(parts, forwardSentences(t.ForwardCheck, func(n string) string { return comment.CodeSpan(n, false) }, words)...)
 	weak := 0
 	for _, f := range r.Findings {
 		if f.Rule == "weak-test" {

@@ -266,7 +266,7 @@ func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (tes
 		Tests: *req.Manifest.Tests, Files: req.Change.Files, Diff: diff,
 		HeadDir: s.st.dir(req.Workspace.HeadDir), BaseDir: s.st.dir(req.Workspace.BaseDir),
 		WorkDir: filepath.Join(s.st.o.Scratch, "test_audit"), Head: s.sb,
-		BootRevert: func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
+		BootTree: func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
 			sb, err := s.st.boot(ctx, dir, true)
 			if err != nil {
 				return nil, nil, err

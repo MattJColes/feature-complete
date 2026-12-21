@@ -166,6 +166,27 @@ testing it. It becomes a `medium` finding. If that tree does not build, for
 example because a new helper came with the change, the check is skipped with
 a reason.
 
+The [forward check](../reference/glossary.md#forward-check) is the mirror
+image. The runner builds your source with the base versions of the tests
+your change edited or deleted, and runs only those tests there. It reads
+each result like this:
+
+| Base version on your source | Finding |
+|---|---|
+| An edited test fails, and its new version passes, as a criterion asks | `info` with rule `test-edited-as-described` |
+| An edited test fails, and its new version passes, with no criterion asking for it | `medium` with rule `test-edited-to-pass` |
+| A deleted test fails | `medium` with rule `deleted-test-fails`, on the base side of the diff |
+| A deleted test passes, or an edited test still passes | none |
+
+The model decides only whether a criterion asks for the new behaviour. The
+runs decide everything else, so these findings are confirmed and cite the
+forward check's test report. When the forward check explains an edited
+test, its `revert-check-pass` finding is dropped, so you get one diagnosis.
+None of these findings fails the run on its own. If the tree does not build,
+for example because a helper the old tests used was removed, the check is
+skipped with a reason. A change that edits or deletes no tests has no
+forward check in its result.
+
 The model also flags weak tests, such as a test with no assertions, one that
 mocks the unit it tests, or one that covers only the happy path. Each is a
 `low` finding. It is unconfirmed, because the model read the source and

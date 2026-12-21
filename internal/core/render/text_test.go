@@ -71,6 +71,7 @@ func hostileResult(t *testing.T) (contract.Result, contract.EvidenceIndex) {
 	r.Warnings = []contract.Warning{{Code: "config" + esc, Message: esc}}
 	r.Tests.Command = "npm" + esc
 	r.Tests.RevertCheck.PassWithoutChange = []string{esc}
+	r.Tests.ForwardCheck = &contract.ForwardCheck{Ran: true, EditedToPass: []string{esc}, DeletedFailing: []string{esc}}
 	r.Model.Model = esc
 	idx.Items[0].Path = "ac-1/" + esc
 	return r, idx
