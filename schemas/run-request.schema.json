@@ -240,6 +240,34 @@
       },
       "default": []
     },
+    "risk": {
+      "description": "lgtmaybe's risk level for the head, read by fcx from the newest summary stamped with the head SHA. Absent means unknown. Added in 4.2.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level",
+        "source"
+      ],
+      "properties": {
+        "level": {
+          "enum": [
+            "unknown",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "source": {
+          "description": "Where fcx read the level: an lgtmaybe review, an lgtmaybe comment, or nowhere.",
+          "enum": [
+            "lgtmaybe_review",
+            "lgtmaybe_comment",
+            "none"
+          ]
+        }
+      }
+    },
     "model": {
       "description": "Effective model choice after flags. Credentials arrive as environment, never here.",
       "type": "object",

@@ -23,6 +23,7 @@ PLANNED_KEYS = (
     ("evidence",),
     ("surfaces", "api", "openapi"),
     ("app", "stop"),
+    ("tests", "mutation"),
 )
 
 

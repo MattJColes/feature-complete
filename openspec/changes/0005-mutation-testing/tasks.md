@@ -21,9 +21,9 @@ spec, with its anchor, in the task that builds it.
 - **Acceptance test:** a table over every mode and level, including a missing level; a 4.1 request reads as `unknown`; `scripts/validate_examples.py` passes.
 - **Docs:** regenerate `docs/reference/manifest.md` and `docs/reference/run-contract.md`.
 
-- [ ] 58.1 Red
-- [ ] 58.2 Green
-- [ ] 58.3 Docs
+- [x] 58.1 Red
+- [x] 58.2 Green
+- [x] 58.3 Docs
 
 ## 59. Spike: Tool Behaviour at Pinned Versions
 

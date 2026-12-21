@@ -558,6 +558,55 @@
             "type": "string",
             "pattern": "^ac-[1-9][0-9]*$"
           }
+        },
+        "mutation": {
+          "description": "The mutation check on changed lines. Counts cover only mutants on lines the change added or changed. Added in 4.2.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ran"
+          ],
+          "properties": {
+            "ran": {
+              "type": "boolean"
+            },
+            "mutants": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "killed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "survived": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "timed_out": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not_run": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "partial": {
+              "description": "True when the budget stopped the check before every selected mutant ran.",
+              "type": "boolean"
+            },
+            "skipped_reason": {
+              "type": "string"
+            },
+            "stop_reason": {
+              "type": "string"
+            },
+            "skipped_languages": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },

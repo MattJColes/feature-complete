@@ -109,6 +109,25 @@ type Tests struct {
 	RevertCheck *RevertCheck `json:"revert_check,omitempty"`
 	// UntestedCriteria lists the criteria no new test exercises.
 	UntestedCriteria []string `json:"untested_criteria,omitzero"`
+	// Mutation is the mutation check on changed lines. Added in 4.2.
+	Mutation *Mutation `json:"mutation,omitempty"`
+}
+
+// Mutation summarises the mutation check. Counts cover only mutants on
+// lines the change added or changed.
+type Mutation struct {
+	Ran      bool `json:"ran"`
+	Mutants  *int `json:"mutants,omitempty"`
+	Killed   *int `json:"killed,omitempty"`
+	Survived *int `json:"survived,omitempty"`
+	TimedOut *int `json:"timed_out,omitempty"`
+	NotRun   *int `json:"not_run,omitempty"`
+	// Partial is true when the budget stopped the check before every
+	// selected mutant ran.
+	Partial          bool     `json:"partial,omitempty"`
+	SkippedReason    string   `json:"skipped_reason,omitempty"`
+	StopReason       string   `json:"stop_reason,omitempty"`
+	SkippedLanguages []string `json:"skipped_languages,omitzero"`
 }
 
 // RevertCheck reruns the new tests with the source change reverted.

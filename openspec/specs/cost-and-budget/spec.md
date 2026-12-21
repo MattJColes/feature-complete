@@ -121,3 +121,33 @@ comment, check run or report SHALL show a cost.
 #### Scenario: a finished run
 - **WHEN** the summary is posted
 - **THEN** it names the model and shows no money figure
+
+### Requirement: Mutation runs only on a risky change or on request
+
+`fc-runner` SHALL run the mutation check only when `tests.mutation.mode` is
+`always`, or is `risk` (the default) and the request's risk level is `high`
+or `critical`. Otherwise it MUST NOT build a mutation tree, pull the
+mutation tools or start a mutant, and SHALL record the skip reason. A
+missing risk level SHALL count as `unknown`.
+
+<!-- anchor: cost-and-budget.mutation-trigger -->
+
+#### Scenario: no lgtmaybe marker
+- **WHEN** the request's risk level is `unknown` and the manifest has no `tests.mutation`
+- **THEN** no mutant runs, no tools image is pulled and the result says the risk is unknown
+
+#### Scenario: a medium-risk change
+- **WHEN** the risk level is `medium` and the mode is `risk`
+- **THEN** no mutant runs and the run costs no more than it did without the check
+
+#### Scenario: a high-risk change
+- **WHEN** the risk level is `high` and the mode is `risk`
+- **THEN** the mutation check runs
+
+#### Scenario: the repo asks for it
+- **WHEN** the mode is `always` and the risk level is `unknown`
+- **THEN** the mutation check runs
+
+#### Scenario: the repo turns it off
+- **WHEN** the mode is `off` and the risk level is `critical`
+- **THEN** no mutant runs

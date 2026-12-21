@@ -39,6 +39,11 @@ tests:
   command: docker compose -f compose.fc.yml exec -T app npm test --
   revert_check: true
   timeout: 10m
+  mutation:
+    mode: risk
+    max_mutants: 40
+    timeout: 300s
+    lgtmaybe_author: lgtmaybe[bot]
 budget:
   max_minutes: 25
   max_usd: 5
