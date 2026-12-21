@@ -86,3 +86,8 @@ for the GitLab trust boundary.
 
 Parallel criteria runs, remote sandboxes, CLI and worker apps, fix
 suggestions.
+
+The [mutation testing proposal](../openspec/changes/0005-mutation-testing/proposal.md)
+adds a check on changed lines for changes lgtmaybe rates as risky. Its
+[tasks](../openspec/changes/0005-mutation-testing/tasks.md) wait for the
+Phase 3 gate and the scale work.
