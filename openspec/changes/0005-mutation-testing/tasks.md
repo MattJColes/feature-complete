@@ -66,9 +66,9 @@ spec, with its anchor, in the task that builds it.
 - **Acceptance test:** 120 mutants run 40; a timeout mid-batch keeps finished batches; a crash after batch 2 replays batches 1 and 2 on resume.
 - **Docs:** `docs/how-to/set-a-budget.md`.
 
-- [ ] 62.1 Red
-- [ ] 62.2 Green
-- [ ] 62.3 Docs
+- [x] 62.1 Red
+- [x] 62.2 Green
+- [x] 62.3 Docs
 
 ## 63. Python Adapter
 

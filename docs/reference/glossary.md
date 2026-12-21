@@ -218,6 +218,15 @@ Model Context Protocol, a way for coding agents to call tools. `fcx` does
 not serve MCP. A coding agent can run `fcx verify --format agent` and read
 its output instead.
 
+## Mutation Check
+
+Part of the [test audit](#test-audit). It makes small changes, called
+mutants, to the lines your change touched, such as `>` to `>=`, and runs
+the tests that cover your change against each one. A test that still
+passes has missed a mutant, and the audit reports it as a finding. It runs
+in the [sandbox](#sandbox) with no network and calls no model. By default
+it runs only when lgtmaybe rates the change high or critical risk.
+
 ## NDJSON
 
 Newline-delimited JSON: one JSON object per line. `fc-runner` streams its
@@ -330,7 +339,8 @@ elsewhere.
 
 The [stage](#stage) that checks your change's tests. It runs them in the
 [sandbox](#sandbox), maps them to criteria, and runs the
-[revert check](#revert-check) and the [forward check](#forward-check).
+[revert check](#revert-check), the [forward check](#forward-check) and,
+on a risky change, the [mutation check](#mutation-check).
 
 ## Trace
 

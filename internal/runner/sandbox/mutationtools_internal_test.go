@@ -223,3 +223,28 @@ func TestToolVersionsMatchTheImage(t *testing.T) {
 		}
 	}
 }
+
+// A run asks for the tools again before each mutant, because a resumed
+// run's sandbox may be on a machine that never filled the volume. The
+// sandbox prepares them once and answers the rest from what it holds.
+func TestASandboxPreparesTheToolsOnce(t *testing.T) {
+	f, d := newFakeDocker(t,
+		rule{pattern: "image inspect *", output: `["` + testToolsRef + `"]`},
+		rule{pattern: "run * cat /check/.digest", output: testToolsDigest + "\n"},
+	)
+	s := &Sandbox{docker: d}
+	for range 3 {
+		if _, err := s.MutationTools(t.Context(), testToolsRef); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pulls := 0
+	for _, c := range f.calls() {
+		if strings.HasPrefix(c, "pull ") {
+			pulls++
+		}
+	}
+	if pulls != 1 {
+		t.Errorf("pulled %d times, want 1: %q", pulls, f.calls())
+	}
+}

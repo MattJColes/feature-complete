@@ -208,3 +208,62 @@ func TestGremlinsFixturesExist(t *testing.T) {
 		}
 	}
 }
+
+// The run takes the check apart: it plans once, runs each mutant as its
+// own durable step and finishes once. The pieces end where the whole check
+// does.
+func TestAPlanRunMutantByMutantMatchesTheWholeCheck(t *testing.T) {
+	statuses := map[string]string{"m1": "KILLED", "m2": "LIVED", "m3": "KILLED"}
+	whole, wholeFindings, err := MutationCheck(t.Context(), mutationDeps(t, &fakeMutator{list: listOf("m1", "m2", "m3"), statuses: statuses}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f := &fakeMutator{list: listOf("m1", "m2", "m3"), statuses: statuses}
+	d := mutationDeps(t, f)
+	plan, skipped, err := PlanMutation(t.Context(), d)
+	if err != nil || plan == nil {
+		t.Fatalf("plan %+v, skipped %+v, err %v", plan, skipped, err)
+	}
+	if len(plan.Mutants) != 3 || plan.Tools.Ref == "" || len(plan.Tests) == 0 {
+		t.Fatalf("plan = %+v", plan)
+	}
+	var ran []Mutant
+	for _, m := range plan.Mutants {
+		got, err := RunMutants(t.Context(), f, plan.Tools, []Mutant{m}, time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ran = append(ran, got...)
+	}
+	m, findings, err := FinishMutation(t.Context(), d.Evidence, *plan, ran, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(summary(m)) != fmt.Sprint(summary(whole)) || len(findings) != len(wholeFindings) || len(findings) != 1 {
+		t.Errorf("pieces %v with %d findings; whole check %v with %d", summary(m), len(findings), summary(whole), len(wholeFindings))
+	}
+}
+
+func summary(m contract.Mutation) []any {
+	return []any{m.Ran, *m.Mutants, *m.Killed, *m.Survived, *m.NotRun, m.Partial, m.StopReason}
+}
+
+// The time limit can run out while the last mutant runs: that mutant is
+// not run, and the score is still partial.
+func TestATimeLimitOnTheLastMutantMakesThePartialScore(t *testing.T) {
+	f := &fakeMutator{list: listOf("m1"), statuses: map[string]string{}}
+	d := mutationDeps(t, f)
+	clock := time.Unix(0, 0)
+	d.Now = func() time.Time {
+		clock = clock.Add(4 * time.Minute)
+		return clock
+	}
+	m, _, err := MutationCheck(t.Context(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !m.Partial || m.StopReason != "timeout" || *m.Mutants != 0 || *m.NotRun != 1 {
+		t.Fatalf("result = %+v, want the cut-off mutant not run and a timeout", m)
+	}
+}

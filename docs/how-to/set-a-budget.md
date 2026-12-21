@@ -170,6 +170,55 @@ your model provider.
     unknown. `input_tokens` includes cached tokens. A run that resumed after a crash
     still counts what it spent before the crash.
 
+7. **Know what the mutation check spends.** The
+   [mutation check](../reference/glossary.md#mutation-check) calls no
+   model, so it adds nothing to `max_usd`. It spends minutes. By default
+   it runs only on a change lgtmaybe rates high or critical risk. Two
+   fields in the manifest cap it:
+
+    ```yaml
+    tests:
+      mutation:
+        max_mutants: 40
+        timeout: 300s
+    ```
+
+    | Field | Limits | Default |
+    |---|---|---|
+    | `max_mutants` | The most mutants one run tries, from 1 to 1000 | `40` |
+    | `timeout` | How long the check may run | `300s` |
+
+    Both are defaults to tune, not measured figures. The check runs the
+    mutants in order of file, line and kind of change, so a run on the
+    same commit tries the same ones. Mutants past `max_mutants` are
+    counted as not run.
+
+    The check stops at whichever comes first: `timeout`, or the end of
+    `max_minutes` for the whole run. The mutants that finished keep their
+    results. The mutant that was running when time ran out, and every one
+    after it, count as not run. `run-result.json` marks the score
+    partial and says why:
+
+    ```json
+    {
+      "ran": true,
+      "mutants": 12,
+      "killed": 11,
+      "survived": 1,
+      "not_run": 28,
+      "partial": true,
+      "stop_reason": "timeout"
+    }
+    ```
+
+    The reason is `timeout` when `timeout` ran out first, and
+    `budget_exhausted` when the run's `max_minutes` did. A partial score
+    still reports every surviving mutant it found.
+
+    Each mutant is recorded as soon as it finishes. A run that resumes
+    after a crash keeps those results, runs only the mutants it had not
+    finished, and stops at the same time it would have stopped at.
+
 ## Check It Worked
 
 - `fcx config get budget.max_usd`, run in your repository, prints the
@@ -180,6 +229,9 @@ your model provider.
   above.
 - A run that reaches a limit still writes a full report, with a
   `budget_exhausted` warning.
+- On a risky change, `jq .tests.mutation run-result.json` shows how many
+  mutants ran. `partial: true` means the check stopped early, and
+  `stop_reason` says why.
 
 ## Related
 
