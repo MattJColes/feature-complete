@@ -454,3 +454,25 @@ func TestAChangeThatEditsNoTestsHasNoForwardCheck(t *testing.T) {
 		t.Errorf("forward check = %+v after %d boots, want none and only the revert tree booted", out.Tests.ForwardCheck, len(s.booted))
 	}
 }
+
+// A test over the size cap is named but left out, and spends none of the
+// cap, so a smaller test after it still goes to the model.
+func TestExplainLeavesOutABigTestButKeepsTheNextOne(t *testing.T) {
+	big := strings.Repeat("// padding\n", 30000)
+	m := &mapModel{replies: []string{`{"tests": []}`}}
+	deps := mapDeps(t, m)
+	deps.HeadDir = writeTree(t, map[string]string{"big.test.js": big, "small.test.js": "expect(total()).toBe(300)\n"})
+	base := writeTree(t, map[string]string{"big.test.js": big, "small.test.js": "expect(total()).toBe(350)\n"})
+	edited := []testaudit.ForwardTest{
+		{File: "big.test.js", Line: 1, Case: testaudit.Case{Name: "big.test.js"}},
+		{File: "small.test.js", Line: 1, Case: testaudit.Case{Name: "small.test.js"}},
+	}
+	if _, _, err := testaudit.Explain(t.Context(), deps, base, edited); err != nil {
+		t.Fatal(err)
+	}
+	text := m.requests[0].Messages[0].Text
+	if strings.Contains(text, "padding") || !strings.Contains(text, "Test: big.test.js::big.test.js\n(source left out: over the size cap)") ||
+		!strings.Contains(text, "toBe(350)") || !strings.Contains(text, "toBe(300)") {
+		t.Fatalf("text = %.400q, want the big test left out and the small one kept", text)
+	}
+}
