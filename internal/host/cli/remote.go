@@ -54,6 +54,7 @@ func (r *run) remote(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	r.marker = gw
 	r.key, err = forge.PRRunKey(*r.pr.Forge, r.pr.Head.SHA)
 	if r.o.post {
 		r.poster = gw

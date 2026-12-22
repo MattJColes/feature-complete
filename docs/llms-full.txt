@@ -1286,6 +1286,9 @@ Each of these has a default. Set one only when you need it.
 | `model.triage_model` | `model.model` | A cheaper model for sorting the change and summaries. |
 | `feature_map` | `.feature-complete/feature-map.md` | Where the [Feature Map](../reference/glossary.md#feature-map) lives. See [Write a Feature Map](write-a-feature-map.md). |
 | `viewports` | desktop 1280x800, mobile 390x844 | The window sizes for photos and the visual comparison. |
+| `tests.mutation.mode` | `risk` | When the [mutation check](../reference/glossary.md#mutation-check) runs: `risk` runs it when lgtmaybe rated the change high or critical, `always` runs it on every change and `off` never runs it. |
+| `tests.mutation.lgtmaybe_author` | `lgtmaybe[bot]` | The account whose summary carries lgtmaybe's risk level. See [Relation to lgtmaybe](../explanation/relation-to-lgtmaybe.md#lgtmaybes-risk-rating). |
+| `tests.mutation.max_mutants`, `tests.mutation.timeout` | `40`, `300s` | Limits for the mutation check, both defaults to tune. See [Set a budget](set-a-budget.md). |
 
 The schema accepts a few more keys. Keys not on this page have no effect
 on a local run.
@@ -5467,6 +5470,34 @@ its behaviour matters to you:
   or by the code they point to. Each tool edits its own comments.
   feature-complete uses the `fc-` [marker family](../reference/glossary.md#marker-family)
   and one `feature-complete` check per head commit.
+
+## lgtmaybe's Risk Rating
+
+lgtmaybe rates how risky each change is, from low to critical, and hides
+the level in its summary as `<!-- lgtmaybe-risk:high -->`. feature-complete
+uses that level to decide when to run the
+[mutation check](../reference/glossary.md#mutation-check), which costs more
+than the rest of the test audit. By default the check runs only on a change
+lgtmaybe rated high or critical.
+
+On GitHub and GitLab, `fcx` reads the reviews and comments on the pull
+request. It takes the newest one written by lgtmaybe's account that is
+stamped for the head commit, and reads the one risk marker in it. Anything
+else counts as unknown: no summary, a summary for an older commit, a
+summary with no marker or two, or a level it does not know. A comment by
+anyone else is never read, so pasting a marker into a comment changes
+nothing.
+
+lgtmaybe posts as `lgtmaybe[bot]` by default. If it runs under another
+account, such as `github-actions[bot]`, set `tests.mutation.lgtmaybe_author`
+in the manifest on your base branch. A local run has no pull request to
+read, so its risk is always unknown. Set `tests.mutation.mode: always` to
+run the check locally.
+
+If lgtmaybe posts after `fcx` ran, run `fcx verify` again on the same commit.
+`fcx` sees the new level and runs again rather than reusing the last run.
+
+## Shared Fixtures
 
 The GitHub tests replay [recorded replies from lgtmaybe](https://github.com/MattJColes/lgtmaybe/tree/700e63c/tests/github/fixtures).
 A weekly job compares those files and the sources for the other test cases

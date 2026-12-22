@@ -22,9 +22,12 @@ type fakeMutator struct {
 	listExit int
 	statuses map[string]string
 	scripts  []string
+	// pulls counts the tools images the check asked for.
+	pulls int
 }
 
 func (f *fakeMutator) MutationTools(context.Context, string) (sandbox.MutationTools, error) {
+	f.pulls++
 	return sandbox.MutationTools{Ref: "r@sha256:" + strings.Repeat("1", 64), Volume: "v"}, f.toolsErr
 }
 
@@ -87,6 +90,8 @@ func TestMutationCheckSkipsWithAReason(t *testing.T) {
 		want string
 	}{
 		"no risk marker":    {func(d *MutationDeps) { d.Risk = nil }, "risk of change is unknown"},
+		"an unknown risk":   {func(d *MutationDeps) { d.Risk.Level = contract.RiskUnknown }, "risk of change is unknown"},
+		"a low risk":        {func(d *MutationDeps) { d.Risk.Level = contract.RiskLow }, "low"},
 		"a medium risk":     {func(d *MutationDeps) { d.Risk.Level = contract.RiskMedium }, "medium"},
 		"turned off":        {func(d *MutationDeps) { d.Config = off }, "off"},
 		"only Ruby changed": {func(d *MutationDeps) { d.Files, d.Diff = nil, "" }, "no changed line"},
@@ -113,6 +118,12 @@ func TestMutationCheckSkipsWithAReason(t *testing.T) {
 			for _, s := range f.scripts {
 				if !strings.Contains(s, "--dry-run") {
 					t.Errorf("a mutant ran on a skipped check: %s", s)
+				}
+			}
+			// The risk decides before anything is pulled or listed.
+			if strings.HasSuffix(name, "risk") || strings.HasSuffix(name, "marker") {
+				if f.pulls != 0 || len(f.scripts) != 0 {
+					t.Errorf("a check skipped for its risk pulled %d tools images and ran %d scripts", f.pulls, len(f.scripts))
 				}
 			}
 		})

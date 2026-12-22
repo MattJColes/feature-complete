@@ -50,3 +50,10 @@ forge-posting.gitlab:
     kind: function_declaration
     has: { field: name, regex: '^gitLabPost$' }
   files: [internal/host/cli/gitlab.go]
+
+forge-posting.risk-marker:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^ReadRisk$' }
+  files: [internal/host/forge/risk.go]

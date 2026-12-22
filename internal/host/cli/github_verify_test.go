@@ -105,6 +105,12 @@ func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
 				files = append(files, map[string]string{"filename": ".feature-complete.yml", "status": "modified"})
 			}
 			_ = json.NewEncoder(w).Encode(files)
+		case "/pulls/1/reviews":
+			// lgtmaybe's summary on the head, which rates it high.
+			fmt.Fprintf(w, `[{"user":{"login":"lgtmaybe[bot]"},"submitted_at":"2026-12-22T09:00:00Z","body":%q}]`,
+				"risk high\n<!-- lgtmaybe-reviewed:"+head+" -->\n<!-- lgtmaybe-risk:high -->")
+		case "/issues/1/comments":
+			fmt.Fprint(w, `[]`)
 		default:
 			t.Errorf("unexpected API path %s", r.URL.Path)
 			http.NotFound(w, r)
@@ -143,6 +149,9 @@ func TestGitHubVerifyTriggered(t *testing.T) {
 			}
 			if b.Result.Verdict != contract.VerdictVerified || b.Result.RunKey != "fc/1/github/github.com/acme/app/1/"+commits.head {
 				t.Errorf("unexpected result %s %s", b.Result.Verdict, b.Result.RunKey)
+			}
+			if req := readRequestIn(t, ".fc-verify"); req.Risk == nil || req.Risk.Level != contract.RiskHigh || req.Risk.Source != contract.RiskSourceReview {
+				t.Errorf("risk = %+v, want high from lgtmaybe's review", req.Risk)
 			}
 			for _, name := range []string{"report.html", "report.md", "evidence/evidence.json"} {
 				if _, err := os.Stat(filepath.Join("fc-out", name)); err != nil {

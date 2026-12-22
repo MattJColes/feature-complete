@@ -128,8 +128,8 @@ Detail: [`ARCHITECTURE.md`](ARCHITECTURE.md) and
   provider, a code host is a [forge](docs/reference/glossary.md#forge).
 - **Optional capabilities are `Supports*` interfaces** the host probes for and
   skips when absent: `SupportsStickyComment`, `SupportsEvidenceUpload`,
-  `SupportsInlineFindings`, `SupportsCheckRun`. Declare only what the host can
-  serve.
+  `SupportsInlineFindings`, `SupportsCheckRun`, `SupportsRiskMarker`.
+  Declare only what the host can serve.
 - **The run is a pipeline of stages:** intent, boot, exercise, test audit,
   security probe, verdict. Each stage is a durable step or child workflow;
   each criterion attempt is a child workflow.

@@ -105,6 +105,8 @@ func (f *remoteFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, `[{"sha":%q,"commit":{"message":"update invoices"}}]`, f.head)
 	case "/issues/1/comments":
 		_ = json.NewEncoder(w).Encode(f.comments)
+	case "/pulls/1/reviews":
+		fmt.Fprint(w, `[]`)
 	case "/commits/" + f.head + "/check-runs":
 		_ = json.NewEncoder(w).Encode(map[string]any{"check_runs": f.checks})
 	default:
