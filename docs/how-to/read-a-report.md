@@ -177,10 +177,13 @@ The examples on this page come from a sample run with made-up data.
     `no sweep.` means the sweep did not run, usually because the run
     stopped before it.
 
-8. **There is no Security line yet.** This version of fcx does not probe
-   the app for security problems, so the summary, `report.md` and
-   `report.html` leave security out. A report gets a Security line only
-   when a probe ran.
+8. **Check what the [security probe](../reference/glossary.md#security-probe) covered.**
+   If the report has a Security line, read the route count and the list of
+   excluded paths. Each skipped check gives a reason and, where known, a
+   route. A check that did not run tells you nothing about that route.
+   Only confirmed findings count as hits. With the probe off, the line
+   says `Probe disabled.` If the result has no security summary, the report
+   omits the line.
 
 9. **Read the warnings.** A warning does not change the verdict. It tells
    you the run had less to go on than it should. Each one starts with its

@@ -1,0 +1,16 @@
+clean
+**Security (baseline):** no confirmed hits on 2 routes. Excluded: /archive, /legacy. Skipped headers on /home: no response. Skipped cookies: no data.
+Security  baseline: no confirmed hits on 2 routes. Excluded: /archive, /legacy. Skipped headers on /home: no response. Skipped cookies: no data.
+<h2>Security</h2><div class="card"><p style="margin:0">Probe level baseline. 2 routes probed. Tools: baseline 0.1.0. 0 confirmed hits. Excluded: /archive, /legacy. Skipped headers on /home: no response. Skipped cookies: no data.</p></div>
+confirmed
+**Security (baseline):** 1 high confirmed. 2 routes probed. Worst: `GET /api/invoices/export`, Export returns another account's invoices. Excluded: /archive, /legacy. Skipped headers on /home: no response. Skipped cookies: no data.
+Security  baseline: 1 high confirmed. 2 routes probed. Worst: GET /api/invoices/export, Export returns another account's invoices. Excluded: /archive, /legacy. Skipped headers on /home: no response. Skipped cookies: no data.
+<h2>Security</h2><div class="card"><p style="margin:0">Probe level baseline. 2 routes probed. Tools: baseline 0.1.0. 1 confirmed hit. Excluded: /archive, /legacy. Skipped headers on /home: no response. Skipped cookies: no data.</p></div>
+unconfirmed
+**Security (baseline):** no confirmed hits on 2 routes. Excluded: /archive, /legacy. Skipped headers on /home: no response. Skipped cookies: no data.
+Security  baseline: no confirmed hits on 2 routes. Excluded: /archive, /legacy. Skipped headers on /home: no response. Skipped cookies: no data.
+<h2>Security</h2><div class="card"><p style="margin:0">Probe level baseline. 2 routes probed. Tools: baseline 0.1.0. 0 confirmed hits. Excluded: /archive, /legacy. Skipped headers on /home: no response. Skipped cookies: no data.</p></div>
+off
+**Security (off):** Probe disabled.
+Security  off: Probe disabled.
+<h2>Security</h2><div class="card"><p style="margin:0">Probe level off. Probe disabled.</p></div>

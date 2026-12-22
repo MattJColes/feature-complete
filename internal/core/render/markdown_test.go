@@ -69,7 +69,11 @@ func probed(t *testing.T) (contract.Result, contract.EvidenceIndex) {
 // when FC_UPDATE_GOLDEN=1.
 func golden(t *testing.T, name, got string) {
 	t.Helper()
-	path := filepath.Join("..", "..", "..", "examples", "report", name)
+	goldenFile(t, filepath.Join("..", "..", "..", "examples", "report", name), got)
+}
+
+func goldenFile(t *testing.T, path, got string) {
+	t.Helper()
 	if os.Getenv("FC_UPDATE_GOLDEN") == "1" {
 		if err := os.WriteFile(path, []byte(got), 0o600); err != nil {
 			t.Fatal(err)
@@ -81,7 +85,7 @@ func golden(t *testing.T, name, got string) {
 		t.Fatal(err)
 	}
 	if got != string(want) {
-		t.Errorf("%s differs from the renderer's output; rerun with FC_UPDATE_GOLDEN=1 if the change is meant.\n--- got\n%s\n--- want\n%s", name, got, want)
+		t.Errorf("%s differs from the renderer's output; rerun with FC_UPDATE_GOLDEN=1 if the change is meant.\n--- got\n%s\n--- want\n%s", path, got, want)
 	}
 }
 
@@ -417,5 +421,55 @@ func TestEveryRendererShowsTheForwardCheck(t *testing.T) {
 		if !strings.Contains(out, "Edited to pass") || !strings.Contains(out, "TestTotalSums") {
 			t.Errorf("%s does not show the forward check:\n%s", name, out)
 		}
+	}
+}
+
+func TestSecurityCoverageInReports(t *testing.T) {
+	var lines strings.Builder
+	for _, state := range []string{"clean", "confirmed", "unconfirmed", "off"} {
+		fmt.Fprintln(&lines, state)
+		r, idx := probed(t)
+		r.Security.Excluded = []string{"/archive", "/legacy"}
+		r.Security.Skipped = []contract.SkippedCheck{
+			{Check: "headers", Route: "/home", Reason: "no response"},
+			{Check: "cookies", Reason: "no data"},
+		}
+		switch state {
+		case "clean":
+			r.Findings = nil
+		case "unconfirmed":
+			r.Findings[0].Confirmed = false
+		case "off":
+			r.Findings = nil
+			r.Security = &contract.Security{Level: "off"}
+		}
+		for _, report := range []string{
+			Markdown(r, idx, MarkdownOptions{}),
+			Human(r, idx, HumanOptions{}),
+			renderHTML(t, r, idx, sampleHTMLOptions()),
+		} {
+			for line := range strings.SplitSeq(report, "\n") {
+				if strings.HasPrefix(line, "**Security") || strings.HasPrefix(line, "Security  ") || strings.HasPrefix(line, "<h2>Security") {
+					fmt.Fprintln(&lines, line)
+				}
+			}
+		}
+	}
+	goldenFile(t, "testdata/security.golden.txt", lines.String())
+}
+
+func TestSecurityCoverageEscapesUntrustedText(t *testing.T) {
+	r, idx := probed(t)
+	r.Security.Excluded = []string{"/<script>"}
+	r.Security.Skipped = []contract.SkippedCheck{{Check: "headers", Reason: "@team\n\x1b[31m<script>"}}
+	md := Markdown(r, idx, MarkdownOptions{})
+	if !strings.Contains(md, "Excluded: /\\<script\\>. Skipped headers: @\u200bteam \\[31m\\<script\\>.") {
+		t.Error("unsafe Markdown coverage")
+	}
+	if out := Human(r, idx, HumanOptions{}); !strings.Contains(out, "@team [31m<script>") {
+		t.Error("terminal coverage must strip control characters")
+	}
+	if html := renderHTML(t, r, idx, sampleHTMLOptions()); !strings.Contains(html, "/&lt;script&gt;") {
+		t.Error("HTML coverage must escape tags")
 	}
 }

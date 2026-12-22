@@ -272,59 +272,18 @@ func plainTests(r contract.Result) string {
 		s += " " + strings.Join(fwd, " ")
 	}
 	if len(t.UntestedCriteria) > 0 {
-		numbers := map[string]int{}
-		for _, c := range r.Criteria {
-			numbers[c.Criterion.ID] = c.Criterion.Number
-		}
-		names := make([]string, len(t.UntestedCriteria))
-		for i, id := range t.UntestedCriteria {
-			if n, ok := numbers[id]; ok {
-				names[i] = fmt.Sprintf("criterion %d", n)
-			} else {
-				names[i] = plain(id)
-			}
-		}
-		s += " No new test covers " + strings.Join(names, ", ") + "."
+		s += " No new test covers " + criterionNames(r, t.UntestedCriteria, plain) + "."
 	}
 	return s
 }
 
-// plainSecurity summarises the probe. Human calls it only when a probe ran.
 func plainSecurity(r contract.Result) string {
-	s := r.Security
-	label := plain(s.Level) + ": "
-	var hits []contract.Finding
-	for _, f := range sortedFindings(r.Findings) {
-		if f.Category == "security" && f.Confirmed {
-			hits = append(hits, f)
+	return plain(r.Security.Level) + ": " + securitySummary(r, plain, func(f contract.Finding) string {
+		if f.Route != nil {
+			return plain(routeName(f.Route))
 		}
-	}
-	if len(hits) == 0 {
-		if s.RoutesProbed != nil {
-			return label + fmt.Sprintf("no confirmed hits on %d %s.", *s.RoutesProbed, plural(*s.RoutesProbed, "route", "routes"))
-		}
-		return label + "no confirmed hits."
-	}
-	counts := map[contract.Severity]int{}
-	var order []contract.Severity
-	for _, f := range hits {
-		if counts[f.Severity] == 0 {
-			order = append(order, f.Severity)
-		}
-		counts[f.Severity]++
-	}
-	parts := make([]string, len(order))
-	for i, sev := range order {
-		parts[i] = fmt.Sprintf("%d %s", counts[sev], plain(string(sev)))
-	}
-	worst := hits[0]
-	line := label + strings.Join(parts, ", ") + " confirmed. Worst: "
-	if worst.Route != nil {
-		line += plain(routeName(worst.Route)) + ", "
-	} else if where := plainWhere(worst); where != "" {
-		line += where + ", "
-	}
-	return line + strings.TrimSuffix(plain(worst.Title), ".") + "."
+		return plainWhere(f)
+	})
 }
 
 // plain puts untrusted text on one line for a terminal. Invalid UTF-8
