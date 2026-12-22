@@ -204,6 +204,7 @@ The examples on this page come from a sample run with made-up data.
     |---|---|
     | `feature_map_missing` | Write a [Feature Map](../reference/glossary.md#feature-map) so the run knows your routes and roles. See [Write a Feature Map](write-a-feature-map.md) |
     | `feature_map_invalid` | Fix the Feature Map entry it names |
+    | `probe_tool_missing` | Read the counts. For example, `Responses checked: 2. Redaction matches: 1.` means one of two responses contained text to hide. The security probe did not run. [Check which paths count](write-a-manifest.md#configure-the-redaction-count) |
     | `config_changed` | Your branch edits the manifest or Feature Map, and the run used the base branch's copy. Add `--use-head-manifest` to try your edit |
     | `budget_exhausted` | The run hit a limit and skipped the criteria it names. See [Set a budget](set-a-budget.md) |
     | `criterion_dropped` | A criterion was on a surface your manifest turns off, so it was dropped |
