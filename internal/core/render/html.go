@@ -113,8 +113,8 @@ type testsView struct {
 }
 
 type securityView struct {
-	Level, Routes, Hits string
-	Tools               []string
+	Level, Routes, Hits, Details string
+	Tools                        []string
 }
 
 type indexRow struct {
@@ -362,19 +362,7 @@ func newTestsView(r contract.Result) *testsView {
 		func(r string) string { return strings.ReplaceAll(r, "_", " ") }), " ")
 	tv.Mutation = strings.Join(mutationSentences(t.Mutation, func(r string) string { return strings.ReplaceAll(r, "_", " ") }), " ")
 	if len(t.UntestedCriteria) > 0 {
-		numbers := map[string]int{}
-		for _, c := range r.Criteria {
-			numbers[c.Criterion.ID] = c.Criterion.Number
-		}
-		names := make([]string, len(t.UntestedCriteria))
-		for i, id := range t.UntestedCriteria {
-			if n, ok := numbers[id]; ok {
-				names[i] = fmt.Sprintf("criterion %d", n)
-			} else {
-				names[i] = id
-			}
-		}
-		tv.Untested = strings.Join(names, ", ")
+		tv.Untested = criterionNames(r, t.UntestedCriteria, func(id string) string { return id })
 	}
 	return tv
 }
@@ -384,9 +372,12 @@ func newSecurityView(r contract.Result) *securityView {
 	if s == nil {
 		return nil
 	}
-	sv := &securityView{Level: s.Level}
+	if s.Level == "off" {
+		return &securityView{Level: s.Level, Hits: "Probe disabled."}
+	}
+	sv := &securityView{Level: s.Level, Details: securityDetails(s, plain)}
 	if s.RoutesProbed != nil {
-		sv.Routes = fmt.Sprintf("%d %s probed", *s.RoutesProbed, plural(*s.RoutesProbed, "route", "routes"))
+		sv.Routes = routesProbed(*s.RoutesProbed)
 	}
 	for _, t := range s.Tools {
 		sv.Tools = append(sv.Tools, strings.TrimSpace(t.Name+" "+t.Version))

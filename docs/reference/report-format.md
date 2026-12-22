@@ -57,7 +57,11 @@ The summary has a fixed shape, in this order:
 2. For a `not_runnable` or `not_applicable` run, a `**Reason:**` line, such as `boot failed`.
 3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(assumed)` for an [assumed criterion](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
 4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), the [forward check](glossary.md#forward-check) when the change edited or deleted tests, and any criterion no new test covers. It also gives the [mutation check](glossary.md#mutation-check) score, or the reason the check was skipped. It reads `not run.` when there was no test audit.
-5. A `**Security:**` line, only when a [security probe](glossary.md#security-probe) ran. This version of `fcx` does not probe, so its reports have no Security line.
+5. A Security line when the result has a `security` summary. It shows the
+   [security probe](glossary.md#security-probe) level, confirmed hits and
+   the route count if known. It lists excluded path patterns and names
+   each skipped check, its reason and its route if given. At level `off`
+   it says `Probe disabled.` instead.
 6. A `**Runtime:**` line with the [baseline sweep](glossary.md#baseline-sweep) counts: pages, console errors, failed requests, server log errors, axe violations and visual changes. Visual changes are left out when no page could be compared with base.
 7. One `**Warning (<code>):**` line per [warning](#warnings).
 8. The [findings](glossary.md#finding), worst first, in a collapsed `<details>` block. Each reads `[SEVERITY · category] Title (location). Body`, with `· unconfirmed` added to the tag of an unconfirmed finding.
@@ -106,8 +110,8 @@ The page has these parts, in order:
    cites.
 5. The [baseline sweep](glossary.md#baseline-sweep) counts, then base, head
    and diff photos of each page that looks different on your branch.
-6. The test audit, then a Security section when a security probe ran. This
-   version does not probe, so the page has no Security section.
+6. The test audit, then a Security section if the result has a security
+   summary. It also lists the tools and versions when supplied.
 7. The [evidence index](evidence-index.md): every file with its kind, stage,
    criterion, size, the start of its SHA-256 and its
    [redaction](glossary.md#redaction) status. Hover over the short hash to
@@ -142,6 +146,9 @@ Runtime   3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 a
 Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
 Report: .fc/runs/9f3c2a71d4e8-e3b0c44298fc1c14/report.html
 ```
+
+When present, the Security line follows Tests and shows the same details
+as in `report.md`.
 
 A `Reason:` line follows the heading for a `not_runnable` or
 `not_applicable` run, and a `Warning (<code>):` line follows for each

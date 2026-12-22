@@ -123,7 +123,7 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 {{- if .Untested}} No new test covers {{.Untested}}.{{end}}
 {{- else}}Not run.{{end}}</p></div>
 {{- with .Security}}
-<h2>Security</h2><div class="card"><p style="margin:0">Probe level {{.Level}}.{{if .Routes}} {{.Routes}}.{{end}}{{if .Tools}} Tools: {{range $i, $t := .Tools}}{{if $i}}, {{end}}{{$t}}{{end}}.{{end}} {{.Hits}}</p></div>
+<h2>Security</h2><div class="card"><p style="margin:0">Probe level {{.Level}}.{{if .Routes}} {{.Routes}}.{{end}}{{if .Tools}} Tools: {{range $i, $t := .Tools}}{{if $i}}, {{end}}{{$t}}{{end}}.{{end}} {{.Hits}}{{.Details}}</p></div>
 {{- end}}
 <h2>Evidence Index</h2><div class="card" style="overflow-x:auto"><table><thead><tr><th>ID</th><th>Kind</th><th>Stage</th><th>Criterion</th><th>Size</th><th>SHA-256</th><th>Redaction</th></tr></thead><tbody>
 {{- range .Index}}

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/injection"
@@ -23,6 +25,7 @@ type Target struct {
 // lock with a *browser.BlockedError.
 type Page interface {
 	Goto(ctx context.Context, url string) error
+	Inspect(ctx context.Context, t Target, property string) (*string, error)
 	Drag(ctx context.Context, from, to Target) error
 	Hover(ctx context.Context, t Target) error
 	Click(ctx context.Context, t Target) error
@@ -39,29 +42,33 @@ type Page interface {
 // Browser drives the attempt's page.
 type Browser struct{}
 
+const properties = "document_title text disabled checked aria-label aria-pressed aria-expanded aria-selected description href title target rel accept font-family font-size text-align vertical-align overflow-x overflow-y width height"
+
 type browserInput struct {
-	ToRole string `json:"to_role"`
-	ToName string `json:"to_name"`
-	Action string `json:"action"`
-	URL    string `json:"url"`
-	Role   string `json:"role"`
-	Name   string `json:"name"`
-	Value  string `json:"value"`
-	Key    string `json:"key"`
+	Property string `json:"property"`
+	ToRole   string `json:"to_role"`
+	ToName   string `json:"to_name"`
+	Action   string `json:"action"`
+	URL      string `json:"url"`
+	Role     string `json:"role"`
+	Name     string `json:"name"`
+	Value    string `json:"value"`
+	Key      string `json:"key"`
 }
 
 // Spec describes the tool to the model.
 func (Browser) Spec() model.Tool {
 	return model.Tool{
 		Name:        "browser",
-		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). drag moves the element named by role and name onto the element named by to_role and to_name. Use a fresh snapshot after the drop to confirm the order. hover reveals tooltips without clicking. hover, click, fill and select find an element by its ARIA role and accessible name. press takes a key such as Enter. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
+		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). drag moves the element named by role and name onto the element named by to_role and to_name. Use a fresh snapshot after the drop to confirm the order. hover reveals tooltips without clicking. hover, click, fill and select find an element by its ARIA role and accessible name. press takes a key such as Enter. inspect records a single live property. Use document_title alone for the tab title. Otherwise give role and optionally the exact accessible name. The element must be unique. Use check.equals on the recorded value, or check.missing for a missing attribute. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
   "required": ["action"],
   "properties": {
-    "action": {"enum": ["navigate", "drag", "hover", "click", "fill", "select", "press", "snapshot", "screenshot"]},
+    "action": {"enum": ["navigate", "inspect", "drag", "hover", "click", "fill", "select", "press", "snapshot", "screenshot"]},
     "url": {"type": "string"},
+    "property": {"type":"string","enum":["` + strings.ReplaceAll(properties, " ", `","`) + `"]},
     "to_role": {"type": "string"},
     "to_name": {"type": "string"},
     "role": {"type": "string"},
@@ -79,7 +86,7 @@ func (Browser) Class(input json.RawMessage) runtime.Class {
 	var in browserInput
 	_ = json.Unmarshal(input, &in)
 	switch in.Action {
-	case "navigate", "snapshot", "screenshot":
+	case "navigate", "snapshot", "screenshot", "inspect":
 		return runtime.Safe
 	default:
 		return runtime.Unsafe
@@ -105,6 +112,8 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 			return failed("the url is not valid: %v", rerr), nil
 		}
 		err = p.Goto(ctx, target)
+	case "inspect":
+		return inspect(ctx, env, call, t, in.Property)
 	case "drag":
 		to := Target{Role: in.ToRole, Name: in.ToName}
 		if to.Role == "" || to.Name == "" {
@@ -150,6 +159,44 @@ func needTarget(t Target, do func() error) error {
 		return errNoTarget
 	}
 	return do()
+}
+
+type observation struct {
+	Role     string  `json:"role,omitempty"`
+	Name     string  `json:"name,omitempty"`
+	Property string  `json:"property"`
+	Value    *string `json:"value"`
+}
+
+func inspect(ctx context.Context, env *Env, call Call, t Target, property string) (Result, error) {
+	if !slices.Contains(strings.Fields(properties), property) {
+		return failed("inspect needs a supported property"), nil
+	}
+	if property == "document_title" {
+		if t != (Target{}) {
+			return failed("document_title takes no target"), nil
+		}
+	} else if strings.TrimSpace(t.Role) == "" {
+		return failed("inspect needs an element role"), nil
+	}
+	value, err := env.Page.Inspect(ctx, t, property)
+	if err != nil {
+		return failed("inspect failed: %s", env.redact(err.Error())), nil
+	}
+	if value != nil && env.redact(*value) != *value {
+		return failed("cannot check a redacted property"), nil
+	}
+	data, err := json.Marshal(observation{Role: env.redact(t.Role), Name: env.redact(t.Name), Property: property, Value: value})
+	if err != nil {
+		return Result{}, fmt.Errorf("browser: encode inspection: %w", err)
+	}
+	meta := env.meta(contract.EvidenceLog, "browser_property", "application/json", "browser", "Browser property: "+property)
+	item, note, err := env.record(ctx, env.rel(call, "property.json"), data, meta, "the browser property")
+	if err != nil {
+		return Result{}, fmt.Errorf("browser: record property: %w", err)
+	}
+	shown, cut := shownOf(item, env.redact(string(data)))
+	return Result{Content: note + "\n" + injection.Wrap(injection.Page, shown) + cut, Items: kept(item)}, nil
 }
 
 const pageURLPrefix = "Page URL: "
