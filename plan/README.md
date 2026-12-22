@@ -75,9 +75,9 @@ refresh, base vs head visuals.
 
 **Gate:** low false positives on real team PRs.
 The [Phase 3 gate record](phase-3-gate.md#task-75-reporting-snapshot)
-tracks 95 registered changes. At the v0.23.0 checkpoint, nine of the
-first 85 had complete proof of correct behaviour, with one false failure.
-The gate requires at least ten correct, completed changes.
+covers 101 registered changes on v0.23.0. Ten correct changes had
+complete evidence. Two failed (20%), above the 10% limit. The gate
+remains open.
 
 The test audit's forward check (task 58, issue 186) landed while the gate
 was open, ahead of its queued slot. Gate runs on later releases audit

@@ -2,25 +2,21 @@
 
 ## Task 75 reporting snapshot
 
-**Gate open at the 85-head checkpoint.** The v0.23.0 pilot recorded one
-false failure among nine correct changes with complete evidence. The
-[scoring rules](#scoring) require at least ten such changes and a false
-failure rate of at most 10%. A failed workflow alone does not establish
-that the verifier rejected a correct change.
+**Gate open after 101 heads.** On v0.23.0, ten correct changes had
+complete evidence. Two failed (20%). The sample now meets the
+[minimum count](#scoring) but exceeds the 10% false failure limit.
 
 | Without an active probe | Registered heads | Correct and complete | False failures | Observed rate |
 | --- | ---: | ---: | ---: | ---: |
 | [v0.20.1 combined](#combined-results-on-v0201) | 75 | 7 | 0 | 0/7 (0%) |
 | [v0.23.0 checkpoint](#second-registration-for-v0230) | 85 | 9 | 1 | 1/9 (11.1%) |
+| [v0.23.0 second extension](#third-registration-for-v0230) | 95 | 9 | 1 | 1/9 (11.1%) |
+| [v0.23.0 third extension](#third-extension-results-on-v0230) | 101 | 10 | 2 | 2/10 (20%) |
 
-The v0.23.0 false failure was [IT Tools #713](https://github.com/CorentinTh/it-tools/pull/713).
-The [trace review](#registration-for-the-v0230-extension) explains why it
-counts. Both releases used the original heads, so keep the rows separate.
-
-The second v0.23.0 extension brings the [registered sample](https://github.com/MattJColes/feature-complete-bench/blob/613e2962af073dc2ff430031de1b264a616f3fed1ca18d4d199afd35cfb12a91/team/sample.tsv)
-to 95 unique heads. All 95 PR numbers, base tips and head revisions match
-the registrations below. The last ten have no group score in this record.
-The 85-head figure is an interim observation.
+The rows overlap. Each v0.23.0 checkpoint includes the earlier heads.
+The two false failures were [#713](#registration-for-the-v0230-extension)
+and [#476](#why-476-counts-as-a-false-failure). All 101 PR numbers, base
+tips and head revisions match the [registered sample](https://github.com/MattJColes/feature-complete-bench/blob/da4c9ed86ae1651f6e0415227f5ed59f6b98b23df6eb5816e8b19d2571af6e3c/team/sample.tsv).
 
 **With an active probe:** no scored run is recorded. The runner only
 [counts redaction matches](../docs/how-to/write-a-manifest.md#configure-the-redaction-count)
@@ -585,3 +581,39 @@ against the additional US$25 cap.
 | [#475](https://github.com/CorentinTh/it-tools/pull/475) | `7068610438a8e0caed8e85c855f5db04dea5effd` | `9d297ec8674bfa20629239d1c0e1f4d7e2e1fb99` | Fix more typos & uppercase JSON |
 | [#474](https://github.com/CorentinTh/it-tools/pull/474) | `847323ccbacf6c553ba077dfd5c31dad9c98414a` | `126ccb86dca209e48c1665703994bf08fd0161a6` | fix(About): typos and wording |
 | [#471](https://github.com/CorentinTh/it-tools/pull/471) | `ec4c5337186723e6d0471e3ca03d411fdfa7af4e` | `2422da68cbf4b30a58c50f8b7575a43da8fd5a41` | chore(i18n): tool scoped locales |
+
+## Third extension results on v0.23.0
+
+Of six changes, three had partial verdicts and three failed. Only #476
+adds a correct, completed change. It also adds one false failure.
+
+Of 42 criteria, 31 verified, five failed and six remained unverified.
+All 641 indexed files matched their sizes and SHA-256 digests. The six
+reports recorded 418 model calls and estimated US$0.7374. Adding that
+to the previous US$12.6762 and reserving US$8.40 for 14 missing usage
+records gives about US$21.81 against the US$25 cap. Actual spend is unknown.
+
+| Change | Run | Verdict | Verified / total | Review of the evidence |
+| --- | --- | --- | --- | --- |
+| #486 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060397019) | failed | 10/11 | Invalid YAML produced “Provided JSON is not valid.” The [YAML converter](https://github.com/CorentinTh/it-tools/blob/4c2ed3fd7251a09e28a30444e53dedda426324ed/src/tools/yaml-to-toml/yaml-to-toml.vue) sets that message. Exclude this real defect. |
+| #485 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060396843) | partially_verified | 0/3 | All three JSON viewer attempts reached the turn limit. |
+| #476 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060396663) | failed | 4/7 | The changed inputs use monospace. Count one false failure across the three failed checks. |
+| #475 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060396726) | partially_verified | 7/8 | The CSV label and placeholder passed separately. A combined text check left ac-6 disputed. |
+| #474 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060397079) | partially_verified | 6/7 | The About wording passed alone. A check spanning the author link left ac-2 disputed. |
+| #471 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51062891895) | failed | 4/6 | The token labels passed. The run could not establish the fallback or locate “Newest tools” before the turn limit. Exclude this incomplete exercise. |
+
+### Why #476 counts as a false failure
+
+The [change](https://github.com/CorentinTh/it-tools/pull/476/files) opts the
+JSON diff inputs, shared format input and SQL input into monospace.
+The SQL input and its formatting passed. Three checks failed.
+
+- In ac-3, ev-0038 and ev-0039 show monospace on both populated inputs.
+  The diff changed from beta to gamma between ev-0049 and ev-0053. A text check missed
+  the quoted values in the snapshot.
+- In ac-6, the failed font check targeted the JSON viewer. That page
+  still used its own input. JSON minify uses the shared format component
+  and ev-0104 shows its monospace font.
+- In ac-7, the check assumed the SQL output would use the input's default
+  font. The output uses a separate code block. Its monospace font in
+  ev-0117 is consistent with the implementation.
