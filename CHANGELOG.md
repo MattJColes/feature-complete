@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.1](https://github.com/MattJColes/feature-complete/compare/v0.24.0...v0.24.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* run unmapped new tests in the mutation check ([45d5941](https://github.com/MattJColes/feature-complete/commit/45d59418eba4ba3b934c41de48af5c4e9d2cccc67c24207cab7bb83df5a06118))
+
 ## [0.24.0](https://github.com/MattJColes/feature-complete/compare/v0.23.0...v0.24.0) (2026-12-22)
 
 
