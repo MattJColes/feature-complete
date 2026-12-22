@@ -173,6 +173,21 @@ func TestASurvivorIsAConfirmedMediumTestsFinding(t *testing.T) {
 	}
 }
 
+// With no criteria, the selected tests are the new and changed ones, which
+// no criterion was mapped to: the finding must not claim they were.
+func TestASurvivorWithNoCriteriaNamesTheNewTests(t *testing.T) {
+	for _, tool := range []string{"mutmut", "stryker"} {
+		f := SurvivorFinding(Mutant{Tool: tool, Path: "total.py", Line: 4, Status: MutantSurvived}, nil, contract.EvidenceItem{ID: "ev-1"})
+		if !strings.Contains(f.Body, "new and changed tests") || strings.Contains(f.Body, "mapped") {
+			t.Errorf("%s body = %q, want the new and changed tests and no mapping", tool, f.Body)
+		}
+	}
+	// gremlins runs the package's tests, and says so, but claims no mapping.
+	if f := SurvivorFinding(Mutant{Tool: "gremlins", Path: "total.go", Line: 4, Status: MutantSurvived}, nil, contract.EvidenceItem{ID: "ev-1"}); !strings.Contains(f.Body, "mutated package") || strings.Contains(f.Body, "mapped") {
+		t.Errorf("gremlins body = %q, want the package's tests and no mapping", f.Body)
+	}
+}
+
 // Each tool names its operators its own way; the title reads as words.
 func TestTheSurvivorTitleNamesTheOperatorInWords(t *testing.T) {
 	for op, want := range map[string]string{

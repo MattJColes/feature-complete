@@ -168,13 +168,12 @@ before counting or reporting it.
 
 ### Requirement: The mutation check runs the tests mapped to criteria
 
-The mutation check SHALL run only the tests the audit mapped to at least
-one criterion, or the new and changed tests when the mapping failed. It
-SHALL skip with a reason when no test is selected, when the selected tests
-fail on the unmutated tree, or when no changed line is in a supported
-language. A language whose tool cannot run SHALL skip with its reason,
-and the others still run. A mutant SHALL count as killed only when a
-selected test fails.
+The mutation check SHALL run the tests the audit mapped to at least one
+criterion and, in a language with no mapped test or when the mapping
+failed, every new and changed test of that language. It SHALL skip with a
+reason when no test is selected, when the selected tests fail on the
+unmutated tree, or when no changed line is in a supported language. A
+mutant SHALL count as killed only when a selected test fails.
 
 <!-- anchor: test-audit.mutation-tests -->
 
@@ -189,6 +188,14 @@ selected test fails.
 #### Scenario: the mapping failed
 - **WHEN** the audit raised `mapping-failed` and the diff adds `TestTotalRounding`
 - **THEN** the check runs `TestTotalRounding` against the mutants
+
+#### Scenario: unit tests of the helper behind a criterion
+- **WHEN** the criteria describe `GET /api/discount`, and the audit maps neither new test of `bulkDiscount` to one
+- **THEN** the check runs both tests against the mutants, and a surviving mutant's finding names the new and changed tests, not criteria
+
+#### Scenario: a mapped test in another language
+- **WHEN** `TestTotalRounding` is mapped to a criterion and the unmapped `test_total_rounds` tests the changed `total.py`
+- **THEN** the Go mutants run against `TestTotalRounding` alone, and the Python mutants run against `test_total_rounds`
 
 #### Scenario: a Python version mutmut is not shipped for
 - **WHEN** the diff changes `total.py` and `total.go`, and the tests run on Python 3.9

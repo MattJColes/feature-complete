@@ -130,7 +130,7 @@ func PlanMutation(ctx context.Context, deps MutationDeps) (*MutationPlan, contra
 	}
 	tests, criteria := mutationTests(deps)
 	if len(tests) == 0 {
-		return nil, skipMutation("no test covers the change: no new or changed test is mapped to a criterion"), nil
+		return nil, skipMutation("no test covers the change: the change adds or changes no test the head build ran"), nil
 	}
 	if deps.Mutator == nil {
 		return nil, skipMutation("this run has no sandbox to mutate in"), nil
@@ -217,7 +217,7 @@ func listTool(ctx context.Context, deps MutationDeps, tool string, langs []strin
 		for i, l := range langs {
 			names[i] = languageName(l)
 		}
-		return nil, fmt.Sprintf("no %s test is mapped to a criterion", strings.Join(names, " or ")), nil
+		return nil, fmt.Sprintf("no new or changed %s test ran", strings.Join(names, " or ")), nil
 	}
 	switch tool {
 	case "gremlins":
@@ -345,14 +345,22 @@ func skipMutation(reason string) contract.Mutation {
 }
 
 // mutationTests are the selected tests mapped to at least one criterion,
-// or every selected test when the mapping failed, with the criteria they
-// cover, in order.
+// with the criteria they cover, in order. In a language where no test is
+// mapped, or when the mapping failed, every selected test of that language
+// runs: a unit test of the helper behind a criterion maps to nothing, yet
+// still decides whether the changed lines are tested.
 func mutationTests(deps MutationDeps) ([]Selected, []string) {
+	mapped := map[string]bool{}
+	for _, s := range deps.Selected {
+		if len(deps.Mapping.Criteria[s.ID()]) > 0 {
+			mapped[toolFor(language(s.File))] = true
+		}
+	}
 	var tests []Selected
 	var criteria []string
 	for _, s := range deps.Selected {
 		ids := deps.Mapping.Criteria[s.ID()]
-		if !deps.MappingFailed && len(ids) == 0 {
+		if !deps.MappingFailed && len(ids) == 0 && mapped[toolFor(language(s.File))] {
 			continue
 		}
 		tests = append(tests, s)

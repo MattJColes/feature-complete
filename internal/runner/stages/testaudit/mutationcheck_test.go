@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -95,7 +96,7 @@ func TestMutationCheckSkipsWithAReason(t *testing.T) {
 		"a medium risk":     {func(d *MutationDeps) { d.Risk.Level = contract.RiskMedium }, "medium"},
 		"turned off":        {func(d *MutationDeps) { d.Config = off }, "off"},
 		"only Ruby changed": {func(d *MutationDeps) { d.Files, d.Diff = nil, "" }, "no changed line"},
-		"no mapped test":    {func(d *MutationDeps) { d.Mapping = Mapping{} }, "no test covers the change"},
+		"no new test":       {func(d *MutationDeps) { d.Selected = nil }, "no test covers the change"},
 		"no sandbox":        {func(d *MutationDeps) { d.Mutator = nil }, "no sandbox"},
 		"no tools image": {func(d *MutationDeps) {
 			d.Mutator.(*fakeMutator).toolsErr = &sandbox.ToolsUnavailableError{Reason: "this build pins no image"}
@@ -137,6 +138,58 @@ func TestMutationCheckRunsTheTestsOfAFailedMapping(t *testing.T) {
 	m, _, err := MutationCheck(t.Context(), d)
 	if err != nil || !m.Ran || *m.Killed != 1 {
 		t.Fatalf("result = %+v, %v, want the new test run against the mutant", m, err)
+	}
+}
+
+// A test the mapping ties to no criterion, such as a unit test of the
+// helper behind an endpoint, still runs when no test is mapped: the check
+// asks whether the tests notice the changed lines, not which criterion
+// they prove.
+func TestMutationCheckRunsTheNewTestsWhenNoneIsMapped(t *testing.T) {
+	f := &fakeMutator{list: listOf("m1"), statuses: map[string]string{"m1": "KILLED"}}
+	d := mutationDeps(t, f)
+	d.Mapping = Mapping{Criteria: map[string][]string{}, Untested: []string{"ac-1"}}
+	plan, skipped, err := PlanMutation(t.Context(), d)
+	if err != nil || plan == nil {
+		t.Fatalf("plan = %v, skipped %+v, err %v: want the unmapped test planned", plan, skipped, err)
+	}
+	if !slices.Equal(plan.Tests, []string{d.Selected[0].ID()}) || len(plan.Criteria) != 0 {
+		t.Errorf("plan tests %v criteria %v, want the new test and no criteria", plan.Tests, plan.Criteria)
+	}
+	m, _, err := MutationCheck(t.Context(), d)
+	if err != nil || !m.Ran || *m.Killed != 1 {
+		t.Fatalf("result = %+v, %v, want the new test run against the mutant", m, err)
+	}
+}
+
+// Once any test is mapped, only the mapped tests run.
+func TestMutationCheckRunsOnlyTheMappedTestsWhenSomeAre(t *testing.T) {
+	f := &fakeMutator{list: listOf("m1")}
+	d := mutationDeps(t, f)
+	other := Selected{File: "discount_test.go", Line: 11, Case: Case{Name: "TestNoBulkDiscountOnASmallOrder", Package: "invoices"}}
+	d.Selected = append(d.Selected, other)
+	plan, _, err := PlanMutation(t.Context(), d)
+	if err != nil || plan == nil {
+		t.Fatalf("plan = %v, err %v", plan, err)
+	}
+	if !slices.Equal(plan.Tests, []string{d.Selected[0].ID()}) || !slices.Equal(plan.Criteria, []string{"ac-1"}) {
+		t.Errorf("plan tests %v criteria %v, want only the mapped test and ac-1", plan.Tests, plan.Criteria)
+	}
+}
+
+// The fallback holds per language: a mapped Go test does not leave the
+// Python change with no tests.
+func TestMutationTestsFallBackPerLanguage(t *testing.T) {
+	d := mutationDeps(t, &fakeMutator{})
+	py := Selected{File: "tests/test_total.py", Line: 3, Case: Case{Name: "test_total_rounds"}}
+	d.Selected = append(d.Selected, py)
+	tests, criteria := mutationTests(d)
+	var ids []string
+	for _, s := range tests {
+		ids = append(ids, s.ID())
+	}
+	if !slices.Equal(ids, []string{d.Selected[0].ID(), py.ID()}) || !slices.Equal(criteria, []string{"ac-1"}) {
+		t.Errorf("tests %v criteria %v, want the mapped Go test, the unmapped Python test and ac-1", ids, criteria)
 	}
 }
 

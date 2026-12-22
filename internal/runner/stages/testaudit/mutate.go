@@ -225,7 +225,7 @@ func gremlinsStatus(s string) MutantStatus {
 // kill. It cites the mutation test result item; without one it is not
 // confirmed.
 func SurvivorFinding(m Mutant, criteria []string, item contract.EvidenceItem) contract.Finding {
-	ran := "the tests mapped to the criteria"
+	ran := "the new and changed tests"
 	if len(criteria) > 0 {
 		ran = "the tests for " + strings.Join(criteria, ", ")
 	}
@@ -238,7 +238,7 @@ func SurvivorFinding(m Mutant, criteria []string, item contract.EvidenceItem) co
 		}
 	case "stryker":
 		// Stryker selects test files, not single tests.
-		ran = "the test files that hold the tests mapped to the criteria"
+		ran = "the test files that hold the new and changed tests"
 		if len(criteria) > 0 {
 			ran = "the test files that hold the tests for " + strings.Join(criteria, ", ")
 		}
