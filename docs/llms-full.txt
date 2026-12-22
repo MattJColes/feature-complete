@@ -7224,6 +7224,13 @@ A finding anchors to a line, a route or a criterion. An unconfirmed finding
 never fails the [gate](glossary.md#gate). A probe finding that is not
 confirmed is reported at `info`.
 
+The post job checks that each item a probe finding cites came from a tool
+in that stage. A confirmed probe finding must name a route and cite a
+recorded HTTP exchange on a sandbox origin. The path must match, as must
+the method if given. Items linked to a criterion can support the finding
+but cannot confirm it. The post job reads the files without sending requests.
+If a check fails, it posts a validation notice and withholds the report.
+
 ## Versioning
 
 `contract_version` is `MAJOR.MINOR`. A new optional field bumps the minor

@@ -66,6 +66,9 @@ func Recheck(b *Bundle, gate Gate) (*Trusted, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkProbeFindings(r, facts.probe); err != nil {
+		return nil, fmt.Errorf("runner %s: %w", r.RunnerVersion, err)
+	}
 	if err := checkMutation(r, facts.mutation, facts.mutationID); err != nil {
 		return nil, fmt.Errorf("runner %s: %w", r.RunnerVersion, err)
 	}
@@ -105,6 +108,7 @@ func Recheck(b *Bundle, gate Gate) (*Trusted, error) {
 type measured struct {
 	index   verdict.Index
 	runtime map[string]bool
+	probe   map[string]contract.FindingRoute
 	// mutation is the mutation record, if the bundle has one.
 	mutation   *mutationRecord
 	mutationID string
@@ -124,6 +128,7 @@ func measure(b *Bundle, gate Gate) (measured, error) {
 	}
 	m.index = verdict.Index{Items: b.Index.Items, Files: make(map[string]verdict.File)}
 	m.runtime = make(map[string]bool)
+	m.probe = make(map[string]contract.FindingRoute)
 	for _, it := range b.Index.Items {
 		data, err := read(root, files, "evidence/"+it.Path, caps.For(it.Kind))
 		if err != nil {
@@ -146,6 +151,13 @@ func measure(b *Bundle, gate Gate) (measured, error) {
 				return m, fmt.Errorf("%s: %w", it.ID, err)
 			}
 			m.mutationID = it.ID
+		}
+		if it.Stage == contract.StageProbe && it.Source == "tool" {
+			route, err := probeRoute(it, data, gate)
+			if err != nil {
+				return m, fmt.Errorf("%s: %w", it.ID, err)
+			}
+			m.probe[it.ID] = route
 		}
 		if it.CriterionID != "" {
 			if err := checkFacts(it, data, gate); err != nil {
