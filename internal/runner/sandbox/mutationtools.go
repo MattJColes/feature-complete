@@ -19,10 +19,6 @@ const (
 	GremlinsVersion = "v0.9.2"
 	MutmutVersion   = "3.10.0"
 	StrykerVersion  = "10.2.0"
-	// StrykerNpmBefore is the date npm resolved Stryker's tree as of when
-	// the image was built. The offline install resolves as of the same
-	// date, so it asks only for what the cache holds.
-	StrykerNpmBefore = "2026-12-21T09:00:00Z"
 )
 
 // GremlinsPath is the static gremlins binary in the tools volume. It runs
@@ -175,12 +171,17 @@ func StrykerInstallScript(scratch string) (string, error) {
 	if !safeDir.MatchString(scratch) {
 		return "", fmt.Errorf("the npm cache folder %q is not an absolute path of plain characters", scratch)
 	}
-	pkgs := []string{"@stryker-mutator/core", "@stryker-mutator/vitest-runner", "@stryker-mutator/jest-runner"}
-	for i, p := range pkgs {
-		pkgs[i] = p + "@" + StrykerVersion
-	}
+	// Keep npm ci away from the app's dependencies, but let the plugins
+	// resolve Jest and Vitest from the parent node_modules.
 	return "cp -R " + ToolsDir + "/node/cache " + scratch +
-		" && npm install --offline --before " + StrykerNpmBefore + " --cache " + scratch +
-		" --no-save --no-audit --no-fund --ignore-scripts --legacy-peer-deps --loglevel=error " +
-		strings.Join(pkgs, " "), nil
+		" && mkdir -p node_modules/.bin node_modules/@stryker-mutator" +
+		" && tools=$(mktemp -d node_modules/.fc-XXXXXX)" +
+		" && cp " + ToolsDir + "/node/package*.json \"$tools/\"" +
+		" && npm ci --offline --prefix \"$tools\" --cache " + scratch +
+		" --no-audit --no-fund --ignore-scripts --legacy-peer-deps --loglevel=error" +
+		` && for pkg in core jest-runner vitest-runner; do
+  dest=node_modules/@stryker-mutator/$pkg
+  if [ -e "$dest" ] || [ -L "$dest" ]; then mv "$dest" "$tools/$pkg" || exit 1; fi
+  ln -s "../../$tools/node_modules/@stryker-mutator/$pkg" "$dest" || exit 1
+done && ln -sfn ../@stryker-mutator/core/bin/stryker.js node_modules/.bin/stryker`, nil
 }

@@ -161,7 +161,7 @@ func TestStrykerInstallRunsOfflineFromACopyOfTheCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"cp -R " + ToolsDir + "/node/cache /tmp/fc-npm", "npm install --offline", "--before " + StrykerNpmBefore, "--cache /tmp/fc-npm", "--no-save", "--ignore-scripts", "@stryker-mutator/core@" + StrykerVersion, "@stryker-mutator/vitest-runner@" + StrykerVersion, "@stryker-mutator/jest-runner@" + StrykerVersion} {
+	for _, want := range []string{"cp -R " + ToolsDir + "/node/cache /tmp/fc-npm", "npm ci --offline", "--cache /tmp/fc-npm", "--ignore-scripts", "node_modules/@stryker-mutator", "node_modules/.bin/stryker"} {
 		if !strings.Contains(script, want) {
 			t.Errorf("script lacks %q:\n%s", want, script)
 		}
@@ -187,7 +187,7 @@ func TestToolVersionsMatchTheImage(t *testing.T) {
 		fields := strings.Fields(line)
 		versions[fields[0]] = fields[1:]
 	}
-	for key, want := range map[string]string{"gremlins": GremlinsVersion, "mutmut": MutmutVersion, "stryker": StrykerVersion, "npm-before": StrykerNpmBefore} {
+	for key, want := range map[string]string{"gremlins": GremlinsVersion, "mutmut": MutmutVersion, "stryker": StrykerVersion} {
 		if got := versions[key]; len(got) != 1 || got[0] != want {
 			t.Errorf("VERSIONS %s = %q, the runner says %q", key, got, want)
 		}

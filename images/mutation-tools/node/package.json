@@ -6,5 +6,13 @@
     "@stryker-mutator/core": "10.2.0",
     "@stryker-mutator/jest-runner": "10.2.0",
     "@stryker-mutator/vitest-runner": "10.2.0"
+  },
+  "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "11.0.21"
+    },
+    "typed-rest-client": {
+      "qs": "6.17.2"
+    }
   }
 }

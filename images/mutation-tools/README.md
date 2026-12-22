@@ -17,8 +17,9 @@ for m in 3.10 3.11 3.12 3.13 3.14; do
 done
 ```
 
-Stryker, with `npm-before` in `VERSIONS` and `StrykerNpmBefore` set to the
-time you made the lock:
+Stryker uses the same lock for the image build and offline install. Keep the
+scoped overrides until Stryker and typed-rest-client accept patched versions.
+Regenerate the lock with
 
 ```bash
 cd node && npm install --package-lock-only --legacy-peer-deps --ignore-scripts

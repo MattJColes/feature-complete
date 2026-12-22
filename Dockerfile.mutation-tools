@@ -47,20 +47,9 @@ RUN set -e; \
 # app's test runner out of the cache.
 FROM --platform=$BUILDPLATFORM node:24@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f AS node
 COPY images/mutation-tools/node/ /src/
-COPY images/mutation-tools/VERSIONS /src/VERSIONS
-# npm ci checks every tarball against the lock. A plain install of the same
-# packages then caches the registry documents an offline `npm install` needs,
-# resolving as of the npm-before date in VERSIONS so it lands on the locked
-# versions; check-lock.js fails the build if it does not.
-RUN set -e; cd /src; \
-    before="$(awk '$1 == "npm-before" {print $2}' VERSIONS)"; \
-    stryker="$(awk '$1 == "stryker" {print $2}' VERSIONS)"; \
-    npm ci --cache /out/cache --legacy-peer-deps --ignore-scripts --no-audit --no-fund; \
-    mkdir /resolve && cd /resolve && echo '{"name":"resolve","private":true}' > package.json; \
-    npm install --cache /out/cache --before "$before" --legacy-peer-deps --ignore-scripts --no-audit --no-fund \
-      "@stryker-mutator/core@$stryker" "@stryker-mutator/jest-runner@$stryker" "@stryker-mutator/vitest-runner@$stryker"; \
-    node /src/check-lock.js /src/package-lock.json /resolve/package-lock.json; \
-    rm -rf /out/cache/_logs; cp /src/package.json /src/package-lock.json /out/
+RUN cd /src && npm ci --cache /out/cache --legacy-peer-deps --ignore-scripts --no-audit --no-fund && \
+    node check-lock.js package-lock.json node_modules/.package-lock.json && \
+    rm -rf /out/cache/_logs && cp /src/package.json /src/package-lock.json /src/check-lock.js /out/
 
 FROM busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
 COPY --from=go /out/gremlins /tools/go/gremlins

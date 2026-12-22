@@ -14,6 +14,8 @@ on:
       - images/mutation-tools/**
       - internal/runner/sandbox/mutat*.go
       - internal/runner/stages/testaudit/mutat*.go
+      - testdata/apps/discounts/**
+      - testdata/apps/discounts-changes/**
       - testdata/apps/invoices-changes/mutation-*/**
       - .github/workflows/mutation-tools.yml
   push:
@@ -49,10 +51,10 @@ jobs:
           FC_REQUIRE_MUTATION_TOOLS: "1"
           FC_REQUIRE_DOCKER: "1"
         # The tools image's own test, then the mutation check end to end on
-        # the invoices app's seed and control changes.
+        # the invoices and discounts fixtures.
         run: |
           go test -count=1 -run 'MutationTools|MutationModel|PythonInstall|StrykerInstall|ToolVersions' ./internal/runner/sandbox
-          go test -count=1 -timeout 20m -run 'TestAMutantOnAnUntestedBoundarySurvives|TestBoundaryTestsKillEveryMutant' ./internal/runner/stages/testaudit
+          go test -count=1 -timeout 20m -run 'TestA(Python)?MutantOnAnUntestedBoundarySurvives|Test(Python)?BoundaryTestsKillEveryMutant' ./internal/runner/stages/testaudit
 
   publish:
     needs: test
