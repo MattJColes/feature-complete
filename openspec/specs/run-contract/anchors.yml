@@ -43,3 +43,10 @@ run-contract.paths:
     kind: function_declaration
     has: { field: name, regex: '^checkItem$' }
   files: [internal/host/artifact/open.go]
+
+run-contract.security-summary:
+  language: go
+  rule:
+    kind: type_spec
+    has: { field: name, regex: '^Security$' }
+  files: [internal/contract/result.go]

@@ -7052,7 +7052,7 @@ One JSON object. The main fields:
 
 | Field | What it holds |
 |---|---|
-| `contract_version` | `MAJOR.MINOR`, currently `4.3` |
+| `contract_version` | `MAJOR.MINOR`, currently `4.4` |
 | `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `2` |
 | `run_key` | The [run key](glossary.md#run-key) that names this run |
 | `mode` | `local` for a worktree, `ci` for a pull request |
@@ -7076,7 +7076,7 @@ One JSON object. The main fields:
 stderr, never stdout. Each event has an envelope:
 
 ```json
-{"contract_version": "4.3", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+{"contract_version": "4.4", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
 ```
 
 `seq` goes up by one per event. After a resume it carries on from the last
@@ -7202,6 +7202,11 @@ reason. `partial` is true when the check stopped early, at its time limit
 or the run's budget, and kept the results it had. `skipped_languages`
 names the languages the change touched that the check has no tool for. A
 4.2 document still loads, with the risk read as `unknown`.
+
+Version 4.4 adds two optional lists to the result. `security.excluded`
+lists the route patterns that matched. Each entry in `security.skipped`
+names the `check`, the `reason` it did not run and the `route` if it
+applies to one route. A 4.3 result still loads with neither list.
 
 Both binaries do this through the Go package
 [`internal/contract`](https://github.com/MattJColes/feature-complete/tree/main/internal/contract).

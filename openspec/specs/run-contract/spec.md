@@ -181,3 +181,15 @@ skip or stop reason and the skipped languages.
 #### Scenario: a check that did not run
 - **WHEN** the mutation check was skipped because the risk is `medium`
 - **THEN** `tests.mutation.ran` is false and `skipped_reason` names the risk level
+
+### Requirement: Contract 4.4 reports exclusions and skipped checks
+
+A 4.4 reader SHALL accept optional result lists `security.excluded` and
+`security.skipped`. The first lists matched route patterns. Each skipped
+entry MUST name the check and reason, with a route when one applies.
+
+<!-- anchor: run-contract.security-summary -->
+
+#### Scenario: A 4.3 result
+- **WHEN** a 4.3 result omits both lists
+- **THEN** the reader accepts it and reports no exclusions or skipped checks
