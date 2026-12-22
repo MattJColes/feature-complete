@@ -16,9 +16,7 @@ const BrowserImage = "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a7
 // MutationToolsImage is the image fc-runner installs gremlins, mutmut and
 // Stryker from, pinned by digest. The mutation-tools workflow publishes it
 // from Dockerfile.mutation-tools; a pull request then pins the digest here.
-// Empty means no image is pinned yet, and the mutation check skips with that
-// reason.
-const MutationToolsImage = ""
+const MutationToolsImage = "ghcr.io/mattjcoles/feature-complete-mutation-tools@sha256:da9b1e3e588fc0b06aa19f76b60ebdf290cd02ec652c89fc8fa9c4f3a58a74a9"
 
 // version is the release version GoReleaser links in with
 // -X github.com/MattJColes/feature-complete/internal/core/buildinfo.version.
