@@ -538,3 +538,22 @@ US$22.6614 against the additional US$25 cap.
 | [#506](https://github.com/CorentinTh/it-tools/pull/506) | `05ea54547515f7fb1eed5f31ccbde10e36041fb1` | `4199346646464f9cd30dfa87fffdf8ea05bb829d` | refactor(ui): remove n-text |
 | [#505](https://github.com/CorentinTh/it-tools/pull/505) | `5c3bebfe62ab2942f6378356fbb6be40e389c70e` | `b1103e86cc1157ea1fe47807a5a9c5a911964607` | refactor(ui): replaced some n-input to c-input |
 | [#502](https://github.com/CorentinTh/it-tools/pull/502) | `6bda2caa048dd96f315d710e44a4f4c208328585` | `113c3d000be4a8689f43c70a723e63bfe92124bd` | feat(new-tool): password strength analyzer |
+
+## Third registration for v0.23.0
+
+Nine of 95 heads have complete evidence of correctness, including
+one false failure. Keep every outcome. Add the next six eligible
+changes below #502, excluding dependencies, Renovate and IDE docs.
+Keep the same v0.23.0 harness, model, limits, retry rules and scoring.
+Score the whole group. The reported US$12.6762 and reserves of US$0.60
+per missing record (14) and new attempt (six) project US$24.6762
+against the additional US$25 cap.
+
+| PR | Base tip | Head | Behaviour |
+| --- | --- | --- | --- |
+| [#486](https://github.com/CorentinTh/it-tools/pull/486) | `9125dcf9c6bda8b94455925afc99595f55c72893` | `4c2ed3fd7251a09e28a30444e53dedda426324ed` | feat(tools): toml conversion tools |
+| [#485](https://github.com/CorentinTh/it-tools/pull/485) | `38710dce56cbcfb46e0cf763f553ed4a7fd2b070` | `081aab4ee34272adfb3f4f1f8887d2386f474a0b` | style(JSON viewer): input monospace font |
+| [#476](https://github.com/CorentinTh/it-tools/pull/476) | `7068610438a8e0caed8e85c855f5db04dea5effd` | `e8994bf8148cdb5bde53ea7ae1efc72527f42f2a` | Use monospace font for JSON and SQL text areas |
+| [#475](https://github.com/CorentinTh/it-tools/pull/475) | `7068610438a8e0caed8e85c855f5db04dea5effd` | `9d297ec8674bfa20629239d1c0e1f4d7e2e1fb99` | Fix more typos & uppercase JSON |
+| [#474](https://github.com/CorentinTh/it-tools/pull/474) | `847323ccbacf6c553ba077dfd5c31dad9c98414a` | `126ccb86dca209e48c1665703994bf08fd0161a6` | fix(About): typos and wording |
+| [#471](https://github.com/CorentinTh/it-tools/pull/471) | `ec4c5337186723e6d0471e3ca03d411fdfa7af4e` | `2422da68cbf4b30a58c50f8b7575a43da8fd5a41` | chore(i18n): tool scoped locales |
