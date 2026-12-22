@@ -1,28 +1,24 @@
 # Phase 3 team gate
 
-[Latest results for v0.23.0](#combined-results-on-v0230) cover 101 heads.
-
 ## Task 75 reporting snapshot
 
-**Gate open at the 85-head checkpoint.** The v0.23.0 pilot recorded one
-false failure among nine correct changes with complete evidence. The
-[scoring rules](#scoring) require at least ten such changes and a false
-failure rate of at most 10%. A failed workflow alone does not establish
-that the verifier rejected a correct change.
+**Gate open after 101 heads.** On v0.23.0, ten correct changes had
+complete evidence. Two failed (20%). The sample now meets the
+[minimum count](#scoring) but exceeds the 10% false failure limit.
 
 | Without an active probe | Registered heads | Correct and complete | False failures | Observed rate |
 | --- | ---: | ---: | ---: | ---: |
 | [v0.20.1 combined](#combined-results-on-v0201) | 75 | 7 | 0 | 0/7 (0%) |
-| [v0.23.0 checkpoint](#second-registration-for-v0230) | 85 | 9 | 1 | 1/9 (11.1%) |
+| [v0.23.0 first 75](#registration-for-the-v0230-extension) | 75 | 8 | 1 | 1/8 (12.5%) |
+| [v0.23.0 first extension](#second-registration-for-v0230) | 85 | 9 | 1 | 1/9 (11.1%) |
+| [v0.23.0 second extension](#third-registration-for-v0230) | 95 | 9 | 1 | 1/9 (11.1%) |
+| [v0.23.0 combined](#combined-results-on-v0230) | 101 | 10 | 2 | 2/10 (20%) |
 
-The v0.23.0 false failure was [IT Tools #713](https://github.com/CorentinTh/it-tools/pull/713).
-The [trace review](#registration-for-the-v0230-extension) explains why it
-counts. Both releases used the original heads, so keep the rows separate.
-
-The second v0.23.0 extension brings the [registered sample](https://github.com/MattJColes/feature-complete-bench/blob/613e2962af073dc2ff430031de1b264a616f3fed1ca18d4d199afd35cfb12a91/team/sample.tsv)
-to 95 unique heads. All 95 PR numbers, base tips and head revisions match
-the registrations below. At that checkpoint the last ten had no group score.
-The 85-head figure is an interim observation.
+Each v0.23.0 row includes the earlier heads. Only #604 and #476 joined
+the denominator after the first 75. The [two false failures](#false-failures)
+were #713 and #476. The [per-head table](#per-head-evidence) lists the
+outcomes in registration order. Keep the releases separate because both
+used the same first 75 heads.
 
 **With an active probe:** no scored run is recorded. The runner only
 [counts redaction matches](../docs/how-to/write-a-manifest.md#configure-the-redaction-count)
