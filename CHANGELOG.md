@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.23.0](https://github.com/MattJColes/feature-complete/compare/v0.22.0...v0.23.0) (2026-12-22)
+
+
+### Features
+
+* pin the mutation tools image by digest ([a10d809](https://github.com/MattJColes/feature-complete/commit/a10d8098ed55cb0c4b056d361be944f6121d4bc47035b5318f0359315dbbff9b))
+* pin the mutation tools image by digest ([3be37ff](https://github.com/MattJColes/feature-complete/commit/3be37ff7c2761c5756537389851dfdf00adf10d5ab1c9aef7ca14e3d3c69a111))
+* preserve exclusions and skipped checks in contract 4.4 results ([#202](https://github.com/MattJColes/feature-complete/issues/202)) ([bb3a087](https://github.com/MattJColes/feature-complete/commit/bb3a0879a04bbb0b065da5864246f0019474d952c9cb1c0b39d5ab442ce67341))
+* read lgtmaybe's risk level from its summary on the head ([#206](https://github.com/MattJColes/feature-complete/issues/206)) ([334de20](https://github.com/MattJColes/feature-complete/commit/334de206081c5bdb5988dcb9eac7ce1af623c168fb6706648409c9faec518bec))
+* run the mutation check on changed Python lines ([#199](https://github.com/MattJColes/feature-complete/issues/199)) ([f9cc384](https://github.com/MattJColes/feature-complete/commit/f9cc3847f245ae21472fb76eb89854b268cd31c4bf66f74cf5ee082d340d6e65))
+* run the mutation check on changed TypeScript and JavaScript lines ([#203](https://github.com/MattJColes/feature-complete/issues/203)) ([531b568](https://github.com/MattJColes/feature-complete/commit/531b56879dfca16f24736d706ea23aac95886477d7ffa4df94735848d5422994))
+
+
+### Bug Fixes
+
+* assert recorded browser element properties and tab titles ([49c0c35](https://github.com/MattJColes/feature-complete/commit/49c0c355cc83347c4ba7a136cbbe9eb08ec17d44b60502a2c20e4c115a02c17b))
+* assert recorded browser element properties and tab titles ([f9417cf](https://github.com/MattJColes/feature-complete/commit/f9417cf7ff817968b8ff121a51a757ebf858b0632ced0a17f702004fb0821ed4))
+* drag and drop between browser targets ([#204](https://github.com/MattJColes/feature-complete/issues/204)) ([e128514](https://github.com/MattJColes/feature-complete/commit/e128514887c56f493d1ae10d699b29ac208747e1693c529eb0410c3799f2bbca))
+* hover over browser targets without clicking ([d18d22e](https://github.com/MattJColes/feature-complete/commit/d18d22ed43e71a41dce90a1090b470b02340d80d67734c4f3f32b6d4403cdbf6))
+* pin patched mutation dependencies and refresh the offline pytest fixture ([#205](https://github.com/MattJColes/feature-complete/issues/205)) ([64dbaeb](https://github.com/MattJColes/feature-complete/commit/64dbaeba04316d3c86e1d884501991d3fef68426e0622f0870ea6a3ba1fe056a))
+
 ## [0.22.0](https://github.com/MattJColes/feature-complete/compare/v0.21.0...v0.22.0) (2026-12-22)
 
 
