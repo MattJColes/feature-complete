@@ -44,6 +44,11 @@ type Session interface {
 	Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, attempt int, epoch string,
 		limit budget.Limit) (agent.AttemptResult, error)
 	Tests(ctx context.Context, criteria []contract.Criterion) (testaudit.Result, error)
+	// Mutants runs a batch of the test audit's mutation plan within
+	// timeout, and FinishMutation records the mutants that ran and turns
+	// them into the result. The run records each as a step.
+	Mutants(ctx context.Context, plan testaudit.MutationPlan, batch []testaudit.Mutant, timeout time.Duration) ([]testaudit.Mutant, error)
+	FinishMutation(ctx context.Context, plan testaudit.MutationPlan, ran []testaudit.Mutant, stop string) (contract.Mutation, []contract.Finding, error)
 	Close(ctx context.Context) error
 }
 
@@ -333,7 +338,7 @@ func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, s
 	if err := r.exerciseStage(ctx, s, b, started, session); err != nil {
 		return err
 	}
-	return r.testStage(ctx, s, session)
+	return r.testStage(ctx, s, session, b, started)
 }
 
 func (r *Runner) sweepStage(ctx context.Context, s *state, session Session) error {
@@ -525,7 +530,7 @@ func (r *Runner) attempt(ctx context.Context, input []byte) ([]byte, error) {
 	return out, nil
 }
 
-func (r *Runner) testStage(ctx context.Context, s *state, session Session) error {
+func (r *Runner) testStage(ctx context.Context, s *state, session Session, b budget.Budget, started time.Time) error {
 	t0 := r.d.Now()
 	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageTestAudit}); err != nil {
 		return err
@@ -558,12 +563,100 @@ func (r *Runner) testStage(ctx context.Context, s *state, session Session) error
 	if err := r.d.Evidence.Commit(out.Items); err != nil {
 		return fmt.Errorf("run: test audit: %w", err)
 	}
+	if out.MutationPlan != nil {
+		mutated, findings, err := r.mutationSteps(ctx, session, *out.MutationPlan, b, started)
+		if err != nil {
+			return r.failStage(ctx, contract.StageTestAudit, t0, err)
+		}
+		out.Tests.Mutation = &mutated
+		out.Findings = append(out.Findings, findings...)
+	}
 	s.in.Tests = &out.Tests
 	s.in.Findings = append(s.in.Findings, out.Findings...)
 	if err := r.announceEvidence(ctx); err != nil {
 		return err
 	}
 	return r.finishStage(ctx, contract.StageTestAudit, t0, "ok", "")
+}
+
+// mutationBatch is a recorded batch of mutants and when it ended.
+type mutationBatch struct {
+	Mutants []testaudit.Mutant `json:"mutants"`
+	At      time.Time          `json:"at"`
+}
+
+// mutationFinish is the mutation check's last recorded step.
+type mutationFinish struct {
+	Mutation contract.Mutation       `json:"mutation"`
+	Findings []contract.Finding      `json:"findings"`
+	Items    []contract.EvidenceItem `json:"items,omitzero"`
+}
+
+// mutationSteps runs the plan's mutants one per step, so a resumed run
+// replays the batches it finished and runs only the rest. The time limit
+// is the smaller of the check's timeout and what budget.max_minutes
+// leaves. Every decision to stop reads a recorded time, so a resumed run
+// stops where it stopped before.
+func (r *Runner) mutationSteps(ctx context.Context, session Session, plan testaudit.MutationPlan, b budget.Budget, started time.Time) (contract.Mutation, []contract.Finding, error) {
+	at, err := r.clockStep(ctx, "test_audit/mutation/start")
+	if err != nil {
+		return contract.Mutation{}, nil, err
+	}
+	deadline, reason := at.Add(plan.Timeout), "timeout"
+	if b.MaxMinutes > 0 {
+		if end := started.Add(time.Duration(b.MaxMinutes * float64(time.Minute))); end.Before(deadline) {
+			deadline, reason = end, "budget_exhausted"
+		}
+	}
+	var ran []testaudit.Mutant
+	stop := ""
+	for i, m := range plan.Mutants {
+		if !at.Before(deadline) {
+			stop = reason
+			break
+		}
+		left := deadline.Sub(at)
+		raw, err := r.stepped(ctx, fmt.Sprintf("test_audit/mutation/%03d", i+1), func(ctx context.Context) ([]byte, runtime.Usage, error) {
+			got, err := session.Mutants(ctx, plan, []testaudit.Mutant{m}, left)
+			if err != nil {
+				return nil, runtime.Usage{}, err
+			}
+			b, err := json.Marshal(mutationBatch{Mutants: got, At: r.d.Now().UTC()})
+			return b, runtime.Usage{}, err
+		})
+		if err != nil {
+			return contract.Mutation{}, nil, err
+		}
+		var batch mutationBatch
+		if err := json.Unmarshal(raw, &batch); err != nil {
+			return contract.Mutation{}, nil, fmt.Errorf("run: mutation batch %d: %w", i+1, err)
+		}
+		ran = append(ran, batch.Mutants...)
+		at = batch.At
+	}
+	if stop == "" && testaudit.CutOff(ran) && !at.Before(deadline) {
+		stop = reason
+	}
+	raw, err := r.stepped(ctx, "test_audit/mutation/finish", func(ctx context.Context) ([]byte, runtime.Usage, error) {
+		before := len(r.d.Evidence.Index().Items)
+		m, findings, err := session.FinishMutation(ctx, plan, ran, stop)
+		if err != nil {
+			return nil, runtime.Usage{}, err
+		}
+		b, err := json.Marshal(mutationFinish{Mutation: m, Findings: findings, Items: r.itemsSince(before)})
+		return b, runtime.Usage{}, err
+	})
+	if err != nil {
+		return contract.Mutation{}, nil, err
+	}
+	var fin mutationFinish
+	if err := json.Unmarshal(raw, &fin); err != nil {
+		return contract.Mutation{}, nil, fmt.Errorf("run: mutation check: %w", err)
+	}
+	if err := r.d.Evidence.Commit(fin.Items); err != nil {
+		return contract.Mutation{}, nil, fmt.Errorf("run: mutation check: %w", err)
+	}
+	return fin.Mutation, fin.Findings, nil
 }
 
 // announceEvidence raises a warning event for each file left out for size

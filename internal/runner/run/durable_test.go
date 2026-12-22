@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -60,9 +61,16 @@ func runHelper() int {
 	defer func() { _ = w.Close() }()
 	f := &fake{criteria: 2, costPerAttempt: 0.25, w: w}
 	var stages run.Stages = f
-	if os.Getenv("FC_KILL_ATTEMPT") != "" {
+	switch {
+	case os.Getenv("FC_KILL_ATTEMPT") != "":
 		stages = &interruptedStages{fake: f, dir: dir, block: os.Getenv("FC_BLOCK_TESTS") != ""}
-	} else if os.Getenv("FC_BLOCK_TESTS") != "" {
+	case os.Getenv("FC_MUTANTS") != "":
+		f.mutation = mutationPlan(time.Hour)
+		f.mutantLog = filepath.Join(dir, "mutants.log")
+		if os.Getenv("FC_BLOCK_TESTS") != "" {
+			f.blockMutant, f.mutantMarker = "m3", filepath.Join(dir, "in-tests")
+		}
+	case os.Getenv("FC_BLOCK_TESTS") != "":
 		f.blockTests = filepath.Join(dir, "in-tests")
 	}
 	r := run.New(run.Deps{
@@ -184,6 +192,27 @@ func TestAResumedRunCountsTheAttemptsItDidNotRunAgain(t *testing.T) {
 		*got.EstimatedUSD < *want.EstimatedUSD-1e-9 || *got.EstimatedUSD > *want.EstimatedUSD+1e-9 {
 		t.Errorf("resumed usage: %d calls, %d input tokens, $%g; uninterrupted: %d calls, %d input tokens, $%g",
 			*got.ModelCalls, *got.InputTokens, *got.EstimatedUSD, *want.ModelCalls, *want.InputTokens, *want.EstimatedUSD)
+	}
+}
+
+// A run killed in the mutation check resumes with the mutants it already
+// ran and runs only the rest: each mutant is its own step.
+func TestAResumedMutationCheckRunsOnlyTheMutantsLeft(t *testing.T) {
+	t.Setenv("FC_MUTANTS", "1")
+	dir := t.TempDir()
+	helperRun(t, dir, true)
+	helperRun(t, dir, false)
+
+	raw, err := os.ReadFile(filepath.Join(dir, "mutants.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Fields(string(raw)); !slices.Equal(got, []string{"m1", "m2", "m3", "m4"}) {
+		t.Errorf("mutants run %v, want each once", got)
+	}
+	m := result(t, dir).Tests.Mutation
+	if m == nil || !m.Ran || m.Partial || *m.Mutants != 4 || *m.Killed != 3 || *m.Survived != 1 {
+		t.Errorf("resumed mutation = %+v", m)
 	}
 }
 

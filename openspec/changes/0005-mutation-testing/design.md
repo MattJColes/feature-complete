@@ -158,7 +158,11 @@ far and the stop reason.
 
 A batch changes only the throwaway mutation tree, so it is replay class
 `safe`. Each batch is a durable step. On resume, finished batches replay
-their recorded results and the rest run inside the remaining budget.
+their recorded results and the rest run inside the remaining budget. A
+Go batch is one mutant. The check's start and each batch record the time
+they finished, and every decision to stop reads those times, so a
+resumed check stops where the first one would have stopped. A mutant cut
+off by the time limit counts as not run, never as killed.
 
 ## Risks / Trade-offs
 

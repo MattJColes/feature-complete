@@ -62,6 +62,15 @@ type fake struct {
 	blockTests string
 
 	limits []budget.Limit
+	// mutation is the plan the test audit hands back. mutantLog, when set,
+	// is a file each mutant run appends its ID to; blockMutant names the
+	// mutant before which Mutants writes mutantMarker and blocks for good.
+	mutation     *testaudit.MutationPlan
+	mutantLog    string
+	blockMutant  string
+	mutantMarker string
+	// mutantTime records the time limit each mutant run was handed.
+	mutantTime []time.Duration
 	// badEvidence makes the sweep and each attempt write a log over the
 	// world's 64-byte log cap, and the test audit one that is not UTF-8.
 	badEvidence bool
@@ -245,7 +254,138 @@ func (f *fake) Tests(ctx context.Context, criteria []contract.Criterion) (testau
 		out.Findings = []contract.Finding{{ID: "f-1", Severity: contract.SeverityLow, Title: "A weak test", Body: "b",
 			Category: "tests", Source: "test_audit", Path: "x_test.go", Line: 3, EvidenceIDs: []string{it.ID}}}
 	}
+	out.MutationPlan = f.mutation
 	return out, f.testsErr
+}
+
+// Mutants kills every mutant but m2, which survives.
+func (f *fake) Mutants(_ context.Context, _ testaudit.MutationPlan, batch []testaudit.Mutant, timeout time.Duration) ([]testaudit.Mutant, error) {
+	f.mu.Lock()
+	f.mutantTime = append(f.mutantTime, timeout)
+	f.mu.Unlock()
+	out := make([]testaudit.Mutant, 0, len(batch))
+	for _, m := range batch {
+		if f.blockMutant == m.ID {
+			_ = os.WriteFile(f.mutantMarker, nil, 0o600)
+			select {} // wait to be killed
+		}
+		if f.mutantLog != "" {
+			log, err := os.OpenFile(f.mutantLog, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+			if err != nil {
+				return nil, err
+			}
+			_, err = fmt.Fprintln(log, m.ID)
+			if cerr := log.Close(); err == nil {
+				err = cerr
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+		m.Status = testaudit.MutantKilled
+		if m.ID == "m2" {
+			m.Status = testaudit.MutantSurvived
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+func (f *fake) FinishMutation(ctx context.Context, plan testaudit.MutationPlan, ran []testaudit.Mutant, stop string) (contract.Mutation, []contract.Finding, error) {
+	return testaudit.FinishMutation(ctx, f.w, plan, ran, stop) //nolint:wrapcheck // a test fake
+}
+
+// mutationPlan is four mutants on discount.go with the given time limit.
+func mutationPlan(timeout time.Duration) *testaudit.MutationPlan {
+	p := &testaudit.MutationPlan{Language: "go", Tests: []string{"discount_test.go::TestBulk"}, Criteria: []string{"ac-1"}, Timeout: timeout}
+	for i := 1; i <= 4; i++ {
+		p.Mutants = append(p.Mutants, testaudit.Mutant{ID: fmt.Sprintf("m%d", i), Path: "discount.go", Line: 6, Operator: "CONDITIONALS_BOUNDARY"})
+	}
+	return p
+}
+
+func TestEachMutantIsAStepAndASurvivorIsAFinding(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{criteria: 1, mutation: mutationPlan(5 * time.Minute)}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := res.Tests.Mutation
+	if m == nil || !m.Ran || *m.Mutants != 4 || *m.Killed != 3 || *m.Survived != 1 || m.Partial {
+		t.Fatalf("mutation = %+v", m)
+	}
+	var survivors int
+	for _, f := range res.Findings {
+		if f.Rule == "mutant-survived" {
+			survivors++
+		}
+	}
+	if survivors != 1 {
+		t.Errorf("findings = %+v, want one mutant-survived", res.Findings)
+	}
+}
+
+func TestTheMutationTimeLimitKeepsWhatRanAndCountsTheRest(t *testing.T) {
+	wd := newWorld(t)
+	wd.clock.step = time.Minute // each reading of the clock moves it on
+	f := &fake{criteria: 1, mutation: mutationPlan(150 * time.Second)}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := res.Tests.Mutation
+	if m == nil || !m.Ran || !m.Partial || m.StopReason != "timeout" {
+		t.Fatalf("mutation = %+v, want a partial score stopped at the time limit", m)
+	}
+	if *m.Mutants == 0 || *m.NotRun == 0 || *m.Mutants+*m.NotRun != 4 {
+		t.Errorf("%d mutants ran and %d did not, want some of each adding to 4", *m.Mutants, *m.NotRun)
+	}
+}
+
+// budget.max_minutes stops the check when it ends before the check's own
+// time limit, and the result names the budget as the reason.
+func TestTheRunBudgetStopsTheMutationCheck(t *testing.T) {
+	const budget = 1000
+	wd := newWorld(t)
+	wd.clock.step = time.Minute // each reading of the clock moves it on
+	wd.req.Budget.MaxMinutes = budget
+	f := &fake{criteria: 1, mutation: mutationPlan(1000 * time.Hour)}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := res.Tests.Mutation; m == nil || m.Partial || len(f.mutantTime) != 4 {
+		t.Fatalf("with room in the budget: mutation = %+v, %d runs", m, len(f.mutantTime))
+	}
+	// The first mutant was handed what the budget left, so the check
+	// started this long into the run.
+	into := budget*time.Minute - f.mutantTime[0]
+
+	wd = newWorld(t)
+	wd.clock.step = time.Minute
+	wd.req.Budget.MaxMinutes = int((into + 2*time.Minute).Minutes())
+	f = &fake{criteria: 1, mutation: mutationPlan(1000 * time.Hour)}
+	if res, err = wd.run(f); err != nil {
+		t.Fatal(err)
+	}
+	m := res.Tests.Mutation
+	if m == nil || !m.Partial || m.StopReason != "budget_exhausted" || *m.Mutants == 0 || *m.NotRun == 0 || *m.Mutants+*m.NotRun != 4 {
+		t.Fatalf("mutation = %+v, want a partial score stopped by the budget", m)
+	}
+}
+
+func TestAZeroTimeLimitRunsNoMutant(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{criteria: 1, mutation: mutationPlan(0)}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := res.Tests.Mutation
+	if m == nil || !m.Partial || m.StopReason != "timeout" || *m.NotRun != 4 || *m.Mutants != 0 {
+		t.Fatalf("mutation = %+v, want every mutant left at the time limit", m)
+	}
 }
 
 func (f *fake) Close(context.Context) error {

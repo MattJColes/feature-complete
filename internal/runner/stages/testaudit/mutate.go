@@ -28,15 +28,17 @@ const (
 // Mutant is one mutation a tool made.
 type Mutant struct {
 	// ID is the tool's own name for the mutant, used to run it alone.
-	ID string
+	ID string `json:"id"`
 	// Path is the file, as the tool names it until OnChangedLines maps it
 	// to the repository path.
-	Path         string
-	Line, Column int
-	Operator     string
+	Path     string `json:"path"`
+	Line     int    `json:"line"`
+	Column   int    `json:"column,omitempty"`
+	Operator string `json:"operator"`
 	// Original and Mutated are the line before and after, once it ran.
-	Original, Mutated string
-	Status            MutantStatus
+	Original string       `json:"original,omitempty"`
+	Mutated  string       `json:"mutated,omitempty"`
+	Status   MutantStatus `json:"status,omitempty"`
 }
 
 // language is the language of a source file, by its extension. Extensions

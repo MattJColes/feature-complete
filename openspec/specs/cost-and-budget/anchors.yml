@@ -43,3 +43,10 @@ cost-and-budget.mutation-trigger:
     kind: function_declaration
     has: { field: name, regex: '^ShouldRun$' }
   files: [internal/core/mutation/trigger.go]
+
+cost-and-budget.mutation-budget:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^mutationSteps$' }
+  files: [internal/runner/run/run.go]

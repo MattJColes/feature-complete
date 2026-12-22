@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/mxschmitt/playwright-go"
 
@@ -275,7 +276,7 @@ func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (tes
 			return sb, func(ctx context.Context) error { return s.st.closeSandbox(ctx, sb) }, nil
 		},
 		Evidence: s.st.o.Evidence, Model: s.st.o.Model, ModelName: s.st.mainModel(), Criteria: criteria,
-		Risk: req.Risk, MutationTools: buildinfo.MutationToolsImage, Mutator: s.sb,
+		Risk: req.Risk, MutationTools: buildinfo.MutationToolsImage, Mutator: s.sb, DeferMutants: true,
 	})
 	if err != nil {
 		return out, fmt.Errorf("live: %w", err)
@@ -284,4 +285,29 @@ func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (tes
 		return out, err
 	}
 	return out, nil
+}
+
+// Mutants runs a batch of the mutation plan in the head sandbox.
+func (s *session) Mutants(ctx context.Context, plan testaudit.MutationPlan, batch []testaudit.Mutant, timeout time.Duration) ([]testaudit.Mutant, error) {
+	// A resumed run replays the plan on a new sandbox, perhaps on a new
+	// machine, so the tools are prepared here too; the sandbox does it once.
+	tools, err := s.sb.MutationTools(ctx, plan.Tools.Ref)
+	if err != nil {
+		return nil, fmt.Errorf("live: %w", err)
+	}
+	out, err := testaudit.RunMutants(ctx, s.sb, tools, batch, timeout)
+	if err != nil {
+		return nil, fmt.Errorf("live: %w", err)
+	}
+	return out, nil
+}
+
+// FinishMutation records the mutants that ran as evidence and returns the
+// mutation result and findings.
+func (s *session) FinishMutation(ctx context.Context, plan testaudit.MutationPlan, ran []testaudit.Mutant, stop string) (contract.Mutation, []contract.Finding, error) {
+	m, findings, err := testaudit.FinishMutation(ctx, s.st.o.Evidence, plan, ran, stop)
+	if err != nil {
+		return m, nil, fmt.Errorf("live: %w", err)
+	}
+	return m, findings, nil
 }

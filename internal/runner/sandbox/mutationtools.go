@@ -46,9 +46,9 @@ func (e *ToolsUnavailableError) Error() string { return "mutation tools unavaila
 // MutationTools is the pinned tools image, unpacked into a volume.
 type MutationTools struct {
 	// Ref is the image, repository@sha256:digest.
-	Ref string
+	Ref string `json:"ref"`
 	// Volume holds the image's /tools, filled once per digest.
-	Volume string
+	Volume string `json:"volume"`
 }
 
 // Mount is the --mount value that puts the tools at ToolsDir, read-only.
@@ -59,9 +59,18 @@ func (t MutationTools) Mount() string {
 // MutationTools pulls the pinned tools image by digest and unpacks it into
 // a volume for the mutation containers. A missing pin, a failed pull or an
 // image under another digest is a ToolsUnavailableError: the check skips
-// with its reason and no tool runs.
+// with its reason and no tool runs. A sandbox prepares them once and
+// answers later calls for the same image from what it holds.
 func (s *Sandbox) MutationTools(ctx context.Context, ref string) (MutationTools, error) {
-	return prepareTools(ctx, s.docker, ref)
+	if s.tools != nil && s.tools.Ref == ref {
+		return *s.tools, nil
+	}
+	tools, err := prepareTools(ctx, s.docker, ref)
+	if err != nil {
+		return MutationTools{}, err
+	}
+	s.tools = &tools
+	return tools, nil
 }
 
 // toolsRef is an image pinned by digest, with no tag.

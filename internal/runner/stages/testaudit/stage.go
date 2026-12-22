@@ -50,6 +50,9 @@ type StageDeps struct {
 	// mutation container. Without either the mutation check skips.
 	MutationTools string
 	Mutator       Mutator
+	// DeferMutants leaves running the mutants to the caller: the result
+	// carries the plan, and tests.mutation is filled in once they ran.
+	DeferMutants bool
 }
 
 // Result is what the test audit found.
@@ -60,6 +63,9 @@ type Result struct {
 	Usage    model.Usage
 	// Spend is Usage priced for the model that mapped the tests.
 	Spend runtime.Usage
+	// MutationPlan is the mutants left to run, when DeferMutants asked
+	// for them.
+	MutationPlan *MutationPlan `json:",omitempty"`
 }
 
 // Audit is the test audit: the suite on the head build, the revert check on
@@ -153,16 +159,26 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 		tests.UntestedCriteria = mapping.Untested
 		findings = append(findings, weak...)
 	}
-	mutated, mutantFindings, err := MutationCheck(ctx, MutationDeps{
+	md := MutationDeps{
 		Config: deps.Tests.Mutation, Risk: deps.Risk, ToolsImage: deps.MutationTools, Mutator: deps.Mutator,
 		Files: deps.Files, Diff: deps.Diff, Evidence: deps.Evidence,
 		Selected: selected, Mapping: mapping, MappingFailed: mappingFailed,
-	})
+	}
+	var plan *MutationPlan
+	var mutated contract.Mutation
+	var mutantFindings []contract.Finding
+	if deps.DeferMutants {
+		plan, mutated, err = PlanMutation(ctx, md)
+	} else {
+		mutated, mutantFindings, err = MutationCheck(ctx, md)
+	}
 	if err != nil {
 		return Result{Usage: usage, Spend: spend}, err
 	}
-	mutated.SkippedReason = deps.Evidence.Redact(mutated.SkippedReason)
-	tests.Mutation = &mutated
+	if plan == nil {
+		mutated.SkippedReason = deps.Evidence.Redact(mutated.SkippedReason)
+		tests.Mutation = &mutated
+	}
 	findings = append(findings, mutantFindings...)
 	// Suite and Revert know only the pattern rules. What they quote from the
 	// test output, such as a failing test's name, leaves redacted with the
@@ -182,7 +198,7 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 			ids[i] = deps.Evidence.Redact(id)
 		}
 	}
-	return Result{Tests: tests, Findings: findings, Mapping: mapping, Usage: usage, Spend: spend}, nil
+	return Result{Tests: tests, Findings: findings, Mapping: mapping, Usage: usage, Spend: spend, MutationPlan: plan}, nil
 }
 
 // revertCheck builds the revert tree, boots it build-only and runs the new

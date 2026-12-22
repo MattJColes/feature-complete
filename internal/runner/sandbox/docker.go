@@ -173,6 +173,8 @@ type Sandbox struct {
 	// volume holding their tree, once made.
 	mutationRuns   int
 	mutationVolume string
+	// tools is the mutation tools image this sandbox prepared, once it has.
+	tools *MutationTools
 	// owner is the owner label for this process, empty where it cannot be
 	// read; gone stands in for ownerGone in tests.
 	owner string
