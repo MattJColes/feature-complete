@@ -1,0 +1,77 @@
+{
+  "tools": {
+    "stryker": "10.2.0"
+  },
+  "tests": [
+    "tests/export.test.ts::exports every visible invoice",
+    "tests/export.test.ts::filters the export by date"
+  ],
+  "mutants": [
+    {
+      "id": "src/app/api/invoices/export/route.ts:12:7-12:28:ConditionalExpression:1",
+      "tool": "stryker",
+      "path": "src/app/api/invoices/export/route.ts",
+      "line": 12,
+      "column": 7,
+      "operator": "ConditionalExpression",
+      "status": "killed",
+      "original": "  if (!session.account) {",
+      "mutated": "  if (false) {"
+    },
+    {
+      "id": "src/app/api/invoices/export/route.ts:15:21-15:52:MethodExpression:2",
+      "tool": "stryker",
+      "path": "src/app/api/invoices/export/route.ts",
+      "line": 15,
+      "column": 21,
+      "operator": "MethodExpression",
+      "status": "killed",
+      "original": "  const rows = invoices.filter((i) => i.issued >= from);",
+      "mutated": "  const rows = invoices;"
+    },
+    {
+      "id": "src/app/api/invoices/export/route.ts:15:39-15:51:EqualityOperator:3",
+      "tool": "stryker",
+      "path": "src/app/api/invoices/export/route.ts",
+      "line": 15,
+      "column": 39,
+      "operator": "EqualityOperator",
+      "status": "killed",
+      "original": "  const rows = invoices.filter((i) => i.issued >= from);",
+      "mutated": "  const rows = invoices.filter((i) => i.issued < from);"
+    },
+    {
+      "id": "src/app/api/invoices/export/route.ts:15:39-15:51:EqualityOperator:4",
+      "tool": "stryker",
+      "path": "src/app/api/invoices/export/route.ts",
+      "line": 15,
+      "column": 39,
+      "operator": "EqualityOperator",
+      "status": "survived",
+      "original": "  const rows = invoices.filter((i) => i.issued >= from);",
+      "mutated": "  const rows = invoices.filter((i) => i.issued > from);"
+    },
+    {
+      "id": "src/app/api/invoices/export/route.ts:18:10-18:40:StringLiteral:5",
+      "tool": "stryker",
+      "path": "src/app/api/invoices/export/route.ts",
+      "line": 18,
+      "column": 10,
+      "operator": "StringLiteral",
+      "status": "killed",
+      "original": "  return csv(rows, \"invoices.csv\");",
+      "mutated": "  return csv(rows, \"\");"
+    },
+    {
+      "id": "src/app/api/invoices/export/route.ts:18:3-18:40:BlockStatement:6",
+      "tool": "stryker",
+      "path": "src/app/api/invoices/export/route.ts",
+      "line": 18,
+      "column": 3,
+      "operator": "BlockStatement",
+      "status": "timed_out",
+      "original": "  return csv(rows, \"invoices.csv\");",
+      "mutated": "  while (true) {}"
+    }
+  ]
+}

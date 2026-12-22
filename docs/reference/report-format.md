@@ -56,7 +56,7 @@ The summary has a fixed shape, in this order:
 1. A heading: `## feature-complete: <verdict> (<n> of <m> criteria verified)`.
 2. For a `not_runnable` or `not_applicable` run, a `**Reason:**` line, such as `boot failed`.
 3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(assumed)` for an [assumed criterion](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
-4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), the [forward check](glossary.md#forward-check) when the change edited or deleted tests, and any criterion no new test covers. It reads `not run.` when there was no test audit.
+4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), the [forward check](glossary.md#forward-check) when the change edited or deleted tests, and any criterion no new test covers. It also gives the [mutation check](glossary.md#mutation-check) score, or the reason the check was skipped. It reads `not run.` when there was no test audit.
 5. A Security line when the result has a `security` summary. It shows the
    [security probe](glossary.md#security-probe) level, confirmed hits and
    the route count if known. It lists excluded path patterns and names
@@ -196,7 +196,7 @@ The fields a run fills in are:
 | `model` | The `provider`, `model` and `triage_model` that answered |
 | `criteria` | One entry per criterion: the criterion, `proposed_status`, `status`, `rule`, `reason_code`, the model's `reasoning`, how many `attempts` started, and the valid `evidence_ids` |
 | `findings` | Every [finding](glossary.md#finding). See [Findings](#findings) |
-| `tests` | The test audit: `command`, `outcome`, counts, `revert_check`, `forward_check` and `untested_criteria` |
+| `tests` | The test audit: `command`, `outcome`, counts, `revert_check`, `forward_check`, `mutation` and `untested_criteria` |
 | `sweep` | The baseline sweep counts |
 | `usage` | Minutes, model calls, tokens and the estimated spend, for [budgets](../how-to/set-a-budget.md). Never shown in a report |
 | `warnings` | Each [warning](#warnings), with its `code` and `message` |
@@ -224,6 +224,7 @@ says the evidence was left out.
 | `test_audit` | `tests` | `test-edited-as-described` | `info`, for an edited test whose base version fails on your change because a criterion asks for the new behaviour |
 | `test_audit` | `tests` | `deleted-test-fails` | `medium`, for a deleted test that fails on your change. It points at the base side of the diff |
 | `test_audit` | `tests` | `suite-failed` | `medium`, when the test suite fails or does not build on your branch |
+| `test_audit` | `tests` | `mutant-survived` | `medium`, for a [mutant](glossary.md#mutation-check) on a changed line that the tests mapped to the criteria do not kill. It points at the mutated line and cites the mutation test result. When that result is over its size cap, the check reports no score and raises no such finding, because nothing could confirm them |
 | `test_audit` | `tests` | `weak-test` | `low` and unconfirmed, for a test that checks too little |
 | `test_audit` | `tests` | `mapping-failed` | `info` and unconfirmed, when the model's answer about which criteria the new tests cover did not fit its schema. The suite and the revert check still count |
 

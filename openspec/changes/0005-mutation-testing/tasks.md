@@ -107,9 +107,9 @@ spec, with its anchor, in the task that builds it.
 - **Acceptance test:** golden reports for a full kill, a surviving mutant and a partial run; a tampered score is refused by the post job.
 - **Docs:** `docs/reference/report-format.md`, `docs/how-to/read-a-report.md`.
 
-- [ ] 66.1 Red
-- [ ] 66.2 Green
-- [ ] 66.3 Docs
+- [x] 66.1 Red
+- [x] 66.2 Green
+- [x] 66.3 Docs
 
 ## 67. Bench Cases
 

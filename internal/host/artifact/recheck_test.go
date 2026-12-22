@@ -250,3 +250,38 @@ func TestInlineStopsTruncatedHunkAtNextFile(t *testing.T) {
 		t.Fatalf("inline %v", got)
 	}
 }
+
+func sampleMutationRecord(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile("../../../examples/report/evidence/test_audit/mutation.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+// removeEvidence drops a sample item and its file.
+func removeEvidence(t *testing.T, dir, path string) {
+	t.Helper()
+	idx := openedSample(t, dir).Index
+	kept := idx.Items[:0]
+	for _, it := range idx.Items {
+		if it.Path != path {
+			kept = append(kept, it)
+		}
+	}
+	if len(kept) == len(idx.Items) {
+		t.Fatalf("no such sample item %s", path)
+	}
+	idx.Items = kept
+	data, err := json.Marshal(idx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "evidence", "evidence.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "evidence", path)); err != nil {
+		t.Fatal(err)
+	}
+}

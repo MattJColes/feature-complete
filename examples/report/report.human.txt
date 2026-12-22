@@ -16,10 +16,12 @@ Criteria
 Findings
   MEDIUM  accessibility  Accessibility: button-name on GET /invoices
                          GET /invoices
+  MEDIUM  tests          An equality operator mutant on line 15 survives the tests
+                         src/app/api/invoices/export/route.ts:15
   LOW     tests          answers the export request only checks that the code ran (unconfirmed)
                          tests/export.test.ts:34
 
-Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
+Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. Mutation check on the changed lines: mutants 5/6 killed (1 by timing out), 1 survived. No new test covers criterion 3, criterion 4, criterion 5.
 Runtime   3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 
 Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.

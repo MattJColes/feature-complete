@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 )
@@ -242,21 +243,25 @@ func SurvivorFinding(m Mutant, criteria []string, item contract.EvidenceItem) co
 			ran = "the test files that hold the tests for " + strings.Join(criteria, ", ")
 		}
 	}
-	body := fmt.Sprintf("The mutation check changed line %d and %s still passed, so they do not notice this line changing.",
-		m.Line, ran)
+	// One line, no fence: the post job defangs fences in every string.
+	change := fmt.Sprintf("changed line %d", m.Line)
 	if m.Original != "" || m.Mutated != "" {
-		body += fmt.Sprintf("\n\n```diff\n-%s\n+%s\n```\n\n", strings.TrimSpace(m.Original), strings.TrimSpace(m.Mutated))
-	} else if m.Operator != "" {
-		body += fmt.Sprintf(" The mutation was %s. ", m.Operator)
-	} else {
-		body += " "
+		change = fmt.Sprintf("changed line %d from `%s` to `%s`", m.Line, codeText(m.Original), codeText(m.Mutated))
+	}
+	body := fmt.Sprintf("The mutation check %s, and %s still passed, so they do not notice this line changing. ", change, ran)
+	if m.Original == "" && m.Mutated == "" && m.Operator != "" {
+		body += fmt.Sprintf("The mutation was %s. ", operatorWords(m.Operator))
 	}
 	body += "Tests outside the selection may still kill it. Some mutants cannot change behaviour at all; " +
 		"if this is one, dismiss the finding."
 	// mutmut names no operator; gremlins does.
 	title := fmt.Sprintf("A mutant on line %d survives the tests", m.Line)
-	if m.Operator != "" {
-		title = fmt.Sprintf("A %s mutant on line %d survives the tests", strings.ToLower(m.Operator), m.Line)
+	if op := operatorWords(m.Operator); op != "" {
+		article := "A"
+		if strings.ContainsRune("aeiou", rune(op[0])) {
+			article = "An"
+		}
+		title = fmt.Sprintf("%s %s mutant on line %d survives the tests", article, op, m.Line)
 	}
 	return cite(contract.Finding{
 		Path:     m.Path,
@@ -268,6 +273,30 @@ func SurvivorFinding(m Mutant, criteria []string, item contract.EvidenceItem) co
 		Source:   string(contract.StageTestAudit),
 		Rule:     "mutant-survived",
 	}, item)
+}
+
+// codeText is a source line as one inline code span's text: spaces
+// collapsed and backticks dropped, so the line cannot end the span.
+func codeText(line string) string {
+	return strings.ReplaceAll(strings.Join(strings.Fields(line), " "), "`", "")
+}
+
+// operatorWords turns gremlins' CONDITIONALS_BOUNDARY and Stryker's
+// EqualityOperator into lower-case words.
+func operatorWords(op string) string {
+	var b strings.Builder
+	for i, r := range op {
+		switch {
+		case r == '_':
+			b.WriteRune(' ')
+		case unicode.IsUpper(r) && i > 0 && unicode.IsLower(rune(op[i-1])):
+			b.WriteRune(' ')
+			b.WriteRune(unicode.ToLower(r))
+		default:
+			b.WriteRune(unicode.ToLower(r))
+		}
+	}
+	return b.String()
 }
 
 // Summarise counts the mutants that ran for the result. A timed-out

@@ -676,6 +676,21 @@
       "redaction": "applied",
       "alt": "Two outside calls during the sweep",
       "requests_completed": 0
+    },
+    {
+      "id": "ev-0036",
+      "kind": "test_result",
+      "subkind": "mutation",
+      "path": "test_audit/mutation.json",
+      "media_type": "application/json",
+      "sha256": "eb13256353409b30a710b166bfa1d179242e5fd72e463af33c7c3a1c568eb3af",
+      "size": 2567,
+      "stage": "test_audit",
+      "captured_at": "2026-12-14T09:12:30Z",
+      "source": "tool",
+      "tool": "tests",
+      "redaction": "applied",
+      "alt": "Mutation test result: 6 mutants on the changed lines"
     }
   ]
 }

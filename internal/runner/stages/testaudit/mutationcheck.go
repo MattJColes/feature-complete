@@ -310,15 +310,25 @@ func RunMutants(ctx context.Context, m Mutator, tools sandbox.MutationTools, pla
 
 // FinishMutation records the mutants that ran as the test result item and
 // turns them into the result and a finding for each survivor. stop is why
-// the check ended early, or "".
+// the check ended early, or "". A record left out for size reports no score
+// and no survivor, with the reason, since nothing could confirm them.
 func FinishMutation(ctx context.Context, w *capture.Writer, plan MutationPlan, ran []Mutant, stop string) (contract.Mutation, []contract.Finding, error) {
 	notRun := plan.NotRun + len(plan.Mutants) - len(ran)
 	summary := Summarise(ran, notRun, plan.Skipped)
 	if stop != "" {
 		summary.Partial, summary.StopReason = true, stop
 	}
-	item, err := recordMutants(ctx, w, ran, plan)
-	if err != nil {
+	item, err := recordMutants(ctx, w, ran, plan, notRun)
+	var dropped *capture.DropError
+	switch {
+	case errors.As(err, &dropped):
+		// The post job recounts the score and each survivor from the record,
+		// and refuses a result that claims either without it.
+		s := skipMutation(fmt.Sprintf("its record of %d %s is %d bytes, over the %d-byte evidence size cap, so no score can be checked",
+			len(ran), plural(len(ran), "mutant", "mutants"), dropped.Dropped.Size, dropped.Dropped.Cap))
+		s.SkippedLanguages = plan.Skipped
+		return s, nil, nil
+	case err != nil:
 		return contract.Mutation{}, nil, err
 	}
 	var findings []contract.Finding
@@ -440,15 +450,17 @@ type recordedMutant struct {
 }
 
 // recordMutants keeps every mutant that ran, and the tests that ran them,
-// as the test result item the findings cite. Over the size cap it is left
-// out, and the findings are not confirmed.
-func recordMutants(ctx context.Context, w *capture.Writer, ran []Mutant, plan MutationPlan) (contract.EvidenceItem, error) {
+// as the test result item the findings cite, with a count of the planned
+// mutants that never started. Over its size cap, or over what is left of
+// the bundle cap, it is left out and the *capture.DropError is returned.
+func recordMutants(ctx context.Context, w *capture.Writer, ran []Mutant, plan MutationPlan, notStarted int) (contract.EvidenceItem, error) {
 	doc := struct {
+		NotStarted  int               `json:"not_started,omitzero"`
 		Tools       map[string]string `json:"tools"`
 		Tests       []string          `json:"tests"`
 		Mutants     []recordedMutant  `json:"mutants"`
 		SkipReasons map[string]string `json:"skip_reasons,omitzero"`
-	}{Tools: map[string]string{}, Tests: append([]string{}, plan.Tests...), Mutants: []recordedMutant{}, SkipReasons: plan.SkipReasons}
+	}{NotStarted: notStarted, Tools: map[string]string{}, Tests: append([]string{}, plan.Tests...), Mutants: []recordedMutant{}, SkipReasons: plan.SkipReasons}
 	for _, lang := range plan.Languages {
 		switch lang {
 		case "go":
@@ -478,7 +490,7 @@ func recordMutants(ctx context.Context, w *capture.Writer, ran []Mutant, plan Mu
 		Stage: contract.StageTestAudit, Source: capture.SourceTool, Tool: "tests",
 		Alt: fmt.Sprintf("Mutation test result: %d mutants on the changed lines", len(ran)),
 	})
-	if err != nil && !errors.Is(err, capture.ErrDropped) {
+	if err != nil {
 		return contract.EvidenceItem{}, fmt.Errorf("mutation check: record the mutants: %w", err)
 	}
 	return item, nil
