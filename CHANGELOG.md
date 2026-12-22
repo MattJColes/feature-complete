@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.0](https://github.com/MattJColes/feature-complete/compare/v0.23.0...v0.24.0) (2026-12-22)
+
+
+### Features
+
+* show exclusions and skipped checks in security reports ([#212](https://github.com/MattJColes/feature-complete/issues/212)) ([12a0de9](https://github.com/MattJColes/feature-complete/commit/12a0de94d31477c943535acad1a640267ca228b0accc8eefc197d22b78ccb0ca))
+* show the mutation score in the report and recount it in the post job ([#210](https://github.com/MattJColes/feature-complete/issues/210)) ([d3b1dc0](https://github.com/MattJColes/feature-complete/commit/d3b1dc077c70dd0e2f85417c238c7e51464fb18393a01daef5c7ececb808b8f5))
+
 ## [0.23.0](https://github.com/MattJColes/feature-complete/compare/v0.22.0...v0.23.0) (2026-12-22)
 
 
