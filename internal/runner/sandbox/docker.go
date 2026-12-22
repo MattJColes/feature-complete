@@ -169,6 +169,10 @@ type Sandbox struct {
 	testRuns int
 	// cliRuns numbers the shell tool's commands, to name their containers.
 	cliRuns int
+	// mutationRuns numbers the mutation containers; mutationVolume is the
+	// volume holding their tree, once made.
+	mutationRuns   int
+	mutationVolume string
 	// owner is the owner label for this process, empty where it cannot be
 	// read; gone stands in for ownerGone in tests.
 	owner string
@@ -816,6 +820,13 @@ func (s *Sandbox) Close(ctx context.Context) error {
 	}
 	if err := s.removeGatewayVolume(ctx); err != nil {
 		errs = append(errs, err)
+	}
+	if s.mutationVolume != "" {
+		if _, err := s.docker.output(ctx, "volume", "rm", "-f", s.mutationVolume); err != nil {
+			errs = append(errs, err)
+		} else {
+			s.mutationVolume = ""
+		}
 	}
 	if err := s.leave(ctx); err != nil {
 		errs = append(errs, err)

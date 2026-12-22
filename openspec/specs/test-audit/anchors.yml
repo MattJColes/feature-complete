@@ -36,3 +36,24 @@ test-audit.forward-check:
     kind: function_declaration
     has: { field: name, regex: '^Forward$' }
   files: [internal/runner/stages/testaudit/forward.go]
+
+test-audit.mutation-lines:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^OnChangedLines$' }
+  files: [internal/runner/stages/testaudit/mutate.go]
+
+test-audit.mutation-tests:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^mutationTests$' }
+  files: [internal/runner/stages/testaudit/mutationcheck.go]
+
+test-audit.mutant-survived:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^SurvivorFinding$' }
+  files: [internal/runner/stages/testaudit/mutate.go]

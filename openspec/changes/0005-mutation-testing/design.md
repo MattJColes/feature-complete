@@ -100,9 +100,14 @@ says the package's tests miss the line.
 Mutation tools rewrite source in place. The head build's root filesystem is
 read-only, so the runner copies the head checkout to a mutation tree,
 mounts it into a container from the head test image with the same
-hardening and no network, and runs the adapter there. The tree layout
-follows the revert check's tree (`RevertTree`), and the forward check in
-[issue 186](https://github.com/MattJColes/feature-complete/issues/186) when it lands.
+hardening and no network, and runs the adapter there. Task 61 changed how
+the tree is made: the container copies the image's own working directory to
+a volume, rather than mounting a copy of the checkout. The image's tree is
+the head build, with what the build added, such as installed packages, and
+its paths are the ones the tests already run from. The container is the
+test service from a copy of the frozen compose model, with
+`network_mode: none` and the tools and tree volumes added, so it keeps
+every other part of the service's hardening.
 
 ### 5. Tools ship pinned with the release, installed offline
 

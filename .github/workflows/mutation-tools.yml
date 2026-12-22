@@ -12,7 +12,9 @@ on:
     paths:
       - Dockerfile.mutation-tools
       - images/mutation-tools/**
-      - internal/runner/sandbox/mutationtools*.go
+      - internal/runner/sandbox/mutat*.go
+      - internal/runner/stages/testaudit/mutat*.go
+      - testdata/apps/invoices-changes/mutation-*/**
       - .github/workflows/mutation-tools.yml
   push:
     branches: [main]
@@ -46,7 +48,11 @@ jobs:
           FC_MUTATION_TOOLS_IMAGE: fc-mutation-tools:ci
           FC_REQUIRE_MUTATION_TOOLS: "1"
           FC_REQUIRE_DOCKER: "1"
-        run: go test -count=1 -run 'MutationTools|PythonInstall|StrykerInstall|ToolVersions' ./internal/runner/sandbox
+        # The tools image's own test, then the mutation check end to end on
+        # the invoices app's seed and control changes.
+        run: |
+          go test -count=1 -run 'MutationTools|MutationModel|PythonInstall|StrykerInstall|ToolVersions' ./internal/runner/sandbox
+          go test -count=1 -timeout 20m -run 'TestAMutantOnAnUntestedBoundarySurvives|TestBoundaryTestsKillEveryMutant' ./internal/runner/stages/testaudit
 
   publish:
     needs: test

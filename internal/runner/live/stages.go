@@ -11,6 +11,7 @@ import (
 	"github.com/mxschmitt/playwright-go"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
 	"github.com/MattJColes/feature-complete/internal/runner/agent"
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/run"
@@ -274,6 +275,7 @@ func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (tes
 			return sb, func(ctx context.Context) error { return s.st.closeSandbox(ctx, sb) }, nil
 		},
 		Evidence: s.st.o.Evidence, Model: s.st.o.Model, ModelName: s.st.mainModel(), Criteria: criteria,
+		Risk: req.Risk, MutationTools: buildinfo.MutationToolsImage, Mutator: s.sb,
 	})
 	if err != nil {
 		return out, fmt.Errorf("live: %w", err)

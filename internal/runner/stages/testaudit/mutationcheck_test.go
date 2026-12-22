@@ -1,0 +1,210 @@
+package testaudit
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/capture"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
+)
+
+// fakeMutator answers the dry run with list and each mutant with the
+// status in statuses, by ID; it records the scripts it ran.
+type fakeMutator struct {
+	toolsErr error
+	list     string
+	listExit int
+	statuses map[string]string
+	scripts  []string
+}
+
+func (f *fakeMutator) MutationTools(context.Context, string) (sandbox.MutationTools, error) {
+	return sandbox.MutationTools{Ref: "r@sha256:" + strings.Repeat("1", 64), Volume: "v"}, f.toolsErr
+}
+
+func (f *fakeMutator) Mutate(_ context.Context, _ sandbox.MutationTools, script string, _ time.Duration) (sandbox.TestRun, error) {
+	f.scripts = append(f.scripts, script)
+	if strings.Contains(script, "--dry-run") {
+		return sandbox.TestRun{Output: fmt.Appendf(nil, "noise\n%s%d\n%s", exitMarker, f.listExit, f.list)}, nil
+	}
+	for id, status := range f.statuses {
+		if strings.Contains(script, "'"+id+"'") {
+			doc := fmt.Sprintf(`{"files":[{"file_name":"discount.go","mutations":[{"id":%q,"type":"CONDITIONALS_BOUNDARY","status":%q,"line":6,"column":11,"original":"if cents > 10000 {","mutated":"if cents >= 10000 {"}]}]}`, id, status)
+			return sandbox.TestRun{Output: []byte(exitMarker + "0\n" + doc)}, nil
+		}
+	}
+	return sandbox.TestRun{Output: []byte(exitMarker + "1\n")}, nil
+}
+
+const discountDiff = `diff --git a/discount.go b/discount.go
+--- a/discount.go
++++ b/discount.go
+@@ -4,2 +4,5 @@ func bulkDiscount(cents int) int {
+-	return cents / 20
++	if cents > 10000 {
++		return cents / 10
++	}
++	return 0
+`
+
+func listOf(ids ...string) string {
+	var ms []string
+	for i, id := range ids {
+		ms = append(ms, fmt.Sprintf(`{"id":%q,"type":"OP%d","status":"RUNNABLE","line":%d,"column":1}`, id, i, 5+i%2))
+	}
+	return `{"files":[{"file_name":"discount.go","mutations":[` + strings.Join(ms, ",") + `]}]}`
+}
+
+func mutationDeps(t *testing.T, f *fakeMutator) MutationDeps {
+	t.Helper()
+	w, err := capture.NewWriter(t.TempDir(), "fc/1/local/invoices/abc/def", nil, capture.DefaultCaps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	sel := Selected{File: "discount_test.go", Line: 5, Case: Case{Name: "TestBulkDiscountOnALargeOrder", Package: "invoices"}}
+	return MutationDeps{
+		Risk:     &contract.Risk{Level: contract.RiskHigh, Source: contract.RiskSourceReview},
+		Mutator:  f,
+		Files:    []contract.ChangedFile{{Path: "discount.go", Status: "modified"}, {Path: "discount_test.go", Status: "added"}},
+		Diff:     discountDiff,
+		Evidence: w,
+		Selected: []Selected{sel},
+		Mapping:  Mapping{Criteria: map[string][]string{sel.ID(): {"ac-1"}}},
+	}
+}
+
+func TestMutationCheckSkipsWithAReason(t *testing.T) {
+	off := &contract.MutationConfig{Mode: contract.MutationModeOff}
+	cases := map[string]struct {
+		edit func(*MutationDeps)
+		want string
+	}{
+		"no risk marker":    {func(d *MutationDeps) { d.Risk = nil }, "risk of change is unknown"},
+		"a medium risk":     {func(d *MutationDeps) { d.Risk.Level = contract.RiskMedium }, "medium"},
+		"turned off":        {func(d *MutationDeps) { d.Config = off }, "off"},
+		"only Ruby changed": {func(d *MutationDeps) { d.Files, d.Diff = nil, "" }, "no changed line"},
+		"no mapped test":    {func(d *MutationDeps) { d.Mapping = Mapping{} }, "no test covers the change"},
+		"no sandbox":        {func(d *MutationDeps) { d.Mutator = nil }, "no sandbox"},
+		"no tools image": {func(d *MutationDeps) {
+			d.Mutator.(*fakeMutator).toolsErr = &sandbox.ToolsUnavailableError{Reason: "this build pins no image"}
+		}, "pins no image"},
+		"the suite fails":    {func(d *MutationDeps) { d.Mutator.(*fakeMutator).listExit = 1 }, "tests fail on the unmutated tree"},
+		"no mutant in range": {func(d *MutationDeps) { d.Mutator.(*fakeMutator).list = `{"files":[]}` }, "no mutant on the changed lines"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := &fakeMutator{list: listOf("m1")}
+			d := mutationDeps(t, f)
+			c.edit(&d)
+			m, findings, err := MutationCheck(t.Context(), d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Ran || !strings.Contains(m.SkippedReason, c.want) || len(findings) != 0 {
+				t.Fatalf("result = %+v, findings %v, want skipped naming %q", m, findings, c.want)
+			}
+			for _, s := range f.scripts {
+				if !strings.Contains(s, "--dry-run") {
+					t.Errorf("a mutant ran on a skipped check: %s", s)
+				}
+			}
+		})
+	}
+}
+
+func TestMutationCheckRunsTheTestsOfAFailedMapping(t *testing.T) {
+	f := &fakeMutator{list: listOf("m1"), statuses: map[string]string{"m1": "KILLED"}}
+	d := mutationDeps(t, f)
+	d.Mapping, d.MappingFailed = Mapping{}, true
+	m, _, err := MutationCheck(t.Context(), d)
+	if err != nil || !m.Ran || *m.Killed != 1 {
+		t.Fatalf("result = %+v, %v, want the new test run against the mutant", m, err)
+	}
+}
+
+func TestMutationCheckCapsTheMutantsAndCountsTheRest(t *testing.T) {
+	f := &fakeMutator{list: listOf("m1", "m2", "m3"), statuses: map[string]string{"m1": "KILLED", "m2": "KILLED", "m3": "LIVED"}}
+	// In line order m3 (line 5) runs before m2 (line 6), which the cap leaves out.
+	d := mutationDeps(t, f)
+	limit := 2
+	d.Config = &contract.MutationConfig{Mode: contract.MutationModeRisk, MaxMutants: &limit}
+	m, findings, err := MutationCheck(t.Context(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !m.Ran || *m.Mutants != 2 || *m.NotRun != 1 || *m.Survived != 1 || len(findings) != 1 {
+		t.Fatalf("result = %+v, findings %d, want two run and one left", m, len(findings))
+	}
+	if f := findings[0]; f.Rule != "mutant-survived" || f.Path != "discount.go" || !f.Confirmed {
+		t.Errorf("finding = %+v", f)
+	}
+}
+
+func TestMutationCheckRefusesAnUnsafeMutantID(t *testing.T) {
+	f := &fakeMutator{list: listOf("m1'; rm -rf /; '")}
+	d := mutationDeps(t, f)
+	m, findings, err := MutationCheck(t.Context(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.scripts) != 1 || *m.NotRun != 1 || len(findings) != 0 {
+		t.Fatalf("scripts = %q, result = %+v: an unsafe ID reached a shell", f.scripts, m)
+	}
+}
+
+func TestMutationCheckStopsAtTheTimeLimit(t *testing.T) {
+	f := &fakeMutator{list: listOf("m1", "m2"), statuses: map[string]string{"m1": "KILLED", "m2": "KILLED"}}
+	d := mutationDeps(t, f)
+	clock := time.Unix(0, 0)
+	d.Now = func() time.Time {
+		clock = clock.Add(4 * time.Minute)
+		return clock
+	}
+	m, _, err := MutationCheck(t.Context(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !m.Partial || m.StopReason != "timeout" || *m.Mutants != 1 || *m.NotRun != 1 {
+		t.Fatalf("result = %+v, want one run and then a timeout", m)
+	}
+}
+
+func TestMutationItemHoldsEveryMutantThatRan(t *testing.T) {
+	f := &fakeMutator{list: listOf("m1"), statuses: map[string]string{"m1": "LIVED"}}
+	d := mutationDeps(t, f)
+	if _, _, err := MutationCheck(t.Context(), d); err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range d.Evidence.Index().Items {
+		if it.Path == "test_audit/mutation.json" {
+			if it.Kind != contract.EvidenceTestResult || it.Subkind != "mutation" {
+				t.Errorf("item = %+v", it)
+			}
+			_, data, err := d.Evidence.Read(it.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(data), `"status": "survived"`) || !strings.Contains(string(data), "TestBulkDiscountOnALargeOrder") {
+				t.Errorf("item = %s", data)
+			}
+			return
+		}
+	}
+	t.Fatal("no mutation item")
+}
+
+// The fixtures these tests read must exist.
+func TestGremlinsFixturesExist(t *testing.T) {
+	for _, name := range []string{"list.json", "lived.json", "killed.json"} {
+		if _, err := os.Stat(filepath.Join("testdata", "gremlins", name)); err != nil {
+			t.Error(err)
+		}
+	}
+}
