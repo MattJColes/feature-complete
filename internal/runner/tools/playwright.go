@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"strconv"
 
 	"github.com/mxschmitt/playwright-go"
 
@@ -90,3 +91,50 @@ func (pp playwrightPage) Screenshot(context.Context) ([]byte, error) {
 }
 
 func (pp playwrightPage) URL() string { return pp.a.Page().URL() }
+
+func (pp playwrightPage) Inspect(ctx context.Context, t Target, property string) (*string, error) {
+	var value *string
+	err := pp.a.Do(ctx, func(p playwright.Page) error {
+		if property == "document_title" {
+			title, err := p.Title()
+			value = &title
+			return err //nolint:wrapcheck // Do wraps it
+		}
+		l := locate(p, t)
+		if t.Name == "" {
+			l = p.GetByRole(playwright.AriaRole(t.Role))
+		}
+		var raw any
+		var err error
+		switch property {
+		case "text":
+			raw, err = l.InnerText()
+		case "disabled", "checked":
+			var state bool
+			if property == "disabled" {
+				state, err = l.IsDisabled()
+			} else {
+				state, err = l.IsChecked()
+			}
+			raw = strconv.FormatBool(state)
+		case "font-family", "font-size", "text-align", "vertical-align", "overflow-x", "overflow-y", "width", "height":
+			raw, err = l.Evaluate(`(el, key) => getComputedStyle(el).getPropertyValue(key)`, property)
+		default:
+			// GetAttribute conflates missing attributes with empty strings.
+			raw, err = l.Evaluate(`(el, key) => el.getAttribute(key)`, property)
+		}
+		if err != nil || raw == nil {
+			return err
+		}
+		s, ok := raw.(string)
+		if !ok {
+			return fmt.Errorf("unexpected property type %T", raw)
+		}
+		value = &s
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("inspect %s: %w", property, err)
+	}
+	return value, nil
+}

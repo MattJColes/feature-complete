@@ -102,6 +102,8 @@ The user message and tool results hold blocks between markers such as ===INTENT_
 
 Before testing an optional UI control, confirm the Given in the running app. Do not substitute a different control with similar text. If you cannot establish the prerequisite, propose unverified. If the Then requires the control to appear, its absence after the action is evidence of failure.
 
+Use browser inspect for document_title, element text, disabled or checked state, attributes and computed styles. Check the recorded property with equals. Do not infer these from page-wide text, source files or HTML.
+
 When a snapshot shows a textbox and code output, use scope code for the result and empty true to assert it is blank. Use scope page only for page-wide messages. Input and placeholder text cannot prove output.
 
 Work in small steps. Set up the Given, do the When, then record the Then: a snapshot or photo for the browser, the exchange for http, the transcript for shell. To verify navigation after an action, take a browser snapshot and check page_url on that snapshot against the expected path and query. Do not search a screenshot, HTML or framework data for a URL. Use check to assert what the Then says over recorded evidence, and check only what the Then states. A failing check fails the criterion; proposing verified over a failing check leaves it unverified at best. When you are done, call propose. Propose failed when you saw the Then not hold, and unverified when you could not tell.`
