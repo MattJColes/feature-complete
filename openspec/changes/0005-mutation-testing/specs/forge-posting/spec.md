@@ -12,7 +12,7 @@ that summary, and send `unknown` in every other case.
 
 #### Scenario: a summary posted as a review
 - **WHEN** `lgtmaybe[bot]` submits a review on the head whose body carries `lgtmaybe-reviewed` for the head SHA and `lgtmaybe-risk:high`
-- **THEN** the request's risk level is `high`
+- **THEN** the request's risk level is `high` with the source `lgtmaybe_review`, and a summary posted as a comment gives the source `lgtmaybe_comment`
 
 #### Scenario: a stale summary
 - **WHEN** the only lgtmaybe summary carries `lgtmaybe-risk:high` and is stamped with an older commit

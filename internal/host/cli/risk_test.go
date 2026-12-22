@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,6 +22,10 @@ type fakeNotes []forge.Note
 
 func (f fakeNotes) RiskNotes(context.Context) ([]forge.Note, error) { return f, nil }
 
+type failingNotes struct{ err error }
+
+func (f failingNotes) RiskNotes(context.Context) ([]forge.Note, error) { return nil, f.err }
+
 func lgtmaybeNote(author, risk string) forge.Note {
 	return forge.Note{Author: author, At: time.Now(),
 		Body: "summary\n<!-- lgtmaybe-reviewed:" + riskHead + " -->\n<!-- lgtmaybe-risk:" + risk + " -->"}
@@ -37,28 +42,52 @@ func TestTheRequestCarriesTheRiskTheForgeHolds(t *testing.T) {
 
 	// The base branch manifest names another author: only that one counts.
 	m.Tests.Mutation = &contract.MutationConfig{LgtmaybeAuthor: "github-actions[bot]"}
-	if got, _ := r.readRisk(t.Context(), m); got.Level != contract.RiskUnknown {
-		t.Errorf("the default author was read: %+v", got)
+	if got, err := r.readRisk(t.Context(), m); err != nil || got.Level != contract.RiskUnknown {
+		t.Errorf("the default author was read: %+v, %v", got, err)
 	}
 	r.marker = fakeNotes{lgtmaybeNote("github-actions[bot]", "critical")}
-	if got, _ := r.readRisk(t.Context(), m); got.Level != contract.RiskCritical {
-		t.Errorf("the named author was not read: %+v", got)
+	if got, err := r.readRisk(t.Context(), m); err != nil || got.Level != contract.RiskCritical {
+		t.Errorf("the named author was not read: %+v, %v", got, err)
 	}
 
 	// No forge, as for a local run: unknown, from nowhere.
 	r.marker = nil
-	if got, _ := r.readRisk(t.Context(), m); got.Level != contract.RiskUnknown || got.Source != contract.RiskSourceNone {
-		t.Errorf("a run with no forge read %+v", got)
+	if got, err := r.readRisk(t.Context(), m); err != nil || got.Level != contract.RiskUnknown || got.Source != contract.RiskSourceNone {
+		t.Errorf("a run with no forge read %+v, %v", got, err)
+	}
+}
+
+// A forge that fails to answer stops the run: sending unknown instead would
+// skip the mutation check without saying why.
+func TestAFailedRiskReadStopsTheRequest(t *testing.T) {
+	cause := errors.New("reviews: 502 Bad Gateway")
+	r := &run{pr: &forge.PRContext{Head: contract.Revision{SHA: riskHead}}, marker: failingNotes{cause}}
+	got, err := r.readRisk(t.Context(), &contract.Manifest{})
+	if !errors.Is(err, cause) || got != nil {
+		t.Fatalf("readRisk = %+v, %v, want the forge's error", got, err)
 	}
 }
 
 // lgtmaybe rates the head after a run: the run with the old level is not
 // reused.
 func TestARunWithAnotherRiskLevelIsNotReused(t *testing.T) {
+	t.Run("a request that names its risk", func(t *testing.T) {
+		checkRiskReuse(t, &contract.Risk{Level: contract.RiskUnknown, Source: contract.RiskSourceNone})
+	})
+	// A request from before contract 4.3 has no risk, which reads as unknown.
+	t.Run("a request from before the risk field", func(t *testing.T) {
+		checkRiskReuse(t, nil)
+	})
+}
+
+// checkRiskReuse writes a finished run whose request carries lastRisk, then
+// checks a request with unknown risk reuses it and one with high does not.
+func checkRiskReuse(t *testing.T, lastRisk *contract.Risk) {
+	t.Helper()
 	dir := t.TempDir()
 	model := &contract.ModelChoice{Provider: "anthropic", Model: "claude-sonnet-5-5"}
 	last := contract.Request{RunKey: "fc/1/k", Base: contract.Revision{SHA: "base"}, ManifestSource: "base", Model: model,
-		Risk: &contract.Risk{Level: contract.RiskUnknown, Source: contract.RiskSourceNone}}
+		Risk: lastRisk}
 	raw, err := json.Marshal(last)
 	if err != nil {
 		t.Fatal(err)
