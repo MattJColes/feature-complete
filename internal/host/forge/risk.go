@@ -29,10 +29,10 @@ type SupportsRiskMarker interface {
 }
 
 // lgtmaybe's summary markers, as its core/comment.py and engine/risk.py
-// write them. The stamp names the head it reviewed, from 7 to 40 hex
-// characters.
+// write them. The stamp names the full SHA of the head it reviewed: 40 hex
+// characters, or 64 in a repository in SHA-256 object format.
 var (
-	reviewedStamp = regexp.MustCompile(`<!-- lgtmaybe-reviewed:([0-9a-f]{7,40}) -->`)
+	reviewedStamp = regexp.MustCompile(`<!-- lgtmaybe-reviewed:([0-9a-f]{7,64}) -->`)
 	riskMarker    = regexp.MustCompile(`<!-- lgtmaybe-risk:([a-z]+) -->`)
 )
 
@@ -89,8 +89,9 @@ func ReadRisk(notes []Note, author, head string) contract.Risk {
 }
 
 // stampedFor is true when body carries exactly one lgtmaybe-reviewed stamp
-// and it names head. lgtmaybe strips every other stamp from what it posts.
+// and it is the whole of head. lgtmaybe strips every other stamp from what it
+// posts. A short stamp is never read: another commit can share its prefix.
 func stampedFor(body, head string) bool {
 	stamps := reviewedStamp.FindAllStringSubmatch(body, -1)
-	return len(stamps) == 1 && len(head) >= len(stamps[0][1]) && strings.HasPrefix(head, stamps[0][1])
+	return len(stamps) == 1 && stamps[0][1] == head
 }

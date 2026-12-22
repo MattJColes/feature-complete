@@ -2,6 +2,7 @@ package forge_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,8 +38,11 @@ func TestReadRisk(t *testing.T) {
 			contract.Risk{Level: contract.RiskHigh, Source: contract.RiskSourceReview}},
 		"a summary as a comment": {[]forge.Note{{Author: bot, Body: summary(riskHead, "critical"), At: at(1)}},
 			contract.Risk{Level: contract.RiskCritical, Source: contract.RiskSourceComment}},
-		"a short stamp": {[]forge.Note{{Author: bot, Body: summary(riskHead[:7], "high"), At: at(1)}},
-			contract.Risk{Level: contract.RiskHigh, Source: contract.RiskSourceComment}},
+		// lgtmaybe stamps the full head SHA. A short one could name another
+		// commit with the same prefix, so it does not count.
+		"a short stamp": {[]forge.Note{{Author: bot, Body: summary(riskHead[:7], "high"), At: at(1)}}, unknown},
+		"another commit with the head's prefix": {[]forge.Note{
+			{Author: bot, Body: summary(riskHead[:7]+riskOld[7:], "low"), At: at(1)}}, unknown},
 		"a stale summary": {[]forge.Note{{Author: bot, Body: summary(riskOld, "high"), At: at(1), Review: true}}, unknown},
 		"a newer summary on the head": {[]forge.Note{
 			{Author: bot, Body: summary(riskHead, "low"), At: at(5), Review: true},
@@ -67,6 +71,16 @@ func TestReadRisk(t *testing.T) {
 				t.Fatalf("ReadRisk = %+v, want %+v", got, c.want)
 			}
 		})
+	}
+
+	// A repository in SHA-256 object format has 64-character heads.
+	head256 := strings.Repeat("ab", 32)
+	notes := []forge.Note{{Author: bot, Body: summary(head256, "high"), At: at(1), Review: true}}
+	if got := forge.ReadRisk(notes, bot, head256); got.Level != contract.RiskHigh {
+		t.Errorf("a SHA-256 head read %+v, want high", got)
+	}
+	if got := forge.ReadRisk(notes, bot, strings.ToUpper(head256)); got.Level != contract.RiskHigh {
+		t.Errorf("an upper-case head read %+v, want high", got)
 	}
 }
 
