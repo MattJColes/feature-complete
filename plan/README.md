@@ -87,6 +87,12 @@ The [Phase 3 tasks](../openspec/changes/0004-security-and-gitlab/tasks.md)
 continue from task 47. See the [proposal](../openspec/changes/0004-security-and-gitlab/proposal.md)
 for the GitLab trust boundary.
 
+No Phase 3 task built the security probe. The
+[probe tasks](../openspec/changes/0006-security-probe/tasks.md) do, from
+task 68. Tasks 68 to 75 are baseline; re-score the Phase 3 sample with
+them on before the gate closes. See the
+[proposal](../openspec/changes/0006-security-probe/proposal.md).
+
 ## Phase 4: Scale
 
 Parallel criteria runs, remote sandboxes, CLI and worker apps, fix
