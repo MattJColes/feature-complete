@@ -65,9 +65,9 @@ and the `doctor --no-boot` runner check SHALL use the host on all platforms.
 `fcx verify` SHALL print again a valid result for the same run key that the
 run folder already holds, rather than run twice, unless its verdict is
 `not_runnable`. A `not_runnable` result, or a run folder whose request
-names another base, another model choice, another budget or another
-manifest source, MUST NOT be reused: `fcx` SHALL remove the result, the
-evidence and the durable state, and run again.
+names another base, another model choice, another budget, another
+manifest source or another risk level, MUST NOT be reused: `fcx` SHALL
+remove the result, the evidence and the durable state, and run again.
 
 <!-- anchor: cli-and-local.verify-reuse -->
 
@@ -86,6 +86,10 @@ evidence and the durable state, and run again.
 #### Scenario: the same head with another model or manifest
 - **WHEN** a run finished and the developer runs `fcx verify --model <another model>`, adds `--use-head-manifest`, or sets another budget with `fcx config set`, on the same commit
 - **THEN** `fcx` says what changed and runs it again from scratch
+
+#### Scenario: lgtmaybe rates the head after a run
+- **WHEN** a run finished with risk `unknown` and lgtmaybe then posts a `high` summary on the same head
+- **THEN** `fcx verify` on the same commit runs it again from scratch with risk `high`
 
 ### Requirement: fcx verify --pr verifies a remote pull request locally
 

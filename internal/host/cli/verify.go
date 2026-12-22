@@ -106,10 +106,13 @@ type run struct {
 	postedCriteria bool
 	postErr        error
 	pr             *forge.PRContext
-	key, dir       string
-	stdout         io.Writer
-	stderr         io.Writer // errors and warnings, always shown
-	progress       io.Writer // progress lines, dropped by --quiet
+	// marker is the forge the risk level is read from, or nil for a local
+	// run, which sends unknown.
+	marker   any
+	key, dir string
+	stdout   io.Writer
+	stderr   io.Writer // errors and warnings, always shown
+	progress io.Writer // progress lines, dropped by --quiet
 }
 
 func verify(ctx context.Context, o verifyOptions, configPath string, stdout, stderr, progressOut io.Writer) error {
@@ -262,7 +265,7 @@ func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 		now.ManifestSource = config.SourceHead
 	}
 	if reason == "" {
-		now.Model, now.Budget = req.Model, req.Budget
+		now.Model, now.Budget, now.Risk = req.Model, req.Budget, req.Risk
 	}
 	var differs []string
 	if !reflect.DeepEqual(last.Leads, req.Leads) {
@@ -280,12 +283,24 @@ func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 	if !sameBudget(last.Budget, now.Budget) {
 		differs = append(differs, fmt.Sprintf("budget %s, not %s", describeBudget(last.Budget), describeBudget(now.Budget)))
 	}
+	if riskLevel(last.Risk) != riskLevel(now.Risk) {
+		differs = append(differs, fmt.Sprintf("risk %s, not %s", terminal(string(riskLevel(last.Risk))), riskLevel(now.Risk)))
+	}
 	if len(differs) == 0 {
 		return nil
 	}
 	fmt.Fprintf(r.progress, "fcx: the last run in %s used %s; running it again\n",
 		relative(wd, r.dir), strings.Join(differs, " and "))
 	return r.discard()
+}
+
+// riskLevel is the level a request carries; one from before contract 4.3
+// carries none, which is unknown.
+func riskLevel(r *contract.Risk) contract.RiskLevel {
+	if r == nil {
+		return contract.RiskUnknown
+	}
+	return r.Level
 }
 
 // sameModel is true when a and b name the same model choice.
@@ -449,7 +464,25 @@ func (r *run) request(ctx context.Context, configPath string, ci bool) (contract
 	if err != nil {
 		return contract.Request{}, "", err
 	}
+	if req.Risk, err = r.readRisk(ctx, m); err != nil {
+		return contract.Request{}, "", err
+	}
 	return req, "", nil
+}
+
+// readRisk reads lgtmaybe's risk level for the head from the forge, from
+// the author the base branch manifest names. A run with no forge sends
+// unknown.
+func (r *run) readRisk(ctx context.Context, m *contract.Manifest) (*contract.Risk, error) {
+	var mutation *contract.MutationConfig
+	if m != nil && m.Tests != nil {
+		mutation = m.Tests.Mutation
+	}
+	risk, err := forge.Risk(ctx, r.marker, mutation.LgtmaybeAuthorOrDefault(), r.pr.Head.SHA)
+	if err != nil {
+		return nil, err
+	}
+	return &risk, nil
 }
 
 // errNoModel is buildRequest's answer when no settings layer names a model.

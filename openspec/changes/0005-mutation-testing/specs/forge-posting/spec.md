@@ -1,4 +1,4 @@
-## ADDED Requirements
+## MODIFIED Requirements
 
 ### Requirement: fcx reads lgtmaybe's risk from its summary on the head
 
@@ -7,6 +7,8 @@ written by `tests.mutation.lgtmaybe_author` (default `lgtmaybe[bot]`) from
 the base branch manifest that carries `<!-- lgtmaybe-reviewed:<sha> -->`
 for the head SHA. It SHALL read exactly one `lgtmaybe-risk` marker from
 that summary, and send `unknown` in every other case.
+
+<!-- anchor: forge-posting.risk-marker -->
 
 #### Scenario: a summary posted as a review
 - **WHEN** `lgtmaybe[bot]` submits a review on the head whose body carries `lgtmaybe-reviewed` for the head SHA and `lgtmaybe-risk:high`
@@ -27,8 +29,6 @@ that summary, and send `unknown` in every other case.
 #### Scenario: two risk markers in one summary
 - **WHEN** the newest summary on the head carries both `lgtmaybe-risk:high` and `lgtmaybe-risk:low`
 - **THEN** the risk level is `unknown`
-
-## MODIFIED Requirements
 
 ### Requirement: Forges are adapters behind lgtmaybe's port
 

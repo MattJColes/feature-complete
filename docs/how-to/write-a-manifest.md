@@ -264,6 +264,9 @@ Each of these has a default. Set one only when you need it.
 | `model.triage_model` | `model.model` | A cheaper model for sorting the change and summaries. |
 | `feature_map` | `.feature-complete/feature-map.md` | Where the [Feature Map](../reference/glossary.md#feature-map) lives. See [Write a Feature Map](write-a-feature-map.md). |
 | `viewports` | desktop 1280x800, mobile 390x844 | The window sizes for photos and the visual comparison. |
+| `tests.mutation.mode` | `risk` | When the [mutation check](../reference/glossary.md#mutation-check) runs: `risk` runs it when lgtmaybe rated the change high or critical, `always` runs it on every change and `off` never runs it. |
+| `tests.mutation.lgtmaybe_author` | `lgtmaybe[bot]` | The account whose summary carries lgtmaybe's risk level. See [Relation to lgtmaybe](../explanation/relation-to-lgtmaybe.md#lgtmaybes-risk-rating). |
+| `tests.mutation.max_mutants`, `tests.mutation.timeout` | `40`, `300s` | Limits for the mutation check, both defaults to tune. See [Set a budget](set-a-budget.md). |
 
 The schema accepts a few more keys. Keys not on this page have no effect
 on a local run.

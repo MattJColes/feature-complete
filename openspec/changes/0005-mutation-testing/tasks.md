@@ -96,9 +96,9 @@ spec, with its anchor, in the task that builds it.
 - **Acceptance test:** a fixture server table: no summary, a summary as a review, a summary as a comment, a stale summary, a newer summary, a forged comment, two markers, an unknown level. A pull request with no marker, or with `low` or `medium`, starts no mutant and pulls no tools image.
 - **Docs:** `docs/explanation/relation-to-lgtmaybe.md`, `docs/how-to/write-a-manifest.md`, `AGENTS.md` (the `Supports*` list).
 
-- [ ] 65.1 Red
-- [ ] 65.2 Green
-- [ ] 65.3 Docs
+- [x] 65.1 Red
+- [x] 65.2 Green
+- [x] 65.3 Docs
 
 ## 66. Report and Post Job
 

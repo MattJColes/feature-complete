@@ -77,6 +77,7 @@ func (r *run) githubVerify(ctx context.Context, output string) error {
 	if err != nil {
 		return err
 	}
+	r.marker = gw
 	if r.dispatched {
 		r.key, err = forge.PRRunKey(*r.pr.Forge, event.Pull.Head.SHA)
 		if err != nil {
@@ -149,6 +150,9 @@ func (r *run) verifyCI(ctx context.Context, loaded *config.Loaded, reason, outpu
 					return err
 				}
 				req.Mode = "ci"
+				if req.Risk, err = r.readRisk(ctx, loaded.Manifest); err != nil {
+					return err
+				}
 				if r.baseFile != nil {
 					req.Workspace.BaseDir = ""
 				}

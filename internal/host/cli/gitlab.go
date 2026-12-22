@@ -21,7 +21,7 @@ func newGitLabCmd(quiet *bool) *cobra.Command {
 	parent := &cobra.Command{Use: "gitlab-ci", Short: "Run GitLab merge request jobs"}
 	var input, output, repo string
 	verify := &cobra.Command{Use: "verify", Short: "Verify a merge request with a read-only token", Long: "Read the manifest and Feature Map from the merge base. Run the head in the sandbox and write a job artifact without posting.", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		_, pr, err := gitLabContext(cmd.Context())
+		g, pr, err := gitLabContext(cmd.Context())
 		if err != nil {
 			return err
 		}
@@ -32,7 +32,7 @@ func newGitLabCmd(quiet *bool) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		r := &run{pr: pr, key: key, repo: repo, headRepo: repo, stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), progress: cmd.ErrOrStderr()}
+		r := &run{pr: pr, marker: g, key: key, repo: repo, headRepo: repo, stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), progress: cmd.ErrOrStderr()}
 		if *quiet {
 			r.progress = io.Discard
 		}

@@ -48,6 +48,34 @@ its behaviour matters to you:
   feature-complete uses the `fc-` [marker family](../reference/glossary.md#marker-family)
   and one `feature-complete` check per head commit.
 
+## lgtmaybe's Risk Rating
+
+lgtmaybe rates how risky each change is, from low to critical, and hides
+the level in its summary as `<!-- lgtmaybe-risk:high -->`. feature-complete
+uses that level to decide when to run the
+[mutation check](../reference/glossary.md#mutation-check), which costs more
+than the rest of the test audit. By default the check runs only on a change
+lgtmaybe rated high or critical.
+
+On GitHub and GitLab, `fcx` reads the reviews and comments on the pull
+request. It takes the newest one written by lgtmaybe's account that is
+stamped for the head commit, and reads the one risk marker in it. Anything
+else counts as unknown: no summary, a summary for an older commit, a
+summary with no marker or two, or a level it does not know. A comment by
+anyone else is never read, so pasting a marker into a comment changes
+nothing.
+
+lgtmaybe posts as `lgtmaybe[bot]` by default. If it runs under another
+account, such as `github-actions[bot]`, set `tests.mutation.lgtmaybe_author`
+in the manifest on your base branch. A local run has no pull request to
+read, so its risk is always unknown. Set `tests.mutation.mode: always` to
+run the check locally.
+
+If lgtmaybe posts after `fcx` ran, run `fcx verify` again on the same commit.
+`fcx` sees the new level and runs again rather than reusing the last run.
+
+## Shared Fixtures
+
 The GitHub tests replay [recorded replies from lgtmaybe](https://github.com/MattJColes/lgtmaybe/tree/700e63c/tests/github/fixtures).
 A weekly job compares those files and the sources for the other test cases
 with lgtmaybe's main branch. It opens an issue when they change.
