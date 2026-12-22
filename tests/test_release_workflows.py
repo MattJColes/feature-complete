@@ -31,6 +31,13 @@ def _steps(job: dict, action: str) -> list[dict]:
     return [s for s in job.get("steps", []) if str(s.get("uses", "")).startswith(action + "@")]
 
 
+def test_release_please_queues_pushes_until_publication_finishes() -> None:
+    concurrency = _load("release-please.yml")["concurrency"]
+    assert concurrency["group"] == "release-please-main"
+    assert concurrency["queue"] == "max"
+    assert concurrency["cancel-in-progress"] is False
+
+
 def test_release_please_calls_release_once_it_tags() -> None:
     jobs = _load("release-please.yml")["jobs"]
     callers = [j for j in jobs.values() if j.get("uses") == "./.github/workflows/release.yml"]
