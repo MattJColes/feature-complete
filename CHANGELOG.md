@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.24.3](https://github.com/MattJColes/feature-complete/compare/v0.24.2...v0.24.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* match displayed textbox and list item values in snapshots ([ff25fd1](https://github.com/MattJColes/feature-complete/commit/ff25fd19e751ce27b671717e04b5f4570914fc7e7519bc80ea975c66248a431a))
+* match displayed textbox and list item values in snapshots ([a3d1ae6](https://github.com/MattJColes/feature-complete/commit/a3d1ae6a368a6134ffdb7d8b4e1ce6baf2af837e12b69e21bb82505f69209d6b))
+* sync lgtmaybe redaction, comment and GitHub diff handling ([edbd0ae](https://github.com/MattJColes/feature-complete/commit/edbd0aeb004e917c38951da0eca60612385f3c67f27382c030e22beddd22c63a))
+* sync lgtmaybe redaction, comment and GitHub diff handling ([4f43f9c](https://github.com/MattJColes/feature-complete/commit/4f43f9c5610070983ed953b5dfa0761ed50dc1ba02b9ca596e52c32fe5722d84))
+
 ## [0.24.2](https://github.com/MattJColes/feature-complete/compare/v0.24.1...v0.24.2) (2026-12-22)
 
 
