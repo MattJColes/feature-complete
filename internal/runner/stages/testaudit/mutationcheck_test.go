@@ -230,7 +230,7 @@ func TestAPlanRunMutantByMutantMatchesTheWholeCheck(t *testing.T) {
 	}
 	var ran []Mutant
 	for _, m := range plan.Mutants {
-		got, err := RunMutants(t.Context(), f, plan.Tools, []Mutant{m}, time.Minute)
+		got, err := RunMutants(t.Context(), f, plan.Tools, *plan, []Mutant{m}, time.Minute)
 		if err != nil {
 			t.Fatal(err)
 		}

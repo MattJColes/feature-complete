@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -56,12 +57,17 @@ var gremlinsID = regexp.MustCompile(`^[A-Za-z0-9_./:#-]+$`)
 // changed lines within the cap, in order. A run records it, then runs the
 // mutants in batches, each its own step, and finishes with FinishMutation.
 type MutationPlan struct {
-	Tools    sandbox.MutationTools `json:"tools"`
-	Language string                `json:"language"`
-	Mutants  []Mutant              `json:"mutants"`
+	Tools sandbox.MutationTools `json:"tools"`
+	// Languages listed mutants; Skipped are the changed languages that did
+	// not, and SkipReasons says why for those whose tool could not run.
+	Languages   []string          `json:"languages"`
+	Mutants     []Mutant          `json:"mutants"`
+	Skipped     []string          `json:"skipped,omitzero"`
+	SkipReasons map[string]string `json:"skip_reasons,omitzero"`
+	// Python is what the mutmut helper needs, when Python is in the plan.
+	Python *PythonPlan `json:"python,omitempty"`
 	// NotRun counts the mutants over the cap.
-	NotRun  int      `json:"not_run"`
-	Skipped []string `json:"skipped,omitzero"`
+	NotRun int `json:"not_run"`
 	// Tests and Criteria are the selected tests and the criteria they cover.
 	Tests    []string      `json:"tests"`
 	Criteria []string      `json:"criteria,omitzero"`
@@ -88,7 +94,7 @@ func MutationCheck(ctx context.Context, deps MutationDeps) (contract.Mutation, [
 			stop = "timeout"
 			break
 		}
-		got, err := RunMutants(ctx, deps.Mutator, plan.Tools, []Mutant{m}, deadline.Sub(now()))
+		got, err := RunMutants(ctx, deps.Mutator, plan.Tools, *plan, []Mutant{m}, deadline.Sub(now()))
 		if err != nil {
 			return contract.Mutation{}, nil, err
 		}
@@ -135,35 +141,119 @@ func PlanMutation(ctx context.Context, deps MutationDeps) (*MutationPlan, contra
 		return nil, contract.Mutation{}, fmt.Errorf("mutation check: %w", err)
 	}
 	timeout := deps.Config.TimeoutOrDefault()
-	listed, why, err := listGremlins(ctx, deps.Mutator, tools, timeout, deps.Evidence)
-	if err != nil || why != "" {
-		return nil, skipMutation(why), err
+	plan := &MutationPlan{Tools: tools, Criteria: criteria, Timeout: timeout, SkipReasons: map[string]string{}}
+	var listed []Mutant
+	for _, lang := range targets.Languages {
+		ms, why, err := listLanguage(ctx, deps, lang, tools, tests, targets, timeout, plan)
+		if err != nil {
+			return nil, contract.Mutation{}, err
+		}
+		if why != "" {
+			plan.SkipReasons[lang] = why
+			continue
+		}
+		listed = append(listed, ms...)
+		plan.Languages = append(plan.Languages, lang)
+	}
+	plan.Skipped = append(slices.Clone(targets.Skipped), slices.Collect(maps.Keys(plan.SkipReasons))...)
+	slices.Sort(plan.Skipped)
+	if len(plan.Languages) == 0 {
+		return nil, skipMutation(joinReasons(plan.SkipReasons)), nil
 	}
 	kept := OnChangedLines(listed, targets.Lines)
 	if len(kept) == 0 {
 		s := skipMutation("the tools made no mutant on the changed lines")
-		s.SkippedLanguages = targets.Skipped
+		s.SkippedLanguages = plan.Skipped
 		return nil, s, nil
 	}
 	limit := deps.Config.MaxMutantsOrDefault()
-	plan := &MutationPlan{
-		Tools: tools, Language: "go", Mutants: kept[:min(len(kept), limit)], NotRun: max(len(kept)-limit, 0),
-		Skipped: targets.Skipped, Criteria: criteria, Timeout: timeout,
-	}
+	plan.Mutants, plan.NotRun = kept[:min(len(kept), limit)], max(len(kept)-limit, 0)
 	for _, s := range tests {
 		plan.Tests = append(plan.Tests, s.ID())
 	}
 	return plan, contract.Mutation{}, nil
 }
 
+// listLanguage lists one language's mutants with its tool, against the
+// selected tests in that language. A reason means the language skipped.
+func listLanguage(ctx context.Context, deps MutationDeps, lang string, tools sandbox.MutationTools, tests []Selected,
+	targets Targets, timeout time.Duration, plan *MutationPlan) ([]Mutant, string, error) {
+	var own []Selected
+	for _, s := range tests {
+		if language(s.File) == lang {
+			own = append(own, s)
+		}
+	}
+	if len(own) == 0 {
+		return nil, fmt.Sprintf("no %s test is mapped to a criterion", languageName(lang)), nil
+	}
+	switch lang {
+	case "go":
+		return listGremlins(ctx, deps.Mutator, tools, timeout, deps.Evidence)
+	case "python":
+		p := PythonPlan{}
+		for f := range targets.Lines {
+			if language(f) == lang {
+				p.Files = append(p.Files, f)
+			}
+		}
+		slices.Sort(p.Files)
+		for _, s := range own {
+			p.Tests = append(p.Tests, pythonNodeID(s))
+		}
+		plan.Python = &p
+		return listMutmut(ctx, deps.Mutator, tools, p, timeout, deps.Evidence)
+	default:
+		return nil, "the check has no tool for " + lang, nil
+	}
+}
+
+// languageName is a language as a sentence names it.
+func languageName(lang string) string {
+	switch lang {
+	case "go":
+		return "Go"
+	case "python":
+		return "Python"
+	default:
+		return lang
+	}
+}
+
+// joinReasons is the skip reason when no language could run: the one
+// reason, or each language's in turn.
+func joinReasons(reasons map[string]string) string {
+	if len(reasons) == 1 {
+		for _, r := range reasons {
+			return r
+		}
+	}
+	langs := slices.Sorted(maps.Keys(reasons))
+	parts := make([]string, 0, len(langs))
+	for _, l := range langs {
+		parts = append(parts, languageName(l)+": "+reasons[l])
+	}
+	return strings.Join(parts, "; ")
+}
+
 // RunMutants runs each mutant against the selected tests within timeout.
 // A mutant the time ran out on, or whose report cannot be read, stays not
 // run; it is never counted as killed.
-func RunMutants(ctx context.Context, m Mutator, tools sandbox.MutationTools, mutants []Mutant, timeout time.Duration) ([]Mutant, error) {
+func RunMutants(ctx context.Context, m Mutator, tools sandbox.MutationTools, plan MutationPlan, mutants []Mutant, timeout time.Duration) ([]Mutant, error) {
 	deadline := time.Now().Add(timeout)
 	out := make([]Mutant, 0, len(mutants))
 	for _, mu := range mutants {
-		got, err := runGremlins(ctx, m, tools, mu, max(time.Until(deadline), time.Second))
+		left := max(time.Until(deadline), time.Second)
+		var got Mutant
+		var err error
+		switch {
+		case mu.Tool == "mutmut" && plan.Python != nil:
+			got, err = runMutmut(ctx, m, tools, *plan.Python, mu, left)
+		case mu.Tool == "gremlins":
+			got, err = runGremlins(ctx, m, tools, mu, left)
+		default:
+			got = mu
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -181,14 +271,14 @@ func FinishMutation(ctx context.Context, w *capture.Writer, plan MutationPlan, r
 	if stop != "" {
 		summary.Partial, summary.StopReason = true, stop
 	}
-	item, err := recordMutants(ctx, w, ran, plan.Tests)
+	item, err := recordMutants(ctx, w, ran, plan)
 	if err != nil {
 		return contract.Mutation{}, nil, err
 	}
 	var findings []contract.Finding
 	for _, m := range ran {
 		if m.Status == MutantSurvived {
-			findings = append(findings, SurvivorFinding(m, plan.Language, plan.Criteria, item))
+			findings = append(findings, SurvivorFinding(m, plan.Criteria, item))
 		}
 	}
 	return summary, findings, nil
@@ -293,6 +383,7 @@ func lastLines(b []byte, n int) string {
 // recordedMutant is one mutant in the mutation test result item.
 type recordedMutant struct {
 	ID       string `json:"id"`
+	Tool     string `json:"tool"`
 	Path     string `json:"path"`
 	Line     int    `json:"line"`
 	Column   int    `json:"column,omitempty"`
@@ -305,19 +396,28 @@ type recordedMutant struct {
 // recordMutants keeps every mutant that ran, and the tests that ran them,
 // as the test result item the findings cite. Over the size cap it is left
 // out, and the findings are not confirmed.
-func recordMutants(ctx context.Context, w *capture.Writer, ran []Mutant, tests []string) (contract.EvidenceItem, error) {
+func recordMutants(ctx context.Context, w *capture.Writer, ran []Mutant, plan MutationPlan) (contract.EvidenceItem, error) {
 	doc := struct {
-		Tool    string           `json:"tool"`
-		Tests   []string         `json:"tests"`
-		Mutants []recordedMutant `json:"mutants"`
-	}{Tool: "gremlins " + sandbox.GremlinsVersion, Tests: append([]string{}, tests...), Mutants: []recordedMutant{}}
+		Tools       map[string]string `json:"tools"`
+		Tests       []string          `json:"tests"`
+		Mutants     []recordedMutant  `json:"mutants"`
+		SkipReasons map[string]string `json:"skip_reasons,omitzero"`
+	}{Tools: map[string]string{}, Tests: append([]string{}, plan.Tests...), Mutants: []recordedMutant{}, SkipReasons: plan.SkipReasons}
+	for _, lang := range plan.Languages {
+		switch lang {
+		case "go":
+			doc.Tools["gremlins"] = sandbox.GremlinsVersion
+		case "python":
+			doc.Tools["mutmut"] = sandbox.MutmutVersion
+		}
+	}
 	for _, m := range ran {
 		status := string(m.Status)
 		if status == "" {
 			status = "not_run"
 		}
 		doc.Mutants = append(doc.Mutants, recordedMutant{
-			ID: m.ID, Path: m.Path, Line: m.Line, Column: m.Column, Operator: m.Operator,
+			ID: m.ID, Tool: m.Tool, Path: m.Path, Line: m.Line, Column: m.Column, Operator: m.Operator,
 			Status: status, Original: m.Original, Mutated: m.Mutated,
 		})
 	}

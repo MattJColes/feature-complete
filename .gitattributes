@@ -11,3 +11,4 @@
 *.zip binary
 *.ico binary
 *.db binary
+*.whl binary

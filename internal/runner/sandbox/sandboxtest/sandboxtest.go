@@ -62,14 +62,26 @@ func HelperBinary(t *testing.T) string {
 // InvoicesDir is the invoices test app's folder.
 func InvoicesDir(t *testing.T) string {
 	t.Helper()
-	return filepath.Join(root(t), "testdata", "apps", "invoices")
+	return AppDir(t, "invoices")
+}
+
+// AppDir is the folder of the named test app under testdata/apps.
+func AppDir(t *testing.T, app string) string {
+	t.Helper()
+	return filepath.Join(root(t), "testdata", "apps", app)
 }
 
 // LoadManifest reads one of the invoices app's manifests the way the host
 // does: YAML to JSON to the contract type.
 func LoadManifest(t *testing.T, name string) contract.Manifest {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(InvoicesDir(t), name)) //nolint:gosec // a test fixture
+	return LoadAppManifest(t, "invoices", name)
+}
+
+// LoadAppManifest reads the named manifest of a test app.
+func LoadAppManifest(t *testing.T, app, name string) contract.Manifest {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(AppDir(t, app), name)) //nolint:gosec // a test fixture
 	if err != nil {
 		t.Fatal(err)
 	}

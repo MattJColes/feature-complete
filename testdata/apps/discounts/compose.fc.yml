@@ -1,0 +1,10 @@
+# The discounts app as the sandbox runs it. It has no server of its own:
+# the app service serves the source folder so the manifest has something
+# to start, and the tests run in the tests service.
+services:
+  app:
+    build: .
+    command: ["python", "-m", "http.server", "8080", "--directory", "/srv"]
+    ports: ["8080:8080"]
+  tests:
+    build: .

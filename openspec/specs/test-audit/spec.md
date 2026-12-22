@@ -172,7 +172,9 @@ The mutation check SHALL run only the tests the audit mapped to at least
 one criterion, or the new and changed tests when the mapping failed. It
 SHALL skip with a reason when no test is selected, when the selected tests
 fail on the unmutated tree, or when no changed line is in a supported
-language. A mutant SHALL count as killed only when a selected test fails.
+language. A language whose tool cannot run SHALL skip with its reason,
+and the others still run. A mutant SHALL count as killed only when a
+selected test fails.
 
 <!-- anchor: test-audit.mutation-tests -->
 
@@ -187,6 +189,10 @@ language. A mutant SHALL count as killed only when a selected test fails.
 #### Scenario: the mapping failed
 - **WHEN** the audit raised `mapping-failed` and the diff adds `TestTotalRounding`
 - **THEN** the check runs `TestTotalRounding` against the mutants
+
+#### Scenario: a Python version mutmut is not shipped for
+- **WHEN** the diff changes `total.py` and `total.go`, and the tests run on Python 3.9
+- **THEN** Python is a skipped language whose reason names 3.9 and the versions shipped, and the Go mutants still run
 
 ### Requirement: A surviving mutant is a tests finding
 

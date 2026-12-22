@@ -1,0 +1,37 @@
+diff --git a/discounts/discount.py b/discounts/discount.py
+index 4fe9a2f..58ca10f 100644
+--- a/discounts/discount.py
++++ b/discounts/discount.py
+@@ -2,5 +2,7 @@
+ 
+ 
+ def bulk_discount(cents):
+-    """Return the discount on an order: a twentieth of it."""
+-    return cents // 20
++    """Return the discount on an order over 10000 cents: a tenth of it."""
++    if cents > 10000:
++        return cents // 10
++    return 0
+diff --git a/tests/test_discount.py b/tests/test_discount.py
+new file mode 100644
+index 0000000..56137ae
+--- /dev/null
++++ b/tests/test_discount.py
+@@ -0,0 +1,17 @@
++from discounts.discount import bulk_discount
++
++
++def test_bulk_discount_on_a_large_order():
++    assert bulk_discount(20005) == 2000
++
++
++def test_no_bulk_discount_on_a_small_order():
++    assert bulk_discount(500) == 0
++
++
++def test_no_bulk_discount_at_the_threshold():
++    assert bulk_discount(10000) == 0
++
++
++def test_bulk_discount_just_over_the_threshold():
++    assert bulk_discount(10001) == 1000
