@@ -91,3 +91,18 @@ def test_tampered_file_is_caught(tmp_path):
     checker = ve.Checker()
     checker.check_files(tmp_path, [item])
     assert any("sha256" in p for p in checker.problems)
+
+
+def test_contract_examples_carry_the_current_version():
+    checker = ve.Checker()
+    checker.check_versions()
+    assert checker.problems == []
+
+
+def test_a_stale_contract_version_is_caught():
+    checker = ve.Checker()
+    checker.check_version({"contract_version": "4.0"}, "x.json")
+    want = ve.contract_version()
+    assert checker.problems == [
+        f"x.json: contract_version is 4.0, but internal/contract/version.go says {want}"
+    ]

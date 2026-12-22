@@ -17,6 +17,8 @@ It checks:
    reach from its evidence (docs/decisions/0009-verdict-rules.md). This is a
    reference model for the Go implementation, not a replacement for it.
 6. Example GitHub workflows pin every third-party action to a commit SHA.
+7. Every contract example carries the contract version this build writes,
+   from internal/contract/version.go.
 
 Exit code 0 when everything passes, 1 otherwise, with one line per problem.
 """
@@ -40,6 +42,16 @@ EXAMPLES = ROOT / "examples"
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 OWN_ACTION = "MattJColes/feature-complete@"
 SHA_PIN = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
+GO_VERSION = re.compile(r'^const Version = "(\d+\.\d+)"$', re.MULTILINE)
+
+
+def contract_version() -> str:
+    """The contract version this build writes, as internal/contract says."""
+    source = (ROOT / "internal" / "contract" / "version.go").read_text(encoding="utf-8")
+    match = GO_VERSION.search(source)
+    if match is None:
+        raise ValueError("no const Version in internal/contract/version.go")
+    return match.group(1)
 
 
 def load_registry() -> tuple[Registry, dict[str, dict]]:
@@ -100,6 +112,23 @@ class Checker:
                     json.loads(line),
                     f"{events.relative_to(ROOT)}:{n}",
                 )
+
+    def check_version(self, doc: dict, where: str) -> None:
+        got, want = doc.get("contract_version"), contract_version()
+        if got != want:
+            self.fail(
+                where,
+                f"contract_version is {got}, but internal/contract/version.go says {want}",
+            )
+
+    def check_versions(self) -> None:
+        for rel in ("contract/run-request.json", "report/report.json"):
+            path = EXAMPLES / rel
+            self.check_version(json.loads(path.read_text(encoding="utf-8")), f"examples/{rel}")
+        events = EXAMPLES / "contract" / "run-events.ndjson"
+        for n, line in enumerate(events.read_text(encoding="utf-8").splitlines(), 1):
+            if line.strip():
+                self.check_version(json.loads(line), f"examples/contract/run-events.ndjson:{n}")
 
     def check_report(self) -> None:
         report_dir = EXAMPLES / "report"
@@ -284,6 +313,7 @@ def main() -> int:
     checker.check_manifests()
     checker.check_contract()
     checker.check_report()
+    checker.check_versions()
     checker.check_workflows()
     for problem in checker.problems:
         print(problem)
