@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"net/http"
@@ -41,17 +42,22 @@ func TestMutationToolsImageInstallsEachToolOffline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// sh returns docker's standard output only: a pull's progress goes to
+	// standard error and is no part of a container ID.
 	sh := func(args ...string) string {
 		t.Helper()
-		out, err := exec.CommandContext(t.Context(), docker, args...).CombinedOutput() //nolint:gosec // test arguments
+		var stderr bytes.Buffer
+		cmd := exec.CommandContext(t.Context(), docker, args...) //nolint:gosec // test arguments
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
 		if err != nil {
-			t.Fatalf("docker %s: %v\n%s", strings.Join(args, " "), err, out)
+			t.Fatalf("docker %s: %v\n%s%s", strings.Join(args, " "), err, out, stderr.Bytes())
 		}
 		return strings.TrimSpace(string(out))
 	}
 
 	registry := sh("run", "-d", "--rm", "-p", "127.0.0.1::5000", testRegistryImage)
-	t.Cleanup(func() { _ = exec.Command(docker, "rm", "-f", registry).Run() }) //nolint:gosec,noctx // cleanup after the test's context ends
+	t.Cleanup(func() { _ = exec.Command(docker, "rm", "-f", registry).Run() }) //nolint:noctx // cleanup after the test's context ends
 	hostPort := sh("port", registry, "5000/tcp")
 	hostPort = strings.TrimSpace(strings.Split(hostPort, "\n")[0])
 	waitForRegistry(t, hostPort)
@@ -75,7 +81,7 @@ func TestMutationToolsImageInstallsEachToolOffline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("prepare %s: %v", ref, err)
 	}
-	t.Cleanup(func() { _ = exec.Command(docker, "volume", "rm", "-f", tools.Volume).Run() }) //nolint:gosec,noctx // cleanup
+	t.Cleanup(func() { _ = exec.Command(docker, "volume", "rm", "-f", tools.Volume).Run() }) //nolint:noctx // cleanup
 
 	offline := func(img string, script string) string {
 		t.Helper()
@@ -120,7 +126,7 @@ func TestMutationToolsImageInstallsEachToolOffline(t *testing.T) {
 		if !errors.As(err, &unavailable) {
 			t.Fatalf("prepare %s = %v, want a refusal", wrong, err)
 		}
-		if out, _ := exec.CommandContext(t.Context(), docker, "volume", "ls", "-q", "--filter", "name=fc-mutation-tools-000000000000").Output(); len(strings.TrimSpace(string(out))) != 0 { //nolint:gosec // test arguments
+		if out, _ := exec.CommandContext(t.Context(), docker, "volume", "ls", "-q", "--filter", "name=fc-mutation-tools-000000000000").Output(); len(strings.TrimSpace(string(out))) != 0 {
 			t.Errorf("a volume was made for the refused image: %s", out)
 		}
 	})
