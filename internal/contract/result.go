@@ -176,7 +176,16 @@ type Sweep struct {
 type Security struct {
 	Level        string         `json:"level"`
 	RoutesProbed *int           `json:"routes_probed,omitempty"`
+	Excluded     []string       `json:"excluded,omitzero"`
+	Skipped      []SkippedCheck `json:"skipped,omitzero"`
 	Tools        []SecurityTool `json:"tools,omitzero"`
+}
+
+// SkippedCheck records why a check did not run, optionally for one route.
+type SkippedCheck struct {
+	Check  string `json:"check"`
+	Route  string `json:"route,omitempty"`
+	Reason string `json:"reason"`
 }
 
 // SecurityTool is a probe tool and the version that ran.

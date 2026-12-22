@@ -117,7 +117,18 @@ func TestExamplesRoundTripWithNoDiff(t *testing.T) {
 		raw  []byte
 		into func() any
 	}
+	summary := withField(t, readExample(t, "report/report.json"), func(d map[string]any) {
+		d["security"] = map[string]any{
+			"level":    "baseline",
+			"excluded": []string{"/archive/*"},
+			"skipped": []map[string]string{
+				{"check": "headers", "route": "/home", "reason": "No response"},
+				{"check": "cookies", "reason": "No data"},
+			},
+		}
+	})
 	examples := []example{
+		{"report with security summary", KindResult, summary, func() any { return new(Result) }},
 		{"run-request.json", KindRequest, readExample(t, "contract/run-request.json"), func() any { return new(Request) }},
 		{"report.json", KindResult, readExample(t, "report/report.json"), func() any { return new(Result) }},
 		{"evidence.json", KindEvidenceIndex, readExample(t, "report/evidence/evidence.json"), func() any { return new(EvidenceIndex) }},
@@ -253,8 +264,8 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 	}
 	result := readExample(t, "report/report.json")
 
-	if err := v.Validate(KindResult, withField(t, result, addFields("4.4"))); err != nil {
-		t.Errorf("a 4.4 result with new optional fields was refused: %v", err)
+	if err := v.Validate(KindResult, withField(t, result, addFields("4.5"))); err != nil {
+		t.Errorf("a 4.5 result with new optional fields was refused: %v", err)
 	}
 	if err := v.Validate(KindResult, withField(t, result, addFields(Version))); err == nil {
 		t.Errorf("a %s result with unknown fields was accepted", Version)
@@ -262,11 +273,11 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 
 	// A newer minor still gets every rule the known schema has.
 	broken := withField(t, result, func(d map[string]any) {
-		d["contract_version"] = "4.4"
+		d["contract_version"] = "4.5"
 		d["verdict"] = "probably_fine"
 	})
 	if err := v.Validate(KindResult, broken); err == nil {
-		t.Error("a 4.4 result with an unknown verdict was accepted")
+		t.Error("a 4.5 result with an unknown verdict was accepted")
 	}
 }
 
@@ -647,5 +658,34 @@ func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {
 	}
 	if oldResult.Tests.Mutation != nil {
 		t.Fatal("invented a mutation summary for an old result")
+	}
+}
+
+func TestSecurityReporting43(t *testing.T) {
+	raw := withField(t, readExample(t, "report/report.json"), func(d map[string]any) {
+		d["contract_version"] = "4.3"
+		d["security"] = map[string]any{"level": "baseline"}
+	})
+	if err := newValidator(t).Validate(KindResult, raw); err != nil {
+		t.Fatal(err)
+	}
+	var r Result
+	if err := json.Unmarshal(raw, &r); err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff(&Security{Level: "baseline"}, r.Security); diff != "" {
+		t.Errorf("4.3 summary (-want +got):\n%s", diff)
+	}
+}
+
+func TestSkippedCheckRequiresNameAndReason(t *testing.T) {
+	v := newValidator(t)
+	for _, entry := range []map[string]string{{"check": "headers"}, {"reason": "no response"}, {"check": "headers", "reason": ""}} {
+		raw := withField(t, readExample(t, "report/report.json"), func(d map[string]any) {
+			d["security"] = map[string]any{"level": "baseline", "skipped": []any{entry}}
+		})
+		if err := v.Validate(KindResult, raw); err == nil {
+			t.Errorf("accepted incomplete skipped check %v", entry)
+		}
 	}
 }
