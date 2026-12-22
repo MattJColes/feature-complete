@@ -196,9 +196,33 @@ func TestToolVersionsMatchTheImage(t *testing.T) {
 		t.Errorf("VERSIONS python = %q, the runner says %q", versions["python"], PythonMinors())
 	}
 	for _, minor := range PythonMinors() {
-		if _, err := os.Stat(filepath.Join(root, "python", "requirements-"+minor+".txt")); err != nil {
+		lock, err := os.ReadFile(filepath.Join(root, "python", "requirements-"+minor+".txt"))
+		if err != nil {
 			t.Errorf("no lock for Python %s: %v", minor, err)
+			continue
 		}
+		if !slices.Contains(strings.Fields(string(lock)), "mutmut=="+MutmutVersion) {
+			t.Errorf("the lock for Python %s does not pin mutmut==%s", minor, MutmutVersion)
+		}
+	}
+	// The Dockerfile names the gremlins version and the Python minors itself,
+	// so it has to agree with the runner too.
+	dockerfile, err := os.ReadFile(filepath.Join("..", "..", "..", "Dockerfile.mutation-tools"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(dockerfile), "/cmd/gremlins@"+GremlinsVersion+" ") {
+		t.Errorf("Dockerfile.mutation-tools does not install gremlins@%s", GremlinsVersion)
+	}
+	var built []string
+	for line := range strings.SplitSeq(string(dockerfile), "\n") {
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "for minor in "); ok {
+			list, _, _ := strings.Cut(rest, ";")
+			built = strings.Fields(list)
+		}
+	}
+	if !slices.Equal(built, PythonMinors()) {
+		t.Errorf("Dockerfile.mutation-tools builds wheels for Python %q, the runner says %q", built, PythonMinors())
 	}
 	in, err := os.ReadFile(filepath.Join(root, "python", "requirements.in"))
 	if err != nil {
