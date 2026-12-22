@@ -119,4 +119,4 @@ spec, with its anchor, in the task that builds it.
 
 - [x] 67.1 Red in bench
 - [x] 67.2 Green in bench
-- [ ] 67.3 First stored run and `RESULTS.md`
+- [x] 67.3 First stored run and `RESULTS.md`
