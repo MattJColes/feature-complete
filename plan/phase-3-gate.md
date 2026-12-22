@@ -487,3 +487,31 @@ The browser cannot yet drag or hover. Searching page text for a tab title,
 CSS property or element attribute also leaves a gap in the evidence.
 These limits recur across the sample. Preserve the failed checks and
 address those capabilities before repeating the benchmark.
+
+## Registration for the v0.23.0 extension
+
+Retain the rerun of all 75 pinned heads and each interrupted attempt.
+The first pass yielded seven verified verdicts and a false failure on
+#713. Its trace shows typing after navigation without a click. The
+snapshot shows the expression and result. Count that failure against
+the threshold. Do not pool results from older releases.
+
+Before running any new heads, register the next ten merged browser
+changes below #657. Exclude dependency updates, CI and documentation.
+Use the same private workflow, model, title, release, limits and scoring.
+Keep the minimum of ten correct completed changes and at most one false
+failure per ten. The additional US$25 covers this entire v0.23.0 round.
+Reserve US$0.60 per planned attempt or missing usage record.
+
+| PR | Base tip | Head | Behaviour |
+| --- | --- | --- | --- |
+| [#623](https://github.com/CorentinTh/it-tools/pull/623) | `557b30426fbcfd2a7e0fe99ed5c86a0756a1b1ba` | `1b389af2f66bcb6c34efc71676a14fd6b8680e5a` | feat(new tool): ULID generator |
+| [#612](https://github.com/CorentinTh/it-tools/pull/612) | `7ab9204e96e21050760cf3280197c139551829f5` | `53258126a6e26e22f2d9c1d278f0a1fea5772598` | refactor(i18n): merge tools scoped locales with global ones |
+| [#611](https://github.com/CorentinTh/it-tools/pull/611) | `c7d4562d3b196d2f03d35e88679773d509e7d21f` | `c656664bf0dabbd919cfe60e614cedc1f992dfb9` | refactor(c-key-value-list): got rid of table for layout |
+| [#604](https://github.com/CorentinTh/it-tools/pull/604) | `d1dff428d8c9b913930cec2bfefe03f5e662934b` | `0b1b3f7b8206b06da4d121e2b3332f3220fcd162` | refactor(bcrypt): fix typo |
+| [#599](https://github.com/CorentinTh/it-tools/pull/599) | `8a30b6bdb3c48138f8e015739a0189c87ee4a451` | `703ea5eab27c5cde3475eb87c8f0335578973b44` | feat(new tool): add wifi qr code generator |
+| [#596](https://github.com/CorentinTh/it-tools/pull/596) | `233d5565f6d4572b283d85d698de1822b3b6fc07` | `c3b641136e82c23d868add1b042ebd793a966f3a` | Minor corrections to phrasing/spelling. |
+| [#591](https://github.com/CorentinTh/it-tools/pull/591) | `81bfe57cb85690f4153683754ffb09f35a816dac` | `c745f10d9fa921809266fe427adc51dacb954637` | feat(new tool): iban validation and parser |
+| [#588](https://github.com/CorentinTh/it-tools/pull/588) | `a9cd91ca9cc31dd47973b2f87b5e1912c8cb75fd` | `d9607613ae39bc35b316570248aa5aad10fe1727` | feat(new tool): text diff and comparator |
+| [#581](https://github.com/CorentinTh/it-tools/pull/581) | `76b2761d62f459442989c6a55518408b68f0ad34` | `161dd9caa5b0b0dd565d0d48868a5f106fd55cd3` | feat(copy): support legacy copy to clipboard for older browser |
+| [#575](https://github.com/CorentinTh/it-tools/pull/575) | `f235dcd6c1aeaf92ad2e1e7125aac76367e85345` | `182026b85bdd4f404e3367296b163e51e2111591` | feat(new tool): string obfuscator |
