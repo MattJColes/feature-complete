@@ -36,6 +36,12 @@ func (pp playwrightPage) Goto(ctx context.Context, url string) error {
 	return pp.a.Goto(ctx, url) //nolint:wrapcheck // the tool reports it as is
 }
 
+func (pp playwrightPage) Drag(ctx context.Context, from, to Target) error {
+	return pp.a.Do(ctx, func(p playwright.Page) error { //nolint:wrapcheck // the tool reports it as is
+		return locate(p, from).DragTo(locate(p, to)) //nolint:wrapcheck // Do wraps it
+	})
+}
+
 func (pp playwrightPage) Hover(ctx context.Context, t Target) error {
 	return pp.a.Do(ctx, func(p playwright.Page) error { //nolint:wrapcheck // the tool reports it as is
 		return locate(p, t).Hover() //nolint:wrapcheck // Do wraps it

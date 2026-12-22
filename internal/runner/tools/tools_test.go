@@ -446,6 +446,9 @@ func (p *fakePage) Goto(_ context.Context, u string) error {
 	p.url = u
 	return nil
 }
+func (p *fakePage) Drag(_ context.Context, from, to tools.Target) error {
+	return p.act("drag " + from.Name + " to " + to.Name)
+}
 func (p *fakePage) Hover(_ context.Context, t tools.Target) error { return p.act("hover " + t.Name) }
 func (p *fakePage) Click(_ context.Context, t tools.Target) error { return p.act("click " + t.Name) }
 func (p *fakePage) Fill(_ context.Context, t tools.Target, v string) error {
@@ -473,6 +476,7 @@ func TestBrowserDrivesThePage(t *testing.T) {
 	for _, input := range []string{
 		`{"action": "fill", "role": "textbox", "name": "Month", "value": "2026-03"}`,
 		`{"action": "select", "role": "combobox", "name": "Account", "value": "Acme"}`,
+		`{"action":"drag","role":"link","name":"First","to_role":"link","to_name":"Last"}`,
 		`{"action":"hover","role":"button","name":"Help"}`,
 		`{"action": "click", "role": "button", "name": "Export CSV"}`,
 		`{"action": "press", "key": "Enter"}`,
@@ -481,7 +485,7 @@ func TestBrowserDrivesThePage(t *testing.T) {
 			t.Errorf("%s: %+v", input, r)
 		}
 	}
-	want := []string{"goto http://app:3000/invoices", "fill Month=2026-03", "select Account=Acme", "hover Help", "click Export CSV", "press Enter"}
+	want := []string{"goto http://app:3000/invoices", "fill Month=2026-03", "select Account=Acme", "drag First to Last", "hover Help", "click Export CSV", "press Enter"}
 	if strings.Join(page.did, "|") != strings.Join(want, "|") {
 		t.Errorf("did %v", page.did)
 	}
@@ -511,13 +515,16 @@ func TestBrowserReportsProblemsToTheModel(t *testing.T) {
 		input  string
 		prefix string
 	}{
-		"blocked":            {`{"action": "click", "role": "link", "name": "Leave"}`, "blocked_origin"},
-		"missing":            {`{"action": "click", "role": "button", "name": "Missing"}`, "click failed"},
-		"no target":          {`{"action": "click", "role": "button"}`, "click needs"},
-		"no key":             {`{"action": "press"}`, "press needs"},
-		"unknown action":     {`{"action": "unknown"}`, "unknown action"},
-		"hover missing name": {`{"action":"hover","role":"button"}`, "hover needs"},
-		"hover blocked":      {`{"action":"hover","role":"link","name":"Leave"}`, "blocked_origin"},
+		"blocked":             {`{"action": "click", "role": "link", "name": "Leave"}`, "blocked_origin"},
+		"missing":             {`{"action": "click", "role": "button", "name": "Missing"}`, "click failed"},
+		"no target":           {`{"action": "click", "role": "button"}`, "click needs"},
+		"no key":              {`{"action": "press"}`, "press needs"},
+		"unknown action":      {`{"action": "unknown"}`, "unknown action"},
+		"missing source":      {`{"action":"drag","to_role":"button","to_name":"Target"}`, "drag needs"},
+		"missing destination": {`{"action":"drag","role":"button","name":"Source"}`, "drag needs"},
+		"drag blocked":        {`{"action":"drag","role":"button","name":"Source","to_role":"link","to_name":"Leave"}`, "blocked_origin"},
+		"hover missing name":  {`{"action":"hover","role":"button"}`, "hover needs"},
+		"hover blocked":       {`{"action":"hover","role":"link","name":"Leave"}`, "blocked_origin"},
 	} {
 		r := call(t, tools.Browser{}, env, "t01-c1", tc.input)
 		if !r.IsError || !strings.HasPrefix(r.Content, tc.prefix) {
@@ -533,7 +540,7 @@ func TestBrowserReportsProblemsToTheModel(t *testing.T) {
 func TestBrowserReplayClass(t *testing.T) {
 	for action, want := range map[string]runtime.Class{
 		"navigate": runtime.Safe, "snapshot": runtime.Safe, "screenshot": runtime.Safe,
-		"hover": runtime.Unsafe, "click": runtime.Unsafe, "fill": runtime.Unsafe, "select": runtime.Unsafe, "press": runtime.Unsafe,
+		"drag": runtime.Unsafe, "hover": runtime.Unsafe, "click": runtime.Unsafe, "fill": runtime.Unsafe, "select": runtime.Unsafe, "press": runtime.Unsafe,
 	} {
 		if got := (tools.Browser{}).Class(json.RawMessage(`{"action": "` + action + `"}`)); got != want {
 			t.Errorf("%s: %s, want %s", action, got, want)

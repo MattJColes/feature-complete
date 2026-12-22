@@ -23,6 +23,7 @@ type Target struct {
 // lock with a *browser.BlockedError.
 type Page interface {
 	Goto(ctx context.Context, url string) error
+	Drag(ctx context.Context, from, to Target) error
 	Hover(ctx context.Context, t Target) error
 	Click(ctx context.Context, t Target) error
 	Fill(ctx context.Context, t Target, value string) error
@@ -39,6 +40,8 @@ type Page interface {
 type Browser struct{}
 
 type browserInput struct {
+	ToRole string `json:"to_role"`
+	ToName string `json:"to_name"`
 	Action string `json:"action"`
 	URL    string `json:"url"`
 	Role   string `json:"role"`
@@ -51,14 +54,16 @@ type browserInput struct {
 func (Browser) Spec() model.Tool {
 	return model.Tool{
 		Name:        "browser",
-		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). hover reveals tooltips without clicking. hover, click, fill and select find an element by its ARIA role and accessible name. press takes a key such as Enter. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
+		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). drag moves the element named by role and name onto the element named by to_role and to_name. Use a fresh snapshot after the drop to confirm the order. hover reveals tooltips without clicking. hover, click, fill and select find an element by its ARIA role and accessible name. press takes a key such as Enter. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
   "required": ["action"],
   "properties": {
-    "action": {"enum": ["navigate", "hover", "click", "fill", "select", "press", "snapshot", "screenshot"]},
+    "action": {"enum": ["navigate", "drag", "hover", "click", "fill", "select", "press", "snapshot", "screenshot"]},
     "url": {"type": "string"},
+    "to_role": {"type": "string"},
+    "to_name": {"type": "string"},
     "role": {"type": "string"},
     "name": {"type": "string"},
     "value": {"type": "string"},
@@ -100,6 +105,12 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 			return failed("the url is not valid: %v", rerr), nil
 		}
 		err = p.Goto(ctx, target)
+	case "drag":
+		to := Target{Role: in.ToRole, Name: in.ToName}
+		if to.Role == "" || to.Name == "" {
+			return failed("drag needs to_role and to_name"), nil
+		}
+		err = needTarget(t, func() error { return p.Drag(ctx, t, to) })
 	case "hover":
 		err = needTarget(t, func() error { return p.Hover(ctx, t) })
 	case "click":
