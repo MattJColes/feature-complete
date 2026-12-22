@@ -9,14 +9,16 @@ complete evidence. Two failed (20%). The sample now meets the
 | Without an active probe | Registered heads | Correct and complete | False failures | Observed rate |
 | --- | ---: | ---: | ---: | ---: |
 | [v0.20.1 combined](#combined-results-on-v0201) | 75 | 7 | 0 | 0/7 (0%) |
-| [v0.23.0 checkpoint](#second-registration-for-v0230) | 85 | 9 | 1 | 1/9 (11.1%) |
+| [v0.23.0 first 75](#registration-for-the-v0230-extension) | 75 | 8 | 1 | 1/8 (12.5%) |
+| [v0.23.0 first extension](#second-registration-for-v0230) | 85 | 9 | 1 | 1/9 (11.1%) |
 | [v0.23.0 second extension](#third-registration-for-v0230) | 95 | 9 | 1 | 1/9 (11.1%) |
-| [v0.23.0 third extension](#third-extension-results-on-v0230) | 101 | 10 | 2 | 2/10 (20%) |
+| [v0.23.0 combined](#combined-results-on-v0230) | 101 | 10 | 2 | 2/10 (20%) |
 
-The rows overlap. Each v0.23.0 checkpoint includes the earlier heads.
-The two false failures were [#713](#registration-for-the-v0230-extension)
-and [#476](#why-476-counts-as-a-false-failure). All 101 PR numbers, base
-tips and head revisions match the [registered sample](https://github.com/MattJColes/feature-complete-bench/blob/da4c9ed86ae1651f6e0415227f5ed59f6b98b23df6eb5816e8b19d2571af6e3c/team/sample.tsv).
+Each v0.23.0 row includes the earlier heads. Only #604 and #476 joined
+the denominator after the first 75. The [two false failures](#false-failures)
+were #713 and #476. The [per-head table](#per-head-evidence) lists the
+outcomes in registration order. Keep the releases separate because both
+used the same first 75 heads.
 
 **With an active probe:** no scored run is recorded. The runner only
 [counts redaction matches](../docs/how-to/write-a-manifest.md#configure-the-redaction-count)
@@ -582,38 +584,165 @@ against the additional US$25 cap.
 | [#474](https://github.com/CorentinTh/it-tools/pull/474) | `847323ccbacf6c553ba077dfd5c31dad9c98414a` | `126ccb86dca209e48c1665703994bf08fd0161a6` | fix(About): typos and wording |
 | [#471](https://github.com/CorentinTh/it-tools/pull/471) | `ec4c5337186723e6d0471e3ca03d411fdfa7af4e` | `2422da68cbf4b30a58c50f8b7575a43da8fd5a41` | chore(i18n): tool scoped locales |
 
-## Third extension results on v0.23.0
+## Combined results on v0.23.0
 
-Of six changes, three had partial verdicts and three failed. Only #476
-adds a correct, completed change. It also adds one false failure.
+**Gate open. Two false failures among ten correct completed changes
+give 20%.** The minimum sample size is met. The maximum rate is 10%.
+This is the run without an active probe. The [scoring rules](#scoring)
+are unchanged. The [private sample](https://github.com/MattJColes/feature-complete-bench/blob/da4c9ed86ae1651f6e0415227f5ed59f6b98b23df6eb5816e8b19d2571af6e3c/team/sample.tsv)
+retains the original 75 heads and all 26 additions in registration order.
 
-Of 42 criteria, 31 verified, five failed and six remained unverified.
-All 641 indexed files matched their sizes and SHA-256 digests. The six
-reports recorded 418 model calls and estimated US$0.7374. Adding that
-to the previous US$12.6762 and reserving US$8.40 for 14 missing usage
-records gives about US$21.81 against the US$25 cap. Actual spend is unknown.
+| Registered heads | Verified | Partial | Failed | Not runnable | Not applicable | Interrupted without final report |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 101 | 8 | 58 | 26 | 4 | 3 | 2 |
 
-| Change | Run | Verdict | Verified / total | Review of the evidence |
-| --- | --- | --- | --- | --- |
-| #486 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060397019) | failed | 10/11 | Invalid YAML produced “Provided JSON is not valid.” The [YAML converter](https://github.com/CorentinTh/it-tools/blob/4c2ed3fd7251a09e28a30444e53dedda426324ed/src/tools/yaml-to-toml/yaml-to-toml.vue) sets that message. Exclude this real defect. |
-| #485 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060396843) | partially_verified | 0/3 | All three JSON viewer attempts reached the turn limit. |
-| #476 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060396663) | failed | 4/7 | The changed inputs use monospace. Count one false failure across the three failed checks. |
-| #475 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060396726) | partially_verified | 7/8 | The CSV label and placeholder passed separately. A combined text check left ac-6 disputed. |
-| #474 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060397079) | partially_verified | 6/7 | The About wording passed alone. A check spanning the author link left ac-2 disputed. |
-| #471 | [Proof](https://github.com/MattJColes/feature-complete-bench/actions/runs/51062891895) | failed | 4/6 | The token labels passed. The run could not establish the fallback or locate “Newest tools” before the turn limit. Exclude this incomplete exercise. |
+The denominator includes eight correct verified changes (#911, #872,
+#748, #746, #715, #705, #679 and #604) and the two correct changes below.
+All other failures either lack proof of the intended behaviour or show
+a defect. Partial results stay outside the denominator. The first 75
+heads contributed eight qualifying cases, including #713. The next ten
+added #604. The following ten added none. The final six added #476.
 
-### Why #476 counts as a false failure
+### False failures
 
-The [change](https://github.com/CorentinTh/it-tools/pull/476/files) opts the
-JSON diff inputs, shared format input and SQL input into monospace.
-The SQL input and its formatting passed. Three checks failed.
+- **[Math evaluator #713](https://github.com/CorentinTh/it-tools/pull/713).**
+  The change requests autofocus. The ac-5 trace shows a fresh navigation,
+  then the keys 3, + and 4 without a click. Snapshot ev-0055 shows the
+  expression and Result 7. The failed check searched for a textbox line
+  without the single quotes Playwright added around the role and name.
+  The other seven criteria verified.
+- **[Monospace inputs #476](https://github.com/CorentinTh/it-tools/pull/476).**
+  The diff opts the two JSON inputs, SQL input and shared transformer
+  input into monospace. Their recorded font families start with
+  `ui-monospace`, including the Your YAML field in ac-6, turn 12.
+  The ac-3 snapshots in turns 12 and 16 show the diff changing from beta
+  to gamma. Text checks missed escaped quotes in list items. The agent
+  also tested an unrelated input and assumed that the unchanged SQL code
+  output had to use a proportional font. Count one false failure for
+  the head, regardless of the number of assertions.
 
-- In ac-3, ev-0038 and ev-0039 show monospace on both populated inputs.
-  The diff changed from beta to gamma between ev-0049 and ev-0053. A text check missed
-  the quoted values in the snapshot.
-- In ac-6, the failed font check targeted the JSON viewer. That page
-  still used its own input. JSON minify uses the shared format component
-  and ev-0104 shows its monospace font.
-- In ac-7, the check assumed the SQL output would use the input's default
-  font. The output uses a separate code block. Its monospace font in
-  ev-0117 is consistent with the implementation.
+### Evidence and budget
+
+The checksummed [v0.23.0 release](https://github.com/MattJColes/feature-complete/releases/tag/v0.23.0)
+ran privately with the original model and limits. The traces include
+hover events. The favourites run did not establish a successful drag.
+Its sandbox integration test does not count towards this gate.
+
+There were 109 attempts, including eight infrastructure retries. The
+107 reports recorded 6,088 model calls. All 7,683 indexed evidence files
+matched their sizes and SHA-256 digests. The scored reports contain 215
+verified, 33 failed and 367 unverified criteria. The table links each
+original attempt and its retry where applicable. Interrupted means the
+last attempt did not return a report.
+
+Reports estimated US$13.4136. Twelve reports lack usage and two attempts
+lack reports. The US$8.40 reserve for those 14 attempts leaves US$3.1864
+of the additional US$25. Actual billing is unknown. At US$0.60 per planned
+attempt, five more fit. Even if all five succeeded, two failures in 15
+would exceed 10%. No additional runs were dispatched.
+
+### Per-head evidence
+
+| Head | Private evidence | Verdict | Criteria verified | Adjudication |
+| --- | --- | --- | ---: | --- |
+| #1369 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50985746036) | failed | 3/7 | The optional banner was not established. The link assertion is unsupported. |
+| #1368 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50985745990) | failed | 0/3 | Repeated interaction errors left favourite state unresolved. |
+| #1363 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50985745980) | partially_verified | 0/4 | turn limit (2), time limit (1), unattempted (1) |
+| #1360 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50985746065) | partially_verified | 0/5 | The trace records hover but no drag. Persistence was never established. |
+| #1359 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50985746140) | partially_verified | 3/4 | disputed (1) |
+| #1337 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50985746096) | partially_verified | 0/4 | turn limit (1), time limit (1), unattempted (2) |
+| #1243 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50985746564) | failed | 4/7 | Output and empty state checks failed. Coverage was incomplete. |
+| #1231 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50985746123) | failed | 6/8 | The malformed XML message was again missing. Exclude this known defect. |
+| #1213 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50985746199) | partially_verified | 3/4 | turn limit (1) |
+| #1202 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50985745982) | partially_verified | 0/5 | turn limit (5) |
+| #1181 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50988545907) | partially_verified | 2/4 | disputed (2) |
+| #1095 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50988546024) | partially_verified | 0/3 | turn limit (2), unresolved (1) |
+| #1038 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50988546194) | partially_verified | 0/5 | turn limit (1), time limit (1), unattempted (3) |
+| #1036 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50988545994) | failed | 11/15 | Support and thank-you text checks lacked proof of banner visibility. |
+| #1030 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50988545946), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/51013908882) | partially_verified | 11/14 | A model connection reset interrupted the first run. The retry left three criteria open. |
+| #1024 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50988546044) | partially_verified | 2/3 | disputed (1) |
+| #987 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50988545843) | interrupted | 0/0 | The workflow timeout interrupted exercise without a report. No retry. |
+| #916 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50988546186) | partially_verified | 6/8 | turn limit (2) |
+| #911 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50988546061) | verified | 5/5 | Both decoded URLs and the invalid input messages matched the decoder. |
+| #905 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50988546201), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/51013909085) | failed | 2/11 | Incomplete model JSON on the first run. Button state failed on retry with eight unresolved criteria. |
+| #886 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50993038519) | partially_verified | 0/11 | unresolved (2), turn limit (3), time limit (1), unattempted (5) |
+| #882 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50993038702), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/51013908879) | not_runnable | 0/0 | Visual judgement failed. Neither attempt produced usable proof. |
+| #881 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50993038627) | failed | 1/7 | The home page checks left layout and content unresolved. |
+| #880 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50993038708) | partially_verified | 1/6 | turn limit (2), time limit (1), unattempted (2) |
+| #876 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50993038601) | partially_verified | 0/12 | turn limit (1), time limit (1), unattempted (10) |
+| #874 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50993038636) | partially_verified | 0/1 | turn limit (1) |
+| #872 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50993038513) | verified | 4/4 | Exact large integer results matched the conversion examples in both directions. |
+| #863 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50993039110) | not_applicable | 0/0 | Classified as internal. |
+| #861 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50993039058) | not_applicable | 0/0 | Classified as internal. |
+| #859 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50993038911) | partially_verified | 0/5 | turn limit (1), unattempted (4) |
+| #858 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50995866282) | failed | 4/10 | Copy button behaviour was not established. |
+| #854 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50995862856) | partially_verified | 0/9 | turn limit (1), time limit (1), unattempted (7) |
+| #827 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50995866326) | partially_verified | 0/9 | turn limit (3), time limit (1), unattempted (5) |
+| #813 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50995863265) | partially_verified | 0/7 | turn limit (1), time limit (1), unattempted (5) |
+| #799 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50995863563) | failed | 1/5 | Array rendering remained unresolved. |
+| #787 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50995863492) | partially_verified | 0/3 | turn limit (3) |
+| #782 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50995863131) | partially_verified | 0/2 | turn limit (2) |
+| #779 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50995863271) | failed | 1/8 | Title and validation checks failed with five unresolved criteria. |
+| #757 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50995862903) | partially_verified | 0/13 | turn limit (2), unattempted (11) |
+| #756 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/50995864504) | partially_verified | 0/5 | turn limit (3), unattempted (2) |
+| #753 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51000929136) | partially_verified | 2/4 | turn limit (2) |
+| #752 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51000929160) | partially_verified | 0/7 | turn limit (2), time limit (1), unattempted (4) |
+| #751 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51000929243) | partially_verified | 9/14 | turn limit (1), time limit (1), unattempted (3) |
+| #750 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51000929179) | partially_verified | 0/8 | turn limit (3), unresolved (1), time limit (1), unattempted (3) |
+| #748 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51000929339) | verified | 1/1 | The recorded fooBar Baz example preserved the word boundary in lower, upper and mixed case. |
+| #747 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51000929223) | partially_verified | 1/5 | unresolved (1), turn limit (2), time limit (1) |
+| #746 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51000929291) | verified | 2/2 | The password keyword and existing search returned Token generator options. |
+| #745 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51000929229) | partially_verified | 0/9 | unresolved (1), turn limit (1), time limit (1), unattempted (6) |
+| #737 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51000929632) | partially_verified | 2/4 | disputed (1), turn limit (1) |
+| #729 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51000929273) | failed | 3/6 | Numeronym output failed with two unresolved criteria. |
+| #721 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51004457449) | partially_verified | 0/4 | turn limit (1), unattempted (3) |
+| #718 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51004457556) | partially_verified | 0/7 | turn limit (1), unattempted (6) |
+| #715 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51004457385) | verified | 2/2 | The live calculator description matched the edit and omitted the old wording. |
+| #713 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51004457409) | failed | 7/8 | False failure. The trace and ev-0055 prove autofocus. The assertion depended on snapshot quoting. |
+| #711 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51004457545) | failed | 0/6 | The error body check did not establish the remaining decryption behaviour. |
+| #710 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51004457479) | partially_verified | 0/7 | turn limit (1), time limit (1), unattempted (5) |
+| #708 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51004457369) | partially_verified | 1/2 | turn limit (1) |
+| #705 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51004457491) | verified | 3/3 | Mixed case conversion and empty input matched the new row. |
+| #704 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51004457564) | failed | 1/4 | The date check left two criteria unresolved. |
+| #701 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51004457578) | partially_verified | 12/13 | time limit (1) |
+| #688 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51007525662), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/51013909020) | failed | 3/5 | Visual judgement failed first. Title verification was disputed on retry and one criterion remained open. |
+| #687 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51007526022) | failed | 12/14 | The support card check failed with one unresolved criterion. |
+| #683 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51007525943) | not_applicable | 0/0 | Classified as internal. |
+| #682 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51007525766) | failed | 0/3 | The tag assertion did not establish correct translation. |
+| #680 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51007525734) | partially_verified | 3/5 | turn limit (2) |
+| #679 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51007525695) | verified | 6/6 | The localised heading, messages and return home matched the missing route. |
+| #669 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51007526020) | failed | 7/9 | Empty output failed with another unresolved criterion. |
+| #668 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51007525749) | partially_verified | 0/3 | turn limit (3) |
+| #667 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51007525974) | partially_verified | 1/5 | turn limit (4) |
+| #665 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51007525955) | partially_verified | 0/2 | turn limit (2) |
+| #664 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51010528984) | partially_verified | 0/7 | turn limit (7) |
+| #663 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51010528872) | partially_verified | 1/4 | time limit (1), unattempted (2) |
+| #662 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51010529114) | partially_verified | 2/5 | disputed (1), turn limit (2) |
+| #661 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51010528744), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/51013908758) | not_runnable | 0/0 | No usable result after the visual judgement failure and retry. |
+| #657 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51010528786) | failed | 4/13 | Tab title and quantity checks failed. The run left eight criteria unresolved. |
+| #623 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51019520112) | failed | 2/11 | Quantity check failed. Eight criteria remained unresolved. |
+| #612 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51019521443) | failed | 1/4 | Locale checks failed with one unresolved criterion. |
+| #611 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51019520019) | partially_verified | 1/8 | time limit (1), unattempted (6) |
+| #604 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51019519762) | verified | 2/2 | The corrected placeholder appeared in both snapshots. The comparison controls passed. |
+| #599 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51019519826) | failed | 2/15 | Image assertion failed with twelve unresolved criteria. |
+| #596 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51023066651) | partially_verified | 2/3 | turn limit (1) |
+| #591 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51023066673) | partially_verified | 7/8 | turn limit (1) |
+| #588 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51023066671) | partially_verified | 0/6 | turn limit (2), unattempted (4) |
+| #581 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51023066627) | not_runnable | 0/0 | Evidence exceeded 64 MiB. No retry. |
+| #575 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51023066534) | partially_verified | 4/9 | turn limit (5) |
+| #559 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51041357014) | partially_verified | 0/15 | turn limit (8), time limit (1), unattempted (6) |
+| #557 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51041357152) | failed | 2/3 | The build did not set the app environment to production. The shortcut was visible under the development default. |
+| #556 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51041357137) | partially_verified | 0/2 | turn limit (2) |
+| #551 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51041357057) | partially_verified | 2/10 | time limit (1), unattempted (7) |
+| #550 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51041357103) | partially_verified | 1/21 | turn limit (5), time limit (1), unattempted (14) |
+| #534 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51044844454) | partially_verified | 3/5 | turn limit (2) |
+| #507 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51044843927) | partially_verified | 0/5 | unresolved (2), turn limit (1), time limit (1), unattempted (1) |
+| #506 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51044843876), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/51048138029) | partially_verified | 0/13 | The first visual judgement failed. The retry left 13 criteria open. |
+| #505 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51044844956), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/51048138393) | not_runnable | 0/0 | Both attempts stopped during visual judgement. |
+| #502 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51044845323), [Retry](https://github.com/MattJColes/feature-complete-bench/actions/runs/51048138227) | interrupted | 0/0 | The model connection reset. The retry timed out during the sweep without a result. |
+| #486 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060397019) | failed | 10/11 | Confirmed defect. Invalid YAML produced an error naming JSON. The new validation rule uses the wrong message. |
+| #485 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060396843) | partially_verified | 0/3 | turn limit (3) |
+| #476 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060396663) | failed | 4/7 | False failure. The recorded fonts and changing diff satisfy the change. See the adjudication above. |
+| #475 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060396726) | partially_verified | 7/8 | disputed (1) |
+| #474 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060397079) | partially_verified | 6/7 | disputed (1) |
+| #471 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51062891895) | failed | 4/6 | The heading failed and one criterion remained unresolved. |
