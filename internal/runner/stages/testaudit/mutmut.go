@@ -78,14 +78,18 @@ export FC_MUTMUT_LIB=` + dir + `/py FC_MUTMUT_PLAN=` + dir + `/mutmut-plan.json
 `, nil
 }
 
-// helperCall runs the helper with args and prints its exit code, then its
-// report, or the end of its log when it wrote none.
-func helperCall(args string) string {
-	log := sandbox.MutationDir + "/mutmut.log"
-	return `"$py" ` + sandbox.MutationDir + `/fc_mutmut.py ` + args + ` > ` + log + ` 2>&1
+// helperCall runs a helper's command with its output in log, and prints
+// its exit code, then its report, or the end of its log when it wrote none.
+func helperCall(command, log string) string {
+	return command + ` > ` + log + ` 2>&1
 echo "` + exitMarker + `$?"
 if grep -qx '` + reportMarker + `' ` + log + `; then sed -n '/^` + reportMarker + `$/,$p' ` + log + `; else tail -n 20 ` + log + `; fi
 `
+}
+
+// mutmutCall runs the mutmut helper with args.
+func mutmutCall(args string) string {
+	return helperCall(`"$py" `+sandbox.MutationDir+`/fc_mutmut.py `+args, sandbox.MutationDir+"/mutmut.log")
 }
 
 // pythonSkip reads the version line the prelude prints when it stops
@@ -139,7 +143,7 @@ func listMutmut(ctx context.Context, m Mutator, tools sandbox.MutationTools, p P
 	if err != nil {
 		return nil, "", err
 	}
-	run, err := m.Mutate(ctx, tools, prelude+helperCall("list"), timeout)
+	run, err := m.Mutate(ctx, tools, prelude+mutmutCall("list"), timeout)
 	if err != nil {
 		return nil, "", fmt.Errorf("mutation check: list the Python mutants: %w", err)
 	}
@@ -182,7 +186,7 @@ func runMutmut(ctx context.Context, m Mutator, tools sandbox.MutationTools, p Py
 	if err != nil {
 		return mu, err
 	}
-	run, err := m.Mutate(ctx, tools, prelude+helperCall("run '"+mu.ID+"'"), timeout)
+	run, err := m.Mutate(ctx, tools, prelude+mutmutCall("run '"+mu.ID+"'"), timeout)
 	if err != nil {
 		return mu, fmt.Errorf("mutation check: run %s: %w", mu.ID, err)
 	}

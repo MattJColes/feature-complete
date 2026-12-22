@@ -66,6 +66,9 @@ type MutationPlan struct {
 	SkipReasons map[string]string `json:"skip_reasons,omitzero"`
 	// Python is what the mutmut helper needs, when Python is in the plan.
 	Python *PythonPlan `json:"python,omitempty"`
+	// Node is what the Stryker helper needs, when TypeScript or JavaScript
+	// is in the plan.
+	Node *NodePlan `json:"node,omitempty"`
 	// NotRun counts the mutants over the cap.
 	NotRun int `json:"not_run"`
 	// Tests and Criteria are the selected tests and the criteria they cover.
@@ -143,17 +146,28 @@ func PlanMutation(ctx context.Context, deps MutationDeps) (*MutationPlan, contra
 	timeout := deps.Config.TimeoutOrDefault()
 	plan := &MutationPlan{Tools: tools, Criteria: criteria, Timeout: timeout, SkipReasons: map[string]string{}}
 	var listed []Mutant
-	for _, lang := range targets.Languages {
-		ms, why, err := listLanguage(ctx, deps, lang, tools, tests, targets, timeout, plan)
+	for _, tool := range []string{"gremlins", "mutmut", "stryker"} {
+		var langs []string
+		for _, lang := range targets.Languages {
+			if toolFor(lang) == tool {
+				langs = append(langs, lang)
+			}
+		}
+		if len(langs) == 0 {
+			continue
+		}
+		ms, why, err := listTool(ctx, deps, tool, langs, tools, tests, targets, timeout, plan)
 		if err != nil {
 			return nil, contract.Mutation{}, err
 		}
 		if why != "" {
-			plan.SkipReasons[lang] = why
+			for _, lang := range langs {
+				plan.SkipReasons[lang] = why
+			}
 			continue
 		}
 		listed = append(listed, ms...)
-		plan.Languages = append(plan.Languages, lang)
+		plan.Languages = append(plan.Languages, langs...)
 	}
 	plan.Skipped = append(slices.Clone(targets.Skipped), slices.Collect(maps.Keys(plan.SkipReasons))...)
 	slices.Sort(plan.Skipped)
@@ -174,26 +188,44 @@ func PlanMutation(ctx context.Context, deps MutationDeps) (*MutationPlan, contra
 	return plan, contract.Mutation{}, nil
 }
 
-// listLanguage lists one language's mutants with its tool, against the
-// selected tests in that language. A reason means the language skipped.
-func listLanguage(ctx context.Context, deps MutationDeps, lang string, tools sandbox.MutationTools, tests []Selected,
+// toolFor is the tool that mutates a language.
+func toolFor(lang string) string {
+	switch lang {
+	case "go":
+		return "gremlins"
+	case "python":
+		return "mutmut"
+	case "typescript", "javascript":
+		return "stryker"
+	default:
+		return ""
+	}
+}
+
+// listTool lists the mutants one tool makes in its languages, against the
+// selected tests in those languages. A reason means the languages skipped.
+func listTool(ctx context.Context, deps MutationDeps, tool string, langs []string, tools sandbox.MutationTools, tests []Selected,
 	targets Targets, timeout time.Duration, plan *MutationPlan) ([]Mutant, string, error) {
 	var own []Selected
 	for _, s := range tests {
-		if language(s.File) == lang {
+		if toolFor(language(s.File)) == tool {
 			own = append(own, s)
 		}
 	}
 	if len(own) == 0 {
-		return nil, fmt.Sprintf("no %s test is mapped to a criterion", languageName(lang)), nil
+		names := make([]string, len(langs))
+		for i, l := range langs {
+			names[i] = languageName(l)
+		}
+		return nil, fmt.Sprintf("no %s test is mapped to a criterion", strings.Join(names, " or ")), nil
 	}
-	switch lang {
-	case "go":
+	switch tool {
+	case "gremlins":
 		return listGremlins(ctx, deps.Mutator, tools, timeout, deps.Evidence)
-	case "python":
+	case "mutmut":
 		p := PythonPlan{}
 		for f := range targets.Lines {
-			if language(f) == lang {
+			if language(f) == "python" {
 				p.Files = append(p.Files, f)
 			}
 		}
@@ -204,7 +236,15 @@ func listLanguage(ctx context.Context, deps MutationDeps, lang string, tools san
 		plan.Python = &p
 		return listMutmut(ctx, deps.Mutator, tools, p, timeout, deps.Evidence)
 	default:
-		return nil, "the check has no tool for " + lang, nil
+		p := NodePlan{Ranges: strykerRanges(targets.Lines)}
+		for _, s := range own {
+			if !slices.Contains(p.Tests, s.File) {
+				p.Tests = append(p.Tests, s.File)
+			}
+		}
+		slices.Sort(p.Tests)
+		plan.Node = &p
+		return listStryker(ctx, deps.Mutator, tools, p, timeout, deps.Evidence)
 	}
 }
 
@@ -215,6 +255,10 @@ func languageName(lang string) string {
 		return "Go"
 	case "python":
 		return "Python"
+	case "typescript":
+		return "TypeScript"
+	case "javascript":
+		return "JavaScript"
 	default:
 		return lang
 	}
@@ -249,6 +293,8 @@ func RunMutants(ctx context.Context, m Mutator, tools sandbox.MutationTools, pla
 		switch {
 		case mu.Tool == "mutmut" && plan.Python != nil:
 			got, err = runMutmut(ctx, m, tools, *plan.Python, mu, left)
+		case mu.Tool == "stryker" && plan.Node != nil:
+			got, err = runStryker(ctx, m, tools, *plan.Node, mu, left)
 		case mu.Tool == "gremlins":
 			got, err = runGremlins(ctx, m, tools, mu, left)
 		default:
@@ -409,6 +455,8 @@ func recordMutants(ctx context.Context, w *capture.Writer, ran []Mutant, plan Mu
 			doc.Tools["gremlins"] = sandbox.GremlinsVersion
 		case "python":
 			doc.Tools["mutmut"] = sandbox.MutmutVersion
+		case "typescript", "javascript":
+			doc.Tools["stryker"] = sandbox.StrykerVersion
 		}
 	}
 	for _, m := range ran {

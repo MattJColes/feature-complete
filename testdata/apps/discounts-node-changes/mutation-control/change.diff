@@ -1,0 +1,34 @@
+diff --git a/src/discount.ts b/src/discount.ts
+index 98dd51f..a550cd3 100644
+--- a/src/discount.ts
++++ b/src/discount.ts
+@@ -1,4 +1,7 @@
+ // Discounts on an order, in cents.
+ export function bulkDiscount(cents: number): number {
+-  return Math.floor(cents / 20);
++  if (cents > 10000) {
++    return Math.floor(cents / 10);
++  }
++  return 0;
+ }
+diff --git a/test/discount.test.ts b/test/discount.test.ts
+new file mode 100644
+index 0000000..65981dc
+--- /dev/null
++++ b/test/discount.test.ts
+@@ -0,0 +1,15 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { bulkDiscount } from "../src/discount.ts";
++
++test("bulk discount on a large order", () => {
++  assert.equal(bulkDiscount(20005), 2000);
++});
++
++test("no bulk discount on a small order", () => {
++  assert.equal(bulkDiscount(500), 0);
++});
++
++test("no bulk discount at the threshold", () => {
++  assert.equal(bulkDiscount(10000), 0);
++});

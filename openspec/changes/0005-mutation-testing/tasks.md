@@ -85,8 +85,8 @@ spec, with its anchor, in the task that builds it.
 - **Outputs:** the Stryker adapter for the test runners the tools image carries, with a skip reason for any other.
 - **Acceptance test:** the same seed and control as task 61, written in TypeScript.
 
-- [ ] 64.1 Red
-- [ ] 64.2 Green
+- [x] 64.1 Red
+- [x] 64.2 Green
 
 ## 65. Reading the Risk Marker
 

@@ -226,8 +226,9 @@ the tests that cover your change against each one. A test that still
 passes has missed a mutant, and the audit reports it as a finding. It runs
 in the [sandbox](#sandbox) with no network and calls no model. By default
 it runs only when lgtmaybe rates the change high or critical risk. Go
-changes run under gremlins and Python changes under mutmut. A language it
-cannot mutate is listed as skipped, with the reason.
+changes run under gremlins, Python under mutmut, and TypeScript and
+JavaScript under Stryker. A language it cannot mutate is listed as
+skipped, with the reason.
 
 ## NDJSON
 

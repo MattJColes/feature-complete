@@ -1,0 +1,13 @@
+# The TypeScript discounts app's manifest. Only the test audit uses this app.
+version: 1
+app:
+  build: docker compose -f compose.fc.yml build
+  start: docker compose -f compose.fc.yml up -d app
+  health: http://app:8080/
+  base_url: http://app:8080
+  boot_timeout: 60s
+tests:
+  # node --test writes its JUnit report to standard output for the audit.
+  command: docker compose -f compose.fc.yml run --rm --no-deps tests node --test --test-reporter=junit --test-reporter-destination=stdout
+egress:
+  build: [registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com, production.cloudfront.docker.com, docker-images-prod.s3.dualstack.us-east-1.amazonaws.com]

@@ -125,7 +125,15 @@ mutmut's wheelhouse holds compiled wheels, so it carries one set for each
 Python minor from 3.10 to 3.14 and each architecture. Stryker must install
 into the mutation tree, because its Vitest runner loads the app's own
 Vitest, and it needs `ps`: an app image without it skips TypeScript and
-JavaScript with that reason.
+JavaScript with that reason. Task 64 settled the runners. Stryker uses the
+Vitest or Jest runner the image carries when the tree has that package,
+and otherwise its command runner with `node --test` on the selected test
+files. Node 24 runs TypeScript as it is, so an app with no test package
+needs no plugin. Any other runner, such as Mocha, skips TypeScript and
+JavaScript with its name. Stryker lists no mutants without running them,
+so the list runs each mutant against `true`, which reports every mutant
+and its place in milliseconds. A dry run with the real runner then checks
+the selected tests pass on the unmutated tree.
 
 Task 60 settled the rest ([ADR 0016](../../../docs/decisions/0016-mutation-tools-in-a-pinned-image.md)).
 The image is published by its own workflow on `main`, not by GoReleaser,
@@ -146,8 +154,11 @@ version would float.
 (default `300s`) are both defaults to tune. The runner orders mutants by
 path, line and operator so a re-run picks the same ones, and runs the
 first `max_mutants`. It runs them in batches and records each finished
-batch: one mutant per gremlins run (`--mutant <ID>`), a list of names per
-mutmut run and one line range per Stryker run. A Go batch also pays one
+batch: one mutant per gremlins run (`--mutant <ID>`), one name per mutmut
+run and one mutant's place per Stryker run (`--mutate file:line:col-line:col`).
+A Stryker run at a place also reports the mutants nested in it, so the
+helper keeps each report in the mutation volume and a later mutant there
+reads its result from it. A Go batch also pays one
 coverage pass, about 6 seconds on the spike's tiny package. Recording each
 batch means a run stopped by the timeout or by `budget.max_minutes` keeps
 what it finished. The time limit is the smaller of `timeout` and the run's
@@ -158,8 +169,8 @@ far and the stop reason.
 
 A batch changes only the throwaway mutation tree, so it is replay class
 `safe`. Each batch is a durable step. On resume, finished batches replay
-their recorded results and the rest run inside the remaining budget. A
-Go batch is one mutant. The check's start and each batch record the time
+their recorded results and the rest run inside the remaining budget. Each
+batch is one mutant. The check's start and each batch record the time
 they finished, and every decision to stop reads those times, so a
 resumed check stops where the first one would have stopped. A mutant cut
 off by the time limit counts as not run, never as killed.
