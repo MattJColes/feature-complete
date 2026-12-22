@@ -297,7 +297,7 @@ func (f *fake) FinishMutation(ctx context.Context, plan testaudit.MutationPlan, 
 
 // mutationPlan is four mutants on discount.go with the given time limit.
 func mutationPlan(timeout time.Duration) *testaudit.MutationPlan {
-	p := &testaudit.MutationPlan{Language: "go", Tests: []string{"discount_test.go::TestBulk"}, Criteria: []string{"ac-1"}, Timeout: timeout}
+	p := &testaudit.MutationPlan{Languages: []string{"go"}, Tests: []string{"discount_test.go::TestBulk"}, Criteria: []string{"ac-1"}, Timeout: timeout}
 	for i := 1; i <= 4; i++ {
 		p.Mutants = append(p.Mutants, testaudit.Mutant{ID: fmt.Sprintf("m%d", i), Path: "discount.go", Line: 6, Operator: "CONDITIONALS_BOUNDARY"})
 	}

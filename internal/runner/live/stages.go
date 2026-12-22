@@ -295,7 +295,7 @@ func (s *session) Mutants(ctx context.Context, plan testaudit.MutationPlan, batc
 	if err != nil {
 		return nil, fmt.Errorf("live: %w", err)
 	}
-	out, err := testaudit.RunMutants(ctx, s.sb, tools, batch, timeout)
+	out, err := testaudit.RunMutants(ctx, s.sb, tools, plan, batch, timeout)
 	if err != nil {
 		return nil, fmt.Errorf("live: %w", err)
 	}

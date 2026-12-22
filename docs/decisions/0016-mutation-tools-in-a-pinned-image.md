@@ -50,8 +50,9 @@ mutation check, `fc-runner` pulls the image by digest, checks the pulled
 image carries that digest, and copies its `/tools` into a volume named for
 the digest. It does this in a container with no network, no capabilities
 and a read-only root. The mutation container mounts the volume read-only.
-mutmut installs with `pip install --no-index` from its Python version's
-wheels. Stryker installs with `npm install --offline` from a scratch copy
+mutmut's wheels for the app's Python version are unpacked into the
+writable volume and go at the end of `sys.path`. They need no pip, which
+many images leave out, and the app's own pytest wins. Stryker installs with `npm install --offline` from a scratch copy
 of the cache.
 
 **A missing or wrong image skips the check.** No pin, a failed pull or a

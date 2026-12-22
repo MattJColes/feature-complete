@@ -46,17 +46,17 @@ func copyInto(t *testing.T, src, dst string) {
 
 var diffHeader = regexp.MustCompile(`(?m)^diff --git a/(\S+) b/\S+\n(?:(new|deleted) file mode)?`)
 
-// change lays a change from testdata/apps/invoices-changes over a copy of
-// the invoices app and returns the base, the head, and the change. A change
-// that holds the files it adds or modifies is copied over the head. One
-// that holds only change.diff is applied with git apply, which also removes
-// the files it deletes.
-func change(t *testing.T, name string) (base, head string, files []contract.ChangedFile, diff string) {
+// change lays a change from testdata/apps/<app>-changes over a copy of the
+// app and returns the base, the head, and the change. A change that holds
+// the files it adds or modifies is copied over the head. One that holds
+// only change.diff is applied with git apply, which also removes the files
+// it deletes.
+func change(t *testing.T, app, name string) (base, head string, files []contract.ChangedFile, diff string) {
 	t.Helper()
-	dir := filepath.Join(sandboxtest.InvoicesDir(t), "..", "invoices-changes", name)
+	dir := filepath.Join(sandboxtest.AppDir(t, app+"-changes"), name)
 	base, head = t.TempDir(), t.TempDir()
-	copyInto(t, sandboxtest.InvoicesDir(t), base)
-	copyInto(t, sandboxtest.InvoicesDir(t), head)
+	copyInto(t, sandboxtest.AppDir(t, app), base)
+	copyInto(t, sandboxtest.AppDir(t, app), head)
 	raw, err := os.ReadFile(filepath.Join(dir, "change.diff"))
 	if err != nil {
 		t.Fatal(err)
@@ -93,10 +93,11 @@ func change(t *testing.T, name string) (base, head string, files []contract.Chan
 	return base, head, files, string(raw)
 }
 
-// bootTests boots a build-only sandbox for the invoices app in dir.
-func bootTests(ctx context.Context, t *testing.T, dir string, log *sandboxtest.LockedBuffer) (*sandbox.Sandbox, error) {
+// bootTests boots a build-only sandbox for a test app in dir.
+func bootTests(ctx context.Context, t *testing.T, app, dir string, log *sandboxtest.LockedBuffer) (*sandbox.Sandbox, error) {
 	t.Helper()
 	opts := sandboxtest.Options(t, ".feature-complete.yml", log) //nolint:contextcheck // Options builds the helper binary on the test's own context
+	opts.Manifest = sandboxtest.LoadAppManifest(t, app, ".feature-complete.yml")
 	opts.Workspace, opts.BuildOnly = dir, true
 	return sandbox.Boot(ctx, opts)
 }
@@ -121,9 +122,15 @@ func auditChange(t *testing.T, name string, criteria []contract.Criterion, repli
 // stage's dependencies given the head's sandbox.
 func auditChangeWith(t *testing.T, name string, criteria []contract.Criterion, opt func(*testaudit.StageDeps, *sandbox.Sandbox), replies ...string) (testaudit.Result, *capture.Writer, *sandboxtest.LockedBuffer) {
 	t.Helper()
-	base, head, files, diff := change(t, name)
+	return auditAppChange(t, "invoices", name, criteria, opt, replies...)
+}
+
+// auditAppChange is auditChangeWith on a change to another test app.
+func auditAppChange(t *testing.T, app, name string, criteria []contract.Criterion, opt func(*testaudit.StageDeps, *sandbox.Sandbox), replies ...string) (testaudit.Result, *capture.Writer, *sandboxtest.LockedBuffer) {
+	t.Helper()
+	base, head, files, diff := change(t, app, name)
 	log := &sandboxtest.LockedBuffer{}
-	sb, err := bootTests(t.Context(), t, head, log)
+	sb, err := bootTests(t.Context(), t, app, head, log)
 	if err != nil {
 		t.Fatalf("boot the head: %v\n%s", err, log)
 	}
@@ -133,12 +140,12 @@ func auditChangeWith(t *testing.T, name string, criteria []contract.Criterion, o
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = w.Close() })
-	m := sandboxtest.LoadManifest(t, ".feature-complete.yml")
+	m := sandboxtest.LoadAppManifest(t, app, ".feature-complete.yml")
 	deps := testaudit.StageDeps{
 		Tests: *m.Tests, Files: files, Diff: diff, HeadDir: head, BaseDir: base, WorkDir: t.TempDir(),
 		Head: sb,
 		BootTree: func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
-			rb, err := bootTests(ctx, t, dir, log)
+			rb, err := bootTests(ctx, t, app, dir, log)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -389,6 +396,72 @@ func TestBoundaryTestsKillEveryMutant(t *testing.T) {
 
 	m := out.Tests.Mutation
 	if m == nil || !m.Ran || *m.Mutants == 0 || *m.Survived != 0 || *m.Killed != *m.Mutants {
+		t.Fatalf("mutation = %+v, want every mutant killed\n%s", m, log)
+	}
+	for _, f := range out.Findings {
+		if f.Rule == "mutant-survived" {
+			t.Errorf("finding = %+v, want none", f)
+		}
+	}
+}
+
+// discountCriteria are the criteria the discounts changes are audited
+// against.
+func discountCriteria() []contract.Criterion {
+	return []contract.Criterion{
+		{ID: "ac-1", Given: "an order over 10000 cents", When: "its discount is worked out", Then: "it gets a tenth off, and an order of 10000 cents or less gets nothing"},
+	}
+}
+
+const pythonDiscountMapping = `{"tests": [
+	{"id": "tests/test_discount.py::test_bulk_discount_on_a_large_order", "criteria": ["ac-1"], "weak": []},
+	{"id": "tests/test_discount.py::test_no_bulk_discount_on_a_small_order", "criteria": ["ac-1"], "weak": []},
+	{"id": "tests/test_discount.py::test_no_bulk_discount_at_the_threshold", "criteria": ["ac-1"], "weak": []},
+	{"id": "tests/test_discount.py::test_bulk_discount_just_over_the_threshold", "criteria": ["ac-1"], "weak": []}
+]}`
+
+func TestAPythonMutantOnAnUntestedBoundarySurvives(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	ref := sandboxtest.MutationToolsRef(t)
+	out, w, log := auditAppChange(t, "discounts", "mutation-seed", discountCriteria(), withMutation(ref), pythonDiscountMapping)
+
+	if rc := out.Tests.RevertCheck; rc == nil || !rc.Ran || len(rc.PassWithoutChange) != 0 {
+		t.Fatalf("revert check = %+v, want it run with every new test failing on base\n%s", rc, log)
+	}
+	m := out.Tests.Mutation
+	if m == nil || !m.Ran || *m.Mutants != 5 || *m.Survived != 2 || *m.Killed != 3 || *m.NotRun != 0 {
+		t.Fatalf("mutation = %+v, want the two boundary mutants to survive\n%s", m, log)
+	}
+	var mutated []string
+	for _, f := range out.Findings {
+		if f.Rule != "mutant-survived" {
+			continue
+		}
+		if f.Path != "discounts/discount.py" || f.Line != 6 || !f.Confirmed || !strings.Contains(f.Body, "cents > 10000") ||
+			!strings.Contains(f.Body, "the tests for ac-1") {
+			t.Errorf("finding = %+v, want a survivor on discounts/discount.py:6", f)
+		}
+		mutated = append(mutated, f.Body)
+	}
+	if len(mutated) != 2 || !slices.ContainsFunc(mutated, func(b string) bool { return strings.Contains(b, "+if cents >= 10000:") }) ||
+		!slices.ContainsFunc(mutated, func(b string) bool { return strings.Contains(b, "+if cents > 10001:") }) {
+		t.Errorf("survivors = %q, want the >= and the 10001 mutants", mutated)
+	}
+	doc := readItem(t, w, "test_audit/mutation.json")
+	for _, want := range []string{`"mutmut": "` + sandbox.MutmutVersion + `"`, `"tool": "mutmut"`, `"status": "survived"`, "tests/test_discount.py::test_bulk_discount_on_a_large_order"} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("mutation item lacks %s:\n%s", want, doc)
+		}
+	}
+}
+
+func TestPythonBoundaryTestsKillEveryMutant(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	ref := sandboxtest.MutationToolsRef(t)
+	out, _, log := auditAppChange(t, "discounts", "mutation-control", discountCriteria(), withMutation(ref), pythonDiscountMapping)
+
+	m := out.Tests.Mutation
+	if m == nil || !m.Ran || *m.Mutants != 5 || *m.Survived != 0 || *m.Killed != 5 {
 		t.Fatalf("mutation = %+v, want every mutant killed\n%s", m, log)
 	}
 	for _, f := range out.Findings {

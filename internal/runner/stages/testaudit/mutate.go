@@ -29,6 +29,8 @@ const (
 type Mutant struct {
 	// ID is the tool's own name for the mutant, used to run it alone.
 	ID string `json:"id"`
+	// Tool made the mutant and runs it: gremlins or mutmut.
+	Tool string `json:"tool"`
 	// Path is the file, as the tool names it until OnChangedLines maps it
 	// to the repository path.
 	Path     string `json:"path"`
@@ -81,7 +83,7 @@ func language(file string) string {
 
 // mutated are the languages the check has an adapter for.
 func mutated(lang string) bool {
-	return lang == "go"
+	return lang == "go" || lang == "python"
 }
 
 // Targets are the lines the mutation check may mutate.
@@ -193,7 +195,7 @@ func ParseGremlins(raw []byte) ([]Mutant, error) {
 				return nil, errors.New("read the gremlins report: a mutant has no ID or line")
 			}
 			out = append(out, Mutant{
-				ID: m.ID, Path: name, Line: m.Line, Column: m.Column, Operator: m.Type,
+				ID: m.ID, Tool: "gremlins", Path: name, Line: m.Line, Column: m.Column, Operator: m.Type,
 				Original: m.Original, Mutated: m.Mutated, Status: gremlinsStatus(m.Status),
 			})
 		}
@@ -221,12 +223,12 @@ func gremlinsStatus(s string) MutantStatus {
 // SurvivorFinding is the finding for a mutant the selected tests did not
 // kill. It cites the mutation test result item; without one it is not
 // confirmed.
-func SurvivorFinding(m Mutant, lang string, criteria []string, item contract.EvidenceItem) contract.Finding {
+func SurvivorFinding(m Mutant, criteria []string, item contract.EvidenceItem) contract.Finding {
 	ran := "the tests mapped to the criteria"
 	if len(criteria) > 0 {
 		ran = "the tests for " + strings.Join(criteria, ", ")
 	}
-	if lang == "go" {
+	if m.Tool == "gremlins" {
 		// gremlins cannot run named tests, so Go runs the package's tests.
 		ran = "the tests of the mutated package"
 		if len(criteria) > 0 {
@@ -237,16 +239,23 @@ func SurvivorFinding(m Mutant, lang string, criteria []string, item contract.Evi
 		m.Line, ran)
 	if m.Original != "" || m.Mutated != "" {
 		body += fmt.Sprintf("\n\n```diff\n-%s\n+%s\n```\n\n", strings.TrimSpace(m.Original), strings.TrimSpace(m.Mutated))
-	} else {
+	} else if m.Operator != "" {
 		body += fmt.Sprintf(" The mutation was %s. ", m.Operator)
+	} else {
+		body += " "
 	}
 	body += "Tests outside the selection may still kill it. Some mutants cannot change behaviour at all; " +
 		"if this is one, dismiss the finding."
+	// mutmut names no operator; gremlins does.
+	title := fmt.Sprintf("A mutant on line %d survives the tests", m.Line)
+	if m.Operator != "" {
+		title = fmt.Sprintf("A %s mutant on line %d survives the tests", strings.ToLower(m.Operator), m.Line)
+	}
 	return cite(contract.Finding{
 		Path:     m.Path,
 		Line:     m.Line,
 		Severity: contract.SeverityMedium,
-		Title:    fmt.Sprintf("A %s mutant on line %d survives the tests", strings.ToLower(m.Operator), m.Line),
+		Title:    title,
 		Body:     body,
 		Category: "tests",
 		Source:   string(contract.StageTestAudit),

@@ -152,10 +152,10 @@ func TestOnChangedLinesDropsAnAmbiguousFile(t *testing.T) {
 
 func TestASurvivorIsAConfirmedMediumTestsFinding(t *testing.T) {
 	m := Mutant{
-		ID: "total.go:Discount:CONDITIONALS_BOUNDARY#2", Path: "svc/total.go", Line: 4, Operator: "CONDITIONALS_BOUNDARY",
+		ID: "total.go:Discount:CONDITIONALS_BOUNDARY#2", Tool: "gremlins", Path: "svc/total.go", Line: 4, Operator: "CONDITIONALS_BOUNDARY",
 		Original: "\tif amount > 100 && amount < 10000 {", Mutated: "\tif amount > 100 && amount <= 10000 {", Status: MutantSurvived,
 	}
-	f := SurvivorFinding(m, "go", []string{"AC-1", "AC-2"}, contract.EvidenceItem{ID: "ev-9"})
+	f := SurvivorFinding(m, []string{"AC-1", "AC-2"}, contract.EvidenceItem{ID: "ev-9"})
 	if f.Severity != contract.SeverityMedium || f.Category != "tests" || f.Rule != "mutant-survived" ||
 		f.Source != string(contract.StageTestAudit) || !f.Confirmed || !slices.Equal(f.EvidenceIDs, []string{"ev-9"}) {
 		t.Fatalf("finding = %+v", f)
@@ -168,7 +168,7 @@ func TestASurvivorIsAConfirmedMediumTestsFinding(t *testing.T) {
 			t.Errorf("body lacks %q:\n%s", want, f.Body)
 		}
 	}
-	if f := SurvivorFinding(m, "go", nil, contract.EvidenceItem{}); f.Confirmed {
+	if f := SurvivorFinding(m, nil, contract.EvidenceItem{}); f.Confirmed {
 		t.Error("a finding with no evidence is confirmed")
 	}
 }

@@ -76,8 +76,8 @@ spec, with its anchor, in the task that builds it.
 - **Outputs:** the mutmut adapter, with a skip reason when the app's Python version is one the pinned tool does not support.
 - **Acceptance test:** the same seed and control as task 61, written in Python.
 
-- [ ] 63.1 Red
-- [ ] 63.2 Green
+- [x] 63.1 Red
+- [x] 63.2 Green
 
 ## 64. TypeScript and JavaScript Adapter
 
