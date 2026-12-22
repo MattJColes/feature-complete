@@ -185,6 +185,26 @@ func TestMutationCheckStopsAtTheTimeLimit(t *testing.T) {
 	if !m.Partial || m.StopReason != "timeout" || *m.Mutants != 1 || *m.NotRun != 1 {
 		t.Fatalf("result = %+v, want one run and then a timeout", m)
 	}
+	// The mutant the budget left never started, so the record counts it for
+	// the post job to check the result's not-run count against.
+	if doc := mutationRecordText(t, d); !strings.Contains(doc, `"not_started": 1`) {
+		t.Errorf("the record does not count the mutant that never started:\n%s", doc)
+	}
+}
+
+func mutationRecordText(t *testing.T, d MutationDeps) string {
+	t.Helper()
+	for _, it := range d.Evidence.Index().Items {
+		if it.Path == "test_audit/mutation.json" {
+			_, data, err := d.Evidence.Read(it.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(data)
+		}
+	}
+	t.Fatal("no mutation record")
+	return ""
 }
 
 func TestMutationItemHoldsEveryMutantThatRan(t *testing.T) {

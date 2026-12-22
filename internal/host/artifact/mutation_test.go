@@ -40,6 +40,8 @@ func TestThePostJobRefusesATamperedMutationScore(t *testing.T) {
 		"more mutants":  {edit: func(r *contract.Result) { set(&r.Tests.Mutation.Mutants, 12) }},
 		"no timeouts":   {edit: func(r *contract.Result) { set(&r.Tests.Mutation.TimedOut, 0) }},
 		"fewer not run": {edit: func(r *contract.Result) { set(&r.Tests.Mutation.NotRun, -1) }},
+		"more not run":  {edit: func(r *contract.Result) { set(&r.Tests.Mutation.NotRun, 80) }},
+		"a negative count of mutants not started": {replace: strings.Replace(sampleMutationRecord(t), `"tools"`, `"not_started": -1, "tools"`, 1)},
 		"a skipped check": {edit: func(r *contract.Result) {
 			r.Tests.Mutation = &contract.Mutation{SkippedReason: "the risk of change is low"}
 		}},
@@ -71,6 +73,21 @@ func TestThePostJobRefusesATamperedMutationScore(t *testing.T) {
 				t.Errorf("refusal does not name the mutation check: %v", err)
 			}
 		})
+	}
+}
+
+// Mutants over the cap, or left when the budget ran out, never start and
+// are not in the record's list: the record counts them, and the result's
+// not-run count must match.
+func TestThePostJobCountsMutantsThatNeverStarted(t *testing.T) {
+	dir := sampleBundle(t)
+	replaceEvidence(t, dir, "test_audit/mutation.json",
+		[]byte(strings.Replace(sampleMutationRecord(t), `"tools"`, `"not_started": 3, "tools"`, 1)))
+	b := openedSample(t, dir)
+	three := 3
+	b.Result.Tests.Mutation.NotRun = &three
+	if _, err := Recheck(b, sampleGate()); err != nil {
+		t.Fatalf("refused a result that matches its record: %v", err)
 	}
 }
 

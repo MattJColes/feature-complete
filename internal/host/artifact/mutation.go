@@ -13,6 +13,9 @@ import (
 // mutationRecord is the mutation test result item fc-runner writes: every
 // mutant that ran, with its status.
 type mutationRecord struct {
+	// NotStarted counts the planned mutants that never started: over the cap,
+	// or left when the budget ran out. They are not in Mutants.
+	NotStarted  int               `json:"not_started"`
 	Tools       map[string]string `json:"tools"`
 	Tests       []string          `json:"tests"`
 	SkipReasons map[string]string `json:"skip_reasons"`
@@ -35,7 +38,8 @@ func isMutationRecord(it contract.EvidenceItem) bool {
 
 func readMutationRecord(data []byte) (*mutationRecord, error) {
 	var rec mutationRecord
-	problems, err := json.UnmarshalStrict(data, &rec, json.DisallowDuplicateFields)
+	// Naming any option replaces the defaults, so name both.
+	problems, err := json.UnmarshalStrict(data, &rec, json.DisallowDuplicateFields, json.DisallowUnknownFields)
 	if err != nil || len(problems) > 0 {
 		return nil, errors.Join(errors.New("read the mutation record"), err, errors.Join(problems...))
 	}
@@ -96,8 +100,12 @@ func checkMutation(r contract.Result, rec *mutationRecord, itemID string) error 
 		}
 		return *p
 	}
+	if rec.NotStarted < 0 {
+		return fmt.Errorf("the mutation record counts %d mutants not started", rec.NotStarted)
+	}
+	notRun += rec.NotStarted
 	if n(claimed.Mutants) != killed+survived || n(claimed.Killed) != killed || n(claimed.Survived) != survived ||
-		n(claimed.TimedOut) != timedOut || n(claimed.NotRun) < notRun {
+		n(claimed.TimedOut) != timedOut || n(claimed.NotRun) != notRun {
 		return fmt.Errorf("the mutation score differs from the mutation record")
 	}
 	if len(survivors) != survived {

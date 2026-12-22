@@ -317,7 +317,7 @@ func FinishMutation(ctx context.Context, w *capture.Writer, plan MutationPlan, r
 	if stop != "" {
 		summary.Partial, summary.StopReason = true, stop
 	}
-	item, err := recordMutants(ctx, w, ran, plan)
+	item, err := recordMutants(ctx, w, ran, plan, notRun)
 	if err != nil {
 		return contract.Mutation{}, nil, err
 	}
@@ -440,15 +440,17 @@ type recordedMutant struct {
 }
 
 // recordMutants keeps every mutant that ran, and the tests that ran them,
-// as the test result item the findings cite. Over the size cap it is left
-// out, and the findings are not confirmed.
-func recordMutants(ctx context.Context, w *capture.Writer, ran []Mutant, plan MutationPlan) (contract.EvidenceItem, error) {
+// as the test result item the findings cite, with a count of the planned
+// mutants that never started. Over the size cap it is left out, and the
+// findings are not confirmed.
+func recordMutants(ctx context.Context, w *capture.Writer, ran []Mutant, plan MutationPlan, notStarted int) (contract.EvidenceItem, error) {
 	doc := struct {
+		NotStarted  int               `json:"not_started,omitzero"`
 		Tools       map[string]string `json:"tools"`
 		Tests       []string          `json:"tests"`
 		Mutants     []recordedMutant  `json:"mutants"`
 		SkipReasons map[string]string `json:"skip_reasons,omitzero"`
-	}{Tools: map[string]string{}, Tests: append([]string{}, plan.Tests...), Mutants: []recordedMutant{}, SkipReasons: plan.SkipReasons}
+	}{NotStarted: notStarted, Tools: map[string]string{}, Tests: append([]string{}, plan.Tests...), Mutants: []recordedMutant{}, SkipReasons: plan.SkipReasons}
 	for _, lang := range plan.Languages {
 		switch lang {
 		case "go":
