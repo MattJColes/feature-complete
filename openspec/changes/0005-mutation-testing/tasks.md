@@ -56,7 +56,7 @@ spec, with its anchor, in the task that builds it.
 
 - [x] 61.1 Red: seed and control
 - [x] 61.2 Green
-- [x] 61.3 Refactor with the revert tree
+- [x] 61.3 Refactor: the mutation tree is a copy of the head image's own tree, not the revert tree (design decision 4)
 
 ## 62. Budget, Batches and Resume
 
