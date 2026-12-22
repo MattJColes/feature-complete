@@ -6380,7 +6380,7 @@ says the evidence was left out.
 | `test_audit` | `tests` | `test-edited-as-described` | `info`, for an edited test whose base version fails on your change because a criterion asks for the new behaviour |
 | `test_audit` | `tests` | `deleted-test-fails` | `medium`, for a deleted test that fails on your change. It points at the base side of the diff |
 | `test_audit` | `tests` | `suite-failed` | `medium`, when the test suite fails or does not build on your branch |
-| `test_audit` | `tests` | `mutant-survived` | `medium`, for a [mutant](glossary.md#mutation-check) on a changed line that the tests mapped to the criteria do not kill. It points at the mutated line and cites the mutation test result |
+| `test_audit` | `tests` | `mutant-survived` | `medium`, for a [mutant](glossary.md#mutation-check) on a changed line that the tests mapped to the criteria do not kill. It points at the mutated line and cites the mutation test result. When that result is over its size cap, the check reports no score and raises no such finding, because nothing could confirm them |
 | `test_audit` | `tests` | `weak-test` | `low` and unconfirmed, for a test that checks too little |
 | `test_audit` | `tests` | `mapping-failed` | `info` and unconfirmed, when the model's answer about which criteria the new tests cover did not fit its schema. The suite and the revert check still count |
 

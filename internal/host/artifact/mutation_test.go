@@ -105,3 +105,38 @@ func TestAResultWithoutAMutationRecordIsTrustedWhenItClaimsNone(t *testing.T) {
 		}
 	}
 }
+
+// A mutation record over its size cap is left out and listed as dropped.
+// The runner then reports the check as not run, with the reason, and the
+// post job trusts that. The drop never lets a claimed score or survivor
+// through: with no record to recount, either is refused.
+func TestADroppedMutationRecordConfirmsNoScore(t *testing.T) {
+	for name, tc := range map[string]struct {
+		edit  func(*contract.Result)
+		trust bool
+	}{
+		"the check reported as not run": {trust: true, edit: func(r *contract.Result) {
+			r.Tests.Mutation = &contract.Mutation{SkippedReason: "its record of 7 mutants is over its size cap"}
+			r.Findings = r.Findings[:2]
+		}},
+		"the score still claimed": {edit: func(r *contract.Result) { r.Findings = r.Findings[:2] }},
+		"a survivor still claimed": {edit: func(r *contract.Result) {
+			r.Tests.Mutation = &contract.Mutation{SkippedReason: "its record of 7 mutants is over its size cap"}
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := sampleBundle(t)
+			removeEvidence(t, dir, "test_audit/mutation.json")
+			b := openedSample(t, dir)
+			b.Index.Dropped = append(b.Index.Dropped, contract.DroppedEvidence{Path: "test_audit/mutation.json", Size: 6 << 20, Cap: 5 << 20})
+			tc.edit(&b.Result)
+			_, err := Recheck(b, sampleGate())
+			if tc.trust && err != nil {
+				t.Fatalf("refused a check reported as not run: %v", err)
+			}
+			if !tc.trust && (err == nil || !strings.Contains(err.Error(), "mutation")) {
+				t.Fatalf("trusted a mutation claim with a dropped record: %v", err)
+			}
+		})
+	}
+}

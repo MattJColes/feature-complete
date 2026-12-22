@@ -75,3 +75,7 @@ SHALL count as killed. `fcx` SHALL add the score to the tests line.
 #### Scenario: a surviving mutant under the default gate
 - **WHEN** a run has every criterion verified and one `mutant-survived` finding, with `gate.fail_on: high`
 - **THEN** the verdict is `verified` by V5 and the finding is listed with the others
+
+#### Scenario: a mutation record over its size cap
+- **WHEN** the mutation test result item is over its size cap, or the bundle cap, and is left out
+- **THEN** the check reports no score and no `mutant-survived` finding, and its skipped reason names the size cap

@@ -298,3 +298,39 @@ func TestATimeLimitOnTheLastMutantMakesThePartialScore(t *testing.T) {
 		t.Fatalf("result = %+v, want the cut-off mutant not run and a timeout", m)
 	}
 }
+
+// A mutation record over its cap, or over what is left of the bundle cap,
+// is left out of the evidence. The post job cannot check a score or a
+// survivor without it and refuses a result that claims either, so the
+// check reports no score, raises no survivor finding and says why.
+func TestAMutationRecordOverItsCapReportsNoScore(t *testing.T) {
+	for name, caps := range map[string]capture.Caps{
+		"over the test result cap": func() capture.Caps { c := capture.DefaultCaps(); c.Other = 64; return c }(),
+		"over the bundle cap":      func() capture.Caps { c := capture.DefaultCaps(); c.Bundle = 64; return c }(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &fakeMutator{list: listOf("m1", "m2"), statuses: map[string]string{"m1": "LIVED", "m2": "KILLED"}}
+			d := mutationDeps(t, f)
+			w, err := capture.NewWriter(t.TempDir(), "fc/1/local/invoices/abc/def", nil, caps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = w.Close() })
+			d.Evidence = w
+			m, findings, err := MutationCheck(t.Context(), d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			idx := w.Index()
+			if len(idx.Dropped) != 1 || idx.Dropped[0].Path != "test_audit/mutation.json" {
+				t.Fatalf("dropped = %+v, want the mutation record", idx.Dropped)
+			}
+			if m.Ran || m.Mutants != nil || m.Survived != nil || len(findings) != 0 {
+				t.Errorf("result = %+v with %d findings, want no score and no survivor", m, len(findings))
+			}
+			if !strings.Contains(m.SkippedReason, "size cap") || !strings.Contains(m.SkippedReason, "2 mutants") {
+				t.Errorf("reason = %q, want it to name the size cap and the mutants that ran", m.SkippedReason)
+			}
+		})
+	}
+}
