@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.22.0](https://github.com/MattJColes/feature-complete/compare/v0.21.0...v0.22.0) (2026-12-22)
+
+
+### Features
+
+* add the mutation trigger, manifest block and contract 4.3 ([#190](https://github.com/MattJColes/feature-complete/issues/190)) ([31566bf](https://github.com/MattJColes/feature-complete/commit/31566bf5fb2a5034e1dc6ce9b2e3e632a6acbcd6477646612412529e61d68a29))
+* run each mutant as a durable step within the run's budget ([#198](https://github.com/MattJColes/feature-complete/issues/198)) ([940c538](https://github.com/MattJColes/feature-complete/commit/940c538fd0435adfabe765e23cf36707c8f6bca5cc8760a6057ad83eb196fb1b))
+* run the mutation check on changed Go lines ([#196](https://github.com/MattJColes/feature-complete/issues/196)) ([8e01269](https://github.com/MattJColes/feature-complete/commit/8e012695f024345f21265dabcb144bb5ce829d4e4f3751fc00b3b4ae81c40157))
+* ship the mutation tools in an image pinned by digest ([#194](https://github.com/MattJColes/feature-complete/issues/194)) ([47b5263](https://github.com/MattJColes/feature-complete/commit/47b5263489c135bd48fc4d82629aa213cf022c10fe894d29f7b0b209db8cc8bf))
+
+
+### Bug Fixes
+
+* **examples:** stamp the example events with contract 4.3 ([316c9f1](https://github.com/MattJColes/feature-complete/commit/316c9f15ab288b39a93450b26314bf7e6082df326b41cc4014c45adf7c7a5e47))
+* **examples:** stamp the example events with contract 4.3 ([18eda24](https://github.com/MattJColes/feature-complete/commit/18eda247bfe401a0232192025c671c3025a99986e7ea1e8cfee07dfb166fe45e))
+
 ## [0.21.0](https://github.com/MattJColes/feature-complete/compare/v0.20.1...v0.21.0) (2026-12-21)
 
 
