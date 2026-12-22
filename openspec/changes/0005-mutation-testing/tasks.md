@@ -117,6 +117,6 @@ spec, with its anchor, in the task that builds it.
 - **Outputs:** a case field for the finding rules a run must raise and must not raise, since a surviving mutant leaves the verdict alone under the default gate. New versioned cases, never edits to published ones: the surviving-mutant seed, the all-killed control and a no-marker control that must run no mutants. A `mutation` suite, with minutes and model calls reported beside accuracy.
 - **Acceptance test:** bench's own tests score a fake run that raises `mutant-survived` on the seed as correct, and the same finding on the control as wrong.
 
-- [ ] 67.1 Red in bench
-- [ ] 67.2 Green in bench
+- [x] 67.1 Red in bench
+- [x] 67.2 Green in bench
 - [ ] 67.3 First stored run and `RESULTS.md`
