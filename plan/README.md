@@ -74,10 +74,9 @@ Scoped security probe, GitLab MR adapter with uploaded media, Feature Map
 refresh, base vs head visuals.
 
 **Gate:** low false positives on real team PRs.
-The [Phase 3 gate record](phase-3-gate.md#task-75-reporting-snapshot)
-tracks 95 registered changes. At the v0.23.0 checkpoint, nine of the
-first 85 had complete proof of correct behaviour, with one false failure.
-The gate requires at least ten correct, completed changes.
+The [v0.23.0 benchmark](phase-3-gate.md#combined-results-on-v0230)
+covered 101 changes. Ten correct changes had complete proof. Two were
+wrongly failed (20%), above the 10% limit. The gate remains open.
 
 The test audit's forward check (task 58, issue 186) landed while the gate
 was open, ahead of its queued slot. Gate runs on later releases audit
