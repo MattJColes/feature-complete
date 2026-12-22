@@ -48,7 +48,8 @@ func (g *Gateway) PRContext(ctx context.Context) (*forge.PRContext, error) {
 	var comparison struct {
 		Base contract.Revision `json:"merge_base_commit"`
 	}
-	if err := g.get(ctx, "/compare/"+pr.Base.SHA+"..."+pr.Head.SHA, &comparison); err != nil {
+	compare := "/compare/" + pr.Base.SHA + "..." + pr.Head.SHA
+	if err := g.get(ctx, compare, &comparison); err != nil {
 		return nil, err
 	}
 	if _, err := forge.PRRunKey(*ref, comparison.Base.SHA); err != nil {
@@ -79,7 +80,7 @@ func (g *Gateway) PRContext(ctx context.Context) (*forge.PRContext, error) {
 		result.Files = append(result.Files, contract.ChangedFile{Path: f.Filename, PreviousPath: f.Previous, Status: f.Status, Additions: f.Additions, Deletions: f.Deletions})
 	}
 	slices.SortFunc(result.Files, func(a, b contract.ChangedFile) int { return strings.Compare(a.Path, b.Path) })
-	diff, _, err := g.request(ctx, http.MethodGet, g.pull(), "application/vnd.github.diff", nil)
+	diff, _, err := g.request(ctx, http.MethodGet, compare, "application/vnd.github.diff", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -93,6 +94,13 @@ func (g *Gateway) PRContext(ctx context.Context) (*forge.PRContext, error) {
 		return nil, fmt.Errorf("pull request changed while reading context")
 	}
 	result.Diff = string(diff)
+	count := strings.Count(result.Diff, "\ndiff --git ")
+	if strings.HasPrefix(result.Diff, "diff --git ") {
+		count++
+	}
+	if count != len(files) {
+		return nil, fmt.Errorf("incomplete GitHub comparison: got %d patches for %d files", count, len(files))
+	}
 	return result, nil
 }
 

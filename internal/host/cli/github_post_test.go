@@ -101,16 +101,16 @@ func (f *postFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/commits/" + postHead + "/pulls":
 		fmt.Fprintf(w, `[{"number":482,"head":{"sha":%q},"base":{"repo":{"full_name":"acme/ledgerly"}}}]`, postHead)
 	case "/pulls/482":
-		if strings.Contains(r.Header.Get("Accept"), "diff") {
-			fmt.Fprint(w, "diff --git a/tests/export.test.ts b/tests/export.test.ts\n--- a/tests/export.test.ts\n+++ b/tests/export.test.ts\n@@ -33,0 +34 @@\n+expect(response.ok)\n")
-			return
-		}
 		repo := "acme/ledgerly"
 		if f.event.fork {
 			repo = "fork/ledgerly"
 		}
 		fmt.Fprintf(w, `{"number":482,"title":"Export invoices as CSV","head":{"sha":%q,"ref":"export","repo":{"full_name":%q}},"base":{"sha":%q,"ref":"main","repo":{"full_name":"acme/ledgerly"}}}`, postHead, repo, postTip)
 	case "/compare/" + postTip + "..." + postHead:
+		if strings.Contains(r.Header.Get("Accept"), "diff") {
+			fmt.Fprint(w, "diff --git a/tests/export.test.ts b/tests/export.test.ts\n--- a/tests/export.test.ts\n+++ b/tests/export.test.ts\n@@ -33,0 +34 @@\n+expect(response.ok)\n")
+			return
+		}
 		fmt.Fprintf(w, `{"merge_base_commit":{"sha":%q}}`, postBase)
 	case "/pulls/482/commits":
 		fmt.Fprintf(w, `[{"sha":%q,"commit":{"message":"Export invoices"}}]`, postHead)

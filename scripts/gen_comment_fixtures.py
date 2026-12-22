@@ -6,7 +6,7 @@ Its parity test (comment_test.go) requires byte-identical output on every
 case this script writes to testdata/lgtmaybe/comment/cases.json.gz. Expected
 outputs come from lgtmaybe's own code, never from the Go port.
 
-comment.py imports the rest of lgtmaybe, so this script lifts just the three
+comment.py imports the rest of lgtmaybe, so this script lifts the required
 functions and the constants they read out of the file with ast, and runs
 them alone. strip_markers' default pattern matches lgtmaybe's own markers;
 the fixtures pin it with feature-complete's family instead, `<!-- fc-... -->`,
@@ -16,7 +16,7 @@ is what is checked.
 Run it with uv from the repository root:
 
     uv run --group dev python scripts/gen_comment_fixtures.py \\
-        --lgtmaybe ../lgtmaybe --commit 700e63c
+        --lgtmaybe ../lgtmaybe --commit 9ee51c0
 """
 
 from __future__ import annotations
@@ -33,7 +33,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "testdata" / "lgtmaybe" / "comment" / "cases.json.gz"
 COMMENT_PY = "src/lgtmaybe/core/comment.py"
-WANTED = ("_ZWSP", "_ANY_MARKER", "defang_fences", "strip_markers", "code_span")
+WANTED = (
+    "_ZWSP",
+    "_ANY_MARKER",
+    "defang_fences",
+    "strip_markers",
+    "neutralise_comments",
+    "code_span",
+)
 # feature-complete's marker family, in place of lgtmaybe's _ANY_MARKER.
 FC_MARKER = re.compile(r"<!--\s*fc-.*?-->", re.DOTALL)
 

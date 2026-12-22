@@ -51,6 +51,8 @@ func StripMarkers(text string) string {
 // table cell even inside a code span. A port of lgtmaybe's code_span.
 func CodeSpan(path string, table bool) string {
 	text := strings.ReplaceAll(strings.Join(fields(path), " "), "`", "")
+	// Marker readers see raw Markdown, including text inside code spans.
+	text = strings.ReplaceAll(text, "<!--", "<! --")
 	if table {
 		text = strings.ReplaceAll(text, "|", `\|`)
 	}

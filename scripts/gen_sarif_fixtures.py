@@ -15,7 +15,7 @@ reads attributes of a finding, so each case is passed as a SimpleNamespace.
 Run it with uv from the repository root:
 
     uv run --group dev python scripts/gen_sarif_fixtures.py \\
-        --lgtmaybe ../lgtmaybe --commit 700e63c
+        --lgtmaybe ../lgtmaybe --commit 9ee51c0
 """
 
 from __future__ import annotations

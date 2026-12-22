@@ -1,7 +1,7 @@
 // Package redact removes secrets from text before it leaves the machine: in a
 // model call, an evidence file or a posted report.
 //
-// It is a port of lgtmaybe's src/lgtmaybe/engine/redact.py at commit 700e63c.
+// It is a port of lgtmaybe's src/lgtmaybe/engine/redact.py at commit 9ee51c0.
 // The parity test runs every case in testdata/lgtmaybe/redact/cases.json.gz,
 // generated from lgtmaybe by scripts/gen_redact_fixtures.py, and requires
 // byte-identical output.
@@ -18,8 +18,7 @@
 //   - The unquoted connection-string password, with its lookahead guard, is a
 //     scanner that tries the separators in Python's backtracking order.
 //   - The PEM block, written with atomic groups and a lookahead in Python, is
-//     a memoised scanner that follows the regex's choice order, so hostile
-//     input stays linear.
+//     a scanner that consumes each line once.
 //
 // Redaction is best-effort pattern matching. It complements keeping secrets
 // out of the app and the repo; it does not replace it.

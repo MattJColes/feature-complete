@@ -90,12 +90,12 @@ func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
 		case "/contents/.feature-complete/feature-map.md":
 			http.NotFound(w, r)
 		case "/pulls/1":
+			fmt.Fprint(w, detail)
+		case "/compare/" + tip + "..." + head:
 			if strings.Contains(r.Header.Get("Accept"), "diff") {
 				fmt.Fprint(w, diff)
 				return
 			}
-			fmt.Fprint(w, detail)
-		case "/compare/" + tip + "..." + head:
 			fmt.Fprintf(w, `{"merge_base_commit":{"sha":%q}}`, base)
 		case "/pulls/1/commits":
 			fmt.Fprintf(w, `[{"sha":%q,"commit":{"message":"fake: verified"}}]`, head)

@@ -2,22 +2,9 @@ package redact
 
 import (
 	"math"
+	"regexp"
 	"strings"
 )
-
-// PEM private-key blocks. lgtmaybe matches them with one regex that leans on
-// atomic groups and a lookahead:
-//
-//	KIND   = (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?
-//	SEP    = (?:(?>[ \t]*)(?:\r?\n|(?:\\r)?\\n)|(?>[ \t]+)(?=[A-Za-z0-9+/=]{16}))
-//	INDENT = (?>[ \t]*)(?:[+-](?>[ \t]*))?
-//	LINE   = INDENT(?:(?>[A-Za-z0-9+/=]+)|(?:Proc-Type|DEK-Info):[^\n\\]*)?
-//	-----BEGIN KIND PRIVATE KEY-----(?:SEP LINE)*?(?:SEP)?INDENT-----END KIND PRIVATE KEY-----
-//
-// RE2 has neither, so pemScanner walks the same choices in the same order a
-// backtracking engine does and takes the first that succeeds. What follows a
-// given position is always the same tail of the pattern, so its outcome is
-// memoised per position and hostile input stays linear.
 
 const (
 	pemBegin = "-----BEGIN "
@@ -80,7 +67,6 @@ type pemScanner struct {
 	// [A-Za-z0-9+/=], starting at i ends. Precomputed so no run is rescanned.
 	blankEnd  []int32
 	base64End []int32
-	memo      map[int]int
 }
 
 // newPEMScanner indexes text, or reports false when it is longer than limit
@@ -94,7 +80,6 @@ func newPEMScanner(text string, limit int) (*pemScanner, bool) {
 		text:      text,
 		blankEnd:  make([]int32, n),
 		base64End: make([]int32, n),
-		memo:      map[int]int{},
 	}
 	// Walk backwards, carrying where the runs from i+1 end. Past the last
 	// byte, every run ends at the end of the text.
@@ -165,13 +150,14 @@ func (s *pemScanner) sep(i int) int {
 	switch {
 	case strings.HasPrefix(rest, "\r\n"):
 		return a + 2
-	case strings.HasPrefix(rest, "\n"):
+	case strings.HasPrefix(rest, "\n"), strings.HasPrefix(rest, "\r"):
 		return a + 1
 	case strings.HasPrefix(rest, `\r\n`):
 		return a + 4
 	case strings.HasPrefix(rest, `\n`):
 		return a + 2
-	case a > i && s.base64(a)-a >= 16:
+	case a > i && s.base64(a)-a >= 16 &&
+		(strings.HasSuffix(s.text[:i], "-----") || i >= 16 && s.base64(i-16) >= i):
 		return a
 	}
 	return -1
@@ -203,67 +189,20 @@ func (s *pemScanner) finish(i int) int {
 	return -1
 }
 
-// body matches (?:SEP LINE)*?(?:SEP)?INDENT END from i. The lazy loop tries to
-// finish before it takes another line.
+var pemLine = regexp.MustCompile(`^(?:Proc-Type:[ \t]*[0-9],[ \t]*[A-Z-]+|DEK-Info:[ \t]*[A-Za-z0-9-]+(?:[ \t]*,[ \t]*[0-9A-Fa-f]+)?|=?[A-Za-z0-9+/]*={0,2})`)
+
+// Each line is atomic. Only the closing marker needs both interpretations
+// of a leading minus (diff prefix or part of the marker).
 func (s *pemScanner) body(i int) int {
-	if e, ok := s.memo[i]; ok {
-		return e
-	}
-	e := s.finish(i)
-	if e < 0 {
-		e = s.line(i)
-	}
-	s.memo[i] = e
-	return e
-}
-
-// line takes one SEP LINE at i, trying every way LINE can end, then the rest
-// of the body after it.
-func (s *pemScanner) line(i int) int {
-	q := s.sep(i)
-	if q < 0 {
-		return -1
-	}
-	for _, r := range s.indents(q) {
-		if b := s.base64(r); b > r {
-			if e := s.body(b); e >= 0 {
-				return e
-			}
+	for {
+		if end := s.finish(i); end >= 0 {
+			return end
 		}
-		if e := s.header(r); e >= 0 {
-			return e
+		q := s.sep(i)
+		if q < 0 {
+			return -1
 		}
-		if e := s.body(r); e >= 0 {
-			return e
-		}
+		start := s.indents(q)[0]
+		i = start + pemLine.FindStringIndex(s.text[start:])[1]
 	}
-	return -1
-}
-
-// header tries a Proc-Type or DEK-Info line at i. Its value, [^\n\\]*, is
-// greedy, so the longest value is tried first.
-func (s *pemScanner) header(i int) int {
-	rest := s.text[i:]
-	var h int
-	switch {
-	case strings.HasPrefix(rest, "Proc-Type:"):
-		h = i + len("Proc-Type:")
-	case strings.HasPrefix(rest, "DEK-Info:"):
-		h = i + len("DEK-Info:")
-	default:
-		return -1
-	}
-	stop := len(s.text)
-	if k := strings.IndexAny(s.text[h:], "\n\\"); k >= 0 {
-		stop = h + k
-	}
-	for j := stop; j >= h; j-- {
-		if j < len(s.text) && s.text[j]&0xC0 == 0x80 {
-			continue // inside a multi-byte character
-		}
-		if e := s.body(j); e >= 0 {
-			return e
-		}
-	}
-	return -1
 }
