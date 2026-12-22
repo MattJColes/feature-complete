@@ -15,6 +15,12 @@ on:
 permissions:
   contents: read
 
+# Keep the same release PR and tag under one run through publication.
+concurrency:
+  group: release-please-main
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   release-please:
     runs-on: ubuntu-latest
