@@ -143,7 +143,7 @@ so the list runs each mutant against `true`, which reports every mutant
 and its place in milliseconds. A dry run with the real runner then checks
 the selected tests pass on the unmutated tree.
 
-Task 60 settled the rest ([ADR 0016](../../../docs/decisions/0016-mutation-tools-in-a-pinned-image.md)).
+Task 60 settled the rest ([ADR 0016](../../../../docs/decisions/0016-mutation-tools-in-a-pinned-image.md)).
 The image is published by its own workflow on `main`, not by GoReleaser,
 because `fc-runner` must pin a digest that exists before it is built. Each
 Python minor has its own hashed lock, because pip reads a lock's markers

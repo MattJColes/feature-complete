@@ -98,7 +98,8 @@ them on before the gate closes. See the
 Parallel criteria runs, remote sandboxes, CLI and worker apps, fix
 suggestions.
 
-The [mutation testing proposal](../openspec/changes/0005-mutation-testing/proposal.md)
+The [mutation testing change](../openspec/changes/archive/2026-12-22-0005-mutation-testing/proposal.md)
 adds a check on changed lines for changes lgtmaybe rates as risky. Its
-[tasks](../openspec/changes/0005-mutation-testing/tasks.md) wait for the
-Phase 3 gate and the scale work.
+[tasks](../openspec/changes/archive/2026-12-22-0005-mutation-testing/tasks.md)
+are done and archived. fcx 0.24.1 is the first release with the whole
+check, and its first stored bench run is in feature-complete-bench.

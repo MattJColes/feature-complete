@@ -1,7 +1,7 @@
 # Mutation Tools Spike
 
 A throwaway spike for task 59 of the
-[mutation testing change](../../openspec/changes/0005-mutation-testing/tasks.md).
+[mutation testing change](../../openspec/changes/archive/2026-12-22-0005-mutation-testing/tasks.md).
 It answers four questions about each tool at the version the tools image
 will pin, before any adapter is built:
 
