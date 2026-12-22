@@ -1,0 +1,90 @@
+package artifact
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+)
+
+func survivorMutation(r *contract.Result) *contract.Finding {
+	for i := range r.Findings {
+		if r.Findings[i].Rule == "mutant-survived" {
+			return &r.Findings[i]
+		}
+	}
+	return nil
+}
+
+func TestTheSampleMutationScoreIsTrusted(t *testing.T) {
+	b := openedSample(t, sampleBundle(t))
+	if b.Result.Tests.Mutation == nil || !b.Result.Tests.Mutation.Ran || survivorMutation(&b.Result) == nil {
+		t.Fatal("the sample has no mutation check with a survivor")
+	}
+	if _, err := Recheck(b, sampleGate()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The post job recounts the score from the mutants the runner recorded.
+func TestThePostJobRefusesATamperedMutationScore(t *testing.T) {
+	set := func(p **int, n int) { *p = &n }
+	for name, tc := range map[string]struct {
+		edit    func(*contract.Result)
+		replace string
+	}{
+		"a hidden survivor": {edit: func(r *contract.Result) {
+			set(&r.Tests.Mutation.Killed, 6)
+			set(&r.Tests.Mutation.Survived, 0)
+		}},
+		"more mutants":  {edit: func(r *contract.Result) { set(&r.Tests.Mutation.Mutants, 12) }},
+		"no timeouts":   {edit: func(r *contract.Result) { set(&r.Tests.Mutation.TimedOut, 0) }},
+		"fewer not run": {edit: func(r *contract.Result) { set(&r.Tests.Mutation.NotRun, -1) }},
+		"a skipped check": {edit: func(r *contract.Result) {
+			r.Tests.Mutation = &contract.Mutation{SkippedReason: "the risk of change is low"}
+		}},
+		"no mutation check":          {edit: func(r *contract.Result) { r.Tests.Mutation = nil }},
+		"a survivor on another line": {edit: func(r *contract.Result) { survivorMutation(r).Line = 12 }},
+		"a survivor without the record": {edit: func(r *contract.Result) {
+			survivorMutation(r).EvidenceIDs = []string{"ev-0031"}
+		}},
+		"a survivor dropped": {edit: func(r *contract.Result) {
+			f := survivorMutation(r)
+			f.Rule = "weak-test"
+		}},
+		"a survivor the record calls killed": {replace: strings.Replace(sampleMutationRecord(t), `"survived"`, `"killed"`, 1)},
+		"an unknown status":                  {replace: strings.Replace(sampleMutationRecord(t), `"timed_out"`, `"spared"`, 1)},
+		"an unknown field":                   {replace: `{"tools":{},"tests":[],"mutants":[],"score":"12/12"}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := sampleBundle(t)
+			if tc.replace != "" {
+				replaceEvidence(t, dir, "test_audit/mutation.json", []byte(tc.replace))
+			}
+			b := openedSample(t, dir)
+			if tc.edit != nil {
+				tc.edit(&b.Result)
+			}
+			if trusted, err := Recheck(b, sampleGate()); err == nil || trusted != nil {
+				t.Fatal("trusted a tampered mutation score")
+			} else if !strings.Contains(err.Error(), "mutation") {
+				t.Errorf("refusal does not name the mutation check: %v", err)
+			}
+		})
+	}
+}
+
+// A run from before contract 4.3, or one that skipped the check, has no
+// record and no survivors, and is trusted.
+func TestAResultWithoutAMutationRecordIsTrustedWhenItClaimsNone(t *testing.T) {
+	dir := sampleBundle(t)
+	removeEvidence(t, dir, "test_audit/mutation.json")
+	b := openedSample(t, dir)
+	b.Result.Findings = b.Result.Findings[:2]
+	for _, m := range []*contract.Mutation{nil, {SkippedReason: "the risk of change is unknown"}} {
+		b.Result.Tests.Mutation = m
+		if _, err := Recheck(b, sampleGate()); err != nil {
+			t.Errorf("%+v: %v", m, err)
+		}
+	}
+}

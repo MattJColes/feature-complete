@@ -64,7 +64,7 @@ func TestTheHTMLHoldsTheReportSections(t *testing.T) {
 		`<figcaption>base · mobile</figcaption>`,
 		`<figcaption>diff · mobile</figcaption>`,
 		`<h2>Tests</h2>`,
-		`<code>docker compose -f compose.fc.yml exec -T app npm test --</code>: passed, 9 passed, 0 failed, 0 skipped. Revert check: 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.`,
+		`<code>docker compose -f compose.fc.yml exec -T app npm test --</code>: passed, 9 passed, 0 failed, 0 skipped. Revert check: 3 of 3 new tests fail without the change. Mutation check on the changed lines: mutants 5/6 killed (1 by timing out), 1 survived. No new test covers criterion 3, criterion 4, criterion 5.`,
 		`<h2>Evidence Index</h2>`,
 		`<tr id="ev-0001"><td><a href="evidence/sweep/invoices/axe.json">ev-0001</a></td><td>metric/axe</td><td>sweep</td><td>-</td><td>641</td>`,
 		`<tr id="ev-0008"><td><a href="evidence/ac-1/a1/video.mp4">ev-0008</a></td><td>video</td><td>exercise</td><td>ac-1</td><td>40,853</td>`,

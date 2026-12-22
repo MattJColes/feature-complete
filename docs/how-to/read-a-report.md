@@ -134,10 +134,10 @@ The examples on this page come from a sample run with made-up data.
    [test audit](../reference/glossary.md#test-audit):
 
     ```text
-    Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
+    Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. Mutation check on the changed lines: mutants 5/6 killed (1 by timing out), 1 survived. No new test covers criterion 3, criterion 4, criterion 5.
     ```
 
-    It reads in up to five parts:
+    It reads in up to six parts:
 
     - Your manifest's `tests.command`, run in the
       [sandbox](../reference/glossary.md#sandbox) on your branch, and its
@@ -152,12 +152,23 @@ The examples on this page come from a sample run with made-up data.
       against your code, and names any test edited to pass and any deleted
       test that now fails. This sample only adds tests, so the part is
       missing.
+    - The [mutation check](../reference/glossary.md#mutation-check), when
+      it ran. It makes small changes to the lines your change adds, such
+      as `>=` for `>`, and runs the tests mapped to the criteria against
+      each one. A mutant is killed when a test fails. One that survives is
+      a `medium` finding that shows the change, because no selected test
+      notices that line changing. A mutant whose tests time out counts as
+      killed. If the budget stopped the check, the line says so and counts
+      the mutants that did not run. A language the check could not run is
+      named after `Not checked:`.
     - The criteria that no new test covers.
 
     `not run.` means the manifest has no `tests.command`, the budget ran
     out first, or the run stopped before it. `The revert check did not
-    run:` and `The forward check did not run:` give the reason each was
-    skipped.
+    run:`, `The forward check did not run:` and `The mutation check did not
+    run:` give the reason each was skipped. By default the mutation check
+    runs only when lgtmaybe rated the change high or critical
+    ([Relation to lgtmaybe](../explanation/relation-to-lgtmaybe.md#lgtmaybes-risk-rating)).
 
 7. **Read the Runtime line.** It counts what the baseline sweep saw:
 

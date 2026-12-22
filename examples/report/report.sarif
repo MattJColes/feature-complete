@@ -101,6 +101,42 @@
             "severity": "low",
             "source": "test_audit"
           }
+        },
+        {
+          "ruleId": "tests",
+          "ruleIndex": 1,
+          "level": "warning",
+          "message": {
+            "text": "An equality operator mutant on line 15 survives the tests\n\nThe mutation check changed line 15 from `const rows = invoices.filter((i) => i.issued >= from);` to `const rows = invoices.filter((i) => i.issued > from);`, and the test files that hold the tests for ac-1, ac-2 still passed, so they do not notice this line changing. Tests outside the selection may still kill it. Some mutants cannot change behaviour at all; if this is one, dismiss the finding."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/api/invoices/export/route.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "featureCompleteFingerprint/v1": "24f0156005b6",
+            "featureCompleteIdentity/v1": "dbb29bd22c4a"
+          },
+          "properties": {
+            "category": "tests",
+            "confirmed": true,
+            "evidence": [
+              "evidence/test_audit/mutation.json"
+            ],
+            "findingId": "f-3",
+            "rule": "mutant-survived",
+            "severity": "medium",
+            "source": "test_audit"
+          }
         }
       ],
       "properties": {

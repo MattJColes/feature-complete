@@ -57,3 +57,10 @@ verdict-and-gating.recheck:
     kind: function_declaration
     has: { field: name, regex: '^Recheck$' }
   files: [internal/host/artifact/recheck.go]
+
+verdict-and-gating.mutation-score:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^checkMutation$' }
+  files: [internal/host/artifact/mutation.go]

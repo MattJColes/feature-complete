@@ -66,6 +66,9 @@ func Recheck(b *Bundle, gate Gate) (*Trusted, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkMutation(r, facts.mutation, facts.mutationID); err != nil {
+		return nil, fmt.Errorf("runner %s: %w", r.RunnerVersion, err)
+	}
 	in := verdict.RunInput{Reason: r.Reason, Findings: r.Findings, FailOn: gate.FailOn}
 	seen := make(map[string]bool)
 	for _, cr := range r.Criteria {
@@ -102,6 +105,9 @@ func Recheck(b *Bundle, gate Gate) (*Trusted, error) {
 type measured struct {
 	index   verdict.Index
 	runtime map[string]bool
+	// mutation is the mutation record, if the bundle has one.
+	mutation   *mutationRecord
+	mutationID string
 }
 
 func measure(b *Bundle, gate Gate) (measured, error) {
@@ -131,6 +137,15 @@ func measure(b *Bundle, gate Gate) (measured, error) {
 		m.index.Files[it.Path] = file
 		if err := checkRedaction(data, it.MediaType); err != nil {
 			return m, fmt.Errorf("%s: %w", it.ID, err)
+		}
+		if isMutationRecord(it) {
+			if m.mutation != nil {
+				return m, fmt.Errorf("%s: a second mutation record", it.ID)
+			}
+			if m.mutation, err = readMutationRecord(data); err != nil {
+				return m, fmt.Errorf("%s: %w", it.ID, err)
+			}
+			m.mutationID = it.ID
 		}
 		if it.CriterionID != "" {
 			if err := checkFacts(it, data, gate); err != nil {
