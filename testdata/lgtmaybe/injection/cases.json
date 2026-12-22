@@ -1,10 +1,10 @@
 {
  "source": {
   "repo": "https://github.com/MattJColes/lgtmaybe",
-  "commit": "700e63cbb6bd678ff40c816fdfe06440ab16c357",
+  "commit": "9ee51c0d542fd898a15a4382bd072b20d5604a62",
   "file": "src/lgtmaybe/engine/injection.py",
-  "sha256": "ba3ee06b19f597c335e981dc7222e11fdeb27057268b9d25398d82e47d32d914",
-  "python": "3.13.18",
+  "sha256": "f1fcf7021ca77fd592ac4b46a77ff8994d87443f1e70f0da2afbc8e529e8a510",
+  "python": "3.12.13",
   "families": [
    "INTENT",
    "DIFF",

@@ -62,7 +62,8 @@ func redactExact(text string, secrets []string) string {
 
 // pyWS is the body of a class matching Python's \s on str: every character
 // for which str.isspace() is true. Go's \s is ASCII only and has no \v.
-const pyWS = `\t\n\x0b\x0c\r\x1c-\x1f \x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}`
+const pyWS = `\n\r` + horizontalWS
+const horizontalWS = `\t\x0b\x0c\x1c-\x1f \x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}`
 
 // ciLetters is the body of a class matching what Python's (?i)[A-Za-z]
 // matches: ASCII letters plus dotted and dotless i, long s and the Kelvin
@@ -115,9 +116,14 @@ func ciAny(words ...string) string {
 	return "(?:" + strings.Join(parts, "|") + ")"
 }
 
-// keyTail is lgtmaybe's _KEY_TAIL: an optional closing quote and subscript
-// bracket, then the separator (`==`, `:` or `=`) with Python whitespace.
-const keyTail = `["']?\]?[` + pyWS + `]*(?:==|[:=])[` + pyWS + `]*`
+// Only indented or quoted values may follow a newline. A diff marker
+// in column one belongs to the next line, not to the assignment.
+const (
+	valueGap      = `[` + horizontalWS + `]*(?:\r?\n[ \t]+)?`
+	quotedGap     = `[` + horizontalWS + `]*(?:\r?\n(?:[` + horizontalWS + `]*\r?\n)*[ \t]*)?`
+	keyTail       = `["']?\]?[` + pyWS + `]*(?:==|[:=])`
+	optionalQuote = `(?:` + quotedGap + `["']|` + valueGap + `)`
+)
 
 // --- simple patterns: the whole match is replaced ----------------------------
 
@@ -159,22 +165,22 @@ var (
 			ciKey("api", "key"), ciKey("api", "secret"), ciKey("secret", "access", "key"),
 			ciKey("session", "token"), ciKey("access", "token"), ciKey("secret", "key"),
 			ciKey("client", "secret"), ciKey("private", "key"), ci("token"), ci("secret"),
-		}, "|") + `)` + keyTail +
-			`["']?(?P<secret>[A-Za-z0-9\-_/+=` + ciLetters + `]{16,})["']?`,
+		}, "|") + `)` + keyTail + optionalQuote +
+			`(?P<secret>[A-Za-z0-9\-_/+=` + ciLetters + `]{16,})["']?`,
 	)
 
 	// Quoted password literals. Python's (?P<q>["'])...(?P=q) backreference
 	// becomes one branch per quote; the value class excludes both quotes, so
 	// the two forms match the same text.
 	reQuotedPassword = regexp.MustCompile(
-		ciAny("password", "passwd", "passphrase", "pwd") + keyTail +
-			`(?:"(?P<dq>(?:[^"'\n\\]|\\.){4,})"|'(?P<sq>(?:[^"'\n\\]|\\.){4,})')`,
+		ciAny("password", "passwd", "passphrase", "pwd") + keyTail + quotedGap +
+			`(?:"(?P<dq>(?:[^"'\r\n\\]|\\[^\r\n]){4,})"|'(?P<sq>(?:[^"'\r\n\\]|\\[^\r\n]){4,})')`,
 	)
 
 	// Authorization headers carrying a Bearer or Basic credential.
 	reAuthorization = regexp.MustCompile(
-		`["']?` + ci("authorization") + keyTail + `["']?` + ciAny("bearer", "basic") +
-			`[` + pyWS + `]+(?P<secret>[A-Za-z0-9\-._~+/=` + ciLetters + `]{16,})`,
+		`["']?` + ci("authorization") + keyTail + optionalQuote + ciAny("bearer", "basic") +
+			`(?:[` + horizontalWS + `]+|[` + horizontalWS + `]*\r?\n[ \t]+)(?P<secret>[A-Za-z0-9\-._~+/=` + ciLetters + `]{16,})`,
 	)
 
 	// Credentials in connection-string URLs: scheme://user:secret@host.
@@ -186,11 +192,12 @@ var (
 	// Azure storage and Cosmos keys: AccountKey=<base64>.
 	reAzureKey = regexp.MustCompile(
 		`(?:` + ci("Account") + `|` + ci("Shared") + `(?:` + ci("Access") + `)?)` + ci("Key") +
-			`[` + pyWS + `]*=[` + pyWS + `]*(?P<secret>[A-Za-z0-9/+` + ciLetters + `]{32,}={0,2})`,
+			`[` + pyWS + `]*=` + valueGap + `(?P<secret>[A-Za-z0-9/+` + ciLetters + `]{32,}={0,2})`,
 	)
 
 	// The key of an unquoted password; redactBarePasswords scans the rest.
-	reBarePasswordKey = regexp.MustCompile(ciAny("password", "passwd", "pwd"))
+	reBarePasswordKey = regexp.MustCompile(ciAny("password", "passwd", "pwd") + keyTail + valueGap)
+	reTrailingKey     = regexp.MustCompile(ciAny("password", "passwd", "pwd") + `\]?(?:==|[:=])?$`)
 
 	// The value shape that lgtmaybe's guard treats as a reference to another
 	// password variable, such as user.password or hashed_password.
@@ -234,14 +241,8 @@ func replaceGroup(re *regexp.Regexp, text string, groups ...string) string {
 
 // --- unquoted connection-string passwords -----------------------------------
 
-// redactBarePasswords ports lgtmaybe's unquoted password pattern:
-//
-//	(?i)(?:password|passwd|pwd) KEY_TAIL (?!GUARD)
-//	(?P<secret>[^\s;"']{3,}[^\s;"'()\[\]])(?=[;"'\s]|$)
-//
-// Python tries each key start from the left. At one start it backtracks
-// through the key tail's choices in a fixed order; redactBarePasswords tries
-// the same value starts in the same order and takes the first that passes.
+// Skip rejected runs in one pass, retaining a trailing key that may
+// introduce a separate value after the delimiter.
 func redactBarePasswords(text string) string {
 	var b strings.Builder
 	last, pos := 0, 0
@@ -250,15 +251,28 @@ func redactBarePasswords(text string) string {
 		if loc == nil {
 			break
 		}
-		keyStart, keyEnd := pos+loc[0], pos+loc[1]
-		if start, end, ok := barePasswordAt(text, keyEnd); ok {
-			b.WriteString(text[last:start])
-			b.WriteString(Placeholder)
-			last, pos = end, end
-			continue
+		start := pos + loc[1]
+		end := strings.IndexFunc(text[start:], isDelimiter)
+		if end < 0 {
+			end = len(text)
+		} else {
+			end += start
 		}
-		_, size := utf8.DecodeRuneInString(text[keyStart:])
-		pos = keyStart + size
+		pos = end
+		if !bareSecret(text[start:end]) {
+			// Python retries == as a single = when the second = is part of the value.
+			if strings.HasSuffix(text[:start], "==") && bareSecret(text[start-1:end]) {
+				start--
+			} else {
+				if key := reTrailingKey.FindStringIndex(text[start:end]); key != nil {
+					pos = start + key[0]
+				}
+				continue
+			}
+		}
+		b.WriteString(text[last:start])
+		b.WriteString(Placeholder)
+		last = end
 	}
 	if last == 0 {
 		return text
@@ -267,111 +281,11 @@ func redactBarePasswords(text string) string {
 	return b.String()
 }
 
-// barePasswordAt walks KEY_TAIL from k in Python's backtracking order: the
-// optional quote and bracket taken first, the longest whitespace first, `==`
-// before a single `:` or `=`. It returns the first secret that matches.
-func barePasswordAt(text string, k int) (start, end int, ok bool) {
-	for _, a := range optionalOne(text, k, func(c byte) bool { return c == '"' || c == '\'' }) {
-		for _, b := range optionalOne(text, a, func(c byte) bool { return c == ']' }) {
-			before := wsStops(text, b)
-			for i := len(before) - 1; i >= 0; i-- {
-				m := before[i]
-				var seps []int
-				if strings.HasPrefix(text[m:], "==") {
-					seps = append(seps, m+2)
-				}
-				if m < len(text) && (text[m] == ':' || text[m] == '=') {
-					seps = append(seps, m+1)
-				}
-				for _, n := range seps {
-					after := wsStops(text, n)
-					for j := len(after) - 1; j >= 0; j-- {
-						v := after[j]
-						if isPasswordReference(text, v) {
-							continue
-						}
-						if e, found := bareSecretAt(text, v); found {
-							return v, e, true
-						}
-					}
-				}
-			}
-		}
-	}
-	return 0, 0, false
-}
-
-// optionalOne lists the ends of a greedy optional single byte at i: taken
-// first when present, then skipped.
-func optionalOne(text string, i int, match func(byte) bool) []int {
-	if i < len(text) && match(text[i]) {
-		return []int{i + 1, i}
-	}
-	return []int{i}
-}
-
-// wsStops lists every end a greedy run of Python whitespace from i can stop
-// at, shortest first: i, then after each whitespace character.
-func wsStops(text string, i int) []int {
-	stops := []int{i}
-	for i < len(text) {
-		r, size := utf8.DecodeRuneInString(text[i:])
-		if !isPyWS(r) {
-			break
-		}
-		i += size
-		stops = append(stops, i)
-	}
-	return stops
+func bareSecret(value string) bool {
+	last, _ := utf8.DecodeLastRuneInString(value)
+	return !strings.ContainsRune("()[]", last) && utf8.RuneCountInString(value) >= 4 && !reBarePasswordReference.MatchString(value)
 }
 
 func isDelimiter(r rune) bool {
 	return r == ';' || r == '"' || r == '\'' || isPyWS(r)
-}
-
-// isPasswordReference is lgtmaybe's negative lookahead guard. The guard's
-// characters are never delimiters, so it can only end where the run of them
-// from v ends, and only if a delimiter or the end of the text follows.
-func isPasswordReference(text string, v int) bool {
-	end := v
-	for end < len(text) {
-		r, size := utf8.DecodeRuneInString(text[end:])
-		if !isGuardChar(r) {
-			break
-		}
-		end += size
-	}
-	if end < len(text) {
-		r, _ := utf8.DecodeRuneInString(text[end:])
-		if !isDelimiter(r) {
-			return false
-		}
-	}
-	return reBarePasswordReference.MatchString(text[v:end])
-}
-
-func isGuardChar(r rune) bool {
-	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' ||
-		r == '_' || r == '.' || r == 0x130 || r == 0x131 || r == 0x17f || r == 0x212a
-}
-
-// bareSecretAt matches [^\s;"']{3,}[^\s;"'()\[\]] followed by a delimiter or
-// the end. The lookahead means the secret is the whole run of non-delimiters
-// from v: at least four characters, not ending in a bracket or parenthesis.
-func bareSecretAt(text string, v int) (int, bool) {
-	end, count := v, 0
-	var lastRune rune
-	for end < len(text) {
-		r, size := utf8.DecodeRuneInString(text[end:])
-		if isDelimiter(r) {
-			break
-		}
-		lastRune = r
-		count++
-		end += size
-	}
-	if count < 4 || strings.ContainsRune("()[]", lastRune) {
-		return 0, false
-	}
-	return end, true
 }

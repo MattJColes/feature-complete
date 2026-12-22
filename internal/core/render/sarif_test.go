@@ -45,7 +45,7 @@ func TestFingerprintsAndURIsMatchLgtmaybe(t *testing.T) {
 	if err := json.NewDecoder(gz).Decode(&doc); err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.Cases) < 1000 || !strings.Contains(doc.Source, "700e63c") {
+	if len(doc.Cases) < 1000 || !strings.Contains(doc.Source, "9ee51c0") {
 		t.Fatalf("%d cases from %q; regenerate with scripts/gen_sarif_fixtures.py", len(doc.Cases), doc.Source)
 	}
 	for i, c := range doc.Cases {

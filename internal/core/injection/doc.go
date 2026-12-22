@@ -3,7 +3,7 @@
 // early and pose as instructions.
 //
 // It is a port of lgtmaybe's src/lgtmaybe/engine/injection.py at commit
-// 700e63c, with feature-complete's own families in place of lgtmaybe's. The
+// 9ee51c0, with feature-complete's own families in place of lgtmaybe's. The
 // parity test runs every case in testdata/lgtmaybe/injection/cases.json,
 // generated from lgtmaybe's own code by scripts/gen_injection_fixtures.py, and
 // requires byte-identical output.

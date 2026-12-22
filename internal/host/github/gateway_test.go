@@ -49,14 +49,10 @@ func testGateway(t *testing.T, handle http.HandlerFunc) *Gateway {
 }
 
 func TestPRContextFollowsNextLinkAndReadsUnifiedDiff(t *testing.T) {
-	const diff = "diff --git a/a.go b/a.go\n"
+	const diff = "diff --git a/a.go b/a.go\ndiff --git a/z.go b/z.go\n"
 	g := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/pulls/7":
-			if strings.Contains(r.Header.Get("Accept"), "diff") {
-				fmt.Fprint(w, diff)
-				return
-			}
 			fmt.Fprintf(w, `{"number":7,"title":"A change","body":"Details","base":{"ref":"main","sha":"%s"},"head":{"ref":"fix","sha":"%s"}}`, testBase, testHead)
 		case "/pulls/7/commits":
 			fmt.Fprintf(w, `[{"sha":"%s","commit":{"message":"Fix this"}}]`, testHead)
@@ -68,6 +64,10 @@ func TestPRContextFollowsNextLinkAndReadsUnifiedDiff(t *testing.T) {
 			w.Header().Set("Link", fmt.Sprintf(`<http://%s%s/pulls/7/files?per_page=100&page=2>; rel="next", <http://%s%s/pulls/7/files?page=3>; rel="last"`, r.Host, testRepo, r.Host, testRepo))
 			fmt.Fprint(w, `[{"filename":"z.go","status":"modified","additions":2,"deletions":1}]`)
 		case "/compare/" + testBase + "..." + testHead:
+			if strings.Contains(r.Header.Get("Accept"), "diff") {
+				fmt.Fprint(w, diff)
+				return
+			}
 			fmt.Fprintf(w, `{"merge_base_commit":{"sha":"%s"}}`, testBase)
 		default:
 			http.NotFound(w, r)
@@ -357,7 +357,7 @@ func TestPostingUserFromToken(t *testing.T) {
 
 func TestRecordedPullRequest(t *testing.T) {
 	fixtures := map[string]string{}
-	for _, file := range []string{"pr_detail.json", "pr_commits.json", "pr_files_page1.json", "pr_files_page2.json", "pr_diff.patch"} {
+	for _, file := range []string{"pr_detail.json", "pr_commits.json", "pr_diff.patch"} {
 		data, err := os.ReadFile("../../../testdata/lgtmaybe/github/" + file)
 		if err != nil {
 			t.Fatal(err)
@@ -367,22 +367,17 @@ func TestRecordedPullRequest(t *testing.T) {
 	g := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/pulls/7":
+			fmt.Fprint(w, fixtures["pr_detail.json"])
+		case "/compare/" + testBase + "..." + testHead:
 			if strings.Contains(r.Header.Get("Accept"), "diff") {
 				fmt.Fprint(w, fixtures["pr_diff.patch"])
 				return
 			}
-			fmt.Fprint(w, fixtures["pr_detail.json"])
-		case "/compare/" + testBase + "..." + testHead:
 			fmt.Fprintf(w, `{"merge_base_commit":{"sha":"%s"}}`, testBase)
 		case "/pulls/7/commits":
 			fmt.Fprint(w, fixtures["pr_commits.json"])
 		case "/pulls/7/files":
-			if r.URL.Query().Get("page") == "2" {
-				fmt.Fprint(w, fixtures["pr_files_page2.json"])
-				return
-			}
-			w.Header().Set("Link", `<https://api.github.com/repos/acme/app/pulls/7/files?page=2>; rel="next"`)
-			fmt.Fprint(w, fixtures["pr_files_page1.json"])
+			fmt.Fprint(w, `[{"filename":"src/app.py"},{"filename":"src/utils.py"},{"filename":"package-lock.json"},{"filename":"app.min.js"}]`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -391,7 +386,7 @@ func TestRecordedPullRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pr.Title != "Add rate limiting" || len(pr.Files) != 6 || len(pr.Commits) != 2 || pr.Diff != fixtures["pr_diff.patch"] {
+	if pr.Title != "Add rate limiting" || len(pr.Files) != 4 || len(pr.Commits) != 2 || pr.Diff != fixtures["pr_diff.patch"] {
 		t.Fatalf("unexpected pull request %+v", pr)
 	}
 }
@@ -401,13 +396,13 @@ func TestContextRejectsPushDuringRead(t *testing.T) {
 	g := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/pulls/7":
+			fmt.Fprintf(w, `{"head":{"sha":"%s"},"base":{"sha":"%s"}}`, head, testBase)
+		case "/compare/" + testBase + "..." + testHead:
 			if strings.Contains(r.Header.Get("Accept"), "diff") {
 				head = testBase
 				fmt.Fprint(w, "new diff")
 				return
 			}
-			fmt.Fprintf(w, `{"head":{"sha":"%s"},"base":{"sha":"%s"}}`, head, testBase)
-		case "/compare/" + testBase + "..." + testHead:
 			fmt.Fprintf(w, `{"merge_base_commit":{"sha":"%s"}}`, testBase)
 		default:
 			fmt.Fprint(w, "[]")
@@ -486,5 +481,25 @@ func TestDispatchRequiresAFullCommitOnTheDefaultBranch(t *testing.T) {
 		if (err == nil) != test.valid || err == nil && event.Run.Head != sha {
 			t.Fatalf("%+v: %v", test, err)
 		}
+	}
+}
+
+func TestContextRejectsIncompleteComparison(t *testing.T) {
+	g := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/pulls/7":
+			fmt.Fprintf(w, `{"head":{"sha":"%s"},"base":{"sha":"%s"},"changed_files":1}`, testHead, testBase)
+		case "/compare/" + testBase + "..." + testHead:
+			if !strings.Contains(r.Header.Get("Accept"), "diff") {
+				fmt.Fprintf(w, `{"merge_base_commit":{"sha":"%s"}}`, testBase)
+			}
+		case "/pulls/7/files":
+			fmt.Fprint(w, `[{"filename":"a.go"}]`)
+		default:
+			fmt.Fprint(w, "[]")
+		}
+	})
+	if _, err := g.PRContext(t.Context()); err == nil {
+		t.Fatal("accepted an empty diff for a changed file")
 	}
 }

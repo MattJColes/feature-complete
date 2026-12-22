@@ -92,12 +92,12 @@ func (f *remoteFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/user":
 		fmt.Fprint(w, `{"login":"dev"}`)
 	case "/pulls/1":
+		fmt.Fprintf(w, `{"title":%q,"body":"the invoice is ready","base":{"sha":%q,"ref":"main"},"head":{"sha":%q,"ref":"feat","repo":{"full_name":"acme/app"}}}`, f.title, f.base, f.head)
+	case "/compare/" + f.base + "..." + f.head:
 		if strings.Contains(r.Header.Get("Accept"), "diff") {
 			fmt.Fprint(w, f.diff)
 			return
 		}
-		fmt.Fprintf(w, `{"title":%q,"body":"the invoice is ready","base":{"sha":%q,"ref":"main"},"head":{"sha":%q,"ref":"feat","repo":{"full_name":"acme/app"}}}`, f.title, f.base, f.head)
-	case "/compare/" + f.base + "..." + f.head:
 		fmt.Fprintf(w, `{"merge_base_commit":{"sha":%q}}`, f.base)
 	case "/pulls/1/files":
 		fmt.Fprint(w, `[{"filename":"invoice.txt","status":"added","additions":1,"deletions":0}]`)

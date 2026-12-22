@@ -135,6 +135,7 @@ func hostile() map[string]func(n int) string {
 		"many begin markers":            func(n int) string { return strings.Repeat("-----BEGIN PRIVATE KEY----- AAAAAAAAAAAAAAAAAAAA", n/10) },
 		"long base64 line":              func(n int) string { return strings.Repeat("A", 5*n) },
 		"many password keys":            func(n int) string { return strings.Repeat("password=password=", 3*n/10) },
+		"rejected password run":         func(n int) string { return strings.Repeat("pwd=", n) + ")" },
 		"long credential-free url line": func(n int) string { return strings.Repeat("a", 5*n) + "://" },
 		"many jwt starts":               func(n int) string { return strings.Repeat("eyJ", 7*n/4) },
 	}

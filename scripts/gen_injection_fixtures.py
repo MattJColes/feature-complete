@@ -20,7 +20,7 @@ neutralise(input), and the input wrapped as one family's block.
 Run it with uv from the repository root:
 
     uv run --group dev python scripts/gen_injection_fixtures.py \\
-        --lgtmaybe ../lgtmaybe --commit 700e63c
+        --lgtmaybe ../lgtmaybe --commit 9ee51c0
 """
 
 from __future__ import annotations
@@ -159,7 +159,7 @@ def fuzz_cases() -> list[tuple[str, str]]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--lgtmaybe", type=Path, required=True, help="path to a lgtmaybe clone")
-    parser.add_argument("--commit", default="700e63c")
+    parser.add_argument("--commit", default="9ee51c0")
     args = parser.parse_args()
 
     commit = subprocess.run(

@@ -22,7 +22,7 @@ Both files are read with `git show <commit>:<path>`, so the lgtmaybe clone is
 never modified. Run from the repo root:
 
     uv run --group dev python scripts/gen_redact_fixtures.py \\
-        --lgtmaybe ../lgtmaybe --commit 700e63c
+        --lgtmaybe ../lgtmaybe --commit 9ee51c0
 """
 
 from __future__ import annotations
@@ -165,6 +165,15 @@ def edge_cases() -> list[tuple[str, str]]:
         "jdbc string": "jdbc:sqlserver://db;user=sa;password=Tr0ub(4)dor;",
         "trailing space": "passwd: hunter2 ",
         "end of text": "pwd=secretvalue",
+        "password before diff line": "pwd=\n+ordinary",
+        "password before bare CR": "pwd=\r  ordinary",
+        "indented password": "pwd:\r\n  hunter22",
+        "quoted password after blank line": 'pwd:\n\n"hunter22"',
+        "token before diff line": "token:\n+abcdefghijklmnop",
+        "quoted token on next line": 'token:\n"abcdefghijklmnop"',
+        "bearer before diff line": "authorization: bearer\n+abcdefghijklmnop",
+        "indented bearer": "authorization: bearer\r\n  abcdefghijklmnop",
+        "account key before diff line": "AccountKey=\n+" + "A" * 40,
         "final newline": "pwd=secretvalue\n",
         "colon space value": "password: pwd",
         "empty after separator": "password=",
@@ -192,6 +201,7 @@ def edge_cases() -> list[tuple[str, str]]:
         "jwt then jwt": JWT + " " + JWT,
         # PEM blocks: atomic groups and the base64 lookahead.
         "pem plain": pem,
+        "pem bare CR": pem.replace("\n", "\r"),
         "pem crlf": pem.replace("\n", "\r\n"),
         "pem escaped newlines": pem.replace("\n", "\\n"),
         "pem escaped crlf": pem.replace("\n", "\\r\\n"),
@@ -232,8 +242,7 @@ def edge_cases() -> list[tuple[str, str]]:
         + "\n- -----END PRIVATE KEY-----",
         "pem double sign": "-----BEGIN PRIVATE KEY-----\n++" + B64 + "\n-----END PRIVATE KEY-----",
         "pem public key": pem.replace("PRIVATE", "PUBLIC"),
-        # A header value is greedy, so it runs past an END marker on its own
-        # line; a lazy value would stop at the first one.
+        # A header name alone does not make arbitrary text key material.
         "pem end inside header": (
             "-----BEGIN PRIVATE KEY-----\nProc-Type: x -----END PRIVATE KEY----- y\n-----END PRIVATE KEY-----\nafter"
         ),
@@ -462,7 +471,7 @@ def fuzz_cases() -> list[tuple[str, str]]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--lgtmaybe", type=Path, required=True, help="path to a lgtmaybe clone")
-    parser.add_argument("--commit", default="700e63c")
+    parser.add_argument("--commit", default="9ee51c0")
     args = parser.parse_args()
 
     commit = subprocess.run(
