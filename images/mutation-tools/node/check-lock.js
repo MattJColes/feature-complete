@@ -1,7 +1,4 @@
-// Checks that the tree npm resolved for the offline install is the tree
-// the committed lock pins: every package at the same version and integrity.
-// The image build fails on any difference, so the cache never holds a
-// package the lock does not name.
+// Compare npm's installed tree with the committed lock, including integrity hashes.
 "use strict";
 const fs = require("node:fs");
 

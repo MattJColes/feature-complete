@@ -113,7 +113,15 @@ func TestMutationToolsImageInstallsEachToolOffline(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := offline(testNodeImage, `mkdir /tmp/app && cd /tmp/app && echo '{"name":"app","private":true}' > package.json && `+
-			install+` && HOME=/tmp ./node_modules/.bin/stryker --version`)
+			`mkdir -p node_modules/@stryker-mutator/core node_modules/.bin && touch node_modules/keep node_modules/.bin/stryker && `+
+			install+` && node /fc-tools/node/check-lock.js /fc-tools/node/package-lock.json "$tools/node_modules/.package-lock.json" &&
+			test -f node_modules/keep &&
+			for runner in jest vitest; do
+			  plugin=node_modules/@stryker-mutator/$runner-runner
+			  test -f "$plugin/package.json" || exit 1
+			  mkdir -p "node_modules/$runner" && touch "node_modules/$runner/index.js" || exit 1
+			  node -e 'require.resolve(process.argv[1], {paths: [require("fs").realpathSync(process.argv[2])]})' "$runner" "$plugin" || exit 1
+			done && HOME=/tmp ./node_modules/.bin/stryker --version`)
 		if !strings.HasSuffix(out, StrykerVersion) {
 			t.Errorf("stryker --version = %q", out)
 		}

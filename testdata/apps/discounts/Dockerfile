@@ -15,4 +15,4 @@ COPY pytest.ini ./
 COPY discounts ./discounts
 COPY tests ./tests
 USER 65532:65532
-CMD ["pytest"]
+CMD ["pytest", "-p", "no:cacheprovider"]

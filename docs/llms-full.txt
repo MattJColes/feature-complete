@@ -9398,9 +9398,8 @@ app's own test runner, so Stryker has to be installed into the app's tree.
 - a mutmut wheelhouse for each Python version from 3.10 to 3.14, fetched by
   the hashes in one lock per version;
 - an npm cache for Stryker and its Vitest and Jest runners. `npm ci` checks
-  every package against the committed lock. A second install caches what an
-  offline `npm install` needs, and the build fails if it resolves a
-  different tree.
+  every package against the committed lock. The image ships that lock and
+  the package manifest with its overrides.
 
 `images/mutation-tools/VERSIONS` lists the versions. A test holds the
 runner's constants to it.
@@ -9420,8 +9419,10 @@ the digest. It does this in a container with no network, no capabilities
 and a read-only root. The mutation container mounts the volume read-only.
 mutmut's wheels for the app's Python version are unpacked into the
 writable volume and go at the end of `sys.path`. They need no pip, which
-many images leave out, and the app's own pytest wins. Stryker installs with `npm install --offline` from a scratch copy
-of the cache.
+many images leave out, and the app's own pytest wins. Stryker uses
+`npm ci --offline` with the same lock and a scratch copy of the cache.
+It installs in a fresh folder under the app's `node_modules` so npm leaves
+the app's packages in place and the plugins can load Jest or Vitest.
 
 **A missing or wrong image skips the check.** No pin, a failed pull or a
 different digest each skip the mutation check with a reason. No tool runs.
@@ -9433,7 +9434,7 @@ different digest each skip the mutation check with a reason. No tool runs.
 - The image is about 105 MB uncompressed, and it is pulled only when a run
   triggers the check.
 - An app on a Python version outside 3.10 to 3.14 skips Python with a
-  reason. An app that needs a version of a Stryker dependency the cache
-  does not hold skips TypeScript and JavaScript with npm's reason.
+  reason. If the offline install fails, the check skips TypeScript and
+  JavaScript with npm's reason.
 - A new GHCR package starts private. A maintainer makes it public once, as
   for the release image.
