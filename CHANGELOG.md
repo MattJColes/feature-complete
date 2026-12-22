@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.2](https://github.com/MattJColes/feature-complete/compare/v0.24.1...v0.24.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* validate probe evidence before publishing findings ([#217](https://github.com/MattJColes/feature-complete/issues/217)) ([fe3fc92](https://github.com/MattJColes/feature-complete/commit/fe3fc92df706a26686638daaf0bc74383958601f3fadcede15ac10ee8ed240bf))
+
 ## [0.24.1](https://github.com/MattJColes/feature-complete/compare/v0.24.0...v0.24.1) (2026-12-22)
 
 
