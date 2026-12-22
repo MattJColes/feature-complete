@@ -11,8 +11,8 @@ folder. Fold each into its living spec, with its anchor, in the task that
 builds it. The living `security-probe` requirements get their anchors in the
 task named beside them.
 
-Tasks 68 to 75 are baseline and belong to Phase 3. Re-score the Phase 3
-sample with them on before the gate closes. Tasks 76 to 80 are `standard`
+Tasks 68 to 75 are baseline and belong to Phase 3. They land before the
+Phase 3 gate closes, and task 75 re-scores the gate's sample with them on. Tasks 76 to 80 are `standard`
 and can wait for Phase 4.
 
 ## 68. Contract 4.4 and the Test User's Account
@@ -99,12 +99,13 @@ and can wait for Phase 4.
 ## 75. Baseline Bench Cases and Gate Re-Score
 
 - **Side:** `MattJColes/feature-complete-bench`, `plan/phase-3-gate.md`
-- **Outputs:** new versioned cases: one seed per baseline rule and one clean control per seed, using the finding-rule case field from task 67. Then the registered Phase 3 sample re-scored with the probe on, with probe findings on correct changes counted and listed.
-- **Acceptance test:** every seed raises its rule and no control raises any; the gate record states the false failure rate with and without the probe.
+- **Outputs:** new versioned cases: one seed per baseline rule and one clean control per seed, using the finding-rule case field from task 67. Then the registered Phase 3 sample re-scored with the probe on, with probe findings on correct changes counted and listed. The re-score gets its own registration section in the gate record, written before the verifier runs, as earlier releases did.
+- **Acceptance test:** every seed raises its rule and no control raises any; the gate record states the false failure rate with and without the probe, and lists which checks were skipped on the sample and why.
 
 - [ ] 75.1 Cases
 - [ ] 75.2 Stored run and `RESULTS.md`
-- [ ] 75.3 Gate record
+- [ ] 75.3 Register the re-score
+- [ ] 75.4 Re-score and gate record
 
 ## 76. Spike: ZAP and nuclei at Pinned Versions
 

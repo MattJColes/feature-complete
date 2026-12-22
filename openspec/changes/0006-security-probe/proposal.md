@@ -54,9 +54,12 @@ None.
 
 - **Phase 3 gate.** The gate measures false failures on correct changes.
   A confirmed `high` probe finding fails a run (rule V4), so the probe can
-  move that rate. The lean is to land baseline before the gate closes and
-  re-score the registered sample with it on. Closing Phase 3 without its
-  headline feature, then turning it on, would measure the wrong tool.
+  move that rate. Baseline lands before the gate closes, and the
+  registered sample is re-scored with it on. Closing Phase 3 without its
+  headline feature, then turning it on, would measure the wrong tool. The
+  registered sample is IT Tools, a client-side app with no sign-in, so the
+  re-score tests the passive checks only: `missing-auth` and `idor` skip
+  with their reasons there. The bench seeds in task 75 cover those two.
 - **Severities.** Each rule's severity is a default to tune, not a
   measured value. The task that builds a rule states its default and the
   bench run reports how often it fired on correct changes.
