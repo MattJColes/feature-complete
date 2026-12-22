@@ -58,7 +58,7 @@ def build_config(plan):
 with open(os.environ["FC_MUTMUT_PLAN"], encoding="utf-8") as f:
     CONFIG = build_config(json.load(f))
 
-configuration._config_reader = lambda: (lambda key, default: CONFIG.get(key, default))
+configuration._config_reader = lambda: lambda key, default: CONFIG.get(key, default)
 
 import mutmut.__main__ as cli  # noqa: E402
 from mutmut.mutation.data import SourceFileMutationData  # noqa: E402
@@ -72,7 +72,8 @@ def functions(path):
     out = {}
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            out[node.name] = [line.replace(MARKER, "").rstrip() for line in lines[node.lineno - 1 : node.end_lineno]]
+            body = lines[node.lineno - 1 : node.end_lineno]
+            out[node.name] = [line.replace(MARKER, "").rstrip() for line in body]
     return out
 
 
@@ -83,7 +84,7 @@ def mutated_line(funcs, key):
     mutant = funcs.get(name)
     if not orig or not mutant:
         return ""
-    for a, b in zip(orig[1:], mutant[1:]):
+    for a, b in zip(orig[1:], mutant[1:], strict=False):
         if a != b:
             return b.strip()
     return ""
@@ -120,14 +121,16 @@ def listing():
             if span is None:
                 continue
             line = span.start_line
-            mutants.append({
-                "id": key,
-                "path": path,
-                "line": line,
-                "column": span.start_column + 1,
-                "original": src[line - 1].strip() if 0 < line <= len(src) else "",
-                "mutated": mutated_line(funcs, key),
-            })
+            mutants.append(
+                {
+                    "id": key,
+                    "path": path,
+                    "line": line,
+                    "column": span.start_column + 1,
+                    "original": src[line - 1].strip() if 0 < line <= len(src) else "",
+                    "mutated": mutated_line(funcs, key),
+                }
+            )
     return {"mutants": mutants}
 
 
@@ -137,7 +140,8 @@ def run(name):
         cli._run([name], 1)
     except SystemExit as e:
         if e.code:
-            return {"id": name, "exit_code": None, "error": "mutmut stopped with exit code %s" % e.code}
+            error = f"mutmut stopped with exit code {e.code}"
+            return {"id": name, "exit_code": None, "error": error}
     for path in metas():
         data = SourceFileMutationData(path=path)
         data.load()

@@ -35,6 +35,8 @@ __pycache__/
 build/
 dist/
 wheels/
+# The discounts test app installs pytest from committed wheels, with no index.
+!testdata/apps/discounts/wheels/
 *.egg-info/
 .eggs/
 .venv/
