@@ -173,6 +173,17 @@ func TestASurvivorIsAConfirmedMediumTestsFinding(t *testing.T) {
 	}
 }
 
+// With no criteria, the selected tests are the new and changed ones, which
+// no criterion was mapped to: the finding must not claim they were.
+func TestASurvivorWithNoCriteriaNamesTheNewTests(t *testing.T) {
+	for _, tool := range []string{"mutmut", "stryker"} {
+		f := SurvivorFinding(Mutant{Tool: tool, Path: "total.py", Line: 4, Status: MutantSurvived}, nil, contract.EvidenceItem{ID: "ev-1"})
+		if !strings.Contains(f.Body, "new and changed tests") || strings.Contains(f.Body, "mapped") {
+			t.Errorf("%s body = %q, want the new and changed tests and no mapping", tool, f.Body)
+		}
+	}
+}
+
 func TestMutationSummaryCounts(t *testing.T) {
 	ran := []Mutant{{Status: MutantKilled}, {Status: MutantKilled}, {Status: MutantSurvived}, {Status: MutantTimedOut}, {Status: MutantNotViable}}
 	s := Summarise(ran, 3, nil)

@@ -85,6 +85,14 @@ The run uses the tests the mapping step tied to at least one criterion. If
 the mapping failed (`mapping-failed`), it uses the new and changed tests
 from the diff. If neither gives a test, the check skips with a reason.
 
+The mapping also leaves a language with no mapped test when its tests
+check a helper, not the entry point a criterion describes. The bench's
+`mutation` suite showed this: its unit tests of `bulkDiscount` mapped to
+none of the `GET /api/discount` criteria in five of six runs, so no mutant
+ran. Such tests still decide whether the changed lines are tested, so in a
+language with no mapped test the run uses that language's new and changed
+tests, and a finding names them rather than criteria.
+
 This narrows what a finding claims. A surviving mutant means "the tests
 this pull request offers for these criteria do not notice this line
 changing", not "no test in the repo notices it". The finding body says so,
