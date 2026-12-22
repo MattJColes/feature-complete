@@ -66,7 +66,9 @@ function runnerConfig(r, tests) {
   if (r.name === "node") {
     return {
       testRunner: "command",
-      commandRunner: { command: ["node", "--test", ...tests].join(" ") },
+      // Each path is plainPath and never starts with "-"; the ./ keeps
+      // node from reading a path as an option all the same.
+      commandRunner: { command: ["node", "--test", ...tests.map((t) => (t.startsWith("/") ? t : `./${t}`))].join(" ") },
       coverageAnalysis: "off",
     };
   }
@@ -98,7 +100,7 @@ function selection() {
   const tests = [];
   for (const t of plan.tests) {
     const p = resolve(t);
-    if (p && plainPath.test(p) && !tests.includes(p)) {
+    if (p && plainPath.test(p) && !p.startsWith("-") && !tests.includes(p)) {
       tests.push(p);
     }
   }
