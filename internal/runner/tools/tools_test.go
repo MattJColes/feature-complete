@@ -940,3 +940,25 @@ func TestElementInspectionRefusesInvalidTargets(t *testing.T) {
 		t.Fatal(r.Content)
 	}
 }
+
+func TestCheckDisplayedSnapshotRows(t *testing.T) {
+	env := newEnv(t, "http://app:3000")
+	env.Page = &converterPage{tree: `- 'textbox "Your math expression (ex: 2*sqrt(6) )..."': 3+4
+- listitem: "name: \"alpha\"\"beta\","
+- 'textbox "Cut: short"':
+- /url: "not \"displayed\""`}
+	snap := call(t, tools.Browser{}, env, "t01-c1", `{"action":"snapshot"}`)
+	for i, tc := range []struct{ condition, want string }{
+		{`"contains":"textbox \"Your math expression (ex: 2*sqrt(6) )...\": 3+4"`, "pass"},
+		{`"contains":"name: \"alpha\"\"beta\","`, "pass"},
+		{`"absent":"alpha\"\"beta"`, "fail"},
+		{`"contains":"alpha\"\"gamma"`, "fail"},
+		{`"contains":"textbox \"Cut: short\": "`, "fail"},
+		{`"contains":"not \"displayed\""`, "fail"},
+	} {
+		r := call(t, tools.Check{}, env, fmt.Sprintf("t02-c%d", i+1), fmt.Sprintf(`{"evidence_id":%q,%s}`, snap.Items[0].ID, tc.condition))
+		if r.IsError || len(r.Items) != 1 || r.Items[0].Outcome != tc.want {
+			t.Errorf("%s: %+v", tc.condition, r)
+		}
+	}
+}
