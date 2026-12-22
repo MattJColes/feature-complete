@@ -195,6 +195,25 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 		if tree, err := page.Snapshot(t.Context()); err != nil || !strings.Contains(tree, "Filed Invoice") {
 			t.Fatalf("after drop: %s, %v", tree, err)
 		}
+		if err := a.Page().SetContent(`<title>Current title</title><button disabled style="text-align:right" aria-label="Save" title="">Submit</button><button>Cancel</button>`); err != nil {
+			t.Fatal(err)
+		}
+		for key, want := range map[string]string{"text": "Submit", "aria-label": "Save", "title": "", "disabled": "true", "text-align": "right", "document_title": "Current title"} {
+			target := tools.Target{Role: "button", Name: "Save"}
+			if key == "document_title" {
+				target = tools.Target{}
+			}
+			got, err := page.Inspect(t.Context(), target, key)
+			if err != nil || got == nil || *got != want {
+				t.Fatalf("inspect %s: %v, %v", key, got, err)
+			}
+		}
+		if v, err := page.Inspect(t.Context(), tools.Target{Role: "button", Name: "Cancel"}, "title"); err != nil || v != nil {
+			t.Fatalf("missing title: %v %v", v, err)
+		}
+		if _, err := page.Inspect(t.Context(), tools.Target{Role: "button"}, "text"); err == nil {
+			t.Fatal("ambiguous button selected")
+		}
 	})
 	dir := t.TempDir()
 	t.Run("a local storage token starts a signed-in session", func(t *testing.T) {

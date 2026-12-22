@@ -27,6 +27,8 @@ const (
 )
 
 type checkInput struct {
+	Equals     *string      `json:"equals,omitempty"`
+	Missing    *bool        `json:"missing,omitempty"`
 	Scope      checkScope   `json:"scope,omitempty"`
 	Empty      *bool        `json:"empty,omitempty"`
 	EvidenceID string       `json:"evidence_id"`
@@ -47,13 +49,15 @@ type checkHeader struct {
 func (Check) Spec() model.Tool {
 	return model.Tool{
 		Name:        "check",
-		Description: "Assert conditions over evidence this attempt recorded. page_url compares the exact browser URL recorded in a snapshot, including query and fragment. Give a path starting with / or a full URL. status and header apply to an HTTP exchange only: header matches a response header by name in any case, and its contains is a substring of the value (omit it to assert the header is present). contains and absent look at an exchange's response body, or the text of a transcript or page snapshot, never at headers, the page URL or photos. On a snapshot with a textbox and code output, set scope to code for the single output or page for page-wide text. Use scope code and empty true for an empty result, never a page-wide absence search. The outcome is recorded; a failing check fails the criterion.",
+		Description: "Assert conditions over evidence this attempt recorded. For inspected browser properties, equals compares the exact string value (including true or false as strings), missing checks attribute absence. contains and absent search the property value only. page_url compares the exact browser URL recorded in a snapshot, including query and fragment. Give a path starting with / or a full URL. status and header apply to an HTTP exchange only: header matches a response header by name in any case, and its contains is a substring of the value (omit it to assert the header is present). contains and absent look at an exchange's response body, or the text of a transcript or page snapshot, never at headers, the page URL or photos. On a snapshot with a textbox and code output, set scope to code for the single output or page for page-wide text. Use scope code and empty true for an empty result, never a page-wide absence search. The outcome is recorded; a failing check fails the criterion.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
   "required": ["evidence_id"],
   "properties": {
     "evidence_id": {"type": "string", "pattern": "^ev-[0-9]{4,}$"},
+    "equals":{"type":"string"},
+    "missing":{"type":"boolean"},
     "scope": {"type":"string","enum":["page","code"]},
     "empty": {"type":"boolean"},
     "page_url": {"type":"string","minLength":1},
@@ -90,8 +94,8 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	if r, ok := decode(call.Input, &in); !ok {
 		return r, nil
 	}
-	if in.PageURL == "" && in.Status == nil && in.Header == nil && in.Contains == "" && in.Absent == "" && in.Empty == nil {
-		return failed("give at least one of page_url, status, header, contains, absent or empty"), nil
+	if in.PageURL == "" && in.Status == nil && in.Header == nil && in.Contains == "" && in.Absent == "" && in.Empty == nil && in.Equals == nil && in.Missing == nil {
+		return failed("give at least one of page_url, status, header, contains, absent, empty, equals or missing"), nil
 	}
 	if in.Header != nil && strings.TrimSpace(in.Header.Name) == "" {
 		return failed("header needs a name"), nil
@@ -104,6 +108,10 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		return failed("%s was not recorded by a tool in this attempt", in.EvidenceID), nil
 	}
 
+	property := item.Kind == contract.EvidenceLog && item.Subkind == "browser_property" && item.Tool == "browser"
+	if (in.Equals != nil || in.Missing != nil) && !property {
+		return failed("equals and missing require inspect evidence"), nil
+	}
 	snapshot := item.Kind == contract.EvidenceLog && item.Subkind == "aria_snapshot"
 	if (in.Scope != "" || in.Empty != nil) && !snapshot {
 		return failed("scope and empty require a browser snapshot"), nil
@@ -112,6 +120,7 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		return failed("page_url needs a browser snapshot, not %s", item.Kind), nil
 	}
 	text := string(data)
+	missing := false
 	var pageURL string
 	status := 0
 	var headers map[string]string
@@ -130,6 +139,17 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		}
 	} else if in.Status != nil || in.Header != nil {
 		return failed("%s is a %s item; only an HTTP exchange has a status or headers", item.ID, item.Kind), nil
+	} else if property {
+		var obs observation
+		if err := json.Unmarshal(data, &obs); err != nil {
+			return Result{}, fmt.Errorf("check: read inspection %s: %w", item.ID, err)
+		}
+		missing = obs.Value == nil
+		if !missing {
+			text = *obs.Value
+		} else {
+			text = ""
+		}
 	} else if snapshot {
 		// Separate browser metadata from the page's own text. A link in the
 		// accessibility tree cannot prove where the browser navigated.
@@ -148,6 +168,15 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 
 	var detail []string
 	pass := true
+	if in.Missing != nil {
+		pass = missing == *in.Missing
+		detail = append(detail, fmt.Sprintf("missing %t: %s", *in.Missing, word(pass)))
+	}
+	if in.Equals != nil {
+		ok := !missing && text == *in.Equals
+		pass = pass && ok
+		detail = append(detail, fmt.Sprintf("equals %q: %s", *in.Equals, word(ok)))
+	}
 	if in.PageURL != "" {
 		if strings.Contains(pageURL, redact.Placeholder) || strings.Contains(env.redact(in.PageURL), redact.Placeholder) {
 			return failed("cannot compare a redacted page URL"), nil
@@ -183,7 +212,7 @@ func (Check) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		detail = append(detail, fmt.Sprintf("contains %q: %s", in.Contains, word(ok)))
 	}
 	if in.Absent != "" {
-		ok := !containsText(text, in.Absent, snapshot && in.Scope != codeScope)
+		ok := !missing && !containsText(text, in.Absent, snapshot && in.Scope != codeScope)
 		pass = pass && ok
 		detail = append(detail, fmt.Sprintf("does not contain %q: %s", in.Absent, word(ok)))
 	}
