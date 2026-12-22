@@ -470,3 +470,59 @@ func TestPythonBoundaryTestsKillEveryMutant(t *testing.T) {
 		}
 	}
 }
+
+const nodeDiscountMapping = `{"tests": [
+	{"id": "test/discount.test.ts::bulk discount on a large order", "criteria": ["ac-1"], "weak": []},
+	{"id": "test/discount.test.ts::no bulk discount on a small order", "criteria": ["ac-1"], "weak": []},
+	{"id": "test/discount.test.ts::no bulk discount at the threshold", "criteria": ["ac-1"], "weak": []}
+]}`
+
+func TestATypeScriptMutantOnAnUntestedBoundarySurvives(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	ref := sandboxtest.MutationToolsRef(t)
+	out, w, log := auditAppChange(t, "discounts-node", "mutation-seed", discountCriteria(), withMutation(ref), nodeDiscountMapping)
+
+	if rc := out.Tests.RevertCheck; rc == nil || !rc.Ran || len(rc.PassWithoutChange) != 0 {
+		t.Fatalf("revert check = %+v, want it run with every new test failing on base\n%s", rc, log)
+	}
+	m := out.Tests.Mutation
+	if m == nil || !m.Ran || *m.Mutants != 6 || *m.Survived != 1 || *m.Killed != 5 || *m.NotRun != 0 {
+		t.Fatalf("mutation = %+v, want the boundary mutant to survive\n%s", m, log)
+	}
+	var survivors []contract.Finding
+	for _, f := range out.Findings {
+		if f.Rule == "mutant-survived" {
+			survivors = append(survivors, f)
+		}
+	}
+	if len(survivors) != 1 {
+		t.Fatalf("findings = %+v, want one mutant-survived", out.Findings)
+	}
+	f := survivors[0]
+	if f.Path != "src/discount.ts" || f.Line != 3 || !f.Confirmed || !strings.Contains(f.Body, "+if (cents >= 10000) {") ||
+		!strings.Contains(f.Body, "the test files that hold the tests for ac-1") {
+		t.Errorf("finding = %+v, want the > to >= mutant on src/discount.ts:3", f)
+	}
+	doc := readItem(t, w, "test_audit/mutation.json")
+	for _, want := range []string{`"stryker": "` + sandbox.StrykerVersion + `"`, `"tool": "stryker"`, `"status": "survived"`} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("mutation item lacks %s:\n%s", want, doc)
+		}
+	}
+}
+
+func TestTypeScriptBoundaryTestsKillEveryMutant(t *testing.T) {
+	sandboxtest.RequireDocker(t)
+	ref := sandboxtest.MutationToolsRef(t)
+	out, _, log := auditAppChange(t, "discounts-node", "mutation-control", discountCriteria(), withMutation(ref), nodeDiscountMapping)
+
+	m := out.Tests.Mutation
+	if m == nil || !m.Ran || *m.Mutants != 6 || *m.Survived != 0 || *m.Killed != 6 {
+		t.Fatalf("mutation = %+v, want every mutant killed\n%s", m, log)
+	}
+	for _, f := range out.Findings {
+		if f.Rule == "mutant-survived" {
+			t.Errorf("finding = %+v, want none", f)
+		}
+	}
+}

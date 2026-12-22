@@ -1,0 +1,10 @@
+# The TypeScript discounts app as the sandbox runs it. It has no server of
+# its own: the app service serves a page so the manifest has something to
+# start, and the tests run in the tests service.
+services:
+  app:
+    build: .
+    command: ["node", "-e", "require('node:http').createServer((q, s) => s.end('discounts')).listen(8080)"]
+    ports: ["8080:8080"]
+  tests:
+    build: .

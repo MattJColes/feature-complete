@@ -194,6 +194,10 @@ selected test fails.
 - **WHEN** the diff changes `total.py` and `total.go`, and the tests run on Python 3.9
 - **THEN** Python is a skipped language whose reason names 3.9 and the versions shipped, and the Go mutants still run
 
+#### Scenario: a test runner Stryker cannot use
+- **WHEN** the diff changes `total.ts` and the app's tests run under Mocha
+- **THEN** TypeScript is a skipped language whose reason names Mocha, and the other languages still run
+
 ### Requirement: A surviving mutant is a tests finding
 
 Each mutant on a changed line that the selected tests do not kill SHALL be

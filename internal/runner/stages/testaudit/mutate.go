@@ -83,7 +83,7 @@ func language(file string) string {
 
 // mutated are the languages the check has an adapter for.
 func mutated(lang string) bool {
-	return lang == "go" || lang == "python"
+	return toolFor(lang) != ""
 }
 
 // Targets are the lines the mutation check may mutate.
@@ -228,11 +228,18 @@ func SurvivorFinding(m Mutant, criteria []string, item contract.EvidenceItem) co
 	if len(criteria) > 0 {
 		ran = "the tests for " + strings.Join(criteria, ", ")
 	}
-	if m.Tool == "gremlins" {
+	switch m.Tool {
+	case "gremlins":
 		// gremlins cannot run named tests, so Go runs the package's tests.
 		ran = "the tests of the mutated package"
 		if len(criteria) > 0 {
 			ran += ", which include the tests for " + strings.Join(criteria, ", ")
+		}
+	case "stryker":
+		// Stryker selects test files, not single tests.
+		ran = "the test files that hold the tests mapped to the criteria"
+		if len(criteria) > 0 {
+			ran = "the test files that hold the tests for " + strings.Join(criteria, ", ")
 		}
 	}
 	body := fmt.Sprintf("The mutation check changed line %d and %s still passed, so they do not notice this line changing.",
