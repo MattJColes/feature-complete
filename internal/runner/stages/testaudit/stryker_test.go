@@ -86,7 +86,7 @@ func TestMutationCheckRunsTypeScriptWithStryker(t *testing.T) {
 	}
 	f0 := findings[0]
 	if f0.Path != "src/discount.ts" || f0.Line != 3 || !f0.Confirmed || !strings.Contains(f0.Body, "cents >= 10000") ||
-		!strings.Contains(f0.Body, "test files") || !strings.Contains(f0.Title, "equalityoperator") {
+		!strings.Contains(f0.Body, "test files") || !strings.Contains(f0.Title, "equality operator") {
 		t.Errorf("finding = %+v", f0)
 	}
 	list := f.scripts[0]

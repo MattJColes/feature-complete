@@ -52,6 +52,11 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `tests.command` | string | yes |  | Test command. Run inside the sandbox. Test file paths may be appended. |
 | `tests.revert_check` | boolean | no | `true` | Revert the source change, keep the new tests and run them again. |
 | `tests.timeout` | duration | no | `"600s"` | How long the test command may run. A default to tune. |
+| `tests.mutation` | object | no |  | The mutation check on changed lines. It runs inside the sandbox and calls no model. |
+| `tests.mutation.mode` | `off` / `risk` / `always` | no | `"risk"` | off: never. risk: only when lgtmaybe rates the head high or critical. always: on every run. |
+| `tests.mutation.max_mutants` | integer | no | `40` | The most mutants one run tries. A default to tune, not measured. |
+| `tests.mutation.timeout` | duration | no | `"300s"` | How long the mutation check may run. A default to tune, not measured. |
+| `tests.mutation.lgtmaybe_author` | string | no | `"lgtmaybe[bot]"` | The login whose lgtmaybe summary carries the risk level. |
 | `budget` | object | no |  | Hard limits for one run. Defaults to tune. |
 | `budget.max_minutes` | integer | no | `25` | Wall-clock limit for the whole run. |
 | `budget.max_usd` | number | no | `5` | Model spend limit: the cost the provider reported, or an estimate from token counts. Enforced, never posted. |

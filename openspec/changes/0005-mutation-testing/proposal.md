@@ -57,6 +57,8 @@ None.
 - `run-contract` adds contract 4.3.
 - `sandbox-hardening` adds the rule that mutation tools come from the
   release, never the network.
+- `cli-and-local` runs again when the risk level changes.
+- `verdict-and-gating` has the post job recount the mutation score.
 
 ## Impact
 

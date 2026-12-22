@@ -8,7 +8,7 @@
 | 4 | The response is 403 | unverified - model unverified | request log |
 | 5 | An empty state reads 'No invoices yet' | verified (assumed) | video, photo, trace, request log, log, check |
 
-**Tests:** `docker compose -f compose.fc.yml exec -T app npm test --` passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. 1 weak test flagged. No new test covers criterion 3, criterion 4, criterion 5.
+**Tests:** `docker compose -f compose.fc.yml exec -T app npm test --` passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. Mutation check on the changed lines: mutants 5/6 killed (1 by timing out), 1 survived. 1 weak test flagged. No new test covers criterion 3, criterion 4, criterion 5.
 
 **Runtime:** 3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 
@@ -20,9 +20,10 @@
 - metrics.test - refused (HTTP 502) \[ev-0035\]
 - Fake file changed in this PR: fc/fakes/payments.test.yml
 
-<details><summary>Findings (2)</summary>
+<details><summary>Findings (3)</summary>
 
 - **[MEDIUM · accessibility] Accessibility: button-name on GET /invoices** (`GET /invoices`). Buttons must have discernible text. Elements: - .icon See https:​//dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI
+- **[MEDIUM · tests] An equality operator mutant on line 15 survives the tests** (`src/app/api/invoices/export/route.ts:15`). The mutation check changed line 15 from \`const rows = invoices.filter((i) =\> i.issued \>= from);\` to \`const rows = invoices.filter((i) =\> i.issued \> from);\`, and the test files that hold the tests for ac-1, ac-2 still passed, so they do not notice this line changing. Tests outside the selection may still kill it. Some mutants cannot change behaviour at all; if this is one, dismiss the finding.
 - **[LOW · tests · unconfirmed] answers the export request only checks that the code ran** (`tests/export.test.ts:34`). It asserts only that the response is OK. It never reads the CSV, so an export with the wrong rows still passes.
 
 </details>

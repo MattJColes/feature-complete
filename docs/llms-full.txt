@@ -3118,10 +3118,10 @@ The examples on this page come from a sample run with made-up data.
    [test audit](../reference/glossary.md#test-audit):
 
     ```text
-    Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
+    Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. Mutation check on the changed lines: mutants 5/6 killed (1 by timing out), 1 survived. No new test covers criterion 3, criterion 4, criterion 5.
     ```
 
-    It reads in up to five parts:
+    It reads in up to six parts:
 
     - Your manifest's `tests.command`, run in the
       [sandbox](../reference/glossary.md#sandbox) on your branch, and its
@@ -3136,12 +3136,23 @@ The examples on this page come from a sample run with made-up data.
       against your code, and names any test edited to pass and any deleted
       test that now fails. This sample only adds tests, so the part is
       missing.
+    - The [mutation check](../reference/glossary.md#mutation-check), when
+      it ran. It makes small changes to the lines your change adds, such
+      as `>=` for `>`, and runs the tests mapped to the criteria against
+      each one. A mutant is killed when a test fails. One that survives is
+      a `medium` finding that shows the change, because no selected test
+      notices that line changing. A mutant whose tests time out counts as
+      killed. If the budget stopped the check, the line says so and counts
+      the mutants that did not run. A language the check could not run is
+      named after `Not checked:`.
     - The criteria that no new test covers.
 
     `not run.` means the manifest has no `tests.command`, the budget ran
     out first, or the run stopped before it. `The revert check did not
-    run:` and `The forward check did not run:` give the reason each was
-    skipped.
+    run:`, `The forward check did not run:` and `The mutation check did not
+    run:` give the reason each was skipped. By default the mutation check
+    runs only when lgtmaybe rated the change high or critical
+    ([Relation to lgtmaybe](../explanation/relation-to-lgtmaybe.md#lgtmaybes-risk-rating)).
 
 7. **Read the Runtime line.** It counts what the baseline sweep saw:
 
@@ -5812,6 +5823,11 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `tests.command` | string | yes |  | Test command. Run inside the sandbox. Test file paths may be appended. |
 | `tests.revert_check` | boolean | no | `true` | Revert the source change, keep the new tests and run them again. |
 | `tests.timeout` | duration | no | `"600s"` | How long the test command may run. A default to tune. |
+| `tests.mutation` | object | no |  | The mutation check on changed lines. It runs inside the sandbox and calls no model. |
+| `tests.mutation.mode` | `off` / `risk` / `always` | no | `"risk"` | off: never. risk: only when lgtmaybe rates the head high or critical. always: on every run. |
+| `tests.mutation.max_mutants` | integer | no | `40` | The most mutants one run tries. A default to tune, not measured. |
+| `tests.mutation.timeout` | duration | no | `"300s"` | How long the mutation check may run. A default to tune, not measured. |
+| `tests.mutation.lgtmaybe_author` | string | no | `"lgtmaybe[bot]"` | The login whose lgtmaybe summary carries the risk level. |
 | `budget` | object | no |  | Hard limits for one run. Defaults to tune. |
 | `budget.max_minutes` | integer | no | `25` | Wall-clock limit for the whole run. |
 | `budget.max_usd` | number | no | `5` | Model spend limit: the cost the provider reported, or an estimate from token counts. Enforced, never posted. |
@@ -6206,7 +6222,7 @@ The summary has a fixed shape, in this order:
 1. A heading: `## feature-complete: <verdict> (<n> of <m> criteria verified)`.
 2. For a `not_runnable` or `not_applicable` run, a `**Reason:**` line, such as `boot failed`.
 3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(assumed)` for an [assumed criterion](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
-4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), the [forward check](glossary.md#forward-check) when the change edited or deleted tests, and any criterion no new test covers. It reads `not run.` when there was no test audit.
+4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), the [forward check](glossary.md#forward-check) when the change edited or deleted tests, and any criterion no new test covers. It also gives the [mutation check](glossary.md#mutation-check) score, or the reason the check was skipped. It reads `not run.` when there was no test audit.
 5. A Security line when the result has a `security` summary. It shows the
    [security probe](glossary.md#security-probe) level, confirmed hits and
    the route count if known. It lists excluded path patterns and names
@@ -6346,7 +6362,7 @@ The fields a run fills in are:
 | `model` | The `provider`, `model` and `triage_model` that answered |
 | `criteria` | One entry per criterion: the criterion, `proposed_status`, `status`, `rule`, `reason_code`, the model's `reasoning`, how many `attempts` started, and the valid `evidence_ids` |
 | `findings` | Every [finding](glossary.md#finding). See [Findings](#findings) |
-| `tests` | The test audit: `command`, `outcome`, counts, `revert_check`, `forward_check` and `untested_criteria` |
+| `tests` | The test audit: `command`, `outcome`, counts, `revert_check`, `forward_check`, `mutation` and `untested_criteria` |
 | `sweep` | The baseline sweep counts |
 | `usage` | Minutes, model calls, tokens and the estimated spend, for [budgets](../how-to/set-a-budget.md). Never shown in a report |
 | `warnings` | Each [warning](#warnings), with its `code` and `message` |
@@ -6374,6 +6390,7 @@ says the evidence was left out.
 | `test_audit` | `tests` | `test-edited-as-described` | `info`, for an edited test whose base version fails on your change because a criterion asks for the new behaviour |
 | `test_audit` | `tests` | `deleted-test-fails` | `medium`, for a deleted test that fails on your change. It points at the base side of the diff |
 | `test_audit` | `tests` | `suite-failed` | `medium`, when the test suite fails or does not build on your branch |
+| `test_audit` | `tests` | `mutant-survived` | `medium`, for a [mutant](glossary.md#mutation-check) on a changed line that the tests mapped to the criteria do not kill. It points at the mutated line and cites the mutation test result. When that result is over its size cap, the check reports no score and raises no such finding, because nothing could confirm them |
 | `test_audit` | `tests` | `weak-test` | `low` and unconfirmed, for a test that checks too little |
 | `test_audit` | `tests` | `mapping-failed` | `info` and unconfirmed, when the model's answer about which criteria the new tests cover did not fit its schema. The suite and the revert check still count |
 
@@ -7288,10 +7305,15 @@ lgtmaybe's, with GoReleaser in place of PyPI
 
 - Write access to the repo.
 - Merged changes on `main` with conventional commit messages.
+- A private GitHub App installed only on this repo. Give it read and write
+  access to contents, issues and pull requests. Save its client ID in the
+  Actions variable `RELEASE_PLEASE_APP_CLIENT_ID` and its private key in
+  the Actions secret `RELEASE_PLEASE_APP_PRIVATE_KEY`. The workflow uses a
+  short-lived App token so CI starts when release-please updates a pull request.
 - The repo secret `HOMEBREW_TAP_TOKEN`. It is a fine-grained token with
   only `Contents: Read and write` on `MattJColes/homebrew-tap`, the tap
-  lgtmaybe uses too. Everything else uses the job's own `GITHUB_TOKEN`,
-  which can upload to the release and push to GHCR.
+  lgtmaybe uses too. The publish job uses its own `GITHUB_TOKEN` to
+  upload to the release and push to GHCR.
 
 ## Steps
 

@@ -119,6 +119,7 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 {{- if .Revert}} {{.Revert}}{{end}}
 {{- if .Stale}} Still passing without it: {{range $i, $n := .Stale}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}.{{end}}
 {{- if .Forward}} {{.Forward}}{{end}}
+{{- if .Mutation}} {{.Mutation}}{{end}}
 {{- if .Untested}} No new test covers {{.Untested}}.{{end}}
 {{- else}}Not run.{{end}}</p></div>
 {{- with .Security}}

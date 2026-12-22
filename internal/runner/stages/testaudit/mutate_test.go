@@ -163,7 +163,7 @@ func TestASurvivorIsAConfirmedMediumTestsFinding(t *testing.T) {
 	if f.Path != "svc/total.go" || f.Line != 4 {
 		t.Errorf("finding points at %s:%d", f.Path, f.Line)
 	}
-	for _, want := range []string{"amount < 10000", "amount <= 10000", "AC-1, AC-2", "package", "outside"} {
+	for _, want := range []string{"from `if amount > 100 && amount < 10000 {` to `if amount > 100 && amount <= 10000 {`", "AC-1, AC-2", "package", "outside"} {
 		if !strings.Contains(f.Body, want) {
 			t.Errorf("body lacks %q:\n%s", want, f.Body)
 		}
@@ -180,6 +180,24 @@ func TestASurvivorWithNoCriteriaNamesTheNewTests(t *testing.T) {
 		f := SurvivorFinding(Mutant{Tool: tool, Path: "total.py", Line: 4, Status: MutantSurvived}, nil, contract.EvidenceItem{ID: "ev-1"})
 		if !strings.Contains(f.Body, "new and changed tests") || strings.Contains(f.Body, "mapped") {
 			t.Errorf("%s body = %q, want the new and changed tests and no mapping", tool, f.Body)
+		}
+	}
+	// gremlins runs the package's tests, and says so, but claims no mapping.
+	if f := SurvivorFinding(Mutant{Tool: "gremlins", Path: "total.go", Line: 4, Status: MutantSurvived}, nil, contract.EvidenceItem{ID: "ev-1"}); !strings.Contains(f.Body, "mutated package") || strings.Contains(f.Body, "mapped") {
+		t.Errorf("gremlins body = %q, want the package's tests and no mapping", f.Body)
+	}
+}
+
+// Each tool names its operators its own way; the title reads as words.
+func TestTheSurvivorTitleNamesTheOperatorInWords(t *testing.T) {
+	for op, want := range map[string]string{
+		"CONDITIONALS_BOUNDARY": "A conditionals boundary mutant on line 4 survives the tests",
+		"EqualityOperator":      "An equality operator mutant on line 4 survives the tests",
+		"ArrowFunction":         "An arrow function mutant on line 4 survives the tests",
+		"":                      "A mutant on line 4 survives the tests",
+	} {
+		if got := SurvivorFinding(Mutant{Line: 4, Operator: op}, nil, contract.EvidenceItem{ID: "ev-1"}).Title; got != want {
+			t.Errorf("%q: title = %q, want %q", op, got, want)
 		}
 	}
 }

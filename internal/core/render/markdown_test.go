@@ -107,7 +107,7 @@ func TestTheMarkdownFollowsTheFixedShape(t *testing.T) {
 		"verified (assumed)",
 		"**Tests:**",
 		"**Runtime:**",
-		"<details><summary>Findings (2)</summary>",
+		"<details><summary>Findings (3)</summary>",
 		"</details>",
 		"Model: `claude-sonnet-5-5`. Rules v2, rule V4.",
 		"<!-- fc-run:" + r.RunKey + " -->",

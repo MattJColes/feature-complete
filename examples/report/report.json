@@ -222,6 +222,21 @@
       "source": "test_audit",
       "rule": "weak-test",
       "confirmed": false
+    },
+    {
+      "id": "f-3",
+      "path": "src/app/api/invoices/export/route.ts",
+      "line": 15,
+      "severity": "medium",
+      "title": "An equality operator mutant on line 15 survives the tests",
+      "body": "The mutation check changed line 15 from `const rows = invoices.filter((i) =\u003e i.issued \u003e= from);` to `const rows = invoices.filter((i) =\u003e i.issued \u003e from);`, and the test files that hold the tests for ac-1, ac-2 still passed, so they do not notice this line changing. Tests outside the selection may still kill it. Some mutants cannot change behaviour at all; if this is one, dismiss the finding.",
+      "category": "tests",
+      "source": "test_audit",
+      "rule": "mutant-survived",
+      "confirmed": true,
+      "evidence_ids": [
+        "ev-0036"
+      ]
     }
   ],
   "tests": {
@@ -240,8 +255,12 @@
       "ac-5"
     ],
     "mutation": {
-      "ran": false,
-      "skipped_reason": "the risk of change is unknown, and the check runs only on high or critical"
+      "ran": true,
+      "mutants": 6,
+      "killed": 5,
+      "survived": 1,
+      "timed_out": 1,
+      "not_run": 0
     }
   },
   "sweep": {
