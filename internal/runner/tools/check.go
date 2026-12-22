@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
@@ -278,7 +280,7 @@ func word(ok bool) string {
 	return "no"
 }
 
-// Playwright quotes code and text containing YAML punctuation. Match the
+// Playwright quotes role names and values containing punctuation. Match the
 // displayed value too, without unescaping arbitrary page text or URLs.
 func containsText(text, want string, snapshot bool) bool {
 	if strings.Contains(text, want) {
@@ -288,8 +290,23 @@ func containsText(text, want string, snapshot bool) bool {
 		return false
 	}
 	for line := range strings.Lines(text) {
-		role, value, ok := strings.Cut(strings.TrimSpace(line), ": ")
-		if !ok || (role != "- code" && role != "- text") || !strings.HasPrefix(value, `"`) {
+		row, ok := strings.CutPrefix(strings.TrimSpace(line), "- ")
+		if !ok || strings.HasPrefix(row, "/") {
+			continue
+		}
+		if strings.HasPrefix(row, `'textbox "`) {
+			var fields map[string]*string
+			if yaml.Unmarshal([]byte(row), &fields) == nil {
+				for role, value := range fields {
+					if value != nil && strings.Contains(role+": "+*value, want) {
+						return true
+					}
+				}
+			}
+			continue
+		}
+		role, value, ok := strings.Cut(row, ": ")
+		if !ok || (role != "code" && role != "text" && role != "listitem") || !strings.HasPrefix(value, `"`) {
 			continue
 		}
 		var displayed string
