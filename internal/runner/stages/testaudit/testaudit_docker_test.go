@@ -443,8 +443,8 @@ func TestAPythonMutantOnAnUntestedBoundarySurvives(t *testing.T) {
 		}
 		mutated = append(mutated, f.Body)
 	}
-	if len(mutated) != 2 || !slices.ContainsFunc(mutated, func(b string) bool { return strings.Contains(b, "+if cents >= 10000:") }) ||
-		!slices.ContainsFunc(mutated, func(b string) bool { return strings.Contains(b, "+if cents > 10001:") }) {
+	if len(mutated) != 2 || !slices.ContainsFunc(mutated, func(b string) bool { return strings.Contains(b, "to `if cents >= 10000:`") }) ||
+		!slices.ContainsFunc(mutated, func(b string) bool { return strings.Contains(b, "to `if cents > 10001:`") }) {
 		t.Errorf("survivors = %q, want the >= and the 10001 mutants", mutated)
 	}
 	doc := readItem(t, w, "test_audit/mutation.json")
@@ -499,7 +499,7 @@ func TestATypeScriptMutantOnAnUntestedBoundarySurvives(t *testing.T) {
 		t.Fatalf("findings = %+v, want one mutant-survived", out.Findings)
 	}
 	f := survivors[0]
-	if f.Path != "src/discount.ts" || f.Line != 3 || !f.Confirmed || !strings.Contains(f.Body, "+if (cents >= 10000) {") ||
+	if f.Path != "src/discount.ts" || f.Line != 3 || !f.Confirmed || !strings.Contains(f.Body, "to `if (cents >= 10000) {`") ||
 		!strings.Contains(f.Body, "the test files that hold the tests for ac-1") {
 		t.Errorf("finding = %+v, want the > to >= mutant on src/discount.ts:3", f)
 	}
