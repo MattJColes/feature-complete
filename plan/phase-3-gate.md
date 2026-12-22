@@ -515,3 +515,26 @@ Reserve US$0.60 per planned attempt or missing usage record.
 | [#588](https://github.com/CorentinTh/it-tools/pull/588) | `a9cd91ca9cc31dd47973b2f87b5e1912c8cb75fd` | `d9607613ae39bc35b316570248aa5aad10fe1727` | feat(new tool): text diff and comparator |
 | [#581](https://github.com/CorentinTh/it-tools/pull/581) | `76b2761d62f459442989c6a55518408b68f0ad34` | `161dd9caa5b0b0dd565d0d48868a5f106fd55cd3` | feat(copy): support legacy copy to clipboard for older browser |
 | [#575](https://github.com/CorentinTh/it-tools/pull/575) | `f235dcd6c1aeaf92ad2e1e7125aac76367e85345` | `182026b85bdd4f404e3367296b163e51e2111591` | feat(new tool): string obfuscator |
+
+## Second registration for v0.23.0
+
+Retain all 85 heads. Nine correct changes have complete evidence,
+including one false failure. Register the next ten merged browser
+changes below #575, excluding dependency and CI updates. Complete the
+whole group before scoring. Keep v0.23.0, the same private workflow,
+model, limits, retry policy and gate. Estimates of US$11.2614 plus
+US$0.60 each for nine missing records and ten planned attempts give
+US$22.6614 against the additional US$25 cap.
+
+| PR | Base tip | Head | Behaviour |
+| --- | --- | --- | --- |
+| [#559](https://github.com/CorentinTh/it-tools/pull/559) | `7b6232a15128d3dfb6680e9cc97382eb3c198411` | `845a9e4189afb65e9feb317509f5c5ddd23e01ff` | fix(copy): prevent shorthand copy if source is present in useCopy |
+| [#557](https://github.com/CorentinTh/it-tools/pull/557) | `1a602365be5a0e038b7d48a4b24d8baf6bfb58a4` | `bac711f2deb7adbdb2ea90ea0f447d46120abf5c` | fix(c-lib): hide component library shortcut link in non-dev |
+| [#556](https://github.com/CorentinTh/it-tools/pull/556) | `1a602365be5a0e038b7d48a4b24d8baf6bfb58a4` | `5cb9f232cd2a080411e71708939ef0506fe95723` | fix(emoji picker): fix copy button |
+| [#551](https://github.com/CorentinTh/it-tools/pull/551) | `dfa1ba85548508e680f68200ea521be95c3eafe0` | `0e5560a83c5f51db1f6c54298a9607cdbdd6ecec` | feat(new tool): emoji picker |
+| [#550](https://github.com/CorentinTh/it-tools/pull/550) | `6498c9b0fa0427d567506dbd4a6e87d227b138d4` | `36921d8c0654249b3a7c6aac3a49c97bb77b208f` | feat(ui): added c-select in the ui lib |
+| [#534](https://github.com/CorentinTh/it-tools/pull/534) | `56d74d07a8050294f07d15044ca3e0644cc9b79d` | `a7019f89929b4f2ad1714de83554c9e3cdb2337a` | (Case Converter) Add lowercase and uppercase |
+| [#507](https://github.com/CorentinTh/it-tools/pull/507) | `72c98a3c5ee87f3eca6b1dfbd91ea7352a3f9a81` | `e7a9d76a529a3323a342ab68e962ca62569ae1fe` | refactor(navbar): consistent spacing in navbar buttons |
+| [#506](https://github.com/CorentinTh/it-tools/pull/506) | `05ea54547515f7fb1eed5f31ccbde10e36041fb1` | `4199346646464f9cd30dfa87fffdf8ea05bb829d` | refactor(ui): remove n-text |
+| [#505](https://github.com/CorentinTh/it-tools/pull/505) | `5c3bebfe62ab2942f6378356fbb6be40e389c70e` | `b1103e86cc1157ea1fe47807a5a9c5a911964607` | refactor(ui): replaced some n-input to c-input |
+| [#502](https://github.com/CorentinTh/it-tools/pull/502) | `6bda2caa048dd96f315d710e44a4f4c208328585` | `113c3d000be4a8689f43c70a723e63bfe92124bd` | feat(new-tool): password strength analyzer |
