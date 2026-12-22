@@ -565,6 +565,14 @@ func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {
 	if req.Risk == nil || req.Risk.Level != RiskHigh || req.Risk.Source != RiskSourceReview {
 		t.Fatalf("risk: %+v", req.Risk)
 	}
+	for _, level := range []string{"unknown", "low", "medium", "high", "critical"} {
+		for _, source := range []string{"lgtmaybe_review", "lgtmaybe_comment", "none"} {
+			raw := withField(t, request, func(d map[string]any) { d["risk"] = map[string]any{"level": level, "source": source} })
+			if err := v.Validate(KindRequest, raw); err != nil {
+				t.Errorf("risk %s from %s was refused: %v", level, source, err)
+			}
+		}
+	}
 	for _, bad := range []map[string]any{
 		{"level": "severe", "source": "none"},
 		{"level": "high", "source": "a label"},
@@ -593,6 +601,29 @@ func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {
 	if m == nil || !m.Ran || *m.Survived != 2 || !m.Partial || m.StopReason != "timeout" {
 		t.Fatalf("mutation: %+v", m)
 	}
+	skipped := withField(t, readExample(t, "report/report.json"), func(d map[string]any) {
+		d["tests"].(map[string]any)["mutation"] = map[string]any{
+			"ran": false, "skipped_reason": "the risk of change is medium, and the check runs only on high or critical",
+		}
+	})
+	if err := v.Validate(KindResult, skipped); err != nil {
+		t.Fatalf("a skipped mutation check was refused: %v", err)
+	}
+	var s Result
+	if err := json.Unmarshal(skipped, &s); err != nil {
+		t.Fatal(err)
+	}
+	if m := s.Tests.Mutation; m == nil || m.Ran || !strings.Contains(m.SkippedReason, "medium") {
+		t.Fatalf("skipped mutation: %+v", m)
+	}
+	renamed := withField(t, skipped, func(d map[string]any) {
+		mu := d["tests"].(map[string]any)["mutation"].(map[string]any)
+		mu["skip_reason"] = mu["skipped_reason"]
+		delete(mu, "skipped_reason")
+	})
+	if err := v.Validate(KindResult, renamed); err == nil {
+		t.Error("an unknown mutation field was accepted")
+	}
 	negative := withField(t, result, func(d map[string]any) {
 		d["tests"].(map[string]any)["mutation"].(map[string]any)["killed"] = -1
 	})
@@ -611,7 +642,10 @@ func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {
 	if err := json.Unmarshal(old, &oldResult); err != nil {
 		t.Fatal(err)
 	}
-	if oldResult.Tests != nil && oldResult.Tests.Mutation != nil {
+	if oldResult.Tests == nil {
+		t.Fatal("a 4.2 result lost its tests object")
+	}
+	if oldResult.Tests.Mutation != nil {
 		t.Fatal("invented a mutation summary for an old result")
 	}
 }

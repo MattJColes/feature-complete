@@ -101,6 +101,9 @@ Each one has an ADR in [`docs/decisions/`](docs/decisions/).
   ([0014](docs/decisions/0014-fakes-for-outside-calls.md)).
 - **On macOS** `fc-runner` runs in the release image and joins each run
   network ([0015](docs/decisions/0015-runner-in-a-container-on-macos.md)).
+- **Mutation tools** (gremlins, mutmut, Stryker) ship in their own image,
+  pinned by digest in `fc-runner` and installed with no network
+  ([0016](docs/decisions/0016-mutation-tools-in-a-pinned-image.md)).
 - **CLI:** Cobra. **Posted output names the model, never a cost.**
 
 Open questions and their defaults live in

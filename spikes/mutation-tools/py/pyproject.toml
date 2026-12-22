@@ -1,0 +1,8 @@
+[project]
+name = "shop"
+version = "0"
+[tool.setuptools.packages.find]
+where = ["src"]
+[tool.mutmut]
+source_paths = ["src/"]
+pytest_add_cli_args_test_selection = ["tests/test_total.py::test_discount"]

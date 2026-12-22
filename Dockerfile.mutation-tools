@@ -1,0 +1,72 @@
+# syntax=docker/dockerfile:1.7
+#
+# The mutation tools image ghcr.io/mattjcoles/feature-complete-mutation-tools
+# (task 60 of openspec/changes/0005-mutation-testing). fc-runner pins it by
+# digest in internal/core/buildinfo, copies /tools into a volume and mounts
+# that into a mutation container that has no network. Nothing in it runs on
+# its own: it only carries the tools, so a run never downloads one.
+#
+#   /tools/go/gremlins           gremlins, a static binary
+#   /tools/python/<minor>/       a mutmut wheelhouse for each Python minor
+#   /tools/node/cache/           an npm cache with Stryker and its runners
+#   /tools/node/package*.json    the versions that cache holds
+#   /tools/VERSIONS              the tool versions, one per line
+#
+# Every base image is pinned by digest, the Go module by the checksum
+# database, the wheels by the hashes in images/mutation-tools/python (one lock per
+# Python minor, because pip reads a lock's markers for its own Python) and the
+# npm packages by the integrity hashes in images/mutation-tools/node.
+# spikes/mutation-tools/FINDINGS.md records why each tool is shipped this
+# way.
+
+# gremlins v0.7.0 and later need Go 1.27 to build. The binary is static, so
+# it runs against any Go version the app's own image has.
+FROM --platform=$BUILDPLATFORM golang:1.27@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS go
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH \
+    go install -trimpath -ldflags=-s github.com/go-gremlins/gremlins/cmd/gremlins@v0.9.2 \
+ && mkdir /out && cp "$(find /go/bin -type f -name gremlins)" /out/gremlins
+
+# One wheelhouse per Python minor. libcst, coverage and setproctitle are
+# compiled, so each minor and architecture needs its own wheels.
+FROM --platform=$BUILDPLATFORM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS python
+ARG TARGETARCH
+COPY images/mutation-tools/python/requirements-*.txt /req/
+RUN set -e; \
+    case "$TARGETARCH" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) echo "unsupported $TARGETARCH"; exit 1 ;; esac; \
+    for minor in 3.10 3.11 3.12 3.13 3.14; do \
+      pip download --quiet --disable-pip-version-check --require-hashes --no-deps --only-binary=:all: \
+        --implementation cp --python-version "$minor" \
+        --platform "manylinux_2_28_$arch" --platform "manylinux_2_17_$arch" --platform "manylinux2014_$arch" \
+        --platform "manylinux_2_5_$arch" --platform "manylinux1_$arch" \
+        -d "/out/$minor" -r "/req/requirements-$minor.txt"; \
+    done
+
+# Stryker installs into the mutation tree from this cache, because its
+# runners load the app's own test runner. --legacy-peer-deps keeps the
+# app's test runner out of the cache.
+FROM --platform=$BUILDPLATFORM node:24@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f AS node
+COPY images/mutation-tools/node/ /src/
+COPY images/mutation-tools/VERSIONS /src/VERSIONS
+# npm ci checks every tarball against the lock. A plain install of the same
+# packages then caches the registry documents an offline `npm install` needs,
+# resolving as of the npm-before date in VERSIONS so it lands on the locked
+# versions; check-lock.js fails the build if it does not.
+RUN set -e; cd /src; \
+    before="$(awk '$1 == "npm-before" {print $2}' VERSIONS)"; \
+    stryker="$(awk '$1 == "stryker" {print $2}' VERSIONS)"; \
+    npm ci --cache /out/cache --legacy-peer-deps --ignore-scripts --no-audit --no-fund; \
+    mkdir /resolve && cd /resolve && echo '{"name":"resolve","private":true}' > package.json; \
+    npm install --cache /out/cache --before "$before" --legacy-peer-deps --ignore-scripts --no-audit --no-fund \
+      "@stryker-mutator/core@$stryker" "@stryker-mutator/jest-runner@$stryker" "@stryker-mutator/vitest-runner@$stryker"; \
+    node /src/check-lock.js /src/package-lock.json /resolve/package-lock.json; \
+    rm -rf /out/cache/_logs; cp /src/package.json /src/package-lock.json /out/
+
+FROM busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+COPY --from=go /out/gremlins /tools/go/gremlins
+COPY --from=python /out /tools/python
+COPY --from=node /out /tools/node
+COPY images/mutation-tools/VERSIONS /tools/VERSIONS
+RUN /tools/go/gremlins --version && chmod -R a+rX /tools
+LABEL org.opencontainers.image.source=https://github.com/MattJColes/feature-complete \
+      org.opencontainers.image.licenses=MIT

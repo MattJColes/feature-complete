@@ -69,7 +69,15 @@ source file in the diff. Where the tool can limit itself to line ranges,
 the adapter passes them in the tool's own form. Whatever the tool does,
 `fc-runner` drops any mutant outside those ranges before counting or
 reporting it. The filter in the runner is the rule; the tool's own filter
-only saves time. Task 59 confirms each tool's filter at its pinned version.
+only saves time.
+
+The spike in `spikes/mutation-tools/` settled each tool's part. Stryker
+takes a line range (`--mutate file:start-end`). gremlins' `--diff` needs git
+history the mutation tree does not have, so the Go adapter lists every
+mutant with a dry run (`gremlins unleash --dry-run -o`) and the runner
+filters the list. mutmut has no line filter and reports lines from the start
+of each function, so the Python adapter runs a small helper in the
+container that adds each function's first line.
 
 ### 3. Only the tests the audit mapped to criteria
 
@@ -81,6 +89,11 @@ This narrows what a finding claims. A surviving mutant means "the tests
 this pull request offers for these criteria do not notice this line
 changing", not "no test in the repo notices it". The finding body says so,
 because an older test outside the selection may still kill the mutant.
+
+mutmut takes the tests as pytest node IDs and Stryker as `--testFiles`.
+gremlins cannot run named tests, so Go runs the tests of the mutated
+package. That set is wider and can only kill more mutants, so a Go finding
+says the package's tests miss the line.
 
 ### 4. A writable mutation tree in the head image
 
@@ -101,6 +114,23 @@ mounts the needed part read-only and installs it into the mutation
 container with no network (`pip install --no-index`, `npm install
 --offline`). The image is pulled only when a run triggers mutation.
 
+The spike found three constraints. gremlins needs Go 1.27 to build, so the
+image builds it as a static binary that runs against any app Go version.
+mutmut's wheelhouse holds compiled wheels, so it carries one set for each
+Python minor from 3.10 to 3.14 and each architecture. Stryker must install
+into the mutation tree, because its Vitest runner loads the app's own
+Vitest, and it needs `ps`: an app image without it skips TypeScript and
+JavaScript with that reason.
+
+Task 60 settled the rest ([ADR 0016](../../../docs/decisions/0016-mutation-tools-in-a-pinned-image.md)).
+The image is published by its own workflow on `main`, not by GoReleaser,
+because `fc-runner` must pin a digest that exists before it is built. Each
+Python minor has its own hashed lock, because pip reads a lock's markers
+for the Python it runs on. npm's cache also holds the registry documents an
+offline `npm install` needs, resolved as of a fixed date so the offline
+install asks only for the locked versions. npm writes to its cache, so the
+install copies it to scratch first.
+
 *Alternative considered:* installing tools through the build proxy.
 Rejected: it would add package hosts to every repo's allowlist, and the
 version would float.
@@ -111,7 +141,10 @@ version would float.
 (default `300s`) are both defaults to tune. The runner orders mutants by
 path, line and operator so a re-run picks the same ones, and runs the
 first `max_mutants`. It runs them in batches and records each finished
-batch, so a run stopped by the timeout or by `budget.max_minutes` keeps
+batch: one mutant per gremlins run (`--mutant <ID>`), a list of names per
+mutmut run and one line range per Stryker run. A Go batch also pays one
+coverage pass, about 6 seconds on the spike's tiny package. Recording each
+batch means a run stopped by the timeout or by `budget.max_minutes` keeps
 what it finished. The time limit is the smaller of `timeout` and the run's
 remaining minutes. A stopped run reports `partial: true`, the counts so
 far and the stop reason.

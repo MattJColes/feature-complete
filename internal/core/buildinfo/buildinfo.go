@@ -13,6 +13,13 @@ import (
 // present.
 const BrowserImage = "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
 
+// MutationToolsImage is the image fc-runner installs gremlins, mutmut and
+// Stryker from, pinned by digest. The mutation-tools workflow publishes it
+// from Dockerfile.mutation-tools; a pull request then pins the digest here.
+// Empty means no image is pinned yet, and the mutation check skips with that
+// reason.
+const MutationToolsImage = ""
+
 // version is the release version GoReleaser links in with
 // -X github.com/MattJColes/feature-complete/internal/core/buildinfo.version.
 // It is empty in every other build, and nothing writes it at run time.

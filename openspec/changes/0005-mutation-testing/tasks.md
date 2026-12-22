@@ -17,9 +17,9 @@ spec, with its anchor, in the task that builds it.
 
 - **Side:** shared (`internal/core/mutation`, `schemas/`)
 - **Spec:** cost-and-budget, "Mutation runs only on a risky change or on request" (delta); run-contract, "Contract 4.3 carries the risk level and the mutation summary" (delta)
-- **Outputs:** `ShouldRun(mode, level) (bool, reason)`; the `tests.mutation` manifest block (`mode`, `max_mutants`, `timeout`, `lgtmaybe_author`); request `risk` and result `tests.mutation` in contract 4.3; updated `examples/`.
+- **Outputs:** `ShouldRun(cfg, risk) (bool, reason)`, which applies the block's defaults; the `tests.mutation` manifest block (`mode`, `max_mutants`, `timeout`, `lgtmaybe_author`); request `risk` and result `tests.mutation` in contract 4.3; updated `examples/`.
 - **Acceptance test:** a table over every mode and level, including a missing level; a 4.1 request reads as `unknown`; `scripts/validate_examples.py` passes.
-- **Docs:** regenerate `docs/reference/manifest.md` and `docs/reference/run-contract.md`.
+- **Docs:** regenerate `docs/reference/run-contract.md`. The manifest reference keeps `tests.mutation` hidden as unbuilt until task 66 ships the check's report.
 
 - [x] 58.1 Red
 - [x] 58.2 Green
@@ -31,20 +31,20 @@ spec, with its anchor, in the task that builds it.
 - **Outputs:** for gremlins, mutmut and Stryker at the versions to pin: whether each limits itself to line ranges, how it installs with no network, whether it can run a subset of mutants, and what it writes when stopped mid-run. A short record with the commands that showed each answer.
 - **Acceptance test:** the record answers all four questions for all three tools. Where a tool cannot do one, `design.md` decisions 2 and 6 are updated before task 61.
 
-- [ ] 59.1 Spike and record
-- [ ] 59.2 Update `design.md` if needed
+- [x] 59.1 Spike and record
+- [x] 59.2 Update `design.md` if needed
 
 ## 60. Mutation Tools Image
 
-- **Side:** release (`Dockerfile.mutation-tools`, `.goreleaser.yaml`)
+- **Side:** release (`Dockerfile.mutation-tools`, the `mutation-tools` workflow) and runner (`internal/runner/sandbox`)
 - **Spec:** sandbox-hardening, "Mutation tools come from the release, never the network" (delta)
 - **Outputs:** an image with the gremlins binary, a mutmut wheelhouse and an offline npm cache for Stryker and its runner plugins, published by digest and pinned in `fc-runner` at build time.
 - **Acceptance test:** a Docker test pulls the image, checks the digest, installs each tool with no network and refuses an image with another digest.
 - **Docs:** ADR 0016 for shipping tools in a pinned image; `docs/explanation/security-model.md`.
 
-- [ ] 60.1 Red
-- [ ] 60.2 Green
-- [ ] 60.3 Docs and ADR
+- [x] 60.1 Red
+- [x] 60.2 Green
+- [x] 60.3 Docs and ADR
 
 ## 61. Mutation Check With the Go Adapter
 

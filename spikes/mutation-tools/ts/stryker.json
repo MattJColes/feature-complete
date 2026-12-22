@@ -1,0 +1,1 @@
+{"testRunner":"vitest","reporters":["json","clear-text"],"jsonReporter":{"fileName":"/tmp/stryker.json"},"coverageAnalysis":"perTest","tempDirName":"/tmp/stryker-tmp","incremental":false}

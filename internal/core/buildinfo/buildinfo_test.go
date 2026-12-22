@@ -1,6 +1,7 @@
 package buildinfo
 
 import (
+	"regexp"
 	"runtime/debug"
 	"testing"
 )
@@ -58,5 +59,17 @@ func TestTheLinkerVersionWins(t *testing.T) {
 				t.Errorf("resolve(%q) = %q, want %q", c.linked, got, c.want)
 			}
 		})
+	}
+}
+
+// TestMutationToolsImageIsPinnedByDigest holds the pin to a digest: a tag
+// could move under a released fc-runner.
+func TestMutationToolsImageIsPinnedByDigest(t *testing.T) {
+	if MutationToolsImage == "" {
+		return
+	}
+	pinned := regexp.MustCompile(`^ghcr\.io/mattjcoles/feature-complete-mutation-tools@sha256:[0-9a-f]{64}$`)
+	if !pinned.MatchString(MutationToolsImage) {
+		t.Errorf("MutationToolsImage = %q, want ghcr.io/mattjcoles/feature-complete-mutation-tools@sha256:<digest>", MutationToolsImage)
 	}
 }
