@@ -347,3 +347,30 @@ func TestGitHubPostKeepsOffDiffFindingInSummaryOnly(t *testing.T) {
 		t.Fatalf("inline=%v checks=%d summaries=%v", f.inline, len(f.checks), f.comments)
 	}
 }
+
+func TestGitHubPostRefusesProbeFindingWithSweepEvidence(t *testing.T) {
+	f := setupPost(t, postEvent{})
+	const path = "fc-in/run-result.json"
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, strings.NewReplacer(
+		`"source": "sweep"`, `"source": "probe"`,
+		`"category": "accessibility"`, `"category": "security"`,
+		`"findings":`, `"security": {"level":"baseline"}, "findings":`,
+	).Replace(string(raw)))
+	runPost(t, 3)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.checks) != 1 || f.checks[0]["conclusion"] != "action_required" || len(f.inline) != 0 || len(f.comments) != 1 {
+		t.Fatalf("unexpected refusal: checks=%v inline=%v comments=%v", f.checks, f.inline, f.comments)
+	}
+	body := fmt.Sprint(f.comments[0]["body"])
+	if !strings.Contains(body, "ev-0001") || strings.Contains(body, "The CSV holds") {
+		t.Fatalf("want only a validation notice naming the invalid citation, got %s", body)
+	}
+	if _, err := os.Stat("fc-report"); !os.IsNotExist(err) {
+		t.Fatalf("expected no report artifact, stat error: %v", err)
+	}
+}

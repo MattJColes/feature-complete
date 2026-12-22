@@ -125,6 +125,14 @@ know.
 - **WHEN** an artifact says `verified` but its evidence gives `partially_verified`
 - **THEN** nothing is posted except a notice that the result failed validation
 
+#### Scenario: a tampered probe finding
+- **WHEN** a probe finding cites an unknown item or one outside the probe's tool evidence
+- **THEN** the post job refuses the report and posts only a validation notice
+
+#### Scenario: a confirmed probe finding
+- **WHEN** a security finding claims confirmation
+- **THEN** it must cite a recorded probe exchange on an allowed origin that matches any stated route and method
+
 ### Requirement: The post job re-derives the facts the rules read
 
 The post job SHALL measure every evidence file's SHA-256 and size, take each

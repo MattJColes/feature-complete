@@ -285,3 +285,94 @@ func removeEvidence(t *testing.T, dir, path string) {
 		t.Fatal(err)
 	}
 }
+
+func TestRecheckProbeCitations(t *testing.T) {
+	const raw = `{"request":{"method":"GET","url":"http://app:3000/invoices?page=1"},"response":{"status":200}}`
+	dir := sampleBundle(t)
+	b := openedSample(t, dir)
+	if err := os.WriteFile(filepath.Join(dir, "evidence", "replay.json"), []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	item := contract.EvidenceItem{
+		ID: "ev-0099", Path: "replay.json", Kind: contract.EvidenceNetwork, Subkind: "replay",
+		MediaType: "application/json", Stage: contract.StageProbe, Source: "tool", Redaction: contract.RedactionApplied,
+		Alt: "Recorded exchange", CapturedAt: b.Index.Items[0].CapturedAt, RequestsCompleted: new(1),
+		Size: int64(len(raw)), SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(raw))),
+	}
+	b.Index.Items = append(b.Index.Items, item)
+	b.Result.Security = &contract.Security{Level: "baseline"}
+	f := &b.Result.Findings[0]
+	f.Source, f.Category, f.Rule, f.EvidenceIDs = "probe", "security", "security-headers", []string{item.ID}
+	for path, doc := range map[string]any{resultName: b.Result, indexName: b.Index} {
+		data, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, path), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b = openedSample(t, dir)
+	if _, err := Recheck(b, sampleGate()); err != nil {
+		t.Fatal(err)
+	}
+	for name, edit := range map[string]func(*contract.Finding, *contract.EvidenceItem){
+		"unknown extra citation": func(f *contract.Finding, _ *contract.EvidenceItem) { f.EvidenceIDs = append(f.EvidenceIDs, "ev-9999") },
+		"other stage":            func(_ *contract.Finding, it *contract.EvidenceItem) { it.Stage = contract.StageSweep },
+		"model note":             func(_ *contract.Finding, it *contract.EvidenceItem) { it.Source = "model" },
+		"unrelated file":         func(_ *contract.Finding, it *contract.EvidenceItem) { it.Kind = contract.EvidenceLog },
+		"redaction missing":      func(_ *contract.Finding, it *contract.EvidenceItem) { it.Redaction = contract.RedactionNotNeeded },
+		"unconfirmed dangling citation": func(f *contract.Finding, _ *contract.EvidenceItem) {
+			f.Confirmed, f.Severity, f.EvidenceIDs = false, contract.SeverityInfo, []string{"ev-9999"}
+		},
+		"wrong count": func(_ *contract.Finding, it *contract.EvidenceItem) { it.RequestsCompleted = new(0) },
+		"wrong route": func(f *contract.Finding, _ *contract.EvidenceItem) { f.Route = &contract.FindingRoute{Path: "/other"} },
+		"wrong method": func(f *contract.Finding, _ *contract.EvidenceItem) {
+			f.Route = &contract.FindingRoute{Method: "POST", Path: "/invoices"}
+		},
+		"disguised category": func(f *contract.Finding, _ *contract.EvidenceItem) { f.Category = "tests" },
+		"disguised source":   func(f *contract.Finding, _ *contract.EvidenceItem) { f.Source = "sweep" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := openedSample(t, dir)
+			edit(&b.Result.Findings[0], &b.Index.Items[len(b.Index.Items)-1])
+			if trusted, err := Recheck(b, sampleGate()); err == nil || trusted != nil {
+				t.Fatal("trusted altered probe evidence")
+			}
+		})
+	}
+	t.Run("unconfirmed without evidence", func(t *testing.T) {
+		b := openedSample(t, dir)
+		f := &b.Result.Findings[0]
+		f.Confirmed, f.Severity, f.EvidenceIDs = false, contract.SeverityInfo, nil
+		if _, err := Recheck(b, sampleGate()); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("disabled probe", func(t *testing.T) {
+		b := openedSample(t, dir)
+		b.Result.Security.Level = "off"
+		if trusted, err := Recheck(b, sampleGate()); err == nil || trusted != nil {
+			t.Fatal("trusted a disabled probe")
+		}
+	})
+	t.Run("origin refused", func(t *testing.T) {
+		gate := sampleGate()
+		gate.Allows = func(raw string) bool { return raw != "http://app:3000/invoices?page=1" }
+		if trusted, err := Recheck(b, gate); err == nil || trusted != nil || !strings.Contains(err.Error(), item.ID) {
+			t.Fatalf("expected refusal of %s, got %v", item.ID, err)
+		}
+	})
+	for name, altered := range map[string]string{
+		"missing request":  `{"response":{"status":200}}`,
+		"invalid status":   strings.Replace(raw, "200", "0", 1),
+		"duplicate status": strings.Replace(raw, "200", `200,"status":200`, 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			replaceEvidence(t, dir, item.Path, []byte(altered))
+			if trusted, err := Recheck(openedSample(t, dir), sampleGate()); err == nil || trusted != nil {
+				t.Fatal("trusted an incomplete exchange")
+			}
+		})
+	}
+}
