@@ -310,8 +310,10 @@ it.
 
 ## Security Probe
 
-A scan of an app for security problems. This version of `fcx` does not run
-one, so reports have no Security line.
+A scan of an app for security problems. The current runner only
+[counts redaction matches](../how-to/write-a-manifest.md#configure-the-redaction-count)
+during the sweep. A report shows a Security line when the saved result
+includes a security summary.
 
 ## SHA
 

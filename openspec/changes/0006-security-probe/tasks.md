@@ -94,7 +94,7 @@ and can wait for Phase 4.
 
 - [ ] 74.1 Red
 - [ ] 74.2 Green
-- [ ] 74.3 Docs
+- [x] 74.3 Docs
 
 ## 75. Baseline Bench Cases and Gate Re-Score
 

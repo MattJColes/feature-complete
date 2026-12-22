@@ -49,6 +49,23 @@ the expensive layers.
    decided by rules over the recorded evidence, not by the model's say-so. A
    docs-only change is `not applicable` and skips the run.
 
+### What the Security Setting Does
+
+The runner checks for [redaction](docs/reference/glossary.md#redaction)
+matches in responses the sweep already reads.
+It does not run an active security probe. The `probe_tool_missing`
+warning gives the number of responses checked and how many had a match.
+A match alone does not confirm a security problem.
+
+| `security.level` | What runs today | Planned sandbox checks |
+|---|---|---|
+| `off` | No count or warning. Evidence redaction still runs. | None |
+| `baseline` (default) | Response count and warning | Native checks for access control, headers, cookies, CORS and exposed data |
+| `standard` | Same as `baseline` | Baseline plus ZAP and nuclei |
+
+See [Configure the redaction count](docs/how-to/write-a-manifest.md#configure-the-redaction-count)
+and [Read a report](docs/how-to/read-a-report.md).
+
 ## Evidence
 
 Every result links to proof you can open:

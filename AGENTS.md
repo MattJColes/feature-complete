@@ -20,9 +20,9 @@ feature-complete reads what a pull request says it does and restates it as
 numbered Given/When/Then acceptance criteria. It boots the app from the
 pull request head in a sandbox with no secrets and no way out, then drives
 each criterion through a real browser, HTTP and a shell. It audits the pull
-request's tests with a revert check, runs a scoped security probe, and posts
-a verdict backed by videos, photos, traces and data to GitHub, GitLab, Gitea,
-Azure DevOps or the terminal.
+request's tests with a revert check, counts sweep responses that need
+redaction, and posts a verdict backed by videos, photos, traces and data
+to GitHub, GitLab, Gitea, Azure DevOps or the terminal.
 
 It is the runtime companion to [lgtmaybe](https://github.com/MattJColes/lgtmaybe).
 lgtmaybe reads the diff. feature-complete runs it.
@@ -93,8 +93,12 @@ Each one has an ADR in [`docs/decisions/`](docs/decisions/).
   for Bedrock, Vertex and Azure ([0011](docs/decisions/0011-model-access.md)).
 - **Browser:** playwright-go against a Playwright server container; ffmpeg
   makes the MP4 and the preview ([0012](docs/decisions/0012-browser-automation.md)).
-- **Security probe:** native Go baseline; ZAP and nuclei at `standard`, both
-  against the sandbox only ([0013](docs/decisions/0013-security-probe-tooling.md)).
+- **Security probe:** `off` skips the passive count and its warning. Both
+  `baseline` (default) and `standard` currently count sweep responses with
+  redaction matches and emit `probe_tool_missing`. Exclusions affect only
+  this count. Always redact evidence. The [planned sandbox probe](docs/decisions/0013-security-probe-tooling.md)
+  uses native Go checks for access control, headers, cookies, CORS and
+  exposed data at `baseline`. `standard` adds ZAP and nuclei.
 - **Outside calls** go to a gateway in the run network that answers from
   committed fake files, then with model-written answers, then refuses. No
   real credential enters the run; sign-in uses tokens minted per run
@@ -130,8 +134,8 @@ Detail: [`ARCHITECTURE.md`](ARCHITECTURE.md) and
   skips when absent: `SupportsStickyComment`, `SupportsEvidenceUpload`,
   `SupportsInlineFindings`, `SupportsCheckRun`, `SupportsRiskMarker`.
   Declare only what the host can serve.
-- **The run is a pipeline of stages:** intent, boot, exercise, test audit,
-  security probe, verdict. Each stage is a durable step or child workflow;
+- **The run is a pipeline of stages:** intent, boot, sweep, exercise, test audit,
+  verdict. Each stage is a durable step or child workflow;
   each criterion attempt is a child workflow.
 - **The contract is versioned.** `contract_version` is `MAJOR.MINOR`. A new
   optional field is a minor bump; anything else is major. `fcx` rejects a

@@ -1031,7 +1031,7 @@ if your app uses a hosted sign-in page.
 its main branch, and `fcx doctor` boots your app with it. The manifest tells
 feature-complete how to build and start your app in the
 [sandbox](../reference/glossary.md#sandbox), seed it, log in to it and run
-its tests. Every key is listed in the [manifest reference](../reference/manifest.md).
+its tests. See the [manifest reference](../reference/manifest.md) for key types and defaults.
 
 ## Before You Start
 
@@ -1269,6 +1269,41 @@ surfaces:
 Keep the `tool` service running. The shell tool runs each command in a fresh
 container of that service. The run skips the health check, browser and
 [baseline sweep](../reference/glossary.md#baseline-sweep). A web app that also has a CLI still needs both URLs.
+
+## Configure the Redaction Count
+
+To leave some paths out of the [redaction](../reference/glossary.md#redaction)
+count, add this top-level block to `.feature-complete.yml`:
+
+```yaml
+security:
+  level: baseline
+  exclude_paths:
+    - "/assets/*"
+```
+
+Each pattern starts with `/`. The `*` matches within one path segment.
+Here `/assets/logo.svg` is excluded but `/assets/icons/logo.svg` still counts.
+The [baseline sweep](../reference/glossary.md#baseline-sweep) can still
+visit both paths. Evidence redaction still applies to both.
+
+The sweep uses `baseline` by default. Both `baseline` and `standard` give the same count.
+Set `level: "off"` to omit the count and its warning. The runner does
+not yet run a [security probe](../reference/glossary.md#security-probe).
+
+From the repository root, check that both values come from the manifest:
+
+```bash
+fcx config get security.level
+fcx config get security.exclude_paths
+```
+
+With the count enabled, look for `probe_tool_missing` in the
+[report warnings](../reference/report-format.md#warnings). The sweep checks
+the first 64 KiB of each response by default. It skips responses that
+end at a different URL after a redirect. Each response counts once, even
+if several parts need redaction. A match alone cannot confirm a
+[finding](../reference/glossary.md#finding).
 
 ## Other Settings
 
@@ -3188,6 +3223,7 @@ The examples on this page come from a sample run with made-up data.
     |---|---|
     | `feature_map_missing` | Write a [Feature Map](../reference/glossary.md#feature-map) so the run knows your routes and roles. See [Write a Feature Map](write-a-feature-map.md) |
     | `feature_map_invalid` | Fix the Feature Map entry it names |
+    | `probe_tool_missing` | Read the counts. For example, `Responses checked: 2. Redaction matches: 1.` means one of two responses contained text to hide. The security probe did not run. [Check which paths count](write-a-manifest.md#configure-the-redaction-count) |
     | `config_changed` | Your branch edits the manifest or Feature Map, and the run used the base branch's copy. Add `--use-head-manifest` to try your edit |
     | `budget_exhausted` | The run hit a limit and skipped the criteria it names. See [Set a budget](set-a-budget.md) |
     | `criterion_dropped` | A criterion was on a surface your manifest turns off, so it was dropped |
@@ -6422,6 +6458,7 @@ not do, or did differently.
 |---|---|---|
 | `dependency_refused` | A call had no matching response or TLS failed | [Check the fake file](../how-to/fake-outside-calls.md) |
 | `dependency_synthesised` | Reserved for a model response | Review the network evidence |
+| `probe_tool_missing` | The security probe did not run. The sweep reports how many responses it checked and how many had a redaction match | [Check which paths count](../how-to/write-a-manifest.md#configure-the-redaction-count). Zero matches cannot establish that the app is secure |
 | `config_changed` | Your change edits the manifest or the Feature Map. The run used the base branch's copies | Pass `--use-head-manifest` to try your edits |
 | `feature_map_missing` | There is no Feature Map, so the agent had no routes, roles or gotchas to go on | Run `fcx map init` to draft one. See [Write a Feature Map](../how-to/write-a-feature-map.md) |
 | `feature_map_invalid` | An entry in the Feature Map breaks its format. The run still used the map | Run `fcx map lint` and fix each problem it prints |
@@ -6958,8 +6995,10 @@ it.
 
 ## Security Probe
 
-A scan of an app for security problems. This version of `fcx` does not run
-one, so reports have no Security line.
+A scan of an app for security problems. The current runner only
+[counts redaction matches](../how-to/write-a-manifest.md#configure-the-redaction-count)
+during the sweep. A report shows a Security line when the saved result
+includes a security summary.
 
 ## SHA
 

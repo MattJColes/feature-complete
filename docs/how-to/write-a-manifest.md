@@ -9,7 +9,7 @@ description: Draft .feature-complete.yml with fcx init, fill in how to build, st
 its main branch, and `fcx doctor` boots your app with it. The manifest tells
 feature-complete how to build and start your app in the
 [sandbox](../reference/glossary.md#sandbox), seed it, log in to it and run
-its tests. Every key is listed in the [manifest reference](../reference/manifest.md).
+its tests. See the [manifest reference](../reference/manifest.md) for key types and defaults.
 
 ## Before You Start
 
@@ -247,6 +247,41 @@ surfaces:
 Keep the `tool` service running. The shell tool runs each command in a fresh
 container of that service. The run skips the health check, browser and
 [baseline sweep](../reference/glossary.md#baseline-sweep). A web app that also has a CLI still needs both URLs.
+
+## Configure the Redaction Count
+
+To leave some paths out of the [redaction](../reference/glossary.md#redaction)
+count, add this top-level block to `.feature-complete.yml`:
+
+```yaml
+security:
+  level: baseline
+  exclude_paths:
+    - "/assets/*"
+```
+
+Each pattern starts with `/`. The `*` matches within one path segment.
+Here `/assets/logo.svg` is excluded but `/assets/icons/logo.svg` still counts.
+The [baseline sweep](../reference/glossary.md#baseline-sweep) can still
+visit both paths. Evidence redaction still applies to both.
+
+The sweep uses `baseline` by default. Both `baseline` and `standard` give the same count.
+Set `level: "off"` to omit the count and its warning. The runner does
+not yet run a [security probe](../reference/glossary.md#security-probe).
+
+From the repository root, check that both values come from the manifest:
+
+```bash
+fcx config get security.level
+fcx config get security.exclude_paths
+```
+
+With the count enabled, look for `probe_tool_missing` in the
+[report warnings](../reference/report-format.md#warnings). The sweep checks
+the first 64 KiB of each response by default. It skips responses that
+end at a different URL after a redirect. Each response counts once, even
+if several parts need redaction. A match alone cannot confirm a
+[finding](../reference/glossary.md#finding).
 
 ## Other Settings
 
