@@ -32,7 +32,7 @@ type MarkdownOptions struct {
 }
 
 // Markdown renders report.md: the verdict, a criteria table, one line each
-// for tests, security (only when a probe ran) and runtime, the warnings, the findings in a collapsed
+// for tests, security (when supplied) and runtime, the warnings, the findings in a collapsed
 // block, the model and rules, and the run marker. Every string from the
 // result is made safe with comment.Prose or comment.CodeSpan. It never shows
 // a cost. Over the limit, findings are dropped from the end first, the least
@@ -337,13 +337,13 @@ func testsLine(r contract.Result) string {
 		parts = append(parts, fmt.Sprintf("%d weak %s flagged.", weak, plural(weak, "test", "tests")))
 	}
 	if len(t.UntestedCriteria) > 0 {
-		parts = append(parts, "No new test covers "+criterionNames(r, t.UntestedCriteria)+".")
+		parts = append(parts, "No new test covers "+criterionNames(r, t.UntestedCriteria, comment.Prose)+".")
 	}
 	return strings.Join(parts, " ")
 }
 
 // criterionNames names criteria by number where the result knows them.
-func criterionNames(r contract.Result, ids []string) string {
+func criterionNames(r contract.Result, ids []string, format func(string) string) string {
 	numbers := map[string]int{}
 	for _, c := range r.Criteria {
 		numbers[c.Criterion.ID] = c.Criterion.Number
@@ -353,52 +353,20 @@ func criterionNames(r contract.Result, ids []string) string {
 		if n, ok := numbers[id]; ok {
 			names[i] = fmt.Sprintf("criterion %d", n)
 		} else {
-			names[i] = comment.Prose(id)
+			names[i] = format(id)
 		}
 	}
 	return strings.Join(names, ", ")
 }
 
-// securityLine summarises the probe. Markdown calls it only when a probe
-// ran: this version has no probe, so most reports have no security line.
 func securityLine(r contract.Result) string {
-	s := r.Security
-	label := fmt.Sprintf("**Security (%s):** ", comment.Prose(s.Level))
-	var hits []contract.Finding
-	for _, f := range sortedFindings(r.Findings) {
-		if f.Category == "security" && f.Confirmed {
-			hits = append(hits, f)
+	label := fmt.Sprintf("**Security (%s):** ", comment.Prose(r.Security.Level))
+	return label + securitySummary(r, func(s string) string { return comment.Prose(plain(s)) }, func(f contract.Finding) string {
+		if f.Route != nil {
+			return comment.CodeSpan(routeName(f.Route), false)
 		}
-	}
-	if len(hits) == 0 {
-		if s.RoutesProbed != nil {
-			return label + fmt.Sprintf("no confirmed hits on %d %s.", *s.RoutesProbed, plural(*s.RoutesProbed, "route", "routes"))
-		}
-		return label + "no confirmed hits."
-	}
-	bySeverity := map[contract.Severity]int{}
-	var order []contract.Severity
-	for _, f := range hits {
-		if bySeverity[f.Severity] == 0 {
-			order = append(order, f.Severity)
-		}
-		bySeverity[f.Severity]++
-	}
-	counts := make([]string, len(order))
-	for i, sev := range order {
-		counts[i] = fmt.Sprintf("%d %s", bySeverity[sev], comment.Prose(string(sev)))
-	}
-	// A route says more about a security hit than a file does.
-	worst := hits[0]
-	loc := location(worst)
-	if worst.Route != nil {
-		loc = comment.CodeSpan(strings.TrimSpace(worst.Route.Method+" "+worst.Route.Path), false)
-	}
-	line := label + strings.Join(counts, ", ") + " confirmed. Worst: "
-	if loc != "" {
-		line += loc + ", "
-	}
-	return line + comment.Prose(worst.Title) + "."
+		return location(f)
+	})
 }
 
 func runtimeLine(s *contract.Sweep) string {
