@@ -22,6 +22,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox/sandboxtest"
+	"github.com/MattJColes/feature-complete/internal/runner/tools"
 )
 
 // TestBrowserLockedAndRecorded boots the invoices app, starts the browser
@@ -162,6 +163,30 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 		t.Logf("wrong password: %v", err)
 	})
 
+	t.Run("browser tool gestures", func(t *testing.T) {
+		a, err := b.NewAttempt(t.Context(), browser.AttemptOptions{Dir: t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if _, err := a.Close(t.Context()); err != nil {
+				t.Error(err)
+			}
+		}()
+		if err := a.Goto(t.Context(), base+"/"); err != nil {
+			t.Fatal(err)
+		}
+		page := tools.NewPage(a)
+		if err := a.Page().SetContent(`<button onmouseenter="document.querySelector('output').hidden=false">Help</button><output hidden>Hover tip</output>`); err != nil {
+			t.Fatal(err)
+		}
+		if err := page.Hover(t.Context(), tools.Target{Role: "button", Name: "Help"}); err != nil {
+			t.Fatal(err)
+		}
+		if tree, err := page.Snapshot(t.Context()); err != nil || !strings.Contains(tree, "Hover tip") {
+			t.Fatalf("after hover: %s, %v", tree, err)
+		}
+	})
 	dir := t.TempDir()
 	t.Run("a local storage token starts a signed-in session", func(t *testing.T) {
 		state, err := b.TokenState(base, contract.TokenIn{LocalStorage: "session"}, "test-admin")
