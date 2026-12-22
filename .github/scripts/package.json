@@ -1,0 +1,12 @@
+{
+  "name": "fc-ci-scripts",
+  "private": true,
+  "dependencies": {
+    "@fission-ai/openspec": "2.4.1"
+  },
+  "overrides": {
+    "@fission-ai/openspec": {
+      "skills": "1.12.1"
+    }
+  }
+}
