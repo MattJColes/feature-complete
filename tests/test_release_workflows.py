@@ -188,3 +188,17 @@ def test_release_moves_the_action_major_tag_only_after_publishing_the_image(tmp_
     env["LATEST"] = "v12.3.5"
     subprocess.run(args, env=env, cwd=tmp_path, timeout=5, check=True)
     assert not record.exists(), "publishing an older release must not roll back the major tag"
+
+
+def test_release_please_uses_a_repository_scoped_app_token() -> None:
+    workflow = _load("release-please.yml")
+    job = workflow["jobs"]["release-please"]
+    assert workflow["permissions"] == {"contents": "read"}
+    (mint,) = _steps(job, "actions/create-github-app-token")
+    assert mint["with"] == {
+        "client-id": "${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}",
+        "private-key": "${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}",
+    }
+    (release,) = _steps(job, "googleapis/release-please-action")
+    assert job["steps"].index(mint) < job["steps"].index(release)
+    assert release["with"]["token"] == "${{ steps." + mint["id"] + ".outputs.token }}"
