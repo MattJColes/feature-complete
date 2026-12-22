@@ -1,5 +1,33 @@
 # Phase 3 team gate
 
+## Task 75 reporting snapshot
+
+**Gate open at the 85-head checkpoint.** The v0.23.0 pilot recorded one
+false failure among nine correct changes with complete evidence. The
+[scoring rules](#scoring) require at least ten such changes and a false
+failure rate of at most 10%. A failed workflow alone does not establish
+that the verifier rejected a correct change.
+
+| Without an active probe | Registered heads | Correct and complete | False failures | Observed rate |
+| --- | ---: | ---: | ---: | ---: |
+| [v0.20.1 combined](#combined-results-on-v0201) | 75 | 7 | 0 | 0/7 (0%) |
+| [v0.23.0 checkpoint](#second-registration-for-v0230) | 85 | 9 | 1 | 1/9 (11.1%) |
+
+The v0.23.0 false failure was [IT Tools #713](https://github.com/CorentinTh/it-tools/pull/713).
+The [trace review](#registration-for-the-v0230-extension) explains why it
+counts. Both releases used the original heads, so keep the rows separate.
+
+The second v0.23.0 extension brings the [registered sample](https://github.com/MattJColes/feature-complete-bench/blob/613e2962af073dc2ff430031de1b264a616f3fed1ca18d4d199afd35cfb12a91/team/sample.tsv)
+to 95 unique heads. All 95 PR numbers, base tips and head revisions match
+the registrations below. The last ten have no group score in this record.
+The 85-head figure is an interim observation.
+
+**With an active probe:** no scored run is recorded. The runner only
+[counts redaction matches](../docs/how-to/write-a-manifest.md#configure-the-redaction-count)
+during the sweep. The false failure rate, the change in rate, findings on
+correct changes and per-check skip reasons are all unavailable. A missing
+report cannot establish zero findings or zero skipped checks.
+
 ## Registration
 
 Status: **gate open**. These rules and the ten heads below are fixed before
