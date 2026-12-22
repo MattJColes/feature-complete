@@ -327,6 +327,12 @@ func TestRecheckProbeCitations(t *testing.T) {
 		},
 		"wrong count": func(_ *contract.Finding, it *contract.EvidenceItem) { it.RequestsCompleted = new(0) },
 		"wrong route": func(f *contract.Finding, _ *contract.EvidenceItem) { f.Route = &contract.FindingRoute{Path: "/other"} },
+		"criterion exchange alone": func(_ *contract.Finding, it *contract.EvidenceItem) {
+			it.CriterionID, it.Subkind = "ac-1", "exchange"
+		},
+		"file anchor without route": func(f *contract.Finding, _ *contract.EvidenceItem) {
+			f.Route, f.Path, f.Line = nil, "app.go", 1
+		},
 		"wrong method": func(f *contract.Finding, _ *contract.EvidenceItem) {
 			f.Route = &contract.FindingRoute{Method: "POST", Path: "/invoices"}
 		},
@@ -341,6 +347,19 @@ func TestRecheckProbeCitations(t *testing.T) {
 			}
 		})
 	}
+	t.Run("criterion log supports a matching exchange", func(t *testing.T) {
+		b := openedSample(t, dir)
+		for i := range b.Index.Items {
+			if b.Index.Items[i].ID == "ev-0005" {
+				b.Index.Items[i].Stage = contract.StageProbe
+			}
+		}
+		f := &b.Result.Findings[0]
+		f.EvidenceIDs = append(f.EvidenceIDs, "ev-0005")
+		if _, err := Recheck(b, sampleGate()); err != nil {
+			t.Fatal(err)
+		}
+	})
 	t.Run("unconfirmed without evidence", func(t *testing.T) {
 		b := openedSample(t, dir)
 		f := &b.Result.Findings[0]

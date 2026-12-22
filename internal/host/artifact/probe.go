@@ -13,7 +13,7 @@ import (
 // Supporting files may be cited, but only a recorded exchange can back confirmation.
 func probeRoute(it contract.EvidenceItem, data []byte, gate Gate) (contract.FindingRoute, error) {
 	var route contract.FindingRoute
-	if it.Kind != contract.EvidenceNetwork || (it.Subkind != "exchange" && it.Subkind != "replay") {
+	if it.CriterionID != "" || it.Kind != contract.EvidenceNetwork || (it.Subkind != "exchange" && it.Subkind != "replay") {
 		return route, nil
 	}
 	if it.MediaType != "application/json" || it.Redaction != contract.RedactionApplied || len(data) > evidencefacts.ExchangeLimit {
@@ -60,10 +60,10 @@ func checkProbeFindings(r contract.Result, items map[string]contract.FindingRout
 			if !ok {
 				return fmt.Errorf("%s: %s is not probe tool evidence", f.ID, id)
 			}
-			if route.Method == "" {
+			if route.Method == "" || f.Route == nil {
 				continue
 			}
-			if f.Route == nil || (route.Path == f.Route.Path && (f.Route.Method == "" || route.Method == f.Route.Method)) {
+			if route.Path == f.Route.Path && (f.Route.Method == "" || route.Method == f.Route.Method) {
 				matched = true
 			}
 		}

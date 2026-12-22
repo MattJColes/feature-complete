@@ -131,7 +131,8 @@ know.
 
 #### Scenario: a confirmed probe finding
 - **WHEN** a security finding claims confirmation
-- **THEN** it must cite a recorded probe exchange on an allowed origin that matches any stated route and method
+- **THEN** it must name a route and cite a run-wide probe exchange on an allowed origin that matches the path and any stated method
+- **AND** it may cite criterion-linked probe tool items as supporting evidence
 
 ### Requirement: The post job re-derives the facts the rules read
 

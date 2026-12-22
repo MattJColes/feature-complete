@@ -152,7 +152,7 @@ func measure(b *Bundle, gate Gate) (measured, error) {
 			}
 			m.mutationID = it.ID
 		}
-		if it.Stage == contract.StageProbe && it.Source == "tool" && it.CriterionID == "" {
+		if it.Stage == contract.StageProbe && it.Source == "tool" {
 			route, err := probeRoute(it, data, gate)
 			if err != nil {
 				return m, fmt.Errorf("%s: %w", it.ID, err)
