@@ -200,3 +200,11 @@ def test_gitlab_posts_only_from_the_verify_artifact() -> None:
     (folder,) = verify["artifacts"]["paths"]
     assert post["script"] == [f"fcx gitlab-ci post --input {folder.rstrip('/')}"]
     assert post["artifacts"]["paths"] == ["fc-report/"]
+
+
+def test_openspec_uses_the_locked_install() -> None:
+    workflow = yaml.safe_load((_ROOT / ".github/workflows/ci.yml").read_text())
+    steps = workflow["jobs"]["specs"]["steps"]
+    script = next(step["run"] for step in steps if "openspec-archives" in step.get("run", ""))
+    assert "npm ci --prefix .github/scripts --ignore-scripts" in script
+    assert ".github/scripts/node_modules/.bin" in script
