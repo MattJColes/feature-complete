@@ -336,3 +336,17 @@ func TestOnlyCLIAppsMayOmitTheWebEndpoints(t *testing.T) {
 		})
 	}
 }
+
+func TestParallelismComesFromBase(t *testing.T) {
+	r := newRepo(t)
+	r.write(ManifestFile, baseManifest+"parallelism: 2\n")
+	r.commitBase()
+	r.write(ManifestFile, baseManifest+"parallelism: 4\n")
+	got, err := LoadManifest(t.Context(), r.dir, r.base, LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Manifest.Parallelism != 2 || !got.ConfigChanged {
+		t.Fatalf("parallelism %d, changed %v", got.Manifest.Parallelism, got.ConfigChanged)
+	}
+}

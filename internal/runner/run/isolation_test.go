@@ -70,15 +70,16 @@ func (a *isolatedApp) Attempt(ctx context.Context, rt runtime.Runtime, c contrac
 	return a.fake.Attempt(ctx, rt, c, n, epoch, limit)
 }
 
-func (wd *world) exercise(stages run.Stages, parallelism int) (contract.Result, error) {
-	r := run.New(run.Deps{Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w, RunnerVersion: "0.1.0-test", Parallelism: parallelism})
+func (wd *world) exercise(stages run.Stages) (contract.Result, error) {
+	r := run.New(run.Deps{Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w, RunnerVersion: "0.1.0-test"})
 	return r.Run(wd.t.Context(), runtime.NewMemory(r.Workflows()))
 }
 
 func TestSeparateAppsKeepTheSameRecordAndExchangeFilename(t *testing.T) {
 	wd := newWorld(t)
 	stages := &isolatedStages{fake: &fake{t: t, w: wd.w, criteria: 2}}
-	got, err := wd.exercise(stages, 2)
+	wd.req.Manifest.Parallelism = 2
+	got, err := wd.exercise(stages)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,8 @@ func checkIsolatedExchanges(t *testing.T, wd *world, stages *isolatedStages, got
 func TestPartialBootClosesEveryApp(t *testing.T) {
 	wd := newWorld(t)
 	stages := &isolatedStages{fake: &fake{t: t, w: wd.w, criteria: 3}, failAt: 3}
-	if _, err := wd.exercise(stages, 3); err == nil {
+	wd.req.Manifest.Parallelism = 3
+	if _, err := wd.exercise(stages); err == nil {
 		t.Fatal("lost boot error")
 	}
 	if len(stages.apps) != 2 || !stages.apps[0].closed || !stages.apps[1].closed {
@@ -120,7 +122,8 @@ func TestPartialBootClosesEveryApp(t *testing.T) {
 func TestSharedStagesStaySerial(t *testing.T) {
 	wd := newWorld(t)
 	app := &fake{t: t, w: wd.w, criteria: 2}
-	if _, err := wd.exercise(app, 2); err != nil {
+	wd.req.Manifest.Parallelism = 2
+	if _, err := wd.exercise(app); err != nil {
 		t.Fatal(err)
 	}
 	if len(app.attempts) != 2 || app.attempts[0] != "ac-1/1@box-1" || app.attempts[1] != "ac-2/1@box-1" {
@@ -133,7 +136,8 @@ func TestDuplicateCriterionCannotShareAnAttempt(t *testing.T) {
 		t.Run(field, func(t *testing.T) {
 			wd := newWorld(t)
 			stages := &isolatedStages{fake: &fake{t: t, w: wd.w, criteria: 2}, duplicate: field}
-			if _, err := wd.exercise(stages, 2); err == nil || !strings.Contains(err.Error(), "duplicate criterion") || len(stages.apps) != 0 {
+			wd.req.Manifest.Parallelism = 2
+			if _, err := wd.exercise(stages); err == nil || !strings.Contains(err.Error(), "duplicate criterion") || len(stages.apps) != 0 {
 				t.Fatalf("booted %d apps, error %v", len(stages.apps), err)
 			}
 		})
@@ -187,7 +191,8 @@ func TestParallelCriteriaShareBudgetAndReportInOrder(t *testing.T) {
 	stages := &blockingStages{isolatedStages: &isolatedStages{fake: &fake{t: t, w: wd.w, criteria: 3, costPerAttempt: 0.55}}, release: make(chan struct{})}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	r := run.New(run.Deps{Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w, RunnerVersion: "0.1.0-test", Parallelism: 2})
+	wd.req.Manifest.Parallelism = 2
+	r := run.New(run.Deps{Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w, RunnerVersion: "0.1.0-test"})
 	rt, err := dbos.New(ctx, dbos.Options{StateDir: t.TempDir(), Version: "0.1.0-test+contract.1"}, r.Workflows())
 	if err != nil {
 		t.Fatal(err)
@@ -227,7 +232,8 @@ func TestCancellationDrainsBothApps(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	stages := &blockingStages{isolatedStages: &isolatedStages{fake: &fake{t: t, w: wd.w, criteria: 3}}, release: make(chan struct{}), cancel: cancel}
-	r := run.New(run.Deps{Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w, RunnerVersion: "0.1.0-test", Parallelism: 2})
+	wd.req.Manifest.Parallelism = 2
+	r := run.New(run.Deps{Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w, RunnerVersion: "0.1.0-test"})
 	if _, err := r.Run(ctx, runtime.NewMemory(r.Workflows())); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation, got %v", err)
 	}
@@ -259,7 +265,8 @@ func (r *failSecondLaunch) ChildRun(ctx context.Context, suffix string, input []
 func TestPartialBatchDrainsStartedChild(t *testing.T) {
 	wd := newWorld(t)
 	stages := &isolatedStages{fake: &fake{t: t, w: wd.w, criteria: 2}}
-	r := run.New(run.Deps{Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w, RunnerVersion: "0.1.0-test", Parallelism: 2})
+	wd.req.Manifest.Parallelism = 2
+	r := run.New(run.Deps{Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w, RunnerVersion: "0.1.0-test"})
 	rt := &failSecondLaunch{Runtime: runtime.NewMemory(r.Workflows())}
 	_, err := r.Run(t.Context(), rt)
 	if err == nil || !strings.Contains(err.Error(), "second launch failed") || !rt.drained {
@@ -269,5 +276,16 @@ func TestPartialBatchDrainsStartedChild(t *testing.T) {
 	want := []string{"evidence_recorded", "attempt_finished", "stage_finished:exercise:failed"}
 	if len(events) < len(want) || !slices.Equal(events[len(events)-len(want):], want) {
 		t.Errorf("expected the completed attempt before the failed stage, got %v", events)
+	}
+}
+
+func TestManifestDefaultsToOneApp(t *testing.T) {
+	wd := newWorld(t)
+	stages := &isolatedStages{fake: &fake{t: t, w: wd.w, criteria: 2}}
+	if _, err := wd.exercise(stages); err != nil {
+		t.Fatal(err)
+	}
+	if len(stages.apps) != 1 || len(stages.apps[0].attempts) != 2 {
+		t.Fatalf("expected one app for two criteria, got %+v", stages.apps)
 	}
 }

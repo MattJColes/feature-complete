@@ -295,6 +295,7 @@ Each of these has a default. Set one only when you need it.
 | `app.extra_origins` | `[]` | Other origins on the sandbox network the tools may reach, such as a separate API service. |
 | `gate.partial` | `fail` | Whether a `partially_verified` [verdict](../reference/glossary.md#verdict) exits 1 (`fail`) or 0 (`pass`). |
 | `gate.fail_on` | `high` | The lowest severity of confirmed finding that fails the run. |
+| `parallelism` | `1` | Maximum criteria to run at once. See [Run criteria in parallel](#run-criteria-in-parallel). |
 | `budget.max_minutes`, `budget.max_usd`, `budget.max_turns` | `25`, `5`, `40` | Limits for one run, all defaults to tune. See [Set a budget](set-a-budget.md). |
 | `model.triage_model` | `model.model` | A cheaper model for sorting the change and summaries. |
 | `feature_map` | `.feature-complete/feature-map.md` | Where the [Feature Map](../reference/glossary.md#feature-map) lives. See [Write a Feature Map](write-a-feature-map.md). |
@@ -347,3 +348,26 @@ and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workar
 Set `dependencies: {synthesise: false}` to refuse an outside call when no
 [fake file](../reference/glossary.md#fake-file) matches. The default is
 `true`. See [Fake Outside Calls](fake-outside-calls.md) to review the drafts.
+
+## Run criteria in parallel
+
+If your app can run in two separate sandboxes, add these top-level settings
+to the base manifest. The runner starts one app per slot.
+
+```yaml
+parallelism: 2
+dependencies:
+  synthesise: false
+```
+
+Choose a whole number from 1 to 4. The upper limit is a starting point
+to tune. Leave the setting out to run one criterion at a time.
+
+Turning off model replies means you need fake files for outside calls.
+If you need the model to answer those calls, keep the default settings.
+With a model for replies, the runner uses one app if you leave out
+`dependencies.synthesise` or set it to `true`.
+
+The runner waits for each batch to finish before it starts the next.
+All apps share the [run budget](set-a-budget.md). Calls already in flight
+can take the run over the limit. Reports keep the original criterion order.

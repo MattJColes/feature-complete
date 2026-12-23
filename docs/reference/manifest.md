@@ -14,6 +14,7 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
+| `parallelism` | integer | no | `1` | Maximum number of criteria to run at once. Each needs its own app. Set dependencies.synthesise to false to allow parallel runs. The limit of four is a starting point to tune. |
 | `dependencies` | object | no |  | How to answer outside calls. |
 | `dependencies.synthesise` | boolean | no | `true` | Ask the model to draft a reply when no fake matches. |
 | `version` | `1` | yes |  | Manifest format version. Only 1 exists. |

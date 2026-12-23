@@ -73,15 +73,14 @@ func runHelper() int {
 	case os.Getenv("FC_BLOCK_TESTS") != "":
 		f.blockTests = filepath.Join(dir, "in-tests")
 	}
-	parallelism := 0
 	if os.Getenv("FC_KILL_ATTEMPT") == "parallel" {
-		parallelism = 2
+		req.Manifest.Parallelism = 2
 	}
 	if os.Getenv("FC_PARALLEL_TEST") != "" {
 		stages = &isolatedStages{fake: f}
-		parallelism = 2
+		req.Manifest.Parallelism = 2
 	}
-	r := run.New(run.Deps{Parallelism: parallelism,
+	r := run.New(run.Deps{
 		Request: req, Stages: stages, Events: run.NewStream(io.Discard, req.RunKey, time.Now), Evidence: w,
 		RunnerVersion: "0.1.0-test", Log: os.Stderr,
 	})

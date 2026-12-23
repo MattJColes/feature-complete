@@ -50,3 +50,10 @@ durability.stale-sandbox:
     kind: function_declaration
     has: { field: name, regex: '^Attempt$' }
   files: [internal/runner/agent/attempt.go]
+
+durability.parallel-criteria:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^exerciseStage$' }
+  files: [internal/runner/run/run.go]

@@ -63,11 +63,11 @@ your model provider.
 
 3. **Know what happens when time or money runs out.** The run checks
    `max_minutes` and `max_usd` before it starts each criterion, before
-   each model turn of the criterion it is on, and once after the last
+   each model turn of each active criterion, and once after the last
    criterion. Once either limit is reached, the run stops starting new
    work:
 
-    - The criterion it is on stops before its next model turn. It ends
+    - Each active criterion stops before its next model turn. It ends
       `unverified` with reason `model unverified`, or `failed` if a check
       it already recorded failed. It never ends `verified`. Its card in
       `report.html` names the limit, such as

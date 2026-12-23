@@ -19,5 +19,8 @@ candidate once at the end.
 
 ## Impact
 
-The first delta targets durability in fc-runner. This proposal changes no
-runtime defaults, public schema, scoring rule or required CI check.
+Contract 4.5 adds optional `manifest.parallelism` to the run request.
+Use the same trusted manifest source as other app settings. Values from
+1 to 4 cap the number of app instances used for criteria. The default
+is 1. The upper bound is a resource limit to tune. Shared model-written
+replies require serial execution. Scoring rules and required CI stay the same.

@@ -1,12 +1,14 @@
-## ADDED Requirements
+## MODIFIED Requirements
 
 ### Requirement: Parallel criteria preserve independent attempts
 
 fc-runner SHALL run one criterion at a time by default. When parallelism is enabled it MUST bound active criteria, isolate mutable app state and evidence by attempt, share the run budget and report results in criterion order.
 
+<!-- anchor: durability.parallel-criteria -->
+
 #### Scenario: two slots and three criteria
 - **WHEN** criteria 1 and 2 are running with a limit of two
-- **THEN** criterion 3 waits for a free slot
+- **THEN** criterion 3 waits for the first batch to finish
 - **AND** if 2 finishes before 1, the report still lists 1, 2 and 3 in order
 
 #### Scenario: isolation is unavailable

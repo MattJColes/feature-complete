@@ -99,8 +99,6 @@ type Deps struct {
 	// MaxAttempts is how many times a criterion is started on a fresh
 	// sandbox. Zero means agent.DefaultMaxAttempts.
 	MaxAttempts int
-	// Parallelism caps independent app sessions. Zero runs serially.
-	Parallelism int
 	// Log receives what the run tells the operator. Nil discards it.
 	Log io.Writer
 	// Reason is why the run cannot go ahead, found before it started, such
@@ -833,7 +831,7 @@ func (r *Runner) failStage(ctx context.Context, stage contract.Stage, t0 time.Ti
 func (r *Runner) bootSessions(ctx context.Context, count int) ([]Session, error) {
 	n := 1
 	if stages, ok := r.d.Stages.(interface{ SupportsIsolatedSessions() bool }); ok && stages.SupportsIsolatedSessions() {
-		n = max(1, min(r.d.Parallelism, count))
+		n = min(r.d.Request.Manifest.CriterionLimit(), max(1, count))
 	}
 	var sessions []Session
 	for range n {
