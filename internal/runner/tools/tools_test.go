@@ -541,7 +541,7 @@ func TestBrowserReportsProblemsToTheModel(t *testing.T) {
 
 func TestBrowserReplayClass(t *testing.T) {
 	for action, want := range map[string]runtime.Class{
-		"navigate": runtime.Safe, "snapshot": runtime.Safe, "screenshot": runtime.Safe,
+		"targets": runtime.Safe, "navigate": runtime.Safe, "snapshot": runtime.Safe, "screenshot": runtime.Safe,
 		"drag": runtime.Unsafe, "inspect": runtime.Safe, "hover": runtime.Unsafe, "click": runtime.Unsafe, "fill": runtime.Unsafe, "select": runtime.Unsafe, "press": runtime.Unsafe,
 	} {
 		if got := (tools.Browser{}).Class(json.RawMessage(`{"action": "` + action + `"}`)); got != want {
@@ -884,3 +884,23 @@ func TestCheckDisplayedSnapshotRows(t *testing.T) {
 		}
 	}
 }
+
+func TestBrowserTargetsAreGuidanceOnly(t *testing.T) {
+	env := newEnv(t, "http://app:3000")
+	env.Page = &fakePage{}
+	got := call(t, tools.Browser{}, env, "t01-c1", `{"action":"targets"}`)
+	if got.IsError || got.Action || len(got.Items) != 0 || !strings.Contains(got.Content, "[ref=e2]") || !strings.Contains(got.Content, "===PAGE_START===") {
+		t.Fatalf("targets: %+v", got)
+	}
+	for _, raw := range []string{
+		`{"action":"click","role":"ref","name":"not-a-ref"}`,
+		`{"action":"inspect","role":"ref","property":"text"}`,
+		`{"action":"drag","role":"ref","name":"e2","to_role":"ref","to_name":"e2 this"}`,
+	} {
+		if r := call(t, tools.Browser{}, env, "t02-c1", raw); !r.IsError {
+			t.Errorf("accepted %s", raw)
+		}
+	}
+}
+
+func (*fakePage) Targets(context.Context) (string, error) { return "- button [ref=e2]", nil }

@@ -177,6 +177,29 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 			t.Fatal(err)
 		}
 		page := tools.NewPage(a)
+		t.Run("resolve duplicate controls by reference", func(t *testing.T) {
+			if err := a.Page().SetContent(`<label>Input <input aria-label="Please Input" value="start"></label><label>Output <input aria-label="Please Input" value="end"></label>`); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := page.Inspect(t.Context(), tools.Target{Role: "textbox", Name: "Please Input"}, "text"); err == nil {
+				t.Fatal("ambiguous name accepted")
+			}
+			tree, err := page.Targets(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			refs := regexp.MustCompile(`textbox "Please Input" \[ref=(e[0-9]+)\]`).FindAllStringSubmatch(tree, -1)
+			if len(refs) != 2 {
+				t.Fatalf("missing targets: %s", tree)
+			}
+			if err := page.Fill(t.Context(), tools.Target{Role: "ref", Name: refs[1][1]}, "changed"); err != nil {
+				t.Fatal(err)
+			}
+			snap, err := page.Snapshot(t.Context())
+			if err != nil || !strings.Contains(snap, "start") || !strings.Contains(snap, "changed") || strings.Contains(snap, "[ref=") {
+				t.Fatalf("unexpected snapshot: %s %v", snap, err)
+			}
+		})
 		t.Run("exact visible snapshot text", func(t *testing.T) {
 			if err := a.Page().SetContent(`<div hidden>English</div><span>English (US)</span><span onclick="this.textContent='French'">English</span>`); err != nil {
 				t.Fatal(err)

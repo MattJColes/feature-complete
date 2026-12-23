@@ -28,6 +28,9 @@ type playwrightPage struct{ a *browser.Attempt }
 // A plain "text:" snapshot row has no ARIA role. Never fall back from a
 // named control to a text match, which could act on another element.
 func locate(p playwright.Page, t Target) playwright.Locator {
+	if t.Role == "ref" && validRef(t.Name) {
+		return p.GetByRef(t.Name)
+	}
 	if t.Role == "text" {
 		return p.GetByText(t.Name, playwright.PageGetByTextOptions{Exact: playwright.Bool(true)}).Filter(playwright.LocatorFilterOptions{Visible: playwright.Bool(true)})
 	}
@@ -75,6 +78,14 @@ func (pp playwrightPage) Press(ctx context.Context, key string) error {
 	return pp.a.Do(ctx, func(p playwright.Page) error { //nolint:wrapcheck // the tool reports it as is
 		return p.Keyboard().Press(key) //nolint:wrapcheck // Do wraps it
 	})
+}
+
+func (pp playwrightPage) Targets(context.Context) (string, error) {
+	tree, err := pp.a.Page().AriaSnapshot(playwright.PageAriaSnapshotOptions{Mode: playwright.AriaSnapshotModeAi})
+	if err != nil {
+		return "", fmt.Errorf("target list: %w", err)
+	}
+	return tree, nil
 }
 
 func (pp playwrightPage) Snapshot(context.Context) (string, error) {
