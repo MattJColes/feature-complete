@@ -42,7 +42,7 @@ type Page interface {
 // Browser drives the attempt's page.
 type Browser struct{}
 
-const properties = "document_title text disabled checked focused aria-label aria-pressed aria-expanded aria-selected description href title target rel accept font-family font-size text-align vertical-align overflow-x overflow-y width height"
+const properties = "document_title text disabled checked focused rows placeholder overflows-y aria-label aria-pressed aria-expanded aria-selected description href title target rel accept font-family font-size text-align vertical-align overflow-x overflow-y width height"
 
 type browserInput struct {
 	Property string `json:"property"`

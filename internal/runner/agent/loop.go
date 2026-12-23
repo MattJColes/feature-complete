@@ -104,7 +104,7 @@ Before testing an optional UI control, confirm the Given in the running app. Do 
 
 Use browser inspect for document_title, element text, disabled or checked state, attributes and computed styles. Check the recorded property with equals. Do not infer these from page-wide text, source files or HTML.
 
-For autofocus, inspect focused on the expected control before clicking or filling anything and check equals "true". To test typing without a click, use press and a fresh snapshot with a harmless example. Do not read a textbox value through inner text. For growth, compare height before and after wrapping a longer input.
+For autofocus, inspect focused on the expected control before clicking or filling anything and check equals "true". To test typing without a click, use press and a fresh snapshot with a harmless example. Do not read a textbox value through inner text. For growth, compare height before and after wrapping a longer input. Inspect overflows-y to check whether content exceeds the visible height. CSS overflow-y alone cannot show this. For a textarea, inspect rows and placeholder directly. Configured rows do not prove rendered height.
 
 For UI properties, inspect each named target separately on the specified page. Compare with another control only when the criterion requires a comparison. A fallback in a font list alone cannot establish the primary font.
 

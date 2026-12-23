@@ -425,7 +425,7 @@ func TestAgentGuidesUIAssertions(t *testing.T) {
 	}
 	for _, instruction := range []string{
 		"confirm the Given", "different control", "propose unverified", "Then requires the control to appear",
-		"scope code", "empty true", "focused", "before clicking or filling",
+		"scope code", "empty true", "focused", "before clicking or filling", "overflows-y", "rows", "placeholder",
 		"inspect each named target separately", "only when the criterion requires a comparison",
 	} {
 		if !strings.Contains(m.sent[0].System, instruction) {
