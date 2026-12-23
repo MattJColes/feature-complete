@@ -260,3 +260,7 @@ func readWorkspace(dir, name string) (string, error) {
 	}
 	return string(raw), nil
 }
+
+// SupportsIsolatedSessions reports whether separate boots can run independently.
+// The synthesis gateway keeps one current criterion for the whole run.
+func (s *Stages) SupportsIsolatedSessions() bool { return s.synth == nil }

@@ -152,3 +152,14 @@ func TestHeadPhotosWithoutBaseDoNotClaimZeroChanges(t *testing.T) {
 		t.Errorf("missing base must skip both comparisons with one warning, got %+v", vis)
 	}
 }
+
+func TestSharedSynthesisRequiresSerialAttempts(t *testing.T) {
+	st := New(Options{})
+	if !st.SupportsIsolatedSessions() {
+		t.Fatal("independent Docker projects should be available")
+	}
+	st.synth = &synthesis{}
+	if st.SupportsIsolatedSessions() {
+		t.Fatal("shared synthesis would mix criteria")
+	}
+}

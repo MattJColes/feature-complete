@@ -98,6 +98,8 @@ type Deps struct {
 	// MaxAttempts is how many times a criterion is started on a fresh
 	// sandbox. Zero means agent.DefaultMaxAttempts.
 	MaxAttempts int
+	// Parallelism caps independent app sessions. Zero runs serially.
+	Parallelism int
 	// Log receives what the run tells the operator. Nil discards it.
 	Log io.Writer
 	// Reason is why the run cannot go ahead, found before it started, such
@@ -114,10 +116,9 @@ var ErrNoTests = errors.New("run: the manifest has no tests.command")
 type Runner struct {
 	d Deps
 
-	mu      sync.Mutex
-	rt      runtime.Runtime
-	session Session
-	boots   int
+	mu       sync.Mutex
+	rt       runtime.Runtime
+	sessions map[string]appSlot
 	// ready is closed once Run has the runtime. DBOS can resume an
 	// unfinished run while it is still starting, before Run is called, so
 	// the workflows wait for it.
@@ -282,7 +283,12 @@ func (r *Runner) intentStage(ctx context.Context, s *state) error {
 	}
 	s.criteria = out.Criteria
 	s.in.Warnings = append(s.in.Warnings, out.Warnings...)
+	ids, numbers := make(map[string]bool), make(map[int]bool)
 	for _, c := range out.Criteria {
+		if ids[c.ID] || numbers[c.Number] {
+			return r.failStage(ctx, contract.StageIntent, t0, errors.New("duplicate criterion ID or number"))
+		}
+		ids[c.ID], numbers[c.Number] = true, true
 		s.in.Criteria = append(s.in.Criteria, verdict.CriterionRun{Criterion: c})
 	}
 	if out.Stopped != "" {
@@ -305,7 +311,16 @@ func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, s
 	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageBoot}); err != nil {
 		return err
 	}
-	session, err := r.d.Stages.Boot(ctx)
+	sessions, err := r.bootSessions(ctx, len(s.criteria))
+	defer func() {
+		r.setSessions(nil, nil)
+		for _, app := range sessions {
+			if cerr := app.Close(context.WithoutCancel(ctx)); cerr != nil {
+				err = errors.Join(err, fmt.Errorf("run: close the sandbox: %w", cerr))
+			}
+		}
+	}()
+
 	var reasoned interface{ Reason() string }
 	switch {
 	case errors.As(err, &reasoned):
@@ -321,13 +336,7 @@ func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, s
 	case err != nil:
 		return r.failStage(ctx, contract.StageBoot, t0, err)
 	}
-	r.setSession(session)
-	defer func() {
-		if cerr := session.Close(context.WithoutCancel(ctx)); cerr != nil && err == nil {
-			err = fmt.Errorf("run: close the sandbox: %w", cerr)
-		}
-		r.setSession(nil)
-	}()
+	session := sessions[0]
 	if err := r.finishStage(ctx, contract.StageBoot, t0, "ok", ""); err != nil {
 		return err
 	}
@@ -335,7 +344,8 @@ func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, s
 	if err := r.sweepStage(ctx, s, session); err != nil {
 		return err
 	}
-	if err := r.exerciseStage(ctx, s, b, started, session); err != nil {
+	r.setSessions(s.criteria, sessions)
+	if err := r.exerciseStage(ctx, s, b, started); err != nil {
 		return err
 	}
 	return r.testStage(ctx, s, session, b, started)
@@ -382,7 +392,7 @@ func (r *Runner) sweepStage(ctx context.Context, s *state, session Session) erro
 // budget before each, and stops starting new ones once it runs out. An
 // attempt checks the budget before each model turn too, and one it stopped
 // stops the run.
-func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, started time.Time, session Session) error {
+func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, started time.Time) error {
 	t0 := r.d.Now()
 	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageExercise}); err != nil {
 		return err
@@ -399,7 +409,7 @@ func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, s
 			s.exhausted = stop
 			break
 		}
-		run, why, err := r.criterion(ctx, cr.Criterion, session, started)
+		run, why, err := r.criterion(ctx, cr.Criterion, started)
 		if err != nil {
 			return r.failStage(ctx, contract.StageExercise, t0, err)
 		}
@@ -462,14 +472,15 @@ func (r *Runner) warnUnpriced(s *state, spent runtime.Usage) {
 // criterion runs one criterion's attempts as child workflows, between
 // two recorded times that bound its evidence. It also returns why the
 // budget stopped the attempt, if it did.
-func (r *Runner) criterion(ctx context.Context, c contract.Criterion, session Session, started time.Time) (*verdict.AttemptRun, string, error) {
+func (r *Runner) criterion(ctx context.Context, c contract.Criterion, started time.Time) (*verdict.AttemptRun, string, error) {
 	start, err := r.clockStep(ctx, fmt.Sprintf("c/%d/start", c.Number))
 	if err != nil {
 		return nil, "", err
 	}
-	epoch, boots := session.Epoch(), r.bootCount()
+	slot := r.currentSession(c.ID)
+	epoch := slot.app.Epoch()
 	res, err := agent.Attempts(ctx, r.runtime(), c.Number, r.d.MaxAttempts, func(k int) ([]byte, error) {
-		if err := r.emit(ctx, &contract.AttemptStarted{CriterionID: c.ID, Attempt: k, SandboxEpoch: boots}); err != nil {
+		if err := r.emit(ctx, &contract.AttemptStarted{CriterionID: c.ID, Attempt: k, SandboxEpoch: slot.epoch}); err != nil {
 			return nil, err
 		}
 		return json.Marshal(attemptInput{Criterion: c, Attempt: k, Epoch: epoch, Started: started})
@@ -514,7 +525,7 @@ func (r *Runner) attempt(ctx context.Context, input []byte) ([]byte, error) {
 	if err := json.Unmarshal(input, &in); err != nil {
 		return nil, fmt.Errorf("run: attempt input: %w", err)
 	}
-	session := r.currentSession()
+	session := r.currentSession(in.Criterion.ID).app
 	if session == nil {
 		return nil, errors.New("run: an attempt started with no sandbox")
 	}
@@ -785,21 +796,37 @@ func (r *Runner) failStage(ctx context.Context, stage contract.Stage, t0 time.Ti
 	return err
 }
 
-// setSession makes s the session attempts run against. Each new session
-// is a new sandbox epoch.
-func (r *Runner) setSession(s Session) {
-	r.mu.Lock()
-	r.session = s
-	if s != nil {
-		r.boots++
+// Each boot owns an independent app, including its reset and login state.
+func (r *Runner) bootSessions(ctx context.Context, count int) ([]Session, error) {
+	n := 1
+	if stages, ok := r.d.Stages.(interface{ SupportsIsolatedSessions() bool }); ok && stages.SupportsIsolatedSessions() {
+		n = max(1, min(r.d.Parallelism, count))
 	}
-	r.mu.Unlock()
+	var sessions []Session
+	for range n {
+		app, err := r.d.Stages.Boot(ctx)
+		if err != nil {
+			return sessions, err
+		}
+		sessions = append(sessions, app)
+	}
+	return sessions, nil
 }
 
-func (r *Runner) bootCount() int {
+type appSlot struct {
+	app   Session
+	epoch int
+}
+
+func (r *Runner) setSessions(criteria []contract.Criterion, sessions []Session) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.boots
+	r.sessions = make(map[string]appSlot, len(criteria))
+	// Filtered author criteria can have gaps in their numbers.
+	for i, c := range criteria {
+		slot := i % len(sessions)
+		r.sessions[c.ID] = appSlot{app: sessions[slot], epoch: slot + 1}
+	}
 }
 
 // waitReady waits until Run has handed the runner its runtime.
@@ -818,10 +845,10 @@ func (r *Runner) runtime() runtime.Runtime {
 	return r.rt
 }
 
-func (r *Runner) currentSession() Session {
+func (r *Runner) currentSession(id string) appSlot {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.session
+	return r.sessions[id]
 }
 
 // modelName is the main model: the request's choice after flags, else the
