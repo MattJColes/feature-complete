@@ -37,7 +37,8 @@ func checkSharedDir(c container, docker func(...string) ([]byte, error)) (err er
 	if err := marker.Close(); err != nil {
 		return fmt.Errorf("close shared workspace marker: %w", err)
 	}
-	args := []string{"run", "--rm", "--network", "none", "--read-only", "--security-opt", "no-new-privileges:true"}
+	// Defaults to tune for a single unlink process.
+	args := []string{"run", "--rm", "--network", "none", "--memory", "32m", "--cpus", "1", "--pids-limit", "16", "--read-only", "--security-opt", "no-new-privileges:true"}
 	args = append(args, c.Identity...)
 	if _, err := docker(append(args, "--mount", mountFlag(mount{Path: c.Dir}, c.Dir), "--entrypoint", "/usr/bin/unlink", c.Image, marker.Name())...); err != nil {
 		return fmt.Errorf("remote Docker needs the same writable run directory: %w", err)

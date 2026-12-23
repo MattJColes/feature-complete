@@ -8,8 +8,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 )
@@ -503,6 +506,13 @@ func TestRemoteSandboxUsesSharedStateAndKeepsSSHOnHost(t *testing.T) {
 	}
 	var runs int
 	for _, args := range dockerCalls(t, docker) {
+		if slices.Contains(args, "/usr/bin/unlink") {
+			for _, want := range []string{"--network none", "--read-only", "--cap-drop ALL", "--memory 32m", "--cpus 1", "--pids-limit 16", "--security-opt no-new-privileges:true"} {
+				if !strings.Contains(strings.Join(args, " "), want) {
+					t.Errorf("marker container missing %s", want)
+				}
+			}
+		}
 		if !slices.Contains(args, "fc-runner") {
 			continue
 		}
@@ -547,8 +557,8 @@ func TestRemoteSandboxStopsOnCancellation(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "cleaned")); err != nil {
 		t.Fatal(err)
 	}
-	if callStarting(dockerCalls(t, docker), "stop") == nil {
-		t.Fatal("remote runner was not stopped")
+	if stop := callStarting(dockerCalls(t, docker), "stop"); len(stop) != 4 || stop[1] != "--time" || stop[2] != "120" {
+		t.Fatalf("wrong stop grace: %v", stop)
 	}
 }
 
@@ -560,4 +570,64 @@ func TestRemoteSettingsFailClosed(t *testing.T) {
 			t.Errorf("accepted %+v", tc)
 		}
 	}
+}
+
+func TestMarkerMustDisappearLocally(t *testing.T) {
+	dir := t.TempDir()
+	err := checkSharedDir(container{Dir: dir}, func(...string) ([]byte, error) { return nil, nil })
+	if err == nil || !strings.Contains(err.Error(), "did not remove") {
+		t.Fatalf("marker still present: %v", err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+		t.Fatalf("leftover markers: %v, %v", files, err)
+	}
+}
+
+func TestDockerSetupHonoursEarlierDeadline(t *testing.T) {
+	docker := fakeDocker(t, map[string]any{"hang": "version"})
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	_, err := containerCommand(ctx, containerSpec{docker: docker, environ: containerEnv(t)})
+	if err == nil || !errors.Is(ctx.Err(), context.DeadlineExceeded) || callStarting(dockerCalls(t, docker), "version") == nil {
+		t.Fatalf("setup: %v, %v", err, ctx.Err())
+	}
+}
+
+func TestHungDockerStopIsReaped(t *testing.T) {
+	docker := fakeDocker(t, map[string]any{"hang": "stop"})
+	cmd := exec.CommandContext(t.Context(), docker, "version")
+	stopContainer(t.Context(), cmd, docker, nil, "test-runner")
+	if cmd.WaitDelay != cleanupGrace+stopSlack {
+		t.Fatalf("stop deadline %v", cmd.WaitDelay)
+	}
+	cmd.WaitDelay = time.Second
+	if err := cmd.Cancel(); err != nil {
+		t.Fatal(err)
+	}
+	var proc *os.Process
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if proc == nil {
+			raw, err := os.ReadFile(filepath.Join(filepath.Dir(docker), "blocked"))
+			if err != nil || len(raw) == 0 {
+				continue
+			}
+			pid, err := strconv.Atoi(string(raw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			proc, err = os.FindProcess(pid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := proc.Release(); err != nil {
+					t.Error(err)
+				}
+			}()
+		}
+		if err := proc.Signal(syscall.Signal(0)); errors.Is(err, os.ErrProcessDone) || errors.Is(err, syscall.ESRCH) {
+			return
+		}
+	}
+	t.Fatal("docker stop did not start and exit within the bound")
 }

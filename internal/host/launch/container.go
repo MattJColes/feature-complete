@@ -401,7 +401,7 @@ func pullOnce(ctx context.Context, s containerSpec, cliEnv []string) error {
 func stopContainer(ctx context.Context, cmd *exec.Cmd, docker string, cliEnv []string, name string) {
 	cmd.Cancel = func() error {
 		grace := strconv.Itoa(int(cleanupGrace / time.Second))
-		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupGrace+stopSlack)
+		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cmd.WaitDelay)
 		stop := exec.CommandContext(stopCtx, docker, "stop", "--time", grace, name) //nolint:gosec // as in containerCommand
 		stop.Env = cliEnv
 		if err := stop.Start(); err != nil {

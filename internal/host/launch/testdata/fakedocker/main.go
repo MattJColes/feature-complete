@@ -21,9 +21,11 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 type config struct {
+	Hang         string `json:"hang"`
 	Remote       bool   `json:"remote"`
 	MissingShare bool   `json:"missing_share"`
 	Runner       string `json:"runner"`
@@ -53,6 +55,11 @@ func main() {
 	must(err)
 	must(f.Close())
 
+	if args[0] == cfg.Hang {
+		must(os.WriteFile(filepath.Join(dir, "blocked"), []byte(strconv.Itoa(os.Getpid())), 0600))
+		time.Sleep(15 * time.Second)
+		os.Exit(1)
+	}
 	sub := strings.Join(args[:min(2, len(args))], " ")
 	switch {
 	case cfg.Down && (args[0] == "version" || args[0] == "run" || args[0] == "image" || args[0] == "pull"):
