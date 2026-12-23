@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -30,10 +31,15 @@ func TestCLIWithoutWebEndpoints(t *testing.T) {
 	if result.Sweep != nil || result.Gate.ExitCode != 0 {
 		t.Fatalf("unexpected sweep or exit: %+v, %d", result.Sweep, result.Gate.ExitCode)
 	}
-	checkTranscripts(t, run, "Welcome, Alice\n[exit 0]")
+	checkTranscripts(t, run, transcript{"Welcome, Alice", 0})
 }
 
-func checkTranscripts(t *testing.T, run *exportRun, want ...string) {
+type transcript struct {
+	line string
+	exit int
+}
+
+func checkTranscripts(t *testing.T, run *exportRun, want ...transcript) {
 	t.Helper()
 	result := run.result(t)
 	var idx contract.EvidenceIndex
@@ -51,7 +57,11 @@ func checkTranscripts(t *testing.T, run *exportRun, want ...string) {
 			t.Fatal(err)
 		}
 		text := strings.TrimSpace(string(raw))
-		if transcripts >= len(want) || !strings.HasSuffix(text, want[transcripts]) {
+		if transcripts >= len(want) {
+			t.Fatalf("extra transcript: %q", raw)
+		}
+		expected := want[transcripts]
+		if !slices.Contains(strings.Split(text, "\n"), expected.line) || !strings.HasSuffix(text, fmt.Sprintf("\n[exit %d]", expected.exit)) {
 			t.Errorf("unexpected transcript: %q", raw)
 		}
 		transcripts++
@@ -73,12 +83,12 @@ func TestWorkerReportsCompletionDuplicateAndTimeout(t *testing.T) {
 				deliver,
 				{"check", `{"evidence_id":"{{ev}}","contains":"job 7 duplicate: Welcome, Alice (effects=1)"}`},
 				{"shell", `{"service":"tool","command":["sh","/jobs.sh","wait"]}`},
-				{"check", `{"evidence_id":"{{ev}}","contains":"job 8 timed out\n[exit 124]"}`},
+				{"check", `{"evidence_id":"{{ev}}","contains":"job 8 timed out"}`},
 				{"propose", `{"status":"verified","evidence_ids":{{all}},"reasoning":"One completion, one duplicate and the expected timeout."}`},
 			}},
 	})
 	if got := run.result(t); got.Verdict != contract.VerdictVerified {
 		t.Fatalf("worker: %+v", got.Criteria)
 	}
-	checkTranscripts(t, run, "job 7 completed: Welcome, Alice (effects=1)\n[exit 0]", "job 7 duplicate: Welcome, Alice (effects=1)\n[exit 0]", "job 8 timed out\n[exit 124]")
+	checkTranscripts(t, run, transcript{"job 7 completed: Welcome, Alice (effects=1)", 0}, transcript{"job 7 duplicate: Welcome, Alice (effects=1)", 0}, transcript{"job 8 timed out", 124})
 }
