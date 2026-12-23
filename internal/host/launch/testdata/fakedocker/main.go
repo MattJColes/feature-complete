@@ -24,11 +24,13 @@ import (
 )
 
 type config struct {
-	Runner    string `json:"runner"`
-	Down      bool   `json:"down"`
-	NoImage   bool   `json:"no_image"`
-	PullFails bool   `json:"pull_fails"`
-	Context   string `json:"context"`
+	Remote       bool   `json:"remote"`
+	MissingShare bool   `json:"missing_share"`
+	Runner       string `json:"runner"`
+	Down         bool   `json:"down"`
+	NoImage      bool   `json:"no_image"`
+	PullFails    bool   `json:"pull_fails"`
+	Context      string `json:"context"`
 }
 
 func main() {
@@ -40,6 +42,9 @@ func main() {
 	must(err)
 	must(json.Unmarshal(raw, &cfg))
 	args := os.Args[1:]
+	if cfg.Remote && os.Getenv("DOCKER_HOST") != "ssh://builder" {
+		os.Exit(1)
+	}
 	line, err := json.Marshal(args)
 	must(err)
 	f, err := os.OpenFile(filepath.Join(dir, "calls"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
@@ -77,6 +82,13 @@ func main() {
 		p, err := os.FindProcess(n)
 		must(err)
 		must(p.Signal(syscall.SIGTERM))
+	case cfg.Remote && args[0] == "run" && strings.Contains(strings.Join(args, " "), "--entrypoint /usr/bin/unlink"):
+		if cfg.MissingShare {
+			os.Exit(1)
+		}
+		if err := os.Remove(args[len(args)-1]); err != nil {
+			os.Exit(1)
+		}
 	case args[0] == "run":
 		os.Exit(run(dir, cfg, args[1:]))
 	default:

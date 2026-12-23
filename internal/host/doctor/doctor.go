@@ -193,10 +193,10 @@ func checkRunner(ctx context.Context, o Options, p launch.Placement, placeErr er
 	c := Check{Name: CheckRunner}
 	if placeErr != nil {
 		c.Status, c.Detail = Fail, placeErr.Error()
-		c.Fix = "set " + launch.ModeEnv + " to host or container, and " + launch.ImageEnv + " for a build that is not a release"
+		c.Fix = "set " + launch.ModeEnv + " to host, container or remote, and " + launch.ImageEnv + " for a build that is not a release"
 		return c
 	}
-	if p.Mode == launch.ModeContainer {
+	if p.Mode.Container() {
 		switch {
 		case !runtimeUp:
 			c.Status, c.Detail = Skip, "container mode needs the container runtime"
@@ -244,7 +244,7 @@ func checkRuntime(ctx context.Context, o Options) Check {
 // checkFFmpeg looks for ffmpeg where fc-runner runs: the release image
 // carries its own.
 func checkFFmpeg(o Options, p launch.Placement) Check {
-	if p.Mode == launch.ModeContainer {
+	if p.Mode.Container() {
 		return Check{Name: CheckFFmpeg, Status: Pass, Detail: "container mode: in fc-runner's image"}
 	}
 	path, err := o.LookPath("ffmpeg")

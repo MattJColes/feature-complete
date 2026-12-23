@@ -278,6 +278,7 @@ func dockerEnviron(environ, env []string) []string {
 
 // containerSpec is what containerCommand needs.
 type containerSpec struct {
+	remote        bool
 	image, docker string
 	// environ is fcx's environment; env is the runner's.
 	environ, env []string
@@ -294,8 +295,19 @@ type containerSpec struct {
 // an *unavailableError that names the fix.
 func containerCommand(ctx context.Context, s containerSpec) (*exec.Cmd, error) {
 	cliEnv := dockerEnviron(s.environ, nil)
+	var group string
+	if s.remote {
+		var err error
+		group, err = remoteGroup(lookup(s.environ))
+		if err != nil {
+			return nil, &unavailableError{detail: err.Error()}
+		}
+	}
+	// Bound Docker setup independently of the run budget. A default to tune.
+	setup, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
 	docker := func(args ...string) ([]byte, error) {
-		cmd := exec.CommandContext(ctx, s.docker, args...) //nolint:gosec // the docker CLI with arguments fcx built
+		cmd := exec.CommandContext(setup, s.docker, args...) //nolint:gosec // the docker CLI with arguments fcx built
 		cmd.Env = cliEnv
 		return cmd.CombinedOutput() //nolint:wrapcheck // callers name the step
 	}
@@ -311,17 +323,22 @@ func containerCommand(ctx context.Context, s containerSpec) (*exec.Cmd, error) {
 		}
 		host = strings.TrimSpace(string(out))
 	}
-	socket, err := daemonSocket(runtime.GOOS, host)
-	if err != nil {
-		return nil, &unavailableError{detail: err.Error()}
-	}
-	var group string
-	if runtime.GOOS == "linux" {
-		if group, err = socketGroup(socket); err != nil {
-			return nil, &unavailableError{detail: fmt.Sprintf("find the Docker socket's group: %v", err)}
+	socket, goos := containerSocket, runtime.GOOS
+	if s.remote {
+		goos = "linux"
+	} else {
+		var err error
+		socket, err = daemonSocket(goos, host)
+		if err != nil {
+			return nil, &unavailableError{detail: err.Error()}
+		}
+		if goos == "linux" {
+			if group, err = socketGroup(socket); err != nil {
+				return nil, &unavailableError{detail: fmt.Sprintf("find the Docker socket's group: %v", err)}
+			}
 		}
 	}
-	if err := pullOnce(ctx, s, cliEnv); err != nil {
+	if err := pullOnce(setup, s, cliEnv); err != nil {
 		return nil, err
 	}
 	name, err := containerName()
@@ -330,7 +347,7 @@ func containerCommand(ctx context.Context, s containerSpec) (*exec.Cmd, error) {
 	}
 	c := container{
 		Name: name, Image: s.image, Socket: socket,
-		Identity: identity(runtime.GOOS, os.Getuid(), os.Getgid(), group),
+		Identity: identity(goos, os.Getuid(), os.Getgid(), group),
 		Dir:      s.dir, Env: s.env, Args: s.args,
 	}
 	for _, p := range append([]string{s.dir}, s.mounts...) {
@@ -344,6 +361,11 @@ func containerCommand(ctx context.Context, s containerSpec) (*exec.Cmd, error) {
 			if _, err := os.Stat(p); err == nil {
 				c.Mounts = append(c.Mounts, mount{Path: p, ReadOnly: true})
 			}
+		}
+	}
+	if s.remote {
+		if err := checkSharedDir(c, docker); err != nil {
+			return nil, &unavailableError{detail: err.Error()}
 		}
 	}
 	cmd := exec.CommandContext(ctx, s.docker, c.runArgs()...) //nolint:gosec // the docker CLI with arguments fcx built
@@ -379,12 +401,14 @@ func pullOnce(ctx context.Context, s containerSpec, cliEnv []string) error {
 func stopContainer(ctx context.Context, cmd *exec.Cmd, docker string, cliEnv []string, name string) {
 	cmd.Cancel = func() error {
 		grace := strconv.Itoa(int(cleanupGrace / time.Second))
-		stop := exec.CommandContext(context.WithoutCancel(ctx), docker, "stop", "--time", grace, name) //nolint:gosec // as in containerCommand
+		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupGrace+stopSlack)
+		stop := exec.CommandContext(stopCtx, docker, "stop", "--time", grace, name) //nolint:gosec // as in containerCommand
 		stop.Env = cliEnv
 		if err := stop.Start(); err != nil {
+			cancel()
 			return cmd.Process.Kill() //nolint:wrapcheck // exec reports it as the cancel error
 		}
-		go func() { _ = stop.Wait() }()
+		go func() { defer cancel(); _ = stop.Wait() }()
 		return nil
 	}
 	cmd.WaitDelay = cleanupGrace + stopSlack

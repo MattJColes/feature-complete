@@ -295,7 +295,7 @@ func start(ctx context.Context, v *contract.Validator, req contract.Request, opt
 	if err != nil {
 		return ran{}, err
 	}
-	if placement.Mode == ModeContainer {
+	if placement.Mode.Container() {
 		env = containerEnviron(env)
 		if provider == "bedrock" {
 			resolve := opts.AWSCredentials
@@ -378,13 +378,13 @@ type commandSpec struct {
 // the host, or the release image in container mode. A runner fcx cannot
 // find, or a Docker it cannot use, is an *unavailableError.
 func command(ctx context.Context, s commandSpec) (*exec.Cmd, error) {
-	if s.placement.Mode == ModeContainer {
+	if s.placement.Mode.Container() {
 		docker := s.docker
 		if docker == "" {
 			docker = "docker"
 		}
 		return containerCommand(ctx, containerSpec{
-			image: s.placement.Image, docker: docker, environ: s.environ, env: s.env,
+			remote: s.placement.Mode == ModeRemote, image: s.placement.Image, docker: docker, environ: s.environ, env: s.env,
 			dir: s.dir, mounts: s.mounts, args: s.args, log: s.log,
 		})
 	}

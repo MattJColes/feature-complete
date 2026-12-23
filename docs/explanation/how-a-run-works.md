@@ -55,7 +55,9 @@ In the container, `fc-runner` gets the Docker socket and the run folder,
 mounted at the same path as on the host. So every path it hands Docker,
 such as the checkout a compose file builds from, means the same to the
 engine. It publishes no port. `FC_RUNNER=host` or `FC_RUNNER=container`
-picks the mode by hand. See [Run on a Mac](../how-to/run-on-a-mac.md).
+picks the mode by hand. In `remote` mode, the runner and sandbox share a
+trusted Linux host. The run folder must have the same path on both machines.
+See [Use a remote Docker engine](../how-to/run-on-a-mac.md#use-a-remote-docker-engine).
 
 CI that runs `fcx` itself in the release image works the same way:
 `FC_SELF_CONTAINER` names that container, and `fc-runner` beside `fcx`

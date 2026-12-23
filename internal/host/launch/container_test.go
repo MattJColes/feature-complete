@@ -479,3 +479,85 @@ func must[T any](v T, err error) T {
 	}
 	return v
 }
+
+func remoteEnv() []string {
+	env := slices.DeleteFunc(environ(), func(kv string) bool {
+		return strings.HasPrefix(kv, "DOCKER_HOST=") || strings.HasPrefix(kv, ModeEnv+"=")
+	})
+	return append(env, "FC_RUNNER=remote", "DOCKER_HOST=ssh://builder", "FC_REMOTE_DOCKER_GID=987", "FC_RUNNER_IMAGE=fc-test:dev")
+}
+
+func TestRemoteSandboxUsesSharedStateAndKeepsSSHOnHost(t *testing.T) {
+	req, dir := setup(t, "crash-mid-run", "anthropic")
+	docker := fakeDocker(t, map[string]any{"runner": fakeRunner(t), "remote": true})
+	opts := Options{Docker: docker, Environ: remoteEnv()}
+	if _, err := Launch(t.Context(), req, opts); !errors.Is(err, ErrCrashed) {
+		t.Fatalf("lost runner: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "mode"), []byte("ok"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := Launch(t.Context(), req, opts)
+	if err != nil || out.Synthesised || out.Result.RunKey != req.RunKey {
+		t.Fatalf("remote retry: %+v, %v", out, err)
+	}
+	var runs int
+	for _, args := range dockerCalls(t, docker) {
+		if !slices.Contains(args, "fc-runner") {
+			continue
+		}
+		runs++
+		line := strings.Join(args, " ")
+		for _, want := range []string{"--group-add 987", "--cap-drop ALL", "source=" + dir + ",target=" + dir, "source=/var/run/docker.sock,target=/var/run/docker.sock"} {
+			if !strings.Contains(line, want) {
+				t.Errorf("missing %q in %s", want, line)
+			}
+		}
+	}
+	if runs != 2 {
+		t.Fatalf("got %d launches", runs)
+	}
+	for _, key := range seen(t, dir) {
+		if strings.HasPrefix(key, "DOCKER_") || strings.HasPrefix(key, "SSH_") || key == "GITHUB_TOKEN" {
+			t.Fatal(key)
+		}
+	}
+}
+
+func TestRemoteSandboxRefusesMissingShare(t *testing.T) {
+	req, _ := setup(t, "ok", "anthropic")
+	docker := fakeDocker(t, map[string]any{"remote": true, "missing_share": true})
+	out, err := Launch(t.Context(), req, Options{Docker: docker, Environ: remoteEnv()})
+	if err != nil || !out.Synthesised || out.Result.Verdict != contract.VerdictNotRunnable {
+		t.Fatalf("missing share: %+v, %v", out, err)
+	}
+	for _, args := range dockerCalls(t, docker) {
+		if slices.Contains(args, "fc-runner") || slices.Contains(args, "ANTHROPIC_API_KEY") {
+			t.Fatalf("launched before share check: %q", args)
+		}
+	}
+}
+
+func TestRemoteSandboxStopsOnCancellation(t *testing.T) {
+	req, dir := setup(t, "wait-then-clean-up", "anthropic")
+	docker := fakeDocker(t, map[string]any{"runner": fakeRunner(t), "remote": true})
+	if _, err := Launch(cancelOnceStarted(t, dir), req, Options{Docker: docker, Environ: remoteEnv()}); !errors.Is(err, ErrInterrupted) {
+		t.Fatalf("cancel: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cleaned")); err != nil {
+		t.Fatal(err)
+	}
+	if callStarting(dockerCalls(t, docker), "stop") == nil {
+		t.Fatal("remote runner was not stopped")
+	}
+}
+
+func TestRemoteSettingsFailClosed(t *testing.T) {
+	for _, tc := range []struct{ host, group, context string }{
+		{"", "987", ""}, {"tcp://builder", "987", ""}, {"ssh://builder", "987", "other"}, {"ssh://builder", "", ""}, {"ssh://builder", "0", ""}, {"ssh://-bad", "987", ""}, {"ssh://builder", "invalid", ""},
+	} {
+		if _, err := remoteGroup(getenv("DOCKER_HOST", tc.host, "FC_REMOTE_DOCKER_GID", tc.group, "DOCKER_CONTEXT", tc.context)); err == nil {
+			t.Errorf("accepted %+v", tc)
+		}
+	}
+}

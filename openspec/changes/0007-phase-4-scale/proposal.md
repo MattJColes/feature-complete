@@ -24,3 +24,22 @@ Use the same trusted manifest source as other app settings. Values from
 1 to 4 cap the number of app instances used for criteria. The default
 is 1. The upper bound is a resource limit to tune. Shared model-written
 replies require serial execution. Scoring rules and required CI stay the same.
+
+## Remote sandbox boundary
+
+Run the existing Docker sandbox adapter and fc-runner together on a
+trusted Linux host. Only the operator can select remote placement.
+Use Docker over an SSH host alias and an existing shared filesystem
+with identical paths and user IDs. Keep the local default. A repository
+cannot set the endpoint or ask for this placement.
+
+The remote operator is trusted as a runner operator. The runner can
+receive the usual allowlisted model credentials. Forge and evidence
+store credentials and SSH settings stay on the host. Before passing any
+model credentials, check the remote user can remove a fresh marker in
+the run folder. Only that folder is writable in the check container.
+
+On loss of the daemon, surface the failure without switching endpoints.
+Keep the run key and SQLite workspace for retry. Use the existing
+cancellation and orphan cleanup paths. Verify the live shared volume,
+interruption and cleanup at final acceptance.

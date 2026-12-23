@@ -419,7 +419,7 @@ Two variables change the defaults:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `FC_RUNNER` | `container` for sandbox runs on a Mac, `host` otherwise | `host` runs `fc-runner` as a process beside `fcx`. `container` runs it in the image, on Linux too. |
+| `FC_RUNNER` | `container` for sandbox runs on a Mac, `host` otherwise | `host` runs `fc-runner` as a process beside `fcx`. `container` runs it in the image, on Linux too. `remote` uses a trusted Linux engine over SSH. |
 | `FC_RUNNER_IMAGE` | `ghcr.io/mattjcoles/feature-complete:<fcx version>` | The image to run `fc-runner` from. |
 
 A build from source has no release image of its own version. Build the
@@ -512,6 +512,40 @@ paths, so they must be in a shared folder too.
 
 See [Not Supported Yet](../explanation/what-it-works-with.md#not-supported-yet)
 and [Out of Scope](../explanation/what-it-works-with.md#out-of-scope) for workarounds.
+
+## Use a Remote Docker Engine
+
+On Linux or macOS, you can run the release image on a trusted Linux host.
+That host can read the code, evidence and model credentials. Only use a
+machine you trust with all three. Keep [forge](../reference/glossary.md#forge) and [evidence store](../reference/glossary.md#evidence-store) credentials
+on the machine running `fcx`.
+
+1. Configure an SSH alias, such as `builder`, for non-interactive Docker
+   access. Verify its host key. Use an alias without a user, port or path
+   in the URL. Set those options in your SSH config.
+2. Share the workspace at the same absolute path on both machines. Use
+   matching user IDs and a writable filesystem that supports SQLite locking.
+   Any separate mounts, including CA files, need matching paths too.
+3. Set the group ID of the remote `/var/run/docker.sock`. Replace the
+   example value with the actual non-root group ID.
+
+    ```bash
+    unset DOCKER_CONTEXT
+    export DOCKER_HOST=ssh://builder
+    export FC_REMOTE_DOCKER_GID=987
+    export FC_RUNNER=remote
+    fcx verify
+    ```
+
+Before it passes model credentials to the runner, `fcx` checks the
+remote user can remove a fresh marker in the run folder. The check runs
+without network access or the Docker socket.
+It stops if the check fails. It does not copy your workspace.
+
+If you lose the connection, check that the old runner has stopped before
+retrying the same run. Keep the shared state directory in place. To go
+back to local runs, unset `FC_RUNNER`, `DOCKER_HOST` and
+`FC_REMOTE_DOCKER_GID`.
 
 ---
 
@@ -4530,7 +4564,9 @@ In the container, `fc-runner` gets the Docker socket and the run folder,
 mounted at the same path as on the host. So every path it hands Docker,
 such as the checkout a compose file builds from, means the same to the
 engine. It publishes no port. `FC_RUNNER=host` or `FC_RUNNER=container`
-picks the mode by hand. See [Run on a Mac](../how-to/run-on-a-mac.md).
+picks the mode by hand. In `remote` mode, the runner and sandbox share a
+trusted Linux host. The run folder must have the same path on both machines.
+See [Use a remote Docker engine](../how-to/run-on-a-mac.md#use-a-remote-docker-engine).
 
 CI that runs `fcx` itself in the release image works the same way:
 `FC_SELF_CONTAINER` names that container, and `fc-runner` beside `fcx`
@@ -7174,7 +7210,8 @@ Two more settings are `fcx`'s own and stay with it:
 
 | Variable | What it sets |
 |---|---|
-| `FC_RUNNER` | `host` starts `fc-runner` as a process beside `fcx`. `container` starts it in the release image, which sets `FC_SELF_CONTAINER`. The default is `container` on macOS and `host` elsewhere |
+| `FC_RUNNER` | `host` starts `fc-runner` as a process beside `fcx`. `container` starts it in the release image, which sets `FC_SELF_CONTAINER`. `remote` uses the same image on a [trusted remote Docker engine](../how-to/run-on-a-mac.md#use-a-remote-docker-engine). The default is `container` on macOS and `host` elsewhere |
+| `FC_REMOTE_DOCKER_GID` | Numeric group ID of the remote Docker socket. Required in remote mode. Stays on the host |
 | `FC_RUNNER_IMAGE` | The image container mode runs. The default is `ghcr.io/mattjcoles/feature-complete` tagged with `fcx`'s version |
 
 In container mode the runner's environment loses the variables that name
