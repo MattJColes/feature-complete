@@ -1,8 +1,8 @@
 # Plan
 
-**Active work: Phase 4.** Follow the [implementation tasks](../openspec/changes/0007-phase-4-scale/tasks.md)
-from task 81. Earlier gates retain their recorded outcomes. Open acceptance
-checks move to [final acceptance](#final-acceptance) after implementation.
+**Phase 4 implementation is archived.** The [final acceptance](#final-acceptance)
+checklist remains open. Earlier gates retain their recorded outcomes.
+A merged feature does not count as a successful benchmark.
 
 The [original specification brief](spec-prompt.md) is historical.
 Use the [living specs](../openspec/specs/) for current requirements.
@@ -81,9 +81,22 @@ can proceed while the team gate remains open.
 
 ## Phase 4: Scale
 
-Start with bounded parallel criteria, then cover CLI and worker apps,
-remote sandboxes, headed `fcx drive` and advisory fix suggestions. See
-the [Phase 4 proposal](../openspec/changes/0007-phase-4-scale/proposal.md).
+The [implementation record](../openspec/changes/archive/2026-12-24-0007-phase-4-scale/tasks.md)
+covers tasks 81 to 89. These changes still need the combined release checks below.
+
+- [Serial recovery](https://github.com/MattJColes/feature-complete/pull/256),
+  [app isolation](https://github.com/MattJColes/feature-complete/pull/257),
+  [bounded batches](https://github.com/MattJColes/feature-complete/pull/258)
+  and [manifest configuration](https://github.com/MattJColes/feature-complete/pull/259).
+  Runs stay serial by default.
+- [CLI evidence](https://github.com/MattJColes/feature-complete/pull/260)
+  and [worker completion](https://github.com/MattJColes/feature-complete/pull/261).
+- [Remote Docker placement](https://github.com/MattJColes/feature-complete/pull/262)
+  with a trusted SSH alias and a shared workspace.
+- [Interactive drive](https://github.com/MattJColes/feature-complete/pull/263)
+  for one local VNC viewer.
+- [Advisory test fixes](https://github.com/MattJColes/feature-complete/pull/264)
+  beside the cited evidence.
 
 The [mutation testing change](../openspec/changes/archive/2026-12-22-0005-mutation-testing/proposal.md)
 adds a check on changed lines for changes lgtmaybe rates as risky. Its
@@ -110,7 +123,7 @@ blocked or unrun checks open. A green PR alone cannot close these gates.
 ### Account settings and decisions
 
 - [ ] Repo description, homepage and topics (Settings, About)
-- [ ] Turn on private vulnerability reporting (Settings, Security)
+- [x] Private vulnerability reporting enabled. Verified through the GitHub repository API on 24 December 2026.
 - [ ] Branch protection on `main`: PRs only, require the `check` status
       (from `ci.yml`) and `commitlint`
 - [ ] Docs domain ([steps](../docs/how-to/set-up-the-docs-domain.md)):
