@@ -25,9 +25,12 @@ func NewPage(a *browser.Attempt) Page {
 
 type playwrightPage struct{ a *browser.Attempt }
 
-// locate finds an element by its ARIA role and exact accessible name, the
-// way the snapshot names it.
+// A plain "text:" snapshot row has no ARIA role. Never fall back from a
+// named control to a text match, which could act on another element.
 func locate(p playwright.Page, t Target) playwright.Locator {
+	if t.Role == "text" {
+		return p.GetByText(t.Name, playwright.PageGetByTextOptions{Exact: playwright.Bool(true)}).Filter(playwright.LocatorFilterOptions{Visible: playwright.Bool(true)})
+	}
 	return p.GetByRole(playwright.AriaRole(t.Role), playwright.PageGetByRoleOptions{
 		Name: t.Name, Exact: playwright.Bool(true),
 	})

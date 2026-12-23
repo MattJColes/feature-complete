@@ -177,6 +177,28 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 			t.Fatal(err)
 		}
 		page := tools.NewPage(a)
+		t.Run("exact visible snapshot text", func(t *testing.T) {
+			if err := a.Page().SetContent(`<div hidden>English</div><span>English (US)</span><span onclick="this.textContent='French'">English</span>`); err != nil {
+				t.Fatal(err)
+			}
+			target := tools.Target{Role: "text", Name: "English"}
+			if err := page.Click(t.Context(), target); err != nil {
+				t.Fatal(err)
+			}
+			target.Name = "French"
+			value, err := page.Inspect(t.Context(), target, "text")
+			if err != nil || value == nil || *value != "French" {
+				t.Fatalf("text after click: %v, %v", value, err)
+			}
+		})
+		t.Run("ambiguous text cannot click", func(t *testing.T) {
+			if err := a.Page().SetContent(`<div>English</div><div>English</div>`); err != nil {
+				t.Fatal(err)
+			}
+			if err := page.Click(t.Context(), tools.Target{Role: "text", Name: "English"}); err == nil {
+				t.Fatal("ambiguous text clicked")
+			}
+		})
 		t.Run("autofocus before interaction", func(t *testing.T) {
 			testAutofocus(t, a, page)
 		})

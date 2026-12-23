@@ -60,7 +60,7 @@ type browserInput struct {
 func (Browser) Spec() model.Tool {
 	return model.Tool{
 		Name:        "browser",
-		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). drag moves the element named by role and name onto the element named by to_role and to_name. Use a fresh snapshot after the drop to confirm the order. hover reveals tooltips without clicking. hover, click, fill and select find an element by its ARIA role and accessible name. press takes a key such as Enter. inspect records a single live property. Use document_title alone for the tab title. Otherwise give role and optionally the exact accessible name. The element must be unique. Use check.equals on the recorded value, or check.missing for a missing attribute. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
+		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). drag moves the element named by role and name onto the element named by to_role and to_name. Use a fresh snapshot after the drop to confirm the order. hover reveals tooltips without clicking. hover, click, fill and select find an element by its ARIA role and accessible name. For a plain text: row with no named control, click, hover or inspect with role text and name set to its exact visible text. press takes a key such as Enter. inspect records a single live property. Use document_title alone for the tab title. Otherwise give role and optionally the exact accessible name. The element must be unique. Use check.equals on the recorded value, or check.missing for a missing attribute. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
@@ -104,6 +104,9 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	}
 	p := env.Page
 	t := Target{Role: in.Role, Name: in.Name}
+	if t.Role == "text" && (strings.TrimSpace(t.Name) == "" || (in.Action != "click" && in.Action != "hover" && in.Action != "inspect")) {
+		return failed("role text needs exact visible text as name and click, hover or inspect"), nil
+	}
 	var err error
 	switch in.Action {
 	case "navigate":
@@ -116,6 +119,9 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		return inspect(ctx, env, call, t, in.Property)
 	case "drag":
 		to := Target{Role: in.ToRole, Name: in.ToName}
+		if to.Role == "text" {
+			return failed("drag needs a destination ARIA role"), nil
+		}
 		if to.Role == "" || to.Name == "" {
 			return failed("drag needs to_role and to_name"), nil
 		}
