@@ -73,7 +73,15 @@ func runHelper() int {
 	case os.Getenv("FC_BLOCK_TESTS") != "":
 		f.blockTests = filepath.Join(dir, "in-tests")
 	}
-	r := run.New(run.Deps{
+	parallelism := 0
+	if os.Getenv("FC_KILL_ATTEMPT") == "parallel" {
+		parallelism = 2
+	}
+	if os.Getenv("FC_PARALLEL_TEST") != "" {
+		stages = &isolatedStages{fake: f}
+		parallelism = 2
+	}
+	r := run.New(run.Deps{Parallelism: parallelism,
 		Request: req, Stages: stages, Events: run.NewStream(io.Discard, req.RunKey, time.Now), Evidence: w,
 		RunnerVersion: "0.1.0-test", Log: os.Stderr,
 	})
@@ -88,7 +96,11 @@ func runHelper() int {
 	// DBOS resumes an unfinished run inside dbos.New. A pause here makes
 	// that resume start before Run, every time, rather than now and then.
 	time.Sleep(200 * time.Millisecond)
-	if _, err := r.Run(ctx, rt); err != nil {
+	var runnerRuntime runtime.Runtime = rt
+	if os.Getenv("FC_KILL_ATTEMPT") == "parallel" {
+		runnerRuntime = &finishSecondFirst{Runtime: rt, dir: dir, block: os.Getenv("FC_BLOCK_TESTS") != ""}
+	}
+	if _, err := r.Run(ctx, runnerRuntime); err != nil {
 		return fail(err)
 	}
 	return 0
@@ -169,7 +181,17 @@ func TestARunKilledInTheTestAuditResumesToTheSameVerdict(t *testing.T) {
 // results, and its run-result.json still counts what they spent, as a run
 // that was never interrupted does. Otherwise max_usd and the result
 // undercount every attempt that finished before the crash.
+func TestParallelResumeCountsEachChildOnce(t *testing.T) {
+	t.Setenv("FC_PARALLEL_TEST", "1")
+	checkResumedUsage(t)
+}
+
 func TestAResumedRunCountsTheAttemptsItDidNotRunAgain(t *testing.T) {
+	checkResumedUsage(t)
+}
+
+func checkResumedUsage(t *testing.T) {
+	t.Helper()
 	whole := t.TempDir()
 	helperRun(t, whole, false)
 	want := result(t, whole).Usage
@@ -224,11 +246,38 @@ type interruptedStages struct {
 	block bool
 }
 
+// Wait for the second durable result before signalling the parent to kill
+// the process. The first attempt stays blocked in its own sandbox.
+type finishSecondFirst struct {
+	runtime.Runtime
+	dir   string
+	block bool
+}
+
+func (r *finishSecondFirst) ChildRun(ctx context.Context, suffix string, input []byte) (runtime.ChildResult, error) {
+	wait, err := r.Runtime.ChildRun(ctx, suffix, input)
+	if err != nil || suffix != "c/2/a/1" {
+		return wait, err
+	}
+	out, err := wait()
+	if err != nil {
+		return nil, err
+	}
+	if r.block {
+		if err := os.WriteFile(filepath.Join(r.dir, "in-tests"), nil, 0o600); err != nil {
+			return nil, err
+		}
+	}
+	return func() ([]byte, error) { return out, nil }, nil
+}
+
+func (*interruptedStages) SupportsIsolatedSessions() bool { return true }
+
 func (s *interruptedStages) Boot(ctx context.Context) (run.Session, error) {
 	if _, err := s.fake.Boot(ctx); err != nil {
 		return nil, err
 	}
-	return s, nil
+	return &interruptedStages{fake: &fake{w: s.w, costPerAttempt: s.costPerAttempt}, dir: s.dir, block: s.block}, nil
 }
 
 func (s *interruptedStages) Epoch() string {
@@ -239,14 +288,22 @@ func (s *interruptedStages) Epoch() string {
 }
 
 func (s *interruptedStages) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, n int, epoch string, limit budget.Limit) (agent.AttemptResult, error) {
-	if c.Number == 2 && s.block {
+	interrupted := 2
+	if os.Getenv("FC_KILL_ATTEMPT") == "parallel" {
+		interrupted = 1
+		if s.block && c.Number == 1 {
+			<-ctx.Done()
+			return agent.AttemptResult{}, ctx.Err()
+		}
+	}
+	if c.Number == interrupted && s.block {
 		if err := os.WriteFile(filepath.Join(s.dir, "in-tests"), nil, 0o600); err != nil {
 			return agent.AttemptResult{}, err
 		}
 		<-ctx.Done()
 		return agent.AttemptResult{}, ctx.Err()
 	}
-	if c.Number == 1 && !s.block {
+	if c.Number != interrupted && !s.block {
 		return agent.AttemptResult{}, fmt.Errorf("repeated completed criterion")
 	}
 	if epoch != s.Epoch() {
@@ -257,6 +314,16 @@ func (s *interruptedStages) Attempt(ctx context.Context, rt runtime.Runtime, c c
 
 func TestResumeAfterKillDuringSecondCriterion(t *testing.T) {
 	t.Setenv("FC_KILL_ATTEMPT", "1")
+	checkAttemptRecovery(t, 1, 2)
+}
+
+func TestResumeAfterSecondParallelChildFinishes(t *testing.T) {
+	t.Setenv("FC_KILL_ATTEMPT", "parallel")
+	checkAttemptRecovery(t, 2, 1)
+}
+
+func checkAttemptRecovery(t *testing.T, first, second int) {
+	t.Helper()
 	dir := t.TempDir()
 	helperRun(t, dir, true)
 	helperRun(t, dir, false)
@@ -264,9 +331,9 @@ func TestResumeAfterKillDuringSecondCriterion(t *testing.T) {
 	if got.Resumed == nil || *got.Resumed != 1 {
 		t.Fatalf("expected one recovery, got %v", got.Resumed)
 	}
-	if len(got.Criteria) != 2 || got.Criteria[0].Attempts != 1 || got.Criteria[1].Attempts != 2 ||
+	if len(got.Criteria) != 2 || got.Criteria[0].Attempts != first || got.Criteria[1].Attempts != second ||
 		got.Criteria[0].Status != contract.StatusVerified || got.Criteria[1].Status != contract.StatusVerified {
-		t.Errorf("expected a replayed first criterion and fresh second attempt, got %+v", got.Criteria)
+		t.Fatalf("want attempt counts %d and %d, got %+v", first, second, got.Criteria)
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "evidence", capture.IndexFile))
 	if err != nil {

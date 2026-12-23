@@ -94,10 +94,17 @@ func helper() int {
 		if _, err := rt.Step(ctx, "one", runtime.Safe, step("step1")); err != nil {
 			return nil, err
 		}
+		runChild := func() ([]byte, error) {
+			wait, err := rt.ChildRun(ctx, "c/1/a/1", []byte("child in"))
+			if err != nil {
+				return nil, err
+			}
+			return wait()
+		}
 		var child []byte
 		if childFirst {
 			var err error
-			if child, err = rt.ChildRun(ctx, "c/1/a/1", []byte("child in")); err != nil {
+			if child, err = runChild(); err != nil {
 				return nil, err
 			}
 		}
@@ -119,7 +126,7 @@ func helper() int {
 			return nil, err
 		}
 		if !childFirst {
-			if child, err = rt.ChildRun(ctx, "c/1/a/1", []byte("child in")); err != nil {
+			if child, err = runChild(); err != nil {
 				return nil, err
 			}
 		}

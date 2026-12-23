@@ -64,12 +64,19 @@ func (m *Memory) Step(ctx context.Context, _ string, _ Class, fn StepFunc) ([]by
 }
 
 // ChildRun runs the attempt workflow under <parent id>/<suffix>.
-func (m *Memory) ChildRun(ctx context.Context, suffix string, input []byte) ([]byte, error) {
+func (m *Memory) ChildRun(ctx context.Context, suffix string, input []byte) (ChildResult, error) {
 	if m.wf.Attempt == nil {
 		return nil, errors.New("runtime: no attempt workflow")
 	}
 	parent, _ := ctx.Value(idKey{}).(string)
-	return m.wf.Attempt(context.WithValue(ctx, idKey{}, parent+"/"+suffix), input)
+	done := make(chan struct{})
+	var out []byte
+	var err error
+	go func() {
+		defer close(done)
+		out, err = m.wf.Attempt(context.WithValue(ctx, idKey{}, parent+"/"+suffix), input)
+	}()
+	return func() ([]byte, error) { <-done; return out, err }, nil
 }
 
 // Recoveries is always 0: in memory nothing is ever resumed.

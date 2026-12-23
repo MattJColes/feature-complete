@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -345,7 +346,7 @@ func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, s
 		return err
 	}
 	r.setSessions(s.criteria, sessions)
-	if err := r.exerciseStage(ctx, s, b, started); err != nil {
+	if err := r.exerciseStage(ctx, s, b, started, len(sessions)); err != nil {
 		return err
 	}
 	return r.testStage(ctx, s, session, b, started)
@@ -388,37 +389,57 @@ func (r *Runner) sweepStage(ctx context.Context, s *state, session Session) erro
 	return r.finishStage(ctx, contract.StageSweep, t0, "ok", "")
 }
 
-// exerciseStage runs each criterion's attempts in turn, checking the
+// exerciseStage starts one batch of isolated criteria at a time, checking the
 // budget before each, and stops starting new ones once it runs out. An
 // attempt checks the budget before each model turn too, and one it stopped
 // stops the run.
-func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, started time.Time) error {
+func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, started time.Time, width int) error {
 	t0 := r.d.Now()
 	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageExercise}); err != nil {
 		return err
 	}
 	limit := budget.Limit{Budget: b, Started: started, Now: r.d.Now}
 	var stopped string
-	for i := range s.in.Criteria {
-		cr := &s.in.Criteria[i]
-		stop, err := r.checkBudget(ctx, s, limit, fmt.Sprintf("budget/c/%d", cr.Criterion.Number), "")
-		if err != nil {
-			return err
+	for batch := range slices.Chunk(s.in.Criteria, width) {
+		var pending []pendingCriterion
+		var batchErr error
+		for _, cr := range batch {
+			if ctx.Err() != nil {
+				batchErr = ctx.Err()
+				break
+			}
+			stop, err := r.checkBudget(ctx, s, limit, fmt.Sprintf("budget/c/%d", cr.Criterion.Number), "")
+			if err != nil || stop != "" {
+				batchErr = err
+				s.exhausted = stop
+				break
+			}
+			wait, err := r.startCriterion(ctx, cr.Criterion, started)
+			if err != nil {
+				batchErr = err
+				break
+			}
+			pending = append(pending, wait)
 		}
-		if stop != "" {
-			s.exhausted = stop
-			break
+		// Drain started children before releasing their apps, even on a partial launch.
+		for i, wait := range pending {
+			run, why, err := wait()
+			if err != nil {
+				batchErr = errors.Join(batchErr, err)
+				continue
+			}
+			batch[i].Attempt = run
+			if err := r.announceEvidence(ctx); err != nil {
+				batchErr = errors.Join(batchErr, err)
+			}
+			if stopped == "" {
+				stopped = why
+			}
 		}
-		run, why, err := r.criterion(ctx, cr.Criterion, started)
-		if err != nil {
-			return r.failStage(ctx, contract.StageExercise, t0, err)
+		if batchErr != nil {
+			return r.failStage(ctx, contract.StageExercise, t0, batchErr)
 		}
-		cr.Attempt = run
-		if err := r.announceEvidence(ctx); err != nil {
-			return err
-		}
-		if why != "" {
-			stopped = why
+		if s.exhausted != "" || stopped != "" {
 			break
 		}
 	}
@@ -469,25 +490,37 @@ func (r *Runner) warnUnpriced(s *state, spent runtime.Usage) {
 	}
 }
 
-// criterion runs one criterion's attempts as child workflows, between
+type pendingCriterion func() (*verdict.AttemptRun, string, error)
+
+// startCriterion runs one criterion's attempts as child workflows, between
 // two recorded times that bound its evidence. It also returns why the
 // budget stopped the attempt, if it did.
-func (r *Runner) criterion(ctx context.Context, c contract.Criterion, started time.Time) (*verdict.AttemptRun, string, error) {
+func (r *Runner) startCriterion(ctx context.Context, c contract.Criterion, started time.Time) (pendingCriterion, error) {
 	start, err := r.clockStep(ctx, fmt.Sprintf("c/%d/start", c.Number))
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	slot := r.currentSession(c.ID)
 	epoch := slot.app.Epoch()
-	res, err := agent.Attempts(ctx, r.runtime(), c.Number, r.d.MaxAttempts, func(k int) ([]byte, error) {
+	wait, err := agent.StartAttempts(ctx, r.runtime(), c.Number, r.d.MaxAttempts, func(k int) ([]byte, error) {
 		if err := r.emit(ctx, &contract.AttemptStarted{CriterionID: c.ID, Attempt: k, SandboxEpoch: slot.epoch}); err != nil {
 			return nil, err
 		}
 		return json.Marshal(attemptInput{Criterion: c, Attempt: k, Epoch: epoch, Started: started})
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
+	return func() (*verdict.AttemptRun, string, error) {
+		res, err := wait()
+		if err != nil {
+			return nil, "", err
+		}
+		return r.finishCriterion(ctx, c, start, res)
+	}, nil
+}
+
+func (r *Runner) finishCriterion(ctx context.Context, c contract.Criterion, start time.Time, res agent.AttemptResult) (*verdict.AttemptRun, string, error) {
 	end, err := r.clockStep(ctx, fmt.Sprintf("c/%d/end", c.Number))
 	if err != nil {
 		return nil, "", err

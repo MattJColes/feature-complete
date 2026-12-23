@@ -122,9 +122,13 @@ func agentHelper() int {
 	ready := make(chan struct{})
 	run := func(ctx context.Context, _ []byte) ([]byte, error) {
 		<-ready
-		res, err := agent.Attempts(ctx, rt, 2, agent.DefaultMaxAttempts, func(n int) ([]byte, error) {
+		wait, err := agent.StartAttempts(ctx, rt, 2, agent.DefaultMaxAttempts, func(n int) ([]byte, error) {
 			return json.Marshal(n)
 		})
+		if err != nil {
+			return nil, err
+		}
+		res, err := wait()
 		if err != nil {
 			return nil, err
 		}
