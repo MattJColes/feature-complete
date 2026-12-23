@@ -224,6 +224,10 @@ def test_ci_isolates_linux_integration_tests_and_runs_the_full_suite() -> None:
     script = test["run"]
     assert "integration) set -- ./tests" in script
     assert "all) set -- ./tests ./internal/runner/stages/testaudit ./..." in script
-    assert "go list ./internal/runner/stages/testaudit ./... | grep -Fxv" in script
+    assert "integration=$(go list ./tests)" in script
+    assert 'go list ./internal/runner/stages/testaudit ./... | grep -Fxv "$integration"' in script
+    assert 'mapfile -t args <<< "$packages"' in script
+    assert 'set -- "${args[@]}"' in script
+    assert "*) exit 1" in script
     assert 'go test -race -timeout 30m "$@"' in script
     assert "go" in workflow["jobs"]["check"]["needs"]
