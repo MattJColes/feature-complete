@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.24.4](https://github.com/MattJColes/feature-complete/compare/v0.24.3...v0.24.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* distinguish ambiguous browser targets with Playwright references ([47a7406](https://github.com/MattJColes/feature-complete/commit/47a7406be0878fe625d4ded4dd25fe91fc8b681bb274f7132bdbeed299c5b17e))
+* distinguish ambiguous browser targets with Playwright references ([7eb0e71](https://github.com/MattJColes/feature-complete/commit/7eb0e71a42924f1fb4d2efa8d4bee66dcd36621d99398ca94de519a263164c9b))
+* drain git archive padding before waiting for checkout ([fa1967f](https://github.com/MattJColes/feature-complete/commit/fa1967f96b79f857bfff06d9673b3b3cb8191f569eb7927fd1659e9b3cc43aae))
+* drain git archive padding before waiting for checkout ([facb784](https://github.com/MattJColes/feature-complete/commit/facb7843930e6489aefc5d4ec30786c894e4036d0a622368fde0eba840efa6f6))
+* guide the agent to inspect state by observed control role ([0a08b0d](https://github.com/MattJColes/feature-complete/commit/0a08b0d340f40abf12b7336ded69db9a32c7b211b3d3c4da91c15d4355d57788))
+* guide the agent to inspect state by observed control role ([bf544b1](https://github.com/MattJColes/feature-complete/commit/bf544b154aab1a9a50c55690f1564ef6ae4abda1e782d0d68975b863b9e8590e))
+* insert literal text into the focused editor without treating it as a key ([936ed08](https://github.com/MattJColes/feature-complete/commit/936ed082d2484b7ac4fa5a130969d4670da6647c53caa443074cd68e5a666613))
+* insert literal text into the focused editor without treating it as a key ([710fa14](https://github.com/MattJColes/feature-complete/commit/710fa144fe86e061cad2d51136c8358c40eaaa8a5cd34c0e9f775f273f80c4ef))
+* keep UI assertions scoped to the requested controls ([f1e5a23](https://github.com/MattJColes/feature-complete/commit/f1e5a23503fc480d25f877879b447abeeb74c29878a01377b1ee10bbb8ebed3d))
+* keep UI assertions scoped to the requested controls ([a632107](https://github.com/MattJColes/feature-complete/commit/a6321072d164819cd5905a9ec145793668cfc6a03efa14d3a516361bf53a09cb))
+* observe keyboard focus before interacting with a control ([1b57924](https://github.com/MattJColes/feature-complete/commit/1b57924bd3c9862ee197e3ac510b6bec6e95c62c529bb0fb466ae4d45411b1d7))
+* observe keyboard focus before interacting with a control ([108211b](https://github.com/MattJColes/feature-complete/commit/108211b25e503ebb5ac96cfaebe54d28231758c925a0f4a928f54bd04d5bf980))
+* observe textarea rows, placeholders and vertical overflow ([#242](https://github.com/MattJColes/feature-complete/issues/242)) ([35f5ed0](https://github.com/MattJColes/feature-complete/commit/35f5ed03786324ac20bdb8a4a23fdbd29bdc4380691a58702d80c61bbf3fec26))
+* prompt for progress after three identical snapshots ([fc98ff4](https://github.com/MattJColes/feature-complete/commit/fc98ff4e96d6801320ea653adc8f6a78ef98442cab8a545b9e462e7f1a8cfe00))
+* prompt for progress after three identical snapshots ([adba21b](https://github.com/MattJColes/feature-complete/commit/adba21bb59d5db3389fc142d3cde425f861cb1a3aa090e8637c4f0e050de421e))
+* report tool error counts separately on exhausted attempts ([ac0afe3](https://github.com/MattJColes/feature-complete/commit/ac0afe37ed016aa941bf1692e79ebafc779a6feb855754c5017df40e9396c4ae))
+* report tool error counts separately on exhausted attempts ([aaee722](https://github.com/MattJColes/feature-complete/commit/aaee72228104fb86e42c355cf04bbf5dc0f3f8a84d039dad23d91c3b9b5f4b3a))
+* reserve the final criterion turn for an evidence-based proposal ([5fca3de](https://github.com/MattJColes/feature-complete/commit/5fca3de1bb344d2990d073c2a5c2f36a2fe3c0107baa89c22ba1505fbfe54e0e))
+* reserve the final criterion turn for an evidence-based proposal ([a88ac38](https://github.com/MattJColes/feature-complete/commit/a88ac38190daa669dcb20b6e80e2e74a3bec9de86c468147238c8e014b5998f0))
+* target plain snapshot text without guessing an ARIA role ([8756ccd](https://github.com/MattJColes/feature-complete/commit/8756ccd116ce7370f4ba8ef9cfa8b401d868538588197f31ef373d2954ab97ff))
+* target plain snapshot text without guessing an ARIA role ([d40cfbb](https://github.com/MattJColes/feature-complete/commit/d40cfbb27bf4a6d80d3dc4d7967e0c1acde64040cf671192cb5fdb4734dd2dfb))
+* upload a bounded in-memory fixture to a unique file input ([a2413c9](https://github.com/MattJColes/feature-complete/commit/a2413c90c4575fe7dca1f932ed5393bd2ef99b05c43ba4f8f3dc07beb8723bed))
+* upload a bounded in-memory fixture to a unique file input ([302d673](https://github.com/MattJColes/feature-complete/commit/302d673fe5444f94d56d666504be16b3fcb116ffec6bbb647648e389edc7b6b4))
+
 ## [0.24.3](https://github.com/MattJColes/feature-complete/compare/v0.24.2...v0.24.3) (2026-12-22)
 
 
