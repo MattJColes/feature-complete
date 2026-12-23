@@ -11,9 +11,9 @@ ADR 0005 (target lock), ADR 0012 (browser and media). Schema:
 
 ### Requirement: The agent gets a fixed tool set locked to the sandbox
 
-Only `browser`, `http`, `shell` and `check` SHALL be available. Each MUST declare its replay class and refuse origins outside `app.base_url` and `app.extra_origins`.
-`http` sends one request, recording redirects without following them. `shell` runs each command in a fresh container of a named sandbox service, never a running one.
-`browser` can navigate, hover, drag and drop, click, fill, select, press, upload a fixture, read the ARIA snapshot and take a screenshot.
+Tools SHALL be limited to `browser`, `http`, `shell` and `check`. Each MUST declare its replay class and refuse origins outside `app.base_url` and `app.extra_origins`.
+`http` sends one request and records redirects without following them. `shell` runs each command in a fresh container of a named sandbox service.
+`browser` supports navigation, hover, drag and drop, click, fill, select, press, fixture upload, ARIA snapshots and screenshots. `targets` shows the ARIA tree with refs as guidance only.
 
 #### Scenario: checking recorded data
 - **WHEN** the agent uses `check`

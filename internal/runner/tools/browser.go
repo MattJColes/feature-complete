@@ -15,7 +15,8 @@ import (
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 )
 
-// Target finds an element by its ARIA role and accessible name, never by CSS.
+// Target names an accessible role, visible text or a Playwright reference.
+// It never accepts a selector from the caller.
 type Target struct {
 	Role string
 	Name string
@@ -34,6 +35,7 @@ type Page interface {
 	Press(ctx context.Context, key string) error
 	// Snapshot is the page's ARIA snapshot as text.
 	Snapshot(ctx context.Context) (string, error)
+	Targets(ctx context.Context) (string, error)
 	// Screenshot is a PNG of the viewport.
 	Screenshot(ctx context.Context) ([]byte, error)
 	URL() string
@@ -60,13 +62,13 @@ type browserInput struct {
 func (Browser) Spec() model.Tool {
 	return model.Tool{
 		Name:        "browser",
-		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). drag moves the element named by role and name onto the element named by to_role and to_name. Use a fresh snapshot after the drop to confirm the order. hover reveals tooltips without clicking. hover, click, fill and select find an element by its ARIA role and accessible name. For a plain text: row with no named control, click, hover or inspect with role text and name set to its exact visible text. press takes a key such as Enter. inspect records a single live property. Use document_title alone for the tab title. Otherwise give role and optionally the exact accessible name. The element must be unique. Use check.equals on the recorded value, or check.missing for a missing attribute. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
+		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). drag moves the element named by role and name onto the element named by to_role and to_name. Use a fresh snapshot after the drop to confirm the order. hover reveals tooltips without clicking. hover, click, fill and select find an element by its ARIA role and accessible name. For a plain text: row with no named control, click, hover or inspect with role text and name set to its exact visible text. When a target is missing, unnamed or ambiguous, use targets instead of guessing roles. Use role ref and name e.g. e12 only for a reference shown there. Refresh after changes. Use snapshot for evidence. press takes a key such as Enter. inspect records a single live property. Use document_title alone for the tab title. Otherwise give role and optionally the exact accessible name. The element must be unique. Use check.equals on the recorded value, or check.missing for a missing attribute. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
   "required": ["action"],
   "properties": {
-    "action": {"enum": ["navigate", "inspect", "drag", "hover", "click", "fill", "select", "press", "snapshot", "screenshot"]},
+    "action": {"enum": ["navigate", "inspect", "targets", "drag", "hover", "click", "fill", "select", "press", "snapshot", "screenshot"]},
     "url": {"type": "string"},
     "property": {"type":"string","enum":["` + strings.ReplaceAll(properties, " ", `","`) + `"]},
     "to_role": {"type": "string"},
@@ -86,7 +88,7 @@ func (Browser) Class(input json.RawMessage) runtime.Class {
 	var in browserInput
 	_ = json.Unmarshal(input, &in)
 	switch in.Action {
-	case "navigate", "snapshot", "screenshot", "inspect":
+	case "navigate", "targets", "snapshot", "screenshot", "inspect":
 		return runtime.Safe
 	default:
 		return runtime.Unsafe
@@ -104,6 +106,9 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	}
 	p := env.Page
 	t := Target{Role: in.Role, Name: in.Name}
+	if (t.Role == "ref" && !validRef(t.Name)) || (in.ToRole == "ref" && !validRef(in.ToName)) {
+		return failed("use a reference from targets such as e12"), nil
+	}
 	if t.Role == "text" && (strings.TrimSpace(t.Name) == "" || (in.Action != "click" && in.Action != "hover" && in.Action != "inspect")) {
 		return failed("role text needs exact visible text as name and click, hover or inspect"), nil
 	}
@@ -139,6 +144,13 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 			return failed("press needs a key"), nil
 		}
 		err = p.Press(ctx, in.Key)
+	case "targets":
+		tree, err := p.Targets(ctx)
+		if err != nil {
+			return failed("targets failed: %s", env.redact(err.Error())), nil
+		}
+		shown, cut := shownOf(contract.EvidenceItem{}, env.redact(tree))
+		return Result{Content: "For targeting only.\n" + injection.Wrap(injection.Page, shown) + cut}, nil
 	case "snapshot":
 		return snapshot(ctx, env, call)
 	case "screenshot":
@@ -156,6 +168,10 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		return Result{Content: fmt.Sprintf("%s failed: %s", in.Action, env.redact(err.Error())), IsError: true, Action: true}, nil
 	}
 	return Result{Content: fmt.Sprintf("%s done. The page is now %s.", in.Action, env.redact(p.URL())), Action: true}, nil
+}
+
+func validRef(name string) bool {
+	return len(name) > 1 && name[0] == 'e' && strings.Trim(name[1:], "0123456789") == ""
 }
 
 var errNoTarget = errors.New("no target")
