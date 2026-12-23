@@ -20,7 +20,7 @@ Only `browser`, `http`, `shell` and `check` SHALL be available. Each MUST declar
 - **THEN** it can assert exchange status and response headers by case-insensitive name
 - **AND** it can assert text presence or absence in a body, transcript or page snapshot without reading headers, the page URL or binary files
 - **AND** text checks on snapshots with a textbox and code require a scope, either the page or one plain code output which can also be checked for emptiness
-- **AND** `inspect` records the live document title or a property of one element. Checks distinguish a missing attribute from an empty value and search only the value. The `focused` property checks keyboard focus without moving it or reading input.
+- **AND** `inspect` records the live document title or one element property, including textarea `rows` and `placeholder`. Checks distinguish missing attributes from empty values and search only the value. `focused` checks keyboard focus without moving it or reading input. `overflows-y` compares scroll height with client height and returns no value for zero client height.
 - **AND** `page_url` compares the browser URL recorded by each snapshot with an exact URL or app path, including query and fragment
 - **AND** unsupported evidence or a redacted URL returns a tool error without recording a passing or failing check
 - **AND** UI text checks on JavaScript responses ask for a browser snapshot and record no assertion

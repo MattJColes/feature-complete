@@ -111,6 +111,10 @@ func (pp playwrightPage) Inspect(ctx context.Context, t Target, property string)
 			raw, err = l.InnerText()
 		case "focused":
 			raw, err = l.Evaluate(`el => String(el.getRootNode().activeElement === el)`, nil)
+		case "rows":
+			raw, err = l.Evaluate(`el => el instanceof HTMLTextAreaElement ? el.getAttribute("rows") : null`, nil)
+		case "overflows-y":
+			raw, err = l.Evaluate(`el => el.clientHeight > 0 ? String(el.scrollHeight > el.clientHeight) : null`, nil)
 		case "disabled", "checked":
 			var state bool
 			if property == "disabled" {
