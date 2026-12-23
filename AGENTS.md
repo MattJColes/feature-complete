@@ -8,12 +8,11 @@ to look. For how a feature behaves, follow its pointer (`docs/explanation/`,
 
 ## Finding work
 
-Follow the [Phase 4 tasks](openspec/changes/0007-phase-4-scale/tasks.md)
-from task 81, one task per pull request. Keep routine tests, review and CI
-on each change. Track complex, human-led and paid checks in
-[final acceptance](plan/README.md#final-acceptance). Keep paid benchmarking
-paused until that stage and an approved budget. Earlier gates stay recorded
-in the [plan](plan/README.md).
+Use the [plan](plan/README.md) and [living specs](openspec/specs/) for
+current work. Phase 4 implementation tasks are archived. Keep routine
+tests, review and CI on each change. Track complex and human-led checks
+in [final acceptance](plan/README.md#final-acceptance). Paid benchmarking
+comes last and needs an approved budget. The Phase 3 gate remains open.
 
 ## What This Is
 
