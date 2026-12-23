@@ -8,8 +8,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 )
@@ -478,4 +481,153 @@ func must[T any](v T, err error) T {
 		panic(err)
 	}
 	return v
+}
+
+func remoteEnv() []string {
+	env := slices.DeleteFunc(environ(), func(kv string) bool {
+		return strings.HasPrefix(kv, "DOCKER_HOST=") || strings.HasPrefix(kv, ModeEnv+"=")
+	})
+	return append(env, "FC_RUNNER=remote", "DOCKER_HOST=ssh://builder", "FC_REMOTE_DOCKER_GID=987", "FC_RUNNER_IMAGE=fc-test:dev")
+}
+
+func TestRemoteSandboxUsesSharedStateAndKeepsSSHOnHost(t *testing.T) {
+	req, dir := setup(t, "crash-mid-run", "anthropic")
+	docker := fakeDocker(t, map[string]any{"runner": fakeRunner(t), "remote": true})
+	opts := Options{Docker: docker, Environ: remoteEnv()}
+	if _, err := Launch(t.Context(), req, opts); !errors.Is(err, ErrCrashed) {
+		t.Fatalf("lost runner: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "mode"), []byte("ok"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := Launch(t.Context(), req, opts)
+	if err != nil || out.Synthesised || out.Result.RunKey != req.RunKey {
+		t.Fatalf("remote retry: %+v, %v", out, err)
+	}
+	var runs int
+	for _, args := range dockerCalls(t, docker) {
+		if slices.Contains(args, "/usr/bin/unlink") {
+			for _, want := range []string{"--network none", "--read-only", "--cap-drop ALL", "--memory 32m", "--cpus 1", "--pids-limit 16", "--security-opt no-new-privileges:true"} {
+				if !strings.Contains(strings.Join(args, " "), want) {
+					t.Errorf("marker container missing %s", want)
+				}
+			}
+		}
+		if !slices.Contains(args, "fc-runner") {
+			continue
+		}
+		runs++
+		line := strings.Join(args, " ")
+		for _, want := range []string{"--group-add 987", "--cap-drop ALL", "source=" + dir + ",target=" + dir, "source=/var/run/docker.sock,target=/var/run/docker.sock"} {
+			if !strings.Contains(line, want) {
+				t.Errorf("missing %q in %s", want, line)
+			}
+		}
+	}
+	if runs != 2 {
+		t.Fatalf("got %d launches", runs)
+	}
+	for _, key := range seen(t, dir) {
+		if strings.HasPrefix(key, "DOCKER_") || strings.HasPrefix(key, "SSH_") || key == "GITHUB_TOKEN" {
+			t.Fatal(key)
+		}
+	}
+}
+
+func TestRemoteSandboxRefusesMissingShare(t *testing.T) {
+	req, _ := setup(t, "ok", "anthropic")
+	docker := fakeDocker(t, map[string]any{"remote": true, "missing_share": true})
+	out, err := Launch(t.Context(), req, Options{Docker: docker, Environ: remoteEnv()})
+	if err != nil || !out.Synthesised || out.Result.Verdict != contract.VerdictNotRunnable {
+		t.Fatalf("missing share: %+v, %v", out, err)
+	}
+	for _, args := range dockerCalls(t, docker) {
+		if slices.Contains(args, "fc-runner") || slices.Contains(args, "ANTHROPIC_API_KEY") {
+			t.Fatalf("launched before share check: %q", args)
+		}
+	}
+}
+
+func TestRemoteSandboxStopsOnCancellation(t *testing.T) {
+	req, dir := setup(t, "wait-then-clean-up", "anthropic")
+	docker := fakeDocker(t, map[string]any{"runner": fakeRunner(t), "remote": true})
+	if _, err := Launch(cancelOnceStarted(t, dir), req, Options{Docker: docker, Environ: remoteEnv()}); !errors.Is(err, ErrInterrupted) {
+		t.Fatalf("cancel: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cleaned")); err != nil {
+		t.Fatal(err)
+	}
+	if stop := callStarting(dockerCalls(t, docker), "stop"); len(stop) != 4 || stop[1] != "--time" || stop[2] != "120" {
+		t.Fatalf("wrong stop grace: %v", stop)
+	}
+}
+
+func TestRemoteSettingsFailClosed(t *testing.T) {
+	for _, tc := range []struct{ host, group, context string }{
+		{"", "987", ""}, {"tcp://builder", "987", ""}, {"ssh://builder", "987", "other"}, {"ssh://builder", "", ""}, {"ssh://builder", "0", ""}, {"ssh://-bad", "987", ""}, {"ssh://builder", "invalid", ""},
+	} {
+		if _, err := remoteGroup(getenv("DOCKER_HOST", tc.host, "FC_REMOTE_DOCKER_GID", tc.group, "DOCKER_CONTEXT", tc.context)); err == nil {
+			t.Errorf("accepted %+v", tc)
+		}
+	}
+}
+
+func TestMarkerMustDisappearLocally(t *testing.T) {
+	dir := t.TempDir()
+	err := checkSharedDir(container{Dir: dir}, func(...string) ([]byte, error) { return nil, nil })
+	if err == nil || !strings.Contains(err.Error(), "did not remove") {
+		t.Fatalf("marker still present: %v", err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+		t.Fatalf("leftover markers: %v, %v", files, err)
+	}
+}
+
+func TestDockerSetupHonoursEarlierDeadline(t *testing.T) {
+	docker := fakeDocker(t, map[string]any{"hang": "version"})
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	_, err := containerCommand(ctx, containerSpec{docker: docker, environ: containerEnv(t)})
+	if err == nil || !errors.Is(ctx.Err(), context.DeadlineExceeded) || callStarting(dockerCalls(t, docker), "version") == nil {
+		t.Fatalf("setup: %v, %v", err, ctx.Err())
+	}
+}
+
+func TestHungDockerStopIsReaped(t *testing.T) {
+	docker := fakeDocker(t, map[string]any{"hang": "stop"})
+	cmd := exec.CommandContext(t.Context(), docker, "version")
+	stopContainer(t.Context(), cmd, docker, nil, "test-runner")
+	if cmd.WaitDelay != cleanupGrace+stopSlack {
+		t.Fatalf("stop deadline %v", cmd.WaitDelay)
+	}
+	cmd.WaitDelay = time.Second
+	if err := cmd.Cancel(); err != nil {
+		t.Fatal(err)
+	}
+	var proc *os.Process
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if proc == nil {
+			raw, err := os.ReadFile(filepath.Join(filepath.Dir(docker), "blocked"))
+			if err != nil || len(raw) == 0 {
+				continue
+			}
+			pid, err := strconv.Atoi(string(raw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			proc, err = os.FindProcess(pid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := proc.Release(); err != nil {
+					t.Error(err)
+				}
+			}()
+		}
+		if err := proc.Signal(syscall.Signal(0)); errors.Is(err, os.ErrProcessDone) || errors.Is(err, syscall.ESRCH) {
+			return
+		}
+	}
+	t.Fatal("docker stop did not start and exit within the bound")
 }

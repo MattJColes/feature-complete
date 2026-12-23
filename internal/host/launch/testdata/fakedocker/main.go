@@ -21,14 +21,18 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 type config struct {
-	Runner    string `json:"runner"`
-	Down      bool   `json:"down"`
-	NoImage   bool   `json:"no_image"`
-	PullFails bool   `json:"pull_fails"`
-	Context   string `json:"context"`
+	Hang         string `json:"hang"`
+	Remote       bool   `json:"remote"`
+	MissingShare bool   `json:"missing_share"`
+	Runner       string `json:"runner"`
+	Down         bool   `json:"down"`
+	NoImage      bool   `json:"no_image"`
+	PullFails    bool   `json:"pull_fails"`
+	Context      string `json:"context"`
 }
 
 func main() {
@@ -40,6 +44,9 @@ func main() {
 	must(err)
 	must(json.Unmarshal(raw, &cfg))
 	args := os.Args[1:]
+	if cfg.Remote && os.Getenv("DOCKER_HOST") != "ssh://builder" {
+		os.Exit(1)
+	}
 	line, err := json.Marshal(args)
 	must(err)
 	f, err := os.OpenFile(filepath.Join(dir, "calls"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
@@ -48,6 +55,11 @@ func main() {
 	must(err)
 	must(f.Close())
 
+	if args[0] == cfg.Hang {
+		must(os.WriteFile(filepath.Join(dir, "blocked"), []byte(strconv.Itoa(os.Getpid())), 0600))
+		time.Sleep(15 * time.Second)
+		os.Exit(1)
+	}
 	sub := strings.Join(args[:min(2, len(args))], " ")
 	switch {
 	case cfg.Down && (args[0] == "version" || args[0] == "run" || args[0] == "image" || args[0] == "pull"):
@@ -77,6 +89,13 @@ func main() {
 		p, err := os.FindProcess(n)
 		must(err)
 		must(p.Signal(syscall.SIGTERM))
+	case cfg.Remote && args[0] == "run" && strings.Contains(strings.Join(args, " "), "--entrypoint /usr/bin/unlink"):
+		if cfg.MissingShare {
+			os.Exit(1)
+		}
+		if err := os.Remove(args[len(args)-1]); err != nil {
+			os.Exit(1)
+		}
 	case args[0] == "run":
 		os.Exit(run(dir, cfg, args[1:]))
 	default:

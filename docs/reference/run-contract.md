@@ -57,7 +57,8 @@ Two more settings are `fcx`'s own and stay with it:
 
 | Variable | What it sets |
 |---|---|
-| `FC_RUNNER` | `host` starts `fc-runner` as a process beside `fcx`. `container` starts it in the release image, which sets `FC_SELF_CONTAINER`. The default is `container` on macOS and `host` elsewhere |
+| `FC_RUNNER` | `host` starts `fc-runner` as a process beside `fcx`. `container` starts it in the release image, which sets `FC_SELF_CONTAINER`. `remote` uses the same image on a [trusted remote Docker engine](../how-to/run-on-a-mac.md#use-a-remote-docker-engine). The default is `container` on macOS and `host` elsewhere |
+| `FC_REMOTE_DOCKER_GID` | Numeric group ID of the remote Docker socket. Required in remote mode. Stays on the host |
 | `FC_RUNNER_IMAGE` | The image container mode runs. The default is `ghcr.io/mattjcoles/feature-complete` tagged with `fcx`'s version |
 
 In container mode the runner's environment loses the variables that name

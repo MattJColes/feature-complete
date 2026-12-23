@@ -104,3 +104,21 @@ MUST NOT choose a tool version.
 #### Scenario: a mutant reaches for the network
 - **WHEN** mutated code opens a connection to `pkg.example.com` during a test
 - **THEN** the connection fails, because the mutation container has no network
+
+### Requirement: Remote execution requires an explicit trusted host
+
+fcx SHALL use remote placement only when the operator selects it, with a Docker SSH alias and a non-root socket group. It MUST check the shared run directory before sending model credentials. The remote fc-runner MUST use the same Docker sandbox adapter, allowlisted environment and durable run directory as a local container.
+
+<!-- anchor: sandbox-hardening.remote -->
+
+#### Scenario: the run directory is missing
+- **WHEN** the remote engine cannot remove a fresh marker in the shared run directory
+- **THEN** fcx reports the sandbox as unavailable without launching fc-runner or passing model credentials
+
+#### Scenario: the runner stops mid-run
+- **WHEN** a remote runner crashes after starting the run
+- **THEN** fcx keeps the run key and workspace for recovery and does not switch to a local engine
+
+#### Scenario: cancellation
+- **WHEN** the operator cancels a connected remote run
+- **THEN** fcx asks the selected engine to stop its runner with the normal cleanup grace period

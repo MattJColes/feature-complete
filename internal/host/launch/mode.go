@@ -17,6 +17,7 @@ type Mode string
 const (
 	ModeHost      Mode = "host"
 	ModeContainer Mode = "container"
+	ModeRemote    Mode = "remote"
 )
 
 // The environment variables that choose the mode and the image.
@@ -42,13 +43,13 @@ func ModeFor(goos string, getenv func(string) string) (Mode, error) {
 		return ModeHost, nil
 	case string(ModeHost):
 		return ModeHost, nil
-	case string(ModeContainer):
+	case string(ModeContainer), string(ModeRemote):
 		if goos != "linux" && goos != "darwin" {
-			return "", fmt.Errorf("%s=container runs on Linux and macOS, not on %s: unset it", ModeEnv, goos)
+			return "", fmt.Errorf("%s=%s runs on Linux and macOS, not on %s: unset it", ModeEnv, v, goos)
 		}
-		return ModeContainer, nil
+		return Mode(v), nil
 	default:
-		return "", fmt.Errorf("%s is %q: set it to host or container, or unset it", ModeEnv, v)
+		return "", fmt.Errorf("%s is %q: set it to host, container or remote, or unset it", ModeEnv, v)
 	}
 }
 
@@ -69,6 +70,9 @@ func ImageFor(version string, getenv func(string) string) (string, error) {
 	}
 	return ReleaseImage + ":" + version, nil
 }
+
+// Container reports whether fc-runner uses the release image.
+func (m Mode) Container() bool { return m == ModeContainer || m == ModeRemote }
 
 // Placement is where fc-runner runs and, in container mode, the image.
 type Placement struct {

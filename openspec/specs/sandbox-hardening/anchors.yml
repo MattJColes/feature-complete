@@ -43,3 +43,10 @@ sandbox-hardening.mutation-tools:
     kind: function_declaration
     has: { field: name, regex: '^prepareTools$' }
   files: [internal/runner/sandbox/mutationtools.go]
+
+sandbox-hardening.remote:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^checkSharedDir$' }
+  files: [internal/host/launch/remote.go]

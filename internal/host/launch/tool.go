@@ -57,7 +57,7 @@ func Tool(ctx context.Context, req contract.Request, opts ToolOptions) error {
 		return err
 	}
 	env := BaseEnviron(environ)
-	if placement.Mode == ModeContainer {
+	if placement.Mode.Container() {
 		env = containerEnviron(env)
 	}
 	tail := &tailBuffer{max: stderrTail}
