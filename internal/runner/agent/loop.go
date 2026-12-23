@@ -156,6 +156,7 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 	// size: the rules cannot see it, so the attempt may not end verified.
 	uncounted := false
 	var did tally
+	var snapshots snapshotStreak
 	for turn := 1; turn <= cfg.MaxTurns; turn++ {
 		stop, err := budgetLeft(ctx, cfg, turn)
 		if err != nil {
@@ -216,6 +217,11 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 				return Outcome{}, fmt.Errorf("agent: %w", err)
 			}
 			out.Items = append(out.Items, r.Items...)
+			for _, item := range r.Items {
+				if snapshots.remind(item) {
+					r.Content += "\nThree identical snapshots recorded. Check the Then using existing evidence, try a different observation, or propose if ready. Repetition alone proves no outcome."
+				}
+			}
 			results = append(results, model.ToolResult{CallID: tc.ID, Content: r.Content, IsError: r.IsError})
 		}
 		msgs = append(msgs, model.Message{Role: model.RoleUser, ToolResults: results})
@@ -223,6 +229,29 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 	out.Proposal = Proposal{Status: contract.StatusUnverified, Reason: "max_turns",
 		Reasoning: fmt.Sprintf("The attempt reached max_turns (%d) without a proposal. %s", cfg.MaxTurns, did)}
 	return out, nil
+}
+
+// Compare recorded snapshots (including their URL) across intervening tools.
+// Three is a reminder threshold, never a limit on observing the page.
+type snapshotStreak struct {
+	digest string
+	count  int
+}
+
+func (s *snapshotStreak) remind(item contract.EvidenceItem) bool {
+	if item.Subkind != "aria_snapshot" {
+		return false
+	}
+	// Failed redactions share the digest of zero bytes.
+	if item.Redaction == contract.RedactionFailed || item.SHA256 == "" {
+		*s = snapshotStreak{}
+		return false
+	}
+	if s.digest != item.SHA256 {
+		s.digest, s.count = item.SHA256, 0
+	}
+	s.count++
+	return s.count == 3
 }
 
 // tally counts what an attempt spent its turns on, for the reasoning of one

@@ -469,3 +469,40 @@ func TestOneTurnCanStillCollectEvidence(t *testing.T) {
 		t.Fatalf("attempt = %+v", out)
 	}
 }
+
+type changingPage struct {
+	tools.Page
+	snapshots []string
+}
+
+func (p *changingPage) URL() string { return "http://app.test/" }
+
+func (p *changingPage) Snapshot(context.Context) (string, error) {
+	text := p.snapshots[0]
+	p.snapshots = p.snapshots[1:]
+	return text, nil
+}
+
+func TestThreeIdenticalSnapshotsPromptOnceWithoutStoppingTheAttempt(t *testing.T) {
+	page := &changingPage{snapshots: []string{"loading", "loading", "ready", "ready", "ready", "ready", "a\xff", "b\xff", "c\xff"}}
+	var turns [][]model.ToolCall
+	for range page.snapshots {
+		turns = append(turns, []model.ToolCall{use("browser", `{"action":"snapshot"}`)})
+	}
+	turns = append(turns, []model.ToolCall{use("propose", `{"status":"unverified","evidence_ids":[],"reasoning":"no proof"}`)})
+	cfg, env, m, _ := setup(t, page.URL(), turns...)
+	cfg.MaxTurns, env.Page = len(turns), page
+	out, err := agent.Loop(t.Context(), cfg, env, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Turns != 10 || len(out.Items) != 9 || out.Proposal.Status != contract.StatusUnverified {
+		t.Fatalf("attempt = %+v", out)
+	}
+	for i, req := range m.sent[1:] {
+		results := req.Messages[len(req.Messages)-1].ToolResults
+		if got := strings.Contains(results[0].Content, "Three identical snapshots"); got != (i == 4) {
+			t.Errorf("snapshot %d reminder = %t", i+1, got)
+		}
+	}
+}
