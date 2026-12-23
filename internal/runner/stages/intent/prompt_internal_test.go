@@ -81,6 +81,8 @@ func TestTheCriteriaPromptAsksForEachBehaviourAndNamedRoutes(t *testing.T) {
 		"its own criterion",
 		"Never invent a route",
 		"put that condition in Given",
+		"Name each affected control",
+		"unrelated controls or unchanged outputs",
 	} {
 		if !strings.Contains(criteriaSystem, want) {
 			t.Errorf("the criteria prompt does not say %q", want)

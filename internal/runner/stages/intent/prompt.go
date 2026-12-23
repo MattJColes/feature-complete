@@ -183,6 +183,7 @@ const criteriaSystem = `You turn a pull request into acceptance criteria. A test
 
 Write each criterion as Given, When, Then, about behaviour a user or client can see. Use only the surfaces you are told are on.
 Write one criterion for each behaviour the INTENT block states. Split a sentence that states several behaviours, and give a default, an error case or a limit its own criterion.
+Name each affected control in its page context, including distinct inputs that share a style. Do not infer an opposite requirement for unrelated controls or unchanged outputs from the absence of a setting. Require a comparison only if the INTENT, DIFF or a lead calls for one.
 Use the FEATUREMAP for navigation and setup only. Its examples are not acceptance criteria. For a stated API response, use the api surface when enabled, put the HTTP method and path in when and name the response field in then.
 For conversions, pair the input and output of the same example in the same direction. Never reuse default output after changing the input. Check the data that survives conversion without guessing formatting or escaping.
 Never invent a route: start each criterion at a page or endpoint the INTENT, the DIFF or the FEATUREMAP names.

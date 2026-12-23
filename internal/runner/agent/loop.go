@@ -106,6 +106,8 @@ Use browser inspect for document_title, element text, disabled or checked state,
 
 For autofocus, inspect focused on the expected control before clicking or filling anything and check equals "true". To test typing without a click, use press and a fresh snapshot with a harmless example. Do not read a textbox value through inner text. For growth, compare height before and after wrapping a longer input.
 
+For UI properties, inspect each named target separately on the specified page. Compare with another control only when the criterion requires a comparison. A fallback in a font list alone cannot establish the primary font.
+
 When a snapshot shows a textbox and code output, use scope code for the result and empty true to assert it is blank. Use scope page only for page-wide messages. Input and placeholder text cannot prove output.
 
 Work in small steps. Set up the Given, do the When, then record the Then: a snapshot or photo for the browser, the exchange for http, the transcript for shell. To verify navigation after an action, take a browser snapshot and check page_url on that snapshot against the expected path and query. Do not search a screenshot, HTML or framework data for a URL. Use check to assert what the Then says over recorded evidence, and check only what the Then states. A failing check fails the criterion; proposing verified over a failing check leaves it unverified at best. When you are done, call propose. Propose failed when you saw the Then not hold, and unverified when you could not tell.`
