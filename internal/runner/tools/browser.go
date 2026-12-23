@@ -33,6 +33,7 @@ type Page interface {
 	Fill(ctx context.Context, t Target, value string) error
 	Select(ctx context.Context, t Target, value string) error
 	Press(ctx context.Context, key string) error
+	InsertText(ctx context.Context, value string) error
 	// Snapshot is the page's ARIA snapshot as text.
 	Snapshot(ctx context.Context) (string, error)
 	Targets(ctx context.Context) (string, error)
@@ -62,13 +63,13 @@ type browserInput struct {
 func (Browser) Spec() model.Tool {
 	return model.Tool{
 		Name:        "browser",
-		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). drag moves the element named by role and name onto the element named by to_role and to_name. Use a fresh snapshot after the drop to confirm the order. hover reveals tooltips without clicking. hover, click, fill and select find an element by its ARIA role and accessible name. For a plain text: row with no named control, click, hover or inspect with role text and name set to its exact visible text. When a target is missing, unnamed or ambiguous, use targets instead of guessing roles. Use role ref and name e.g. e12 only for a reference shown there. Refresh after changes. Use snapshot for evidence. press takes a key such as Enter. inspect records a single live property. Use document_title alone for the tab title. Otherwise give role and optionally the exact accessible name. The element must be unique. Use check.equals on the recorded value, or check.missing for a missing attribute. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
+		Description: "Drive the app in the attempt's browser. navigate takes url (a path or a URL on the app). drag moves the element named by role and name onto the element named by to_role and to_name. Use a fresh snapshot after the drop to confirm the order. hover reveals tooltips without clicking. hover, click, fill and select find an element by its ARIA role and accessible name. For a plain text: row with no named control, click, hover or inspect with role text and name set to its exact visible text. When a target is missing, unnamed or ambiguous, use targets instead of guessing roles. Use role ref and name e.g. e12 only for a reference shown there. Refresh after changes. Use snapshot for evidence. press takes one key or chord such as Enter or Control++ (not Control+Plus). For literal text, fill a named control or use insert_text with value to replace the selection in the focused editor without key events. inspect records a single live property. Use document_title alone for the tab title. Otherwise give role and optionally the exact accessible name. The element must be unique. Use check.equals on the recorded value, or check.missing for a missing attribute. snapshot records the current page URL and accessibility tree. Use its evidence ID with check.page_url for navigation. screenshot records a photo, which cannot be searched for text. Other origins are refused.",
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
   "required": ["action"],
   "properties": {
-    "action": {"enum": ["navigate", "inspect", "targets", "drag", "hover", "click", "fill", "select", "press", "snapshot", "screenshot"]},
+    "action": {"enum": ["navigate", "inspect", "targets", "drag", "hover", "click", "fill", "select", "press", "insert_text", "snapshot", "screenshot"]},
     "url": {"type": "string"},
     "property": {"type":"string","enum":["` + strings.ReplaceAll(properties, " ", `","`) + `"]},
     "to_role": {"type": "string"},
@@ -139,6 +140,11 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		err = needTarget(t, func() error { return p.Fill(ctx, t, in.Value) })
 	case "select":
 		err = needTarget(t, func() error { return p.Select(ctx, t, in.Value) })
+	case "insert_text":
+		if in.Value == "" {
+			return failed("insert_text needs a value"), nil
+		}
+		err = p.InsertText(ctx, in.Value)
 	case "press":
 		if in.Key == "" {
 			return failed("press needs a key"), nil

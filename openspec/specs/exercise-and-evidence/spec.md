@@ -13,7 +13,7 @@ ADR 0005 (target lock), ADR 0012 (browser and media). Schema:
 
 Tools SHALL be limited to `browser`, `http`, `shell` and `check`. Each MUST declare its replay class and refuse origins outside `app.base_url` and `app.extra_origins`.
 `http` sends one request and records redirects without following them. `shell` runs each command in a fresh container of a named sandbox service.
-`browser` supports navigation, hover, drag and drop, click, fill, select, press, fixture upload, ARIA snapshots and screenshots. `targets` shows the ARIA tree with refs as guidance only.
+`browser` has navigation, hover, drag, click, fill, select, press, insert_text, fixture upload, ARIA snapshots and screenshots. `targets` shows the ARIA tree with refs for guidance.
 
 #### Scenario: checking recorded data
 - **WHEN** the agent uses `check`

@@ -88,6 +88,19 @@ func (pp playwrightPage) Targets(context.Context) (string, error) {
 	return tree, nil
 }
 
+func (pp playwrightPage) InsertText(ctx context.Context, value string) error {
+	return pp.a.Do(ctx, func(p playwright.Page) error { //nolint:wrapcheck // the tool reports it as is
+		n, err := p.Locator(":focus:read-write").Count()
+		if err != nil {
+			return fmt.Errorf("check focused editor: %w", err)
+		}
+		if n != 1 {
+			return fmt.Errorf("insert_text needs a focused editable control")
+		}
+		return p.Keyboard().InsertText(value) //nolint:wrapcheck // Do wraps it
+	})
+}
+
 func (pp playwrightPage) Snapshot(context.Context) (string, error) {
 	s, err := pp.a.Page().AriaSnapshot()
 	if err != nil {
