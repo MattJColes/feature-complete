@@ -66,14 +66,14 @@ type children struct {
 	inputs  []string
 }
 
-func (c *children) ChildRun(_ context.Context, suffix string, input []byte) ([]byte, error) {
+func (c *children) ChildRun(_ context.Context, suffix string, input []byte) (runtime.ChildResult, error) {
 	c.runs = append(c.runs, suffix)
 	c.inputs = append(c.inputs, string(input))
 	res, ok := c.answers[suffix]
 	if !ok {
 		return nil, fmt.Errorf("no answer for %s", suffix)
 	}
-	return json.Marshal(res)
+	return func() ([]byte, error) { return json.Marshal(res) }, nil
 }
 
 func TestAStaleAttemptStartsTheNext(t *testing.T) {
@@ -83,7 +83,14 @@ func TestAStaleAttemptStartsTheNext(t *testing.T) {
 		"c/3/a/2": done,
 	}}
 	input := func(n int) ([]byte, error) { return fmt.Appendf(nil, "attempt %d", n), nil }
-	res, err := agent.Attempts(t.Context(), rt, 3, agent.DefaultMaxAttempts, input)
+	attempts := func(rt runtime.Runtime, number, maxAttempts int, input func(int) ([]byte, error)) (agent.AttemptResult, error) {
+		wait, err := agent.StartAttempts(t.Context(), rt, number, maxAttempts, input)
+		if err != nil {
+			return agent.AttemptResult{}, err
+		}
+		return wait()
+	}
+	res, err := attempts(rt, 3, agent.DefaultMaxAttempts, input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,14 +104,14 @@ func TestAStaleAttemptStartsTheNext(t *testing.T) {
 	always := &children{answers: map[string]agent.AttemptResult{
 		"c/3/a/1": {Attempt: 1, Stale: true}, "c/3/a/2": {Attempt: 2, Stale: true},
 	}}
-	if _, err := agent.Attempts(t.Context(), always, 3, 2, input); err == nil || !strings.Contains(err.Error(), "stale") {
+	if _, err := attempts(always, 3, 2, input); err == nil || !strings.Contains(err.Error(), "stale") {
 		t.Errorf("a sandbox that keeps dying ends the criterion with an error, got %v", err)
 	}
-	if _, err := agent.Attempts(t.Context(), always, 3, 0, input); err == nil || !strings.Contains(err.Error(), "at least 1") {
+	if _, err := attempts(always, 3, 0, input); err == nil || !strings.Contains(err.Error(), "at least 1") {
 		t.Errorf("max attempts below 1 is an error, got %v", err)
 	}
 	last := &children{answers: map[string]agent.AttemptResult{"c/3/a/1": {Attempt: 1, Stale: true}, "c/3/a/2": done}}
-	if res, err := agent.Attempts(t.Context(), last, 3, 2, input); err != nil || res.Attempt != 2 {
+	if res, err := attempts(last, 3, 2, input); err != nil || res.Attempt != 2 {
 		t.Errorf("the last allowed attempt still runs: %+v, %v", res, err)
 	}
 }

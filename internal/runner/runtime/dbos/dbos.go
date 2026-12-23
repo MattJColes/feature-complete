@@ -274,7 +274,7 @@ func (r *Runtime) Step(ctx context.Context, name string, class runtime.Class, fn
 
 // ChildRun runs the attempt workflow as a child with ID
 // <workflow id>/<suffix>.
-func (r *Runtime) ChildRun(ctx context.Context, suffix string, input []byte) ([]byte, error) {
+func (r *Runtime) ChildRun(ctx context.Context, suffix string, input []byte) (runtime.ChildResult, error) {
 	dctx, ok := ctx.(transact.Context)
 	if !ok {
 		return nil, fmt.Errorf("child %s: ctx is not the workflow's context", suffix)
@@ -289,23 +289,25 @@ func (r *Runtime) ChildRun(ctx context.Context, suffix string, input []byte) ([]
 	if err != nil {
 		return nil, fmt.Errorf("start %s: %w", id, err)
 	}
-	raw, err := h.GetResult()
-	if err != nil {
-		return nil, fmt.Errorf("run %s: %w", id, err)
-	}
-	var rec childRecord
-	if err := json.Unmarshal(raw, &rec); err != nil {
-		return nil, fmt.Errorf("read %s: %w", id, err)
-	}
-	r.mu.Lock()
-	if _, ran := r.children[id]; !ran {
-		// DBOS returned the result a dead process recorded, and the
-		// child's steps never ran or replayed here.
-		r.usage = r.usage.Add(rec.Usage)
-	}
-	delete(r.children, id)
-	r.mu.Unlock()
-	return rec.Output, nil
+	return func() ([]byte, error) {
+		raw, err := h.GetResult()
+		if err != nil {
+			return nil, fmt.Errorf("run %s: %w", id, err)
+		}
+		var rec childRecord
+		if err := json.Unmarshal(raw, &rec); err != nil {
+			return nil, fmt.Errorf("read %s: %w", id, err)
+		}
+		r.mu.Lock()
+		if _, ran := r.children[id]; !ran {
+			// DBOS returned the result a dead process recorded, and the
+			// child's steps never ran or replayed here.
+			r.usage = r.usage.Add(rec.Usage)
+		}
+		delete(r.children, id)
+		r.mu.Unlock()
+		return rec.Output, nil
+	}, nil
 }
 
 // DBOS can recover a pending child before the parent has booted its

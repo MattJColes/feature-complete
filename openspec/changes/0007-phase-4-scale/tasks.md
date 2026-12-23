@@ -8,8 +8,8 @@ A deferred check stays open until its evidence is recorded.
 ## Parallel criteria
 
 - [x] 81. Exercise the serial default with a deterministic runner fixture. Check attempt IDs, evidence ownership, report order and resume after one completed criterion. Reuse existing coverage where it already proves these behaviours.
-- [ ] 82. Isolate concurrent attempts. Test two criteria writing the same app record and evidence filename. Keep execution serial where isolation is unavailable.
-- [ ] 83. Bound active criteria and preserve one run budget. Use a blocking fake at the runtime boundary to prove the limit, reversed completion order, cancellation and resume under the race detector.
+- [x] 82. Isolate concurrent attempts. Test two criteria writing the same app record and evidence filename. Keep execution serial where isolation is unavailable.
+- [x] 83. Bound active criteria and preserve one run budget. Use a blocking fake at the runtime boundary to prove the limit, reversed completion order, cancellation and resume under the race detector.
 - [ ] 84. Expose opt-in parallelism through the trusted configuration after specifying the contract. Reject invalid limits and verify an unchanged manifest still runs serially.
 
 ## Other Phase 4 features

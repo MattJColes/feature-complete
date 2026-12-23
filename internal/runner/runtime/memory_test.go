@@ -19,7 +19,11 @@ func TestMemoryRunsStepsAndReplaysAFinishedRun(t *testing.T) {
 					return nil, err
 				}
 			}
-			return m.ChildRun(ctx, "c/1/a/1", in)
+			wait, err := m.ChildRun(ctx, "c/1/a/1", in)
+			if err != nil {
+				return nil, err
+			}
+			return wait()
 		},
 		Attempt: func(ctx context.Context, in []byte) ([]byte, error) {
 			childID = WorkflowID(ctx)

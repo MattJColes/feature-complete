@@ -83,6 +83,10 @@ type Outcome struct {
 	Replayed bool
 }
 
+// ChildResult waits for a started child. Call it once, in launch order,
+// so durable workflow operations replay in the same order.
+type ChildResult func() ([]byte, error)
+
 // Runtime runs a workflow durably, keyed by the run key. Nothing outside
 // its adapter package knows which engine is underneath.
 type Runtime interface {
@@ -91,9 +95,9 @@ type Runtime interface {
 	Start(ctx context.Context, runKey string, input []byte) (*Outcome, error)
 	// Step runs fn as a recorded step of the workflow running in ctx.
 	Step(ctx context.Context, name string, class Class, fn StepFunc) ([]byte, error)
-	// ChildRun runs a criterion attempt as a child workflow with ID
+	// ChildRun starts a criterion attempt as a child workflow with ID
 	// <workflow id>/<suffix>, such as c/1/a/2.
-	ChildRun(ctx context.Context, suffix string, input []byte) ([]byte, error)
+	ChildRun(ctx context.Context, suffix string, input []byte) (ChildResult, error)
 	// Recoveries is how many times the workflow running in ctx has been
 	// resumed after the process running it died: 0 on its first run.
 	Recoveries(ctx context.Context) (int, error)

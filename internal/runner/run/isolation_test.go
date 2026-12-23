@@ -2,15 +2,18 @@ package run_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/agent"
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/run"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
+	"github.com/MattJColes/feature-complete/internal/runner/runtime/dbos"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/intent"
 )
 
@@ -44,7 +47,7 @@ func (s *isolatedStages) Boot(context.Context) (run.Session, error) {
 	if n == s.failAt {
 		return nil, fmt.Errorf("boot %d failed", n)
 	}
-	app := &isolatedApp{fake: &fake{w: s.w, t: s.t}, id: fmt.Sprintf("app-%d", n)}
+	app := &isolatedApp{fake: &fake{w: s.w, t: s.t, costPerAttempt: s.costPerAttempt, blockTests: s.blockTests}, id: fmt.Sprintf("app-%d", n)}
 	s.apps = append(s.apps, app)
 	return app, nil
 }
@@ -80,6 +83,11 @@ func TestSeparateAppsKeepTheSameRecordAndExchangeFilename(t *testing.T) {
 	if len(stages.apps) != 2 || len(got.Criteria) != 2 {
 		t.Fatalf("got %d apps for %d criteria", len(stages.apps), len(got.Criteria))
 	}
+	checkIsolatedExchanges(t, wd, stages, got)
+}
+
+func checkIsolatedExchanges(t *testing.T, wd *world, stages *isolatedStages, got contract.Result) {
+	t.Helper()
 	for i, a := range stages.apps {
 		id := []string{"ac-1", "ac-3"}[i]
 		if !a.closed || a.record != id {
@@ -127,5 +135,92 @@ func TestDuplicateCriterionCannotShareAnAttempt(t *testing.T) {
 				t.Fatalf("booted %d apps, error %v", len(stages.apps), err)
 			}
 		})
+	}
+}
+
+type blockingStages struct {
+	*isolatedStages
+	release chan struct{}
+	cancel  context.CancelFunc
+}
+
+func (s *blockingStages) Boot(ctx context.Context) (run.Session, error) {
+	app, err := s.isolatedStages.Boot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &blockingApp{Session: app, release: s.release, cancel: s.cancel}, nil
+}
+
+type blockingApp struct {
+	run.Session
+	release chan struct{}
+	cancel  context.CancelFunc
+}
+
+func (a *blockingApp) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, n int, epoch string, limit budget.Limit) (agent.AttemptResult, error) {
+	switch c.ID {
+	case "ac-1":
+		select {
+		case <-a.release:
+		case <-ctx.Done():
+			return agent.AttemptResult{}, ctx.Err()
+		case <-time.After(3 * time.Second):
+			return agent.AttemptResult{}, fmt.Errorf("second app did not start")
+		}
+	case "ac-3":
+		if a.cancel != nil {
+			a.cancel()
+			return agent.AttemptResult{}, ctx.Err()
+		}
+		defer close(a.release)
+	default:
+		return agent.AttemptResult{}, fmt.Errorf("started %s after the budget ran out", c.ID)
+	}
+	return a.Session.Attempt(ctx, rt, c, n, epoch, limit)
+}
+
+func TestParallelCriteriaShareBudgetAndReportInOrder(t *testing.T) {
+	wd := newWorld(t)
+	stages := &blockingStages{isolatedStages: &isolatedStages{fake: &fake{t: t, w: wd.w, criteria: 3, costPerAttempt: 0.55}}, release: make(chan struct{})}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	r := run.New(run.Deps{Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w, RunnerVersion: "0.1.0-test", Parallelism: 2})
+	rt, err := dbos.New(ctx, dbos.Options{StateDir: t.TempDir(), Version: "0.1.0-test+contract.1"}, r.Workflows())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := rt.Close(context.WithoutCancel(ctx)); err != nil {
+			t.Error(err)
+		}
+	}()
+	got, err := r.Run(ctx, rt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stages.apps) != 2 || len(got.Criteria) != 3 {
+		t.Fatalf("got %d apps for %d criteria", len(stages.apps), len(got.Criteria))
+	}
+	checkIsolatedExchanges(t, wd, stages.isolatedStages, got)
+	for i, id := range []string{"ac-1", "ac-3", "ac-4"} {
+		c := got.Criteria[i]
+		if c.Criterion.ID != id || i < 2 && c.Status != contract.StatusVerified || i == 2 && c.ReasonCode != "not_attempted" {
+			t.Errorf("criterion %d: %+v", i, c)
+		}
+	}
+}
+
+func TestCancellationDrainsBothApps(t *testing.T) {
+	wd := newWorld(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	stages := &blockingStages{isolatedStages: &isolatedStages{fake: &fake{t: t, w: wd.w, criteria: 3}}, release: make(chan struct{}), cancel: cancel}
+	r := run.New(run.Deps{Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w, RunnerVersion: "0.1.0-test", Parallelism: 2})
+	if _, err := r.Run(ctx, runtime.NewMemory(r.Workflows())); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected cancellation, got %v", err)
+	}
+	if len(stages.apps) != 2 || !stages.apps[0].closed || !stages.apps[1].closed {
+		t.Fatal("cancelled run left apps open")
 	}
 }

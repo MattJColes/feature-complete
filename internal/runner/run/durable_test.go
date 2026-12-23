@@ -73,7 +73,12 @@ func runHelper() int {
 	case os.Getenv("FC_BLOCK_TESTS") != "":
 		f.blockTests = filepath.Join(dir, "in-tests")
 	}
-	r := run.New(run.Deps{
+	parallelism := 0
+	if os.Getenv("FC_PARALLEL_TEST") != "" {
+		stages = &isolatedStages{fake: f}
+		parallelism = 2
+	}
+	r := run.New(run.Deps{Parallelism: parallelism,
 		Request: req, Stages: stages, Events: run.NewStream(io.Discard, req.RunKey, time.Now), Evidence: w,
 		RunnerVersion: "0.1.0-test", Log: os.Stderr,
 	})
@@ -169,7 +174,17 @@ func TestARunKilledInTheTestAuditResumesToTheSameVerdict(t *testing.T) {
 // results, and its run-result.json still counts what they spent, as a run
 // that was never interrupted does. Otherwise max_usd and the result
 // undercount every attempt that finished before the crash.
+func TestParallelResumeCountsEachChildOnce(t *testing.T) {
+	t.Setenv("FC_PARALLEL_TEST", "1")
+	checkResumedUsage(t)
+}
+
 func TestAResumedRunCountsTheAttemptsItDidNotRunAgain(t *testing.T) {
+	checkResumedUsage(t)
+}
+
+func checkResumedUsage(t *testing.T) {
+	t.Helper()
 	whole := t.TempDir()
 	helperRun(t, whole, false)
 	want := result(t, whole).Usage
