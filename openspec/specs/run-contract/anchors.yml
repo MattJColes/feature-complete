@@ -50,3 +50,10 @@ run-contract.security-summary:
     kind: type_spec
     has: { field: name, regex: '^Security$' }
   files: [internal/contract/result.go]
+
+run-contract.parallelism:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^CriterionLimit$' }
+  files: [internal/contract/manifest.go]

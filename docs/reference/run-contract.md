@@ -70,7 +70,7 @@ One JSON object. The main fields:
 
 | Field | What it holds |
 |---|---|
-| `contract_version` | `MAJOR.MINOR`, currently `4.4` |
+| `contract_version` | `MAJOR.MINOR`, currently `4.5` |
 | `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `2` |
 | `run_key` | The [run key](glossary.md#run-key) that names this run |
 | `mode` | `local` for a worktree, `ci` for a pull request |
@@ -94,7 +94,7 @@ One JSON object. The main fields:
 stderr, never stdout. Each event has an envelope:
 
 ```json
-{"contract_version": "4.4", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+{"contract_version": "4.5", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
 ```
 
 `seq` goes up by one per event. After a resume it carries on from the last
@@ -232,6 +232,10 @@ Version 4.4 adds two optional lists to the result. `security.excluded`
 lists the route patterns that matched. Each entry in `security.skipped`
 names the `check`, the `reason` it did not run and the `route` if it
 applies to one route. A 4.3 result still loads with neither list.
+
+Version 4.5 adds optional `manifest.parallelism` to the request. It limits
+how many criteria can run at once. A 4.4 request without this field runs
+one at a time.
 
 Both binaries do this through the Go package
 [`internal/contract`](https://github.com/MattJColes/feature-complete/tree/main/internal/contract).

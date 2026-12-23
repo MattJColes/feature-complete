@@ -78,3 +78,14 @@ func TestTheViewportDefaultMatchesTheSchema(t *testing.T) {
 		t.Errorf("ViewportList() = %+v, the schema says %+v", got, schema.Properties.Viewports.Default)
 	}
 }
+
+func TestCriterionLimitDefaultsToSerial(t *testing.T) {
+	var m contract.Manifest
+	if m.CriterionLimit() != 1 {
+		t.Fatal("missing parallelism must keep a single app")
+	}
+	m.Parallelism = 4
+	if m.CriterionLimit() != 4 {
+		t.Fatal("explicit limit ignored")
+	}
+}

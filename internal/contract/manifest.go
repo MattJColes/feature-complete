@@ -13,6 +13,7 @@ import (
 // file leaves them out, so it encodes back the way it was written; the
 // accessors return the documented defaults.
 type Manifest struct {
+	Parallelism  int             `json:"parallelism,omitempty"`
 	Dependencies *Dependencies   `json:"dependencies,omitempty"`
 	Version      int             `json:"version"`
 	App          App             `json:"app"`
@@ -386,3 +387,6 @@ type TokenIn struct {
 	Header       string `json:"header,omitempty"`
 	LocalStorage string `json:"local_storage,omitempty"`
 }
+
+// CriterionLimit defaults to one app for manifests that omit parallelism.
+func (m *Manifest) CriterionLimit() int { return max(1, m.Parallelism) }

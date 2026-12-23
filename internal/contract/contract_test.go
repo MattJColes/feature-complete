@@ -264,8 +264,8 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 	}
 	result := readExample(t, "report/report.json")
 
-	if err := v.Validate(KindResult, withField(t, result, addFields("4.5"))); err != nil {
-		t.Errorf("a 4.5 result with new optional fields was refused: %v", err)
+	if err := v.Validate(KindResult, withField(t, result, addFields("4.6"))); err != nil {
+		t.Errorf("a 4.6 result with new optional fields was refused: %v", err)
 	}
 	if err := v.Validate(KindResult, withField(t, result, addFields(Version))); err == nil {
 		t.Errorf("a %s result with unknown fields was accepted", Version)
@@ -273,11 +273,11 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 
 	// A newer minor still gets every rule the known schema has.
 	broken := withField(t, result, func(d map[string]any) {
-		d["contract_version"] = "4.5"
+		d["contract_version"] = "4.6"
 		d["verdict"] = "probably_fine"
 	})
 	if err := v.Validate(KindResult, broken); err == nil {
-		t.Error("a 4.5 result with an unknown verdict was accepted")
+		t.Error("a 4.6 result with an unknown verdict was accepted")
 	}
 }
 
@@ -686,6 +686,20 @@ func TestSkippedCheckRequiresNameAndReason(t *testing.T) {
 		})
 		if err := v.Validate(KindResult, raw); err == nil {
 			t.Errorf("accepted incomplete skipped check %v", entry)
+		}
+	}
+}
+
+func TestRequestBoundsParallelism(t *testing.T) {
+	v := newValidator(t)
+	request := readExample(t, "contract/run-request.json")
+	for _, tc := range []struct {
+		value any
+		valid bool
+	}{{1, true}, {4, true}, {0, false}, {5, false}, {1.5, false}, {"2", false}} {
+		raw := withField(t, request, func(doc map[string]any) { doc["manifest"].(map[string]any)["parallelism"] = tc.value })
+		if err := v.Validate(KindRequest, raw); (err == nil) != tc.valid {
+			t.Errorf("parallelism %#v: %v", tc.value, err)
 		}
 	}
 }

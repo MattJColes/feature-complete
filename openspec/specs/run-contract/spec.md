@@ -193,3 +193,17 @@ entry MUST name the check and reason, with a route when one applies.
 #### Scenario: A 4.3 result
 - **WHEN** a 4.3 result omits both lists
 - **THEN** the reader accepts it and reports no exclusions or skipped checks
+
+### Requirement: Contract 4.5 limits concurrent criteria
+
+fc-runner SHALL accept an optional integer `manifest.parallelism` from 1 to 4, defaulting to 1. It MUST use at most one app per criterion and stay serial when app state or the synthesis service cannot be isolated.
+
+<!-- anchor: run-contract.parallelism -->
+
+#### Scenario: an older request
+- **WHEN** a 4.4 request omits the limit
+- **THEN** the runner boots one app for the criteria
+
+#### Scenario: a head manifest raises the limit
+- **WHEN** the base manifest sets 2 and a pull request sets 4
+- **THEN** fcx sends the base limit of 2 in CI and flags the changed configuration
