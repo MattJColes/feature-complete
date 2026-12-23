@@ -183,6 +183,7 @@ func readItem(t *testing.T, w *capture.Writer, path string) string {
 }
 
 func TestTheRevertCheckFindsATestThatPassesWithoutTheChange(t *testing.T) {
+	t.Parallel()
 	sandboxtest.RequireDocker(t)
 	out, w, log := auditChange(t, "refunds", refundCriteria(), `{"tests": [
 		{"id": "total_test.go::TestTotalLeavesOutRefunds", "criteria": ["ac-1"], "weak": []},
@@ -220,6 +221,7 @@ func TestTheRevertCheckFindsATestThatPassesWithoutTheChange(t *testing.T) {
 }
 
 func TestTheRevertCheckSkipsWhenTheTestsNeedANewHelper(t *testing.T) {
+	t.Parallel()
 	sandboxtest.RequireDocker(t)
 	out, w, log := auditChange(t, "helper", refundCriteria(), `{"tests": [{"id": "refunds_test.go::TestRefundsSumsTheNegatives", "criteria": [], "weak": []}]}`)
 
@@ -248,6 +250,7 @@ func totalCriterion(then string) []contract.Criterion {
 const totalMapped = `{"tests": [{"id": "total_test.go::TestTotalSums", "criteria": ["ac-1"], "weak": []}]}`
 
 func TestTheForwardCheckFindsATestEditedToPass(t *testing.T) {
+	t.Parallel()
 	sandboxtest.RequireDocker(t)
 	out, w, log := auditChange(t, "total-edited", totalCriterion("it shows Total: 350 cents"),
 		`{"tests": [{"id": "total_test.go::TestTotalSums", "criteria": [], "reason": "The edit matches the broken total, 300."}]}`, totalMapped)
@@ -287,6 +290,7 @@ func TestTheForwardCheckFindsATestEditedToPass(t *testing.T) {
 }
 
 func TestTheForwardCheckLeavesAnAskedForChangeAtInfo(t *testing.T) {
+	t.Parallel()
 	sandboxtest.RequireDocker(t)
 	out, _, log := auditChange(t, "total-asked", totalCriterion("it shows Total: 300 cents, each invoice counted in whole dollars"),
 		`{"tests": [{"id": "total_test.go::TestTotalSums", "criteria": ["ac-1"], "reason": "ac-1 asks for whole-dollar totals."}]}`, totalMapped)
@@ -312,6 +316,7 @@ func TestTheForwardCheckLeavesAnAskedForChangeAtInfo(t *testing.T) {
 }
 
 func TestTheForwardCheckReportsADeletedTestThatFails(t *testing.T) {
+	t.Parallel()
 	sandboxtest.RequireDocker(t)
 	out, w, log := auditChange(t, "total-deleted", totalCriterion("it shows Total: 350 cents"))
 
@@ -332,6 +337,7 @@ func TestTheForwardCheckReportsADeletedTestThatFails(t *testing.T) {
 }
 
 func TestTheForwardCheckIgnoresADeletedTestThatPasses(t *testing.T) {
+	t.Parallel()
 	sandboxtest.RequireDocker(t)
 	out, _, log := auditChange(t, "total-deleted-passes", totalCriterion("it shows Total: 350 cents"))
 

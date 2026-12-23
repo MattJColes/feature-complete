@@ -100,12 +100,9 @@ jobs:
           FC_REQUIRE_FFMPEG: ${{ runner.os == 'Linux' && '1' || '' }}
           # The report.html test opens the page in the runner image's Chrome.
           FC_REQUIRE_BROWSER: ${{ runner.os == 'Linux' && '1' || '' }}
-        # The tests package runs three fcx verify end-to-end runs in series,
-        # one with fc-runner in the release image (FC_RUNNER=container) as
-        # on a Mac, since macOS runners have no Docker, and boots the
-        # invoices app from that image twice more. 30 minutes is a default
-        # to tune.
-        run: go test -race -timeout 30m ./...
+        # Start the two longest suites early. Go deduplicates packages
+        # in the final wildcard. Allow two parallel audit fixtures per runner.
+        run: go test -race -timeout 30m -parallel=2 ./tests ./internal/runner/stages/testaudit ./...
       - name: Fuzz the artifact boundary
         if: runner.os == 'Linux'
         run: |
