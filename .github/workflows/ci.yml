@@ -59,11 +59,20 @@ jobs:
   # Go build, vet, lint and test on Linux and macOS. tests/boundary_test.go
   # holds the trust boundary import rule.
   go:
+    name: go (${{ matrix.suite == 'integration' && 'linux-integration' || matrix.suite == 'audit' && 'linux-audit' || matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            suite: packages
+          - os: ubuntu-latest
+            suite: integration
+          - os: ubuntu-latest
+            suite: audit
+          - os: macos-latest
+            suite: all
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,12 +81,16 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Modules are tidy
+        if: matrix.suite == 'packages' || matrix.suite == 'all'
         run: go mod tidy -diff
       - name: Build both binaries
+        if: matrix.suite == 'packages' || matrix.suite == 'all'
         run: CGO_ENABLED=0 go build -o bin/ ./cmd/fcx ./cmd/fc-runner
       - name: Vet
+        if: matrix.suite == 'packages' || matrix.suite == 'all'
         run: go vet ./...
       - name: Lint
+        if: matrix.suite == 'packages' || matrix.suite == 'all'
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           # Pinned; Dependabot moves the action, not the linter. Bump by hand
@@ -92,7 +105,9 @@ jobs:
           fi
           ffmpeg -hide_banner -encoders | grep -E 'libx264|libwebp_anim'
       - name: Test
+        shell: bash
         env:
+          SUITE: ${{ matrix.suite }}
           # The sandbox tests boot containers. Linux runners have Docker and
           # must run them; macOS runners have no Docker, so they skip.
           FC_REQUIRE_DOCKER: ${{ runner.os == 'Linux' && '1' || '' }}
@@ -100,11 +115,23 @@ jobs:
           FC_REQUIRE_FFMPEG: ${{ runner.os == 'Linux' && '1' || '' }}
           # The report.html test opens the page in the runner image's Chrome.
           FC_REQUIRE_BROWSER: ${{ runner.os == 'Linux' && '1' || '' }}
-        # Start the two longest suites early. Go deduplicates packages
-        # in the final wildcard. Allow two parallel audit fixtures per runner.
-        run: go test -race -timeout 30m -parallel=2 ./tests ./internal/runner/stages/testaudit ./...
+        # Separate Linux runners keep the two Docker-heavy suites out of each other's way.
+        run: |
+          case "$SUITE" in
+            integration) set -- ./tests ;;
+            audit) set -- ./internal/runner/stages/testaudit ;;
+            all) set -- ./tests ./internal/runner/stages/testaudit ./... ;;
+            packages)
+              isolated=$(go list ./tests ./internal/runner/stages/testaudit)
+              packages=$(go list ./... | grep -Fxv "$isolated")
+              mapfile -t args <<< "$packages"
+              set -- "${args[@]}"
+              ;;
+            *) exit 1 ;;
+          esac
+          go test -race -timeout 30m "$@"
       - name: Fuzz the artifact boundary
-        if: runner.os == 'Linux'
+        if: matrix.suite == 'packages'
         run: |
           for target in Result Index Sniffer; do
             go test ./internal/host/artifact -run '^$' -fuzz "^Fuzz${target}$" -fuzztime 5s
