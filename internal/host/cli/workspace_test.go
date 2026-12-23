@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // The app's build reads the checkout as whoever its image runs as, often
@@ -56,5 +58,22 @@ func TestWriteInStaysInTheRunFolder(t *testing.T) {
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "evidence", "a.json")); err != nil || string(b) != "x" {
 		t.Errorf("read back %q, %v", b, err)
+	}
+}
+
+// Two zero blocks end the tar stream. An archiver can still be writing
+// padding that exceeds the capacity of the pipe.
+func TestCheckoutDrainsArchivePaddingBeforeWaiting(t *testing.T) {
+	dir := t.TempDir()
+	git := filepath.Join(dir, "git")
+	writeFile(t, git, "#!/bin/sh\nexec dd if=/dev/zero bs=65536 count=32\n")
+	if err := os.Chmod(git, 0700); err != nil { //nolint:gosec // the test executable is private to this temporary directory
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := checkout(ctx, dir, "HEAD", t.TempDir()); err != nil {
+		t.Fatal(err)
 	}
 }
