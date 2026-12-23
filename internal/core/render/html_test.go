@@ -381,3 +381,71 @@ func TestAnItemWhoseRedactionFailedIsNotLinked(t *testing.T) {
 		t.Error("the criterion's evidence row should say the file was removed")
 	}
 }
+
+func TestSuggestedFixIsOnlyTextBesideEvidence(t *testing.T) {
+	r, idx := sample(t)
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("target.go", []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f := contract.Finding{ID: "f-1", Title: "Revert still passes", Path: "target.go", Line: 1, Confirmed: true, Severity: contract.SeverityMedium, Category: "tests", Source: "test_audit", EvidenceIDs: []string{idx.Items[0].ID}}
+	for _, suggestion := range []string{"", "Replace target.go with <script>bad()</script>"} {
+		f.Suggestion = suggestion
+		r.Findings = []contract.Finding{f}
+		html := renderHTML(t, r, idx, sampleHTMLOptions())
+		if strings.Contains(html, "<script>bad()") {
+			t.Fatal("suggestion escaped the report")
+		}
+		sarif, err := SARIF(r, idx, SARIFOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, tc := range map[string]struct{ text, want string }{
+			"html":     {html, "<strong>Suggested fix</strong> Replace target.go with &lt;script&gt;bad()&lt;/script&gt;"},
+			"human":    {Human(r, idx, HumanOptions{}), "Suggested fix: Replace target.go with <script>bad()</script>"},
+			"agent":    {Agent(r, idx), "Suggested fix: Replace target.go with <script>bad()</script>"},
+			"markdown": {Markdown(r, idx, MarkdownOptions{}), "**Suggested fix** Replace target.go with \\<script\\>bad()\\</script\\>"},
+			"sarif":    {string(sarif), "Replace target.go with <script>bad()</script>"},
+		} {
+			if strings.Contains(tc.text, tc.want) != (suggestion != "") {
+				t.Errorf("%s: expected %q presence=%v", name, tc.want, suggestion != "")
+			}
+		}
+		if suggestion != "" {
+			_, card, found := strings.Cut(html, "Revert still passes</p>")
+			card, _, _ = strings.Cut(card, "</div></div>")
+			if !found || !strings.Contains(card, "<strong>Suggested fix</strong>") || !strings.Contains(card, "href=\"#"+f.EvidenceIDs[0]+"\"") {
+				t.Errorf("advice and citation missing from finding card: %.320s", card)
+			}
+		}
+	}
+	if raw, err := os.ReadFile("target.go"); err != nil || string(raw) != "original" {
+		t.Errorf("checkout changed: %s %v", raw, err)
+	}
+}
+
+func TestSuggestionRequiresConfirmedIndexedEvidence(t *testing.T) {
+	r, idx := sample(t)
+	r.Findings = []contract.Finding{{ID: "f-1", Title: "Title", Suggestion: "Advisory hint", Confirmed: true, EvidenceIDs: []string{"missing"}}}
+	original := idx.Items[0].Redaction
+	for _, state := range []string{"redaction failed", "missing", "unconfirmed"} {
+		idx.Items[0].Redaction = original
+		r.Findings[0].EvidenceIDs = []string{"missing"}
+		if state != "missing" {
+			r.Findings[0].EvidenceIDs = []string{idx.Items[0].ID}
+		}
+		r.Findings[0].Confirmed = state != "unconfirmed"
+		if state == "redaction failed" {
+			idx.Items[0].Redaction = contract.RedactionFailed
+		}
+		sarif, err := SARIF(r, idx, SARIFOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, out := range []string{string(sarif), renderHTML(t, r, idx, sampleHTMLOptions()), Human(r, idx, HumanOptions{}), Agent(r, idx), Markdown(r, idx, MarkdownOptions{})} {
+			if strings.Contains(out, "Advisory hint") {
+				t.Errorf("showed suggestion for %s", state)
+			}
+		}
+	}
+}

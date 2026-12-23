@@ -57,3 +57,10 @@ test-audit.mutant-survived:
     kind: function_declaration
     has: { field: name, regex: '^SurvivorFinding$' }
   files: [internal/runner/stages/testaudit/mutate.go]
+
+test-audit.advisory:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^cite$' }
+  files: [internal/runner/stages/testaudit/audit.go]

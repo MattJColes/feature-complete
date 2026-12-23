@@ -3243,6 +3243,11 @@ The examples on this page come from a sample run with made-up data.
     `gate.fail_on` sets that level. In `report.html` each finding links to
     the evidence it cites.
 
+    When you see **Suggested fix**, open the cited evidence first. A test
+    that passes on both versions may need a different input or assertion.
+    Check the advice against the requirement. It cannot edit your files or
+    change the verdict.
+
 6. **Read the Tests line.** It reports the
    [test audit](../reference/glossary.md#test-audit):
 

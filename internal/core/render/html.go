@@ -93,9 +93,9 @@ type evidenceRow struct {
 }
 
 type findingView struct {
-	Severity, Badge, Category, Source, Title, Body string
-	Confirmed                                      bool
-	Where, Evidence                                []string
+	Severity, Badge, Category, Source, Title, Body, Suggestion string
+	Confirmed                                                  bool
+	Where, Evidence                                            []string
 }
 
 type statView struct {
@@ -166,7 +166,7 @@ func newHTMLView(r contract.Result, idx contract.EvidenceIndex, o HTMLOptions) h
 		}
 		v.Criteria = append(v.Criteria, newCriterionView(c, byID))
 	}
-	for _, f := range sortedFindings(r.Findings) {
+	for _, f := range sortedFindings(reportFindings(r, idx)) {
 		v.Findings = append(v.Findings, newFindingView(f))
 	}
 	v.Sweep = sweepStats(r.Sweep)
@@ -259,7 +259,7 @@ func whyUnverified(c contract.CriterionResult) string {
 func newFindingView(f contract.Finding) findingView {
 	fv := findingView{
 		Severity: string(f.Severity), Badge: severityBadge(f.Severity), Category: f.Category,
-		Source: f.Source, Title: f.Title, Body: f.Body, Confirmed: f.Confirmed, Evidence: f.EvidenceIDs,
+		Source: f.Source, Title: f.Title, Body: f.Body, Suggestion: f.Suggestion, Confirmed: f.Confirmed, Evidence: f.EvidenceIDs,
 	}
 	switch {
 	case f.Path != "" && f.Line > 0:

@@ -160,6 +160,9 @@ func TestASurvivorIsAConfirmedMediumTestsFinding(t *testing.T) {
 		f.Source != string(contract.StageTestAudit) || !f.Confirmed || !slices.Equal(f.EvidenceIDs, []string{"ev-9"}) {
 		t.Fatalf("finding = %+v", f)
 	}
+	if f.Suggestion == "" {
+		t.Error("missing a suggestion for the survivor")
+	}
 	if f.Path != "svc/total.go" || f.Line != 4 {
 		t.Errorf("finding points at %s:%d", f.Path, f.Line)
 	}
@@ -168,7 +171,7 @@ func TestASurvivorIsAConfirmedMediumTestsFinding(t *testing.T) {
 			t.Errorf("body lacks %q:\n%s", want, f.Body)
 		}
 	}
-	if f := SurvivorFinding(m, nil, contract.EvidenceItem{}); f.Confirmed {
+	if f := SurvivorFinding(m, nil, contract.EvidenceItem{}); f.Confirmed || f.Suggestion != "" {
 		t.Error("a finding with no evidence is confirmed")
 	}
 }

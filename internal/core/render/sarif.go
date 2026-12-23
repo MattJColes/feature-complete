@@ -165,7 +165,7 @@ func SARIF(r contract.Result, idx contract.EvidenceIndex, o SARIFOptions) ([]byt
 		}}
 	}
 	results := make([]sarifResult, len(r.Findings))
-	for i, f := range r.Findings {
+	for i, f := range reportFindings(r, idx) {
 		results[i] = sarifResultFor(f, slices.Index(ruleIDs, cmp.Or(f.Category, sarifFallback)), paths)
 	}
 	log := sarifLog{

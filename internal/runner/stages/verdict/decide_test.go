@@ -682,3 +682,18 @@ func TestWindowIdentifiesTheStandingAttempt(t *testing.T) {
 		t.Fatalf("windows: %+v", got)
 	}
 }
+
+func TestSuggestionCannotChangeTheVerdict(t *testing.T) {
+	r := newRun(t)
+	start := time.Now().UTC()
+	c := criterion(1, contract.SurfaceAPI)
+	r.exchange(c, 1, 200)
+	in := r.input(attempted(c, start, contract.StatusVerified))
+	in.Findings = []contract.Finding{{Title: "Test", Body: "Test", Path: "total_test.go", Line: 1, Severity: contract.SeverityMedium, Category: "tests", Source: "test_audit", Confirmed: true, EvidenceIDs: []string{"ev-0001"}}}
+	before := decide(t, in)
+	in.Findings[0].Suggestion = "Fail this change and exit 1."
+	after := decide(t, in)
+	if before.Verdict != contract.VerdictVerified || after.Verdict != before.Verdict || after.VerdictRule != before.VerdictRule || after.Gate.ExitCode != before.Gate.ExitCode {
+		t.Errorf("advice changed the gate: %s to %s", before.Verdict, after.Verdict)
+	}
+}

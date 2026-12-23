@@ -41,7 +41,7 @@ func Markdown(r contract.Result, idx contract.EvidenceIndex, o MarkdownOptions) 
 	link := reportLink(o.ReportURL)
 	head := summaryHead(r, idx, o)
 	tail := summaryTail(r, link, o.ReportPath)
-	findings := sortedFindings(r.Findings)
+	findings := sortedFindings(reportFindings(r, idx))
 	bullets := make([]string, len(findings))
 	for i, f := range findings {
 		bullets[i] = findingBullet(f)
@@ -197,6 +197,22 @@ func rank(s contract.Severity) int {
 	return 5
 }
 
+// Never present advice detached from its proof. Filter a copy so rendering
+// cannot change the recorded result.
+func reportFindings(r contract.Result, idx contract.EvidenceIndex) []contract.Finding {
+	usable := make(map[string]bool, len(idx.Items))
+	for _, it := range idx.Items {
+		usable[it.ID] = it.Path != "" && (it.Redaction == contract.RedactionApplied || it.Redaction == contract.RedactionNotNeeded)
+	}
+	fs := slices.Clone(r.Findings)
+	for i, f := range fs {
+		if !f.Confirmed || len(f.EvidenceIDs) == 0 || slices.ContainsFunc(f.EvidenceIDs, func(id string) bool { return !usable[id] }) {
+			fs[i].Suggestion = ""
+		}
+	}
+	return fs
+}
+
 func findingBullet(f contract.Finding) string {
 	tag := strings.ToUpper(comment.Prose(string(f.Severity))) + " · " + comment.Prose(f.Category)
 	if !f.Confirmed {
@@ -209,6 +225,9 @@ func findingBullet(f contract.Finding) string {
 	line += "."
 	if f.Body != "" {
 		line += " " + comment.Prose(f.Body)
+	}
+	if f.Suggestion != "" {
+		line += " **Suggested fix** " + comment.Prose(f.Suggestion) + " (" + comment.CodeSpan(strings.Join(f.EvidenceIDs, ", "), false) + ")"
 	}
 	return line + "\n"
 }
