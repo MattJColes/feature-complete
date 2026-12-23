@@ -265,6 +265,7 @@ func (s *snapshotStreak) remind(item contract.EvidenceItem) bool {
 // which are untrusted.
 type tally struct {
 	calls    map[string]int
+	failures map[string]int
 	errors   int
 	rejected int
 	idle     int
@@ -277,21 +278,31 @@ func (t *tally) call(name string, failed bool) {
 	t.calls[name]++
 	if failed {
 		t.errors++
+		if t.failures == nil {
+			t.failures = make(map[string]int)
+		}
+		t.failures[name]++
 	}
 }
 
-func (t tally) String() string {
-	names := slices.Sorted(maps.Keys(t.calls))
-	used := "none"
-	if len(names) > 0 {
-		parts := make([]string, len(names))
-		for i, name := range names {
-			parts[i] = fmt.Sprintf("%s %d", name, t.calls[name])
-		}
-		used = strings.Join(parts, ", ")
+func toolCounts(counts map[string]int) string {
+	if len(counts) == 0 {
+		return "none"
 	}
-	return fmt.Sprintf("Tool calls: %s. Tool errors: %d. Rejected proposals: %d. Turns with no tool call: %d.",
-		used, t.errors, t.rejected, t.idle)
+	parts := make([]string, 0, len(counts))
+	for _, name := range slices.Sorted(maps.Keys(counts)) {
+		parts = append(parts, fmt.Sprintf("%s %d", name, counts[name]))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func (t tally) String() string {
+	detail := ""
+	if t.errors > 0 {
+		detail = " Errors by tool: " + toolCounts(t.failures) + "."
+	}
+	return fmt.Sprintf("Tool calls: %s. Tool errors: %d.%s Rejected proposals: %d. Turns with no tool call: %d.",
+		toolCounts(t.calls), t.errors, detail, t.rejected, t.idle)
 }
 
 // opening is the first user message: the criterion and the Feature Map,
