@@ -161,14 +161,10 @@ The maintainer handed the next five to the lead on 2026-12-17 to decide.
   clear stays able to fail the gate, because the rules only move a result
   away from `verified`.
 - **Where does `fcx drive`'s headed browser run (question 25)?** In the
-  run network, never on the host. A VNC server runs with the headed browser
-  inside the run network. A relay container on that network publishes only
-  the VNC port on the host's loopback, the way the allowlist proxy bridges
-  the build phase. The developer opens it with any VNC viewer or a
-  noVNC page from the same relay. Mounting the host's display socket and a
-  host browser are both ruled out: the first hands the container the whole
-  desktop, the second runs the pull request's page code on the host. It is
-  built in phase 4; until then `fcx drive` stays hidden.
+  run network. A VNC server runs with the browser. A relay container
+  shares its network namespace and sends the display over the runner
+  streams. Only `fcx` listens on the host, on a random loopback port
+  for one viewer. The browser never mounts the host display socket.
 - **A benchmark repo.** Yes: `MattJColes/feature-complete-bench`, shaped
   like lgtmaybe-bench. It holds runnable apps with seeded changes and their
   expected verdicts, runs released `fcx` against several models with

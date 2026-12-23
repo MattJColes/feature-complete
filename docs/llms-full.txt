@@ -547,6 +547,29 @@ retrying the same run. Keep the shared state directory in place. To go
 back to local runs, unset `FC_RUNNER`, `DOCKER_HOST` and
 `FC_REMOTE_DOCKER_GID`.
 
+## Open the Sandbox Browser
+
+To try a committed change by hand, run this command from the repository
+on a desktop machine. Replace `member` with a role from the base manifest,
+or omit the flag to start logged out.
+
+```bash
+fcx drive --role member
+```
+
+Use a single-user machine. The local VNC listener accepts the first
+connection without a password. Do not forward its port. The first run
+installs the VNC server in the browser image and needs package access
+at build time.
+
+Connect your VNC viewer to the printed loopback address within two
+minutes. Close the viewer or press Ctrl+C to stop the app. The session
+ends after one hour. Both limits are defaults to tune.
+
+The browser runs inside the [sandbox](../reference/glossary.md#sandbox).
+It keeps the same site restrictions as a verification run. No model runs
+and the session produces no [verdict](../reference/glossary.md#verdict).
+
 ---
 
 <!-- Source: https://feature-complete.coles.codes/tutorial/verify-your-first-change/ -->
@@ -5704,6 +5727,21 @@ Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser im
 | `--no-boot` | bool | `false` | Check the tools only; skip booting the app, logging in and the photos. |
 | `--output` | string | `.fc/doctor` | Folder for doctor.log, runner.log and the photos. |
 
+## `fcx drive`
+
+Boot the app in the sandbox and hand you an interactive browser.
+
+```text
+fcx drive [flags]
+```
+
+Boot the current commit with the base manifest. Connect one VNC viewer to the printed loopback address. The browser stays in the sandbox. Close the viewer to stop the app. Use only on a single-user host.
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--base` | string |  | Base whose manifest to read (default origin/HEAD, then origin/main, origin/master, main, master). |
+| `--role` | string |  | Log in as this manifest role first. |
+
 ## `fcx github comment`
 
 Handle a writer's /fc verify comment.
@@ -8018,14 +8056,10 @@ The maintainer handed the next five to the lead on 2026-12-17 to decide.
   clear stays able to fail the gate, because the rules only move a result
   away from `verified`.
 - **Where does `fcx drive`'s headed browser run (question 25)?** In the
-  run network, never on the host. A VNC server runs with the headed browser
-  inside the run network. A relay container on that network publishes only
-  the VNC port on the host's loopback, the way the allowlist proxy bridges
-  the build phase. The developer opens it with any VNC viewer or a
-  noVNC page from the same relay. Mounting the host's display socket and a
-  host browser are both ruled out: the first hands the container the whole
-  desktop, the second runs the pull request's page code on the host. It is
-  built in phase 4; until then `fcx drive` stays hidden.
+  run network. A VNC server runs with the browser. A relay container
+  shares its network namespace and sends the display over the runner
+  streams. Only `fcx` listens on the host, on a random loopback port
+  for one viewer. The browser never mounts the host display socket.
 - **A benchmark repo.** Yes: `MattJColes/feature-complete-bench`, shaped
   like lgtmaybe-bench. It holds runnable apps with seeded changes and their
   expected verdicts, runs released `fcx` against several models with

@@ -77,6 +77,21 @@ Checks the manifest, fc-runner, the container runtime, ffmpeg and the browser im
 | `--no-boot` | bool | `false` | Check the tools only; skip booting the app, logging in and the photos. |
 | `--output` | string | `.fc/doctor` | Folder for doctor.log, runner.log and the photos. |
 
+## `fcx drive`
+
+Boot the app in the sandbox and hand you an interactive browser.
+
+```text
+fcx drive [flags]
+```
+
+Boot the current commit with the base manifest. Connect one VNC viewer to the printed loopback address. The browser stays in the sandbox. Close the viewer to stop the app. Use only on a single-user host.
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--base` | string |  | Base whose manifest to read (default origin/HEAD, then origin/main, origin/master, main, master). |
+| `--role` | string |  | Log in as this manifest role first. |
+
 ## `fcx github comment`
 
 Handle a writer's /fc verify comment.

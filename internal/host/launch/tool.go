@@ -32,6 +32,7 @@ type ToolOptions struct {
 	Args []string
 	// Stdout and Stderr receive the runner's. Nil discards them.
 	Stdout, Stderr io.Writer
+	Stdin          io.Reader
 }
 
 // Tool writes the request into req.Workspace.Dir and runs fc-runner with
@@ -73,6 +74,7 @@ func Tool(ctx context.Context, req contract.Request, opts ToolOptions) error {
 	if err != nil {
 		return err
 	}
+	cmd.Stdin = opts.Stdin
 	cmd.Stdout = opts.Stdout
 	cmd.Stderr = logs
 	if err := cmd.Run(); err != nil {

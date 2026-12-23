@@ -87,6 +87,26 @@
       ]
     },
     {
+      "name": "fcx drive",
+      "summary": "Boot the app in the sandbox and hand you an interactive browser",
+      "usage": "fcx drive [flags]",
+      "description": "Boot the current commit with the base manifest. Connect one VNC viewer to the printed loopback address. The browser stays in the sandbox. Close the viewer to stop the app. Use only on a single-user host.",
+      "flags": [
+        {
+          "name": "--base",
+          "type": "string",
+          "default": "",
+          "description": "base whose manifest to read (default origin/HEAD, then origin/main, origin/master, main, master)"
+        },
+        {
+          "name": "--role",
+          "type": "string",
+          "default": "",
+          "description": "log in as this manifest role first"
+        }
+      ]
+    },
+    {
       "name": "fcx github comment",
       "summary": "Handle a writer's /fc verify comment",
       "usage": "fcx github comment",

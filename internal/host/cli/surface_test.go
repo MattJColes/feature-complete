@@ -63,12 +63,12 @@ func TestCLITreeShowsWhatAUserCanRun(t *testing.T) {
 	for _, c := range doc.Commands {
 		names = append(names, c.Name)
 	}
-	for _, want := range []string{"fcx verify", "fcx report", "fcx criteria", "fcx config set", "fcx map lint", "fcx version"} {
+	for _, want := range []string{"fcx drive", "fcx verify", "fcx report", "fcx criteria", "fcx config set", "fcx map lint", "fcx version"} {
 		if !slices.Contains(names, want) {
 			t.Errorf("the tree lacks %s: %v", want, names)
 		}
 	}
-	for _, gone := range []string{"fcx", "fcx drive", "fcx config", "fcx map", "fcx help", "fcx completion"} {
+	for _, gone := range []string{"fcx", "fcx config", "fcx map", "fcx help", "fcx completion"} {
 		if slices.Contains(names, gone) {
 			t.Errorf("the tree lists %s, which a user cannot run or should not see", gone)
 		}

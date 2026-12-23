@@ -140,7 +140,7 @@ func (s *session) bootBase(ctx context.Context) (sweep.BaseSession, error) {
 	fail := func(err error) (sweep.BaseSession, error) {
 		return sweep.BaseSession{}, errors.Join(err, s.st.closeSandbox(context.WithoutCancel(ctx), sb))
 	}
-	br, err := startBrowser(ctx, sb, s.lock, s.driver, s.st.o.Log)
+	br, err := startBrowser(ctx, sb, s.lock, s.driver, s.st.o.Log, false)
 	if err != nil {
 		return fail(fmt.Errorf("base: %w", err))
 	}

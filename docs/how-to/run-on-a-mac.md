@@ -224,3 +224,26 @@ If you lose the connection, check that the old runner has stopped before
 retrying the same run. Keep the shared state directory in place. To go
 back to local runs, unset `FC_RUNNER`, `DOCKER_HOST` and
 `FC_REMOTE_DOCKER_GID`.
+
+## Open the Sandbox Browser
+
+To try a committed change by hand, run this command from the repository
+on a desktop machine. Replace `member` with a role from the base manifest,
+or omit the flag to start logged out.
+
+```bash
+fcx drive --role member
+```
+
+Use a single-user machine. The local VNC listener accepts the first
+connection without a password. Do not forward its port. The first run
+installs the VNC server in the browser image and needs package access
+at build time.
+
+Connect your VNC viewer to the printed loopback address within two
+minutes. Close the viewer or press Ctrl+C to stop the app. The session
+ends after one hour. Both limits are defaults to tune.
+
+The browser runs inside the [sandbox](../reference/glossary.md#sandbox).
+It keeps the same site restrictions as a verification run. No model runs
+and the session produces no [verdict](../reference/glossary.md#verdict).

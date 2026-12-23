@@ -56,7 +56,7 @@ func open(ctx context.Context, st *Stages, sb *sandbox.Sandbox) (*session, error
 	if err != nil {
 		return nil, &sandbox.UnavailableError{Err: fmt.Errorf("install the browser driver: %w", err)}
 	}
-	br, err := startBrowser(ctx, sb, lock, driver, st.o.Log)
+	br, err := startBrowser(ctx, sb, lock, driver, st.o.Log, st.o.Headed)
 	if err != nil {
 		return nil, err
 	}
@@ -73,12 +73,16 @@ func open(ctx context.Context, st *Stages, sb *sandbox.Sandbox) (*session, error
 
 // startBrowser runs the Playwright server on sb's run network and
 // connects to it.
-func startBrowser(ctx context.Context, sb *sandbox.Sandbox, lock *browser.Lock, driver string, log io.Writer) (*browser.Browser, error) {
-	endpoint, err := sb.StartBrowser(ctx, sandbox.BrowserOptions{DriverDir: driver, Hosts: lock.Hosts()})
+func startBrowser(ctx context.Context, sb *sandbox.Sandbox, lock *browser.Lock, driver string, log io.Writer, headed bool) (*browser.Browser, error) {
+	endpoint, err := sb.StartBrowser(ctx, sandbox.BrowserOptions{Headed: headed, DriverDir: driver, Hosts: lock.Hosts()})
 	if err != nil {
 		return nil, &sandbox.UnavailableError{Err: fmt.Errorf("start the browser: %w", err)}
 	}
-	br, err := browser.Connect(ctx, endpoint, driver, lock, log)
+	connect := browser.Connect
+	if headed {
+		connect = browser.ConnectHeaded
+	}
+	br, err := connect(ctx, endpoint, driver, lock, log)
 	if err != nil {
 		return nil, &sandbox.UnavailableError{Err: fmt.Errorf("connect to the browser: %w", err)}
 	}

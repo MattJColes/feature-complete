@@ -1,11 +1,17 @@
 package cli
 
 import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDisplayProblem(t *testing.T) {
@@ -107,22 +113,46 @@ func TestDriveWithNoManifestIsNotRunnable(t *testing.T) {
 	}
 }
 
-// TestDriveSaysWhereTheBrowserWaits pins the honest refusal: the headed
-// browser has nowhere agreed to run until open question 25 is closed.
-func TestDriveSaysWhereTheBrowserWaits(t *testing.T) {
-	root := driveRepo(t)
-	for _, args := range [][]string{{"drive"}, {"drive", "--role", "clerk"}} {
-		out := fcx(t, args...)
-		if out.code != 3 {
-			t.Fatalf("%v: exit %d, want 3\nstderr:\n%s", args, out.code, out.stderr)
-		}
-		for _, want := range []string{"cannot hand you a browser yet", "open question 25", "0012"} {
-			if !strings.Contains(out.stderr, want) {
-				t.Errorf("%v: stderr lacks %q:\n%s", args, want, out.stderr)
-			}
-		}
+func TestDriveRelaysOneLocalViewerAndCloses(t *testing.T) {
+	driveRepo(t)
+	t.Setenv("FC_RUNNER", "host")
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	r, w := io.Pipe()
+	defer r.Close()
+	done := make(chan error, 1)
+	go func() { done <- drive(ctx, "", "clerk", runtime.GOOS, os.Getenv, w); _ = w.Close() }()
+	line, err := bufio.NewReader(r).ReadString('\n')
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".fc", "runs")); err == nil {
-		t.Error("fcx drive made a run folder")
+	var addr string
+	if _, err := fmt.Sscanf(line, "VNC %s", &addr); err != nil || !strings.HasPrefix(addr, "127.0.0.1:") {
+		t.Fatalf("viewer address %q", line)
+	}
+	dialer := net.Dialer{Timeout: 2 * time.Second}
+	conn, err := dialer.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := conn.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if line, err := bufio.NewReader(conn).ReadString('\n'); err != nil || line != "RFB 003.008\n" {
+		t.Fatalf("VNC greeting %q: %v", line, err)
+	}
+	if _, err := io.WriteString(conn, "RFB 003.008\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if second, err := dialer.DialContext(ctx, "tcp", addr); err == nil {
+		_ = second.Close()
+		t.Fatal("listener survived disconnect")
 	}
 }

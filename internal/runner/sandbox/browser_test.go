@@ -49,7 +49,7 @@ func TestBrowserContextCopiesTheDriverAndChecksItsVersion(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	if err := browserContext(dir, driver, "mcr.example/playwright:v1.64.1-noble@sha256:abc", []string{"app"}); err != nil {
+	if err := browserContext(dir, driver, "mcr.example/playwright:v1.64.1-noble@sha256:abc", []string{"app"}, false); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []string{"package/cli.js", "package/lib/x.js", "fc.json", "Dockerfile"} {
@@ -67,7 +67,7 @@ func TestBrowserContextCopiesTheDriverAndChecksItsVersion(t *testing.T) {
 		}
 	}
 
-	if err := browserContext(t.TempDir(), driver, "mcr.example/playwright:v1.65.0-noble", nil); err == nil || !strings.Contains(err.Error(), "1.64.1") {
+	if err := browserContext(t.TempDir(), driver, "mcr.example/playwright:v1.65.0-noble", nil, false); err == nil || !strings.Contains(err.Error(), "1.64.1") {
 		t.Errorf("a base image for another Playwright version was accepted: %v", err)
 	}
 }

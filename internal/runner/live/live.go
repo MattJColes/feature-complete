@@ -30,6 +30,7 @@ import (
 // Options is what the live stages need. The runner builds it once per
 // process.
 type Options struct {
+	Headed   bool
 	Draft    func(context.Context, string) ([]byte, error)
 	Request  contract.Request
 	Model    model.Client
