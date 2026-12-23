@@ -423,6 +423,9 @@ func TestAgentGuidesUIAssertions(t *testing.T) {
 	if _, err := agent.Loop(t.Context(), cfg, env, ""); err != nil {
 		t.Fatal(err)
 	}
+	if strings.Contains(m.sent[0].Messages[0].Text, "For a worker") {
+		t.Error("UI criterion received worker guidance")
+	}
 	for _, instruction := range []string{
 		"confirm the Given", "different control", "propose unverified", "Then requires the control to appear",
 		"scope code", "empty true", "focused", "before clicking or filling", "overflows-y", "rows", "placeholder",
@@ -527,5 +530,24 @@ func TestToolFailuresByNameNeverEchoAnUnknownCall(t *testing.T) {
 	why := out.Proposal.Reasoning
 	if !strings.Contains(why, "Tool errors: 4. Errors by tool: browser 1, check 2, unknown 1.") || strings.Contains(why, "untrusted-call") {
 		t.Fatalf("reasoning = %s", why)
+	}
+}
+
+func TestCLIWorkerNeedsCompletionEvidence(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, m, _ := setup(t, a.srv.URL, []model.ToolCall{use("propose", `{"status":"unverified","evidence_ids":[],"reasoning":"Only queued"}`)})
+	env.Criterion.Surface = contract.SurfaceCLI
+	env.BaseURL = ""
+	if _, err := agent.Loop(t.Context(), cfg, env, ""); err != nil {
+		t.Fatal(err)
+	}
+	opening := m.sent[0].Messages[0].Text
+	for _, text := range []string{"job ID", "completion", "duplicate", "timeout", "unverified"} {
+		if !strings.Contains(opening, text) {
+			t.Errorf("missing worker guidance: %s", text)
+		}
+	}
+	if strings.Contains(opening, "app is at") {
+		t.Errorf("invented app URL: %s", opening)
 	}
 }

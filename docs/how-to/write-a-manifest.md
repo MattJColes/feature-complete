@@ -248,6 +248,19 @@ Keep the `tool` service running. The shell tool runs each command in a fresh
 container of that service. The run skips the health check, browser and
 [baseline sweep](../reference/glossary.md#baseline-sweep). A web app that also has a CLI still needs both URLs.
 
+## Check a Background Worker
+
+Use the command line setup above. Start the worker with the app and give
+the command line service access to the same local queue and results.
+Each command runs in a fresh container, so keep shared files on a named
+volume in the sandbox.
+
+Give the job a unique ID. Use a command that waits for that ID with a
+time limit and prints the final result. A queue receipt only shows the
+worker got a request. To check duplicate delivery, send the same ID twice
+and count the effects. If the wait times out, the outcome is unknown
+unless the criterion asks for that timeout.
+
 ## Configure the Redaction Count
 
 To leave some paths out of the [redaction](../reference/glossary.md#redaction)
