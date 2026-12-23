@@ -265,4 +265,9 @@ func TestPartialBatchDrainsStartedChild(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "second launch failed") || !rt.drained {
 		t.Fatalf("drained=%v err=%v", rt.drained, err)
 	}
+	events := kinds(wd.eventList())
+	want := []string{"evidence_recorded", "attempt_finished", "stage_finished:exercise:failed"}
+	if len(events) < len(want) || !slices.Equal(events[len(events)-len(want):], want) {
+		t.Errorf("expected the completed attempt before the failed stage, got %v", events)
+	}
 }
