@@ -400,9 +400,22 @@ func TestSuggestedFixIsOnlyTextBesideEvidence(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for name, text := range map[string]string{"sarif": string(sarif), "html": html, "human": Human(r, idx, HumanOptions{}), "agent": Agent(r, idx), "markdown": Markdown(r, idx, MarkdownOptions{})} {
-			if strings.Contains(text, "Replace target") != (suggestion != "") {
-				t.Errorf("%s suggestion presence for %q", name, suggestion)
+		for name, tc := range map[string]struct{ text, want string }{
+			"html":     {html, "<strong>Suggested fix</strong> Replace target.go with &lt;script&gt;bad()&lt;/script&gt;"},
+			"human":    {Human(r, idx, HumanOptions{}), "Suggested fix: Replace target.go with <script>bad()</script>"},
+			"agent":    {Agent(r, idx), "Suggested fix: Replace target.go with <script>bad()</script>"},
+			"markdown": {Markdown(r, idx, MarkdownOptions{}), "**Suggested fix** Replace target.go with \\<script\\>bad()\\</script\\>"},
+			"sarif":    {string(sarif), "Replace target.go with <script>bad()</script>"},
+		} {
+			if strings.Contains(tc.text, tc.want) != (suggestion != "") {
+				t.Errorf("%s: expected %q presence=%v", name, tc.want, suggestion != "")
+			}
+		}
+		if suggestion != "" {
+			_, card, found := strings.Cut(html, "Revert still passes</p>")
+			card, _, _ = strings.Cut(card, "</div></div>")
+			if !found || !strings.Contains(card, "<strong>Suggested fix</strong>") || !strings.Contains(card, "href=\"#"+f.EvidenceIDs[0]+"\"") {
+				t.Errorf("advice and citation missing from finding card: %.320s", card)
 			}
 		}
 	}
@@ -414,7 +427,10 @@ func TestSuggestedFixIsOnlyTextBesideEvidence(t *testing.T) {
 func TestSuggestionRequiresConfirmedIndexedEvidence(t *testing.T) {
 	r, idx := sample(t)
 	r.Findings = []contract.Finding{{ID: "f-1", Title: "Title", Suggestion: "Advisory hint", Confirmed: true, EvidenceIDs: []string{"missing"}}}
-	for _, state := range []string{"missing", "unconfirmed", "redaction failed"} {
+	original := idx.Items[0].Redaction
+	for _, state := range []string{"redaction failed", "missing", "unconfirmed"} {
+		idx.Items[0].Redaction = original
+		r.Findings[0].EvidenceIDs = []string{"missing"}
 		if state != "missing" {
 			r.Findings[0].EvidenceIDs = []string{idx.Items[0].ID}
 		}
