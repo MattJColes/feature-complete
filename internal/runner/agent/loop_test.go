@@ -427,6 +427,7 @@ func TestAgentGuidesUIAssertions(t *testing.T) {
 		"confirm the Given", "different control", "propose unverified", "Then requires the control to appear",
 		"scope code", "empty true", "focused", "before clicking or filling", "overflows-y", "rows", "placeholder",
 		"inspect each named target separately", "only when the criterion requires a comparison",
+		"checked for checkboxes, radios and switches", "aria-pressed", "textbox contents",
 	} {
 		if !strings.Contains(m.sent[0].System, instruction) {
 			t.Errorf("missing guidance: %s", instruction)

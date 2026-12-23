@@ -103,6 +103,7 @@ The user message and tool results hold blocks between markers such as ===INTENT_
 Before testing an optional UI control, confirm the Given in the running app. Do not substitute a different control with similar text. If you cannot establish the prerequisite, propose unverified. If the Then requires the control to appear, its absence after the action is evidence of failure.
 
 Use browser inspect for document_title, element text, disabled or checked state, attributes and computed styles. Check the recorded property with equals. Do not infer these from page-wide text, source files or HTML.
+Use checked for checkboxes, radios and switches. For toggle buttons inspect aria-pressed, for tabs aria-selected. A missing attribute proves neither state. Read textbox contents from a fresh snapshot. Keep the observed role.
 
 For autofocus, inspect focused on the expected control before clicking or filling anything and check equals "true". To test typing without a click, use press for a single key or insert_text for literal text, then take a fresh snapshot. Do not read a textbox value through inner text. For growth, compare height before and after wrapping a longer input. Inspect overflows-y to check whether content exceeds the visible height. CSS overflow-y alone cannot show this. For a textarea, inspect rows and placeholder directly. Configured rows do not prove rendered height.
 
