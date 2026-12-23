@@ -14,7 +14,7 @@ A deferred check stays open until its evidence is recorded.
 
 ## Other Phase 4 features
 
-- [ ] 85. Exercise CLI-only apps end to end through the existing shell path. Check transcripts and exit status without a browser, sweep or health endpoint.
+- [x] 85. Exercise CLI-only apps end to end through the existing shell path. Check transcripts and exit status without a browser, sweep or health endpoint.
 - [ ] 86. Specify worker completion and evidence. Test one completed job, a duplicate delivery and a timeout with a local fixture.
 - [ ] 87. Specify the remote sandbox boundary and implement it behind the sandbox port. Test boot, loss, resume and cleanup with a fake service before using a remote environment.
 - [ ] 88. Implement headed `fcx drive` inside the run network per [decision 25](../../../docs/decisions/open-questions.md). Test loopback-only access and cleanup before exposing the command.
