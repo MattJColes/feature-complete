@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.25.0](https://github.com/MattJColes/feature-complete/compare/v0.24.4...v0.25.0) (2026-12-23)
+
+
+### Features
+
+* allow bounded parallel criteria in the base manifest ([a84e889](https://github.com/MattJColes/feature-complete/commit/a84e889fb59255dadb34eca5287e95beb3daeb5cb0c8b2374e4ed1cd55cb7b70))
+* allow bounded parallel criteria in the base manifest ([66d33b6](https://github.com/MattJColes/feature-complete/commit/66d33b6365f3efdfd5258446869df2256668b7bc550d2c89d15471822f4c61bf))
+* bound parallel criteria and drain attempts in report order ([ba53e8a](https://github.com/MattJColes/feature-complete/commit/ba53e8addd67ecb005d49e3e338e4a162bb9d1b6ae5e1aa1aaf6277db238fa39))
+* bound parallel criteria and drain attempts in report order ([8f41f96](https://github.com/MattJColes/feature-complete/commit/8f41f9628d267f2a0cf333315e361ea007ff7f1c9e62b51d498c988a679135ad))
+* guide CLI worker checks with job completion evidence ([93357f0](https://github.com/MattJColes/feature-complete/commit/93357f0c486e485374f60dd129b52922d03b83606497d7a9b66058b4e15f6626))
+* guide CLI worker checks with job completion evidence ([4b5ff14](https://github.com/MattJColes/feature-complete/commit/4b5ff1448c45671367d2ad5eb1837375702354ad0b0501183f825bc08bebae36))
+* isolate criterion attempts across independent app sessions ([1600752](https://github.com/MattJColes/feature-complete/commit/16007522b618ff662c01e8aff64ff16de271ca29228e3d28ccdeb7081bd811a4))
+* isolate criterion attempts across independent app sessions ([6e4f38a](https://github.com/MattJColes/feature-complete/commit/6e4f38ac3784c8a38a8f894a1ea6a93234283e692312ff14556201a51f02898a))
+* place the sandbox runner on a trusted remote Docker host ([a9fc1ff](https://github.com/MattJColes/feature-complete/commit/a9fc1ffce1e58b7294289e30d9ead46d9da053f798ced941b4fa088fcf982e54))
+* place the sandbox runner on a trusted remote Docker host ([237aa22](https://github.com/MattJColes/feature-complete/commit/237aa225397907b1c7d1af10838ea0c47353159b62581ddfcccb2856c7d51e6b))
+* relay one headed sandbox browser to a local VNC viewer ([7bc6018](https://github.com/MattJColes/feature-complete/commit/7bc6018f21731b3fa92f47252f4c80787bd1840a43350046cca9d79e0900b812))
+* relay one headed sandbox browser to a local VNC viewer ([5b7e3fd](https://github.com/MattJColes/feature-complete/commit/5b7e3fd208f9059e3cb4dd3081a2e92d8daf659d22df804d7c17aed4b0b0fbd0))
+* show evidence-backed test fixes as advisory text ([aacf413](https://github.com/MattJColes/feature-complete/commit/aacf41369aaaa6842e9e05da323ec2b21f0e02d5cc26d2a2a6b99a56965b01be))
+* show evidence-backed test fixes as advisory text ([8358483](https://github.com/MattJColes/feature-complete/commit/8358483a61cdfa0a5fd3c5f2b3edf49d6b8af1ac3992b0ba98dab6c2f4f0e89d))
+
+
+### Bug Fixes
+
+* bound the remote workspace check and test Docker timeouts ([86051c7](https://github.com/MattJColes/feature-complete/commit/86051c7ffe82410b88ffbf8377a8820af332405580418789a07e21645c9a038e))
+* preserve cancellation while waiting for a drive viewer ([6cccfba](https://github.com/MattJColes/feature-complete/commit/6cccfba582bff02afc68384ae18a363c7595e86614e1d524dfa81fa946f8deeb))
+* reject misleading inner text evidence from form inputs ([68e45af](https://github.com/MattJColes/feature-complete/commit/68e45af65b669f3d0a0a56978f9967e9acf42a95b2b7e1c5585a0a4a99c2366b))
+* reject misleading inner text evidence from form inputs ([2fa930a](https://github.com/MattJColes/feature-complete/commit/2fa930ac8deaac7996a473c374fcfb5ed83cbaed7ae4bba80f43836bc0aea7fd))
+* require X authority for the sandbox viewer ([2c8acc1](https://github.com/MattJColes/feature-complete/commit/2c8acc13745e3a7ac8cfe65e154246b1a17a3d02da80d60e2ed5cf1d5a9fce11))
+
 ## [0.24.4](https://github.com/MattJColes/feature-complete/compare/v0.24.3...v0.24.4) (2026-12-23)
 
 
