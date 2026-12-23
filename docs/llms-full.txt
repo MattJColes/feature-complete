@@ -1387,7 +1387,8 @@ to tune. Leave the setting out to run one criterion at a time.
 
 Turning off model replies means you need fake files for outside calls.
 If you need the model to answer those calls, keep the default settings.
-The runner uses one app when it has to share that service.
+With a model for replies, the runner uses one app if you leave out
+`dependencies.synthesise` or set it to `true`.
 
 The runner waits for each batch to finish before it starts the next.
 All apps share the [run budget](set-a-budget.md). Calls already in flight

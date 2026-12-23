@@ -196,7 +196,7 @@ entry MUST name the check and reason, with a route when one applies.
 
 ### Requirement: Contract 4.5 limits concurrent criteria
 
-fc-runner SHALL accept an optional integer `manifest.parallelism` from 1 to 4, defaulting to 1. It MUST cap exercise apps at that limit, reuse them across batches and run serially when it cannot isolate app state or the synthesis service.
+fc-runner SHALL accept an optional integer `manifest.parallelism` from 1 to 4, defaulting to 1. It MUST cap exercise apps at that limit and reuse them across batches. It MUST run serially unless the stages support isolation. Live stages share synthesis when a draft client is configured and `dependencies.synthesise` is true or omitted. Shared synthesis disables isolation.
 
 <!-- anchor: run-contract.parallelism -->
 
@@ -207,3 +207,7 @@ fc-runner SHALL accept an optional integer `manifest.parallelism` from 1 to 4, d
 #### Scenario: a head manifest raises the limit
 - **WHEN** the base manifest sets 2 and a pull request sets 4
 - **THEN** fcx sends the base limit of 2 in CI and flags the changed configuration
+
+#### Scenario: shared replies override the requested limit
+- **WHEN** the manifest sets parallelism to 2, omits `dependencies.synthesise` and the runner has a draft client
+- **THEN** the runner boots one app and runs the criteria serially
