@@ -1,11 +1,18 @@
 package cli
 
 import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDisplayProblem(t *testing.T) {
@@ -107,22 +114,85 @@ func TestDriveWithNoManifestIsNotRunnable(t *testing.T) {
 	}
 }
 
-// TestDriveSaysWhereTheBrowserWaits pins the honest refusal: the headed
-// browser has nowhere agreed to run until open question 25 is closed.
-func TestDriveSaysWhereTheBrowserWaits(t *testing.T) {
-	root := driveRepo(t)
-	for _, args := range [][]string{{"drive"}, {"drive", "--role", "clerk"}} {
-		out := fcx(t, args...)
-		if out.code != 3 {
-			t.Fatalf("%v: exit %d, want 3\nstderr:\n%s", args, out.code, out.stderr)
+func TestDriveRelaysOneLocalViewerAndCloses(t *testing.T) {
+	driveRepo(t)
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	t.Setenv("FC_RUNNER", "host")
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	r, w := io.Pipe()
+	defer r.Close()
+	done := make(chan error, 1)
+	go func() { done <- drive(ctx, "", "clerk", runtime.GOOS, os.Getenv, w); _ = w.Close() }()
+	line, err := bufio.NewReader(r).ReadString('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	var addr string
+	if _, err := fmt.Sscanf(line, "VNC %s", &addr); err != nil || !strings.HasPrefix(addr, "127.0.0.1:") {
+		t.Fatalf("viewer address %q", line)
+	}
+	dialer := net.Dialer{Timeout: 2 * time.Second}
+	conn, err := dialer.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := conn.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if line, err := bufio.NewReader(conn).ReadString('\n'); err != nil || line != "RFB 003.008\n" {
+		t.Fatalf("VNC greeting %q: %v", line, err)
+	}
+	if _, err := io.WriteString(conn, "RFB 003.008\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if dirs, err := filepath.Glob(filepath.Join(tmp, "fc-drive-*")); err != nil || len(dirs) != 0 {
+		t.Errorf("drive workspaces left: %v, %v", dirs, err)
+	}
+	if second, err := dialer.DialContext(ctx, "tcp", addr); err == nil {
+		_ = second.Close()
+		t.Fatal("listener survived disconnect")
+	}
+}
+
+func TestViewerStopsWaitingOnCancellationOrDeadline(t *testing.T) {
+	for _, cancelled := range []bool{true, false} {
+		ctx, cancel := context.WithCancel(t.Context())
+		if cancelled {
+			cancel()
 		}
-		for _, want := range []string{"cannot hand you a browser yet", "open question 25", "0012"} {
-			if !strings.Contains(out.stderr, want) {
-				t.Errorf("%v: stderr lacks %q:\n%s", args, want, out.stderr)
-			}
+		v := viewer{ctx: ctx, out: io.Discard, wait: time.Millisecond}
+		if cancelled {
+			v.wait = time.Second
+		}
+		err := v.accept()
+		cancel()
+		if err == nil {
+			v.close()
+			t.Fatal("accepted without a viewer")
+		}
+		if cancelled && !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected cancellation: %v", err)
+		}
+		if !cancelled && !os.IsTimeout(err) && !errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatalf("expected accept timeout: %v", err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(root, ".fc", "runs")); err == nil {
-		t.Error("fcx drive made a run folder")
+}
+
+func TestDriveRefusesAnEmptyStream(t *testing.T) {
+	driveRepo(t)
+	t.Setenv("FC_RUNNER", "host")
+	err := drive(t.Context(), "", "admin", runtime.GOOS, os.Getenv, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "browser closed before") {
+		t.Fatalf("empty stream: %v", err)
 	}
 }

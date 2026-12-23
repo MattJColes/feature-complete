@@ -2,6 +2,7 @@ package sandbox
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -49,7 +50,7 @@ func TestBrowserContextCopiesTheDriverAndChecksItsVersion(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	if err := browserContext(dir, driver, "mcr.example/playwright:v1.64.1-noble@sha256:abc", []string{"app"}); err != nil {
+	if err := browserContext(dir, driver, "mcr.example/playwright:v1.64.1-noble@sha256:abc", []string{"app"}, false); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []string{"package/cli.js", "package/lib/x.js", "fc.json", "Dockerfile"} {
@@ -67,7 +68,47 @@ func TestBrowserContextCopiesTheDriverAndChecksItsVersion(t *testing.T) {
 		}
 	}
 
-	if err := browserContext(t.TempDir(), driver, "mcr.example/playwright:v1.65.0-noble", nil); err == nil || !strings.Contains(err.Error(), "1.64.1") {
+	if strings.Contains(string(df), "x11vnc") {
+		t.Error("headless image installs a viewer")
+	}
+	dir = t.TempDir()
+	if err := browserContext(dir, driver, "mcr.example/playwright:v1.64.1-noble", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	df, err := os.ReadFile(filepath.Join(dir, "Dockerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(df), " -ac") {
+		t.Fatal("X access control disabled")
+	}
+	for _, want := range []string{"x11vnc=", "ENV DISPLAY=:99", "xvfb-run", "--auth-file", "/tmp/drive.xauth", "-nolisten tcp", "USER pwuser"} {
+		if !strings.Contains(string(df), want) {
+			t.Errorf("headed Dockerfile lacks %q", want)
+		}
+	}
+	if err := browserContext(t.TempDir(), driver, "mcr.example/playwright:v1.65.0-noble", nil, false); err == nil || !strings.Contains(err.Error(), "1.64.1") {
 		t.Errorf("a base image for another Playwright version was accepted: %v", err)
+	}
+}
+
+func TestRelayUsesOnlyBrowserLoopbackAndCloses(t *testing.T) {
+	f, d := newFakeDocker(t)
+	sb := booted(t, d)
+	sb.browserImage = "test-image"
+	if err := sb.RelayViewer(t.Context(), strings.NewReader(""), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := sb.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	calls := f.calls()
+	if len(calls) < 2 || !strings.Contains(calls[0], "x11vnc -display :99 -auth /tmp/drive.xauth -localhost") || !strings.Contains(calls[1], "--network container:fc-abcdef12-browser") || !strings.Contains(calls[1], "--rm") || strings.Contains(calls[1], "--publish") || strings.Contains(calls[1], " -p ") {
+		t.Fatalf("viewer calls %q", calls)
+	}
+	for _, want := range []string{"rm -f fc-abcdef12-browser", "image rm -f test-image", "network rm fc-abcdef12-run"} {
+		if index(calls, want) < 0 {
+			t.Errorf("missing %s", want)
+		}
 	}
 }

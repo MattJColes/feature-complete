@@ -17,6 +17,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/signal"
@@ -42,7 +43,7 @@ type seen struct {
 }
 
 func main() {
-	if len(os.Args) > 1 && (os.Args[1] == "doctor" || os.Args[1] == "map") {
+	if len(os.Args) > 1 && (os.Args[1] == "doctor" || os.Args[1] == "map" || os.Args[1] == "drive") {
 		tool(os.Args[1:])
 		return
 	}
@@ -343,6 +344,22 @@ func tool(args []string) {
 	if strings.Contains(req.Manifest.App.Health, "crash") {
 		fmt.Fprintln(os.Stderr, "fc-runner: live: sandbox unavailable: no Docker")
 		os.Exit(3)
+	}
+	if args[0] == "drive" {
+		if flag("--role") == "admin" {
+			return
+		}
+		if flag("--role") != "clerk" {
+			os.Exit(2)
+		}
+		fmt.Println("RFB 003.008")
+		buf := make([]byte, 12)
+		_, err := io.ReadFull(os.Stdin, buf)
+		must(err)
+		if string(buf) != "RFB 003.008\n" {
+			os.Exit(2)
+		}
+		return
 	}
 	if args[0] == "map" {
 		draft := featuremap.Draft(featuremap.Crawl{Roles: []string{"admin"}, Pages: []featuremap.Page{

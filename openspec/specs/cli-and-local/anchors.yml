@@ -50,3 +50,10 @@ cli-and-local.verify-pr:
     kind: method_declaration
     has: { field: name, regex: '^remote$' }
   files: [internal/host/cli/remote.go]
+
+cli-and-local.drive:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^drive$' }
+  files: [internal/host/cli/drive.go]

@@ -84,7 +84,16 @@ type Browser struct {
 
 // Connect starts the local driver and connects it to the Playwright server
 // at endpoint.
-func Connect(_ context.Context, endpoint, driverDir string, lock *Lock, log io.Writer) (*Browser, error) {
+func Connect(ctx context.Context, endpoint, driverDir string, lock *Lock, log io.Writer) (*Browser, error) {
+	return connect(ctx, endpoint, driverDir, lock, log, launchOptions)
+}
+
+// ConnectHeaded opens the sandbox server with a visible Chromium window for drive.
+func ConnectHeaded(ctx context.Context, endpoint, driverDir string, lock *Lock, log io.Writer) (*Browser, error) {
+	return connect(ctx, endpoint, driverDir, lock, log, `{"channel":"chromium","headless":false}`)
+}
+
+func connect(_ context.Context, endpoint, driverDir string, lock *Lock, log io.Writer, options string) (*Browser, error) {
 	if lock == nil {
 		return nil, errors.New("connect the browser: no target lock")
 	}
@@ -94,7 +103,7 @@ func Connect(_ context.Context, endpoint, driverDir string, lock *Lock, log io.W
 	}
 	b, err := pw.Chromium.Connect(endpoint, playwright.BrowserTypeConnectOptions{
 		Timeout: playwright.Float(30000),
-		Headers: map[string]string{"x-playwright-launch-options": launchOptions},
+		Headers: map[string]string{"x-playwright-launch-options": options},
 	})
 	if err != nil {
 		_ = pw.Stop()
@@ -443,4 +452,27 @@ func (b *Browser) fulfil(ctx context.Context, route playwright.Route) bool {
 		return false
 	}
 	return route.Fulfill(playwright.RouteFulfillOptions{Status: playwright.Int(reply.Status), Headers: reply.Headers, Body: reply.Body}) == nil //nolint:misspell // Playwright names this method Fulfill.
+}
+
+// Drive opens an unrecorded page with the same routing rules as an attempt.
+func (b *Browser) Drive(ctx context.Context, base string, state *playwright.StorageState) error {
+	if err := b.lock.Check(base); err != nil {
+		return err
+	}
+	opts := playwright.BrowserNewContextOptions{}
+	if state != nil {
+		b.applyState(&opts, state)
+	}
+	bc, _, err := b.newContext(ctx, opts)
+	if err != nil {
+		return err
+	}
+	page, err := bc.NewPage()
+	if err != nil {
+		return fmt.Errorf("open viewer page: %w", err)
+	}
+	if _, err := page.Goto(base); err != nil {
+		return fmt.Errorf("open viewer app: %w", err)
+	}
+	return nil
 }

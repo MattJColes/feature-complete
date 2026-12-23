@@ -9,20 +9,6 @@
 # behaviour.
 
 commands:
-  - name: fcx drive
-    task: later
-    summary: Boot the app in the sandbox and hand you an interactive browser.
-    usage: fcx drive [flags]
-    description: >-
-      For debugging a manifest or a failed criterion. The browser keeps the
-      same origin lock as a run. Where the browser runs is open question 25,
-      so the command is hidden until that question closes.
-    flags:
-      - name: --role
-        type: string
-        default: ""
-        description: Log in as this manifest role first.
-
   - name: fcx mcp
     task: later
     summary: Serve verify_changes over MCP stdio for coding agents.

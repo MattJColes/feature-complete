@@ -4,10 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -16,22 +20,15 @@ import (
 	"github.com/MattJColes/feature-complete/internal/host/local"
 )
 
-// newDriveCmd is fcx drive. It is hidden until open question 25 settles
-// where a headed browser may run: the checks it can make today are real,
-// but it ends by saying why it cannot open the browser.
 func newDriveCmd() *cobra.Command {
 	var role, base string
 	cmd := &cobra.Command{
 		Use:   "drive",
 		Short: "Boot the app in the sandbox and hand you an interactive browser",
-		Long: "Drive is for debugging a manifest or a failed criterion. It needs a display, reads the manifest " +
-			"from the base branch and checks --role against its test users. It does not yet boot the app: " +
-			"the browser must stay in the closed run network (ADR 0012), and how to show it on your " +
-			"display is open question 25.",
-		Args:   cobra.NoArgs,
-		Hidden: true,
+		Long:  "Boot the current commit with the base manifest. Connect one VNC viewer to the printed loopback address. The browser stays in the sandbox. Close the viewer to stop the app. Use only on a single-user host.",
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return drive(cmd.Context(), base, role, runtime.GOOS, os.Getenv)
+			return drive(cmd.Context(), base, role, runtime.GOOS, os.Getenv, cmd.OutOrStdout())
 		},
 	}
 	cmd.Flags().StringVar(&role, "role", "", "log in as this manifest role first")
@@ -55,7 +52,7 @@ func displayProblem(goos string, getenv func(string) string) string {
 	return ""
 }
 
-func drive(ctx context.Context, base, role, goos string, getenv func(string) string) error {
+func drive(ctx context.Context, base, role, goos string, getenv func(string) string, out io.Writer) (err error) {
 	if p := displayProblem(goos, getenv); p != "" {
 		return errors.New(p)
 	}
@@ -81,8 +78,93 @@ func drive(ctx context.Context, base, role, goos string, getenv func(string) str
 	if err := checkRole(loaded.Manifest, role); err != nil {
 		return err
 	}
-	return errors.New("fcx drive cannot hand you a browser yet: ADR 0012 keeps the browser inside the closed " +
-		"run network, and showing it on your display is open question 25 in docs/decisions/open-questions.md")
+	if loaded.Manifest.CLIOnly() {
+		return errors.New("drive needs a web app")
+	}
+	key, err := gw.RunKey(ctx)
+	if err != nil {
+		return err
+	}
+	dir, err := os.MkdirTemp("", "fc-drive-*")
+	if err != nil {
+		return fmt.Errorf("drive: %w", err)
+	}
+	defer func() {
+		if cleanup := os.RemoveAll(dir); cleanup != nil {
+			err = errors.Join(err, fmt.Errorf("remove drive workspace: %w", cleanup))
+		}
+	}()
+	req := toolRequest(key, pr, loaded.Manifest, loaded.Source, dir)
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return fmt.Errorf("drive: %w", err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+	ctx, cancel := context.WithTimeout(ctx, time.Hour)
+	defer cancel()
+	relay := &viewer{ctx: ctx, out: out, input: writer, wait: 2 * time.Minute}
+	defer relay.close()
+	err = runTool(ctx, req, []string{"drive", "--role", role}, nil, filepath.Join(dir, runnerLog), reader, relay, out, func(head string) error { return checkout(ctx, gw.Root(), pr.Head.SHA, head) })
+	if err == nil && relay.conn == nil {
+		return errors.New("drive: browser closed before the viewer connected")
+	}
+	return err
+}
+
+// The command stdout copier owns conn until cmd.Wait joins it.
+type viewer struct {
+	ctx   context.Context
+	out   io.Writer
+	input *os.File
+	conn  net.Conn
+	wait  time.Duration
+}
+
+func (v *viewer) close() {
+	if v.conn != nil {
+		_ = v.conn.Close()
+	}
+}
+
+func (v *viewer) Write(p []byte) (int, error) {
+	if v.conn == nil {
+		if err := v.accept(); err != nil {
+			_ = v.input.Close()
+			return 0, err
+		}
+	}
+	return v.conn.Write(p)
+}
+
+func (v *viewer) accept() error {
+	l, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		return fmt.Errorf("VNC listen: %w", err)
+	}
+	defer l.Close()
+	if err := l.SetDeadline(time.Now().Add(v.wait)); err != nil {
+		return fmt.Errorf("VNC deadline: %w", err)
+	}
+	if _, err := fmt.Fprintf(v.out, "VNC %s\n", l.Addr()); err != nil {
+		return fmt.Errorf("VNC address: %w", err)
+	}
+	stop := context.AfterFunc(v.ctx, func() { _ = l.Close() })
+	defer stop()
+	conn, err := l.AcceptTCP()
+	if err != nil {
+		if cause := v.ctx.Err(); cause != nil {
+			return fmt.Errorf("VNC accept: %w", cause)
+		}
+		return fmt.Errorf("VNC accept: %w", err)
+	}
+	v.conn = conn
+	context.AfterFunc(v.ctx, func() { _ = conn.Close() })
+	go func() {
+		defer v.input.Close()
+		_, _ = io.Copy(v.input, conn)
+	}()
+	return nil
 }
 
 // checkRole returns nil when role is empty or names one of the manifest's

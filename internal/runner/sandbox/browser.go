@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -39,6 +40,7 @@ func BrowserLimits() Limits { return Limits{Memory: "2g", CPUs: 2, PIDs: 1024} }
 
 // BrowserOptions configure the browser server.
 type BrowserOptions struct {
+	Headed bool
 	// DriverDir is playwright-go's driver directory; its package/ folder
 	// holds the cli.js that serves the browser.
 	DriverDir string
@@ -66,7 +68,7 @@ func (s *Sandbox) StartBrowser(ctx context.Context, opts BrowserOptions) (string
 		opts.Image = DefaultBrowserImage
 	}
 	dir := filepath.Join(s.stateDir, "browser")
-	if err := browserContext(dir, opts.DriverDir, opts.Image, opts.Hosts); err != nil {
+	if err := browserContext(dir, opts.DriverDir, opts.Image, opts.Hosts, opts.Headed); err != nil {
 		return "", err
 	}
 	image := s.project + "-browser"
@@ -142,10 +144,9 @@ func (s *Sandbox) stopBrowser(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// browserContext writes the browser image's build context: the driver's
-// package folder, the managed policy and a Dockerfile with no RUN step, so
-// the build needs no network beyond the base image.
-func browserContext(dir, driverDir, image string, hosts []string) error {
+// Only the headed image needs package access for x11vnc. The headless
+// image builds offline once the base image and driver are available.
+func browserContext(dir, driverDir, image string, hosts []string, headed bool) error {
 	pkg := filepath.Join(driverDir, "package")
 	raw, err := os.ReadFile(filepath.Join(pkg, "package.json")) //nolint:gosec // the runner's own driver directory
 	if err != nil {
@@ -172,12 +173,17 @@ func browserContext(dir, driverDir, image string, hosts []string) error {
 	if err := os.WriteFile(filepath.Join(dir, "fc.json"), policy, 0o644); err != nil { //nolint:gosec // read by the browser user in the image
 		return fmt.Errorf("write the browser policy: %w", err)
 	}
+	display, entry := "", ""
+	if headed {
+		display = "USER root\nRUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends x11vnc=0.9.16-10 && rm -rf /var/lib/apt/lists/*\nENV DISPLAY=:99\n"
+		entry = `"xvfb-run","--server-num=99","--auth-file","/tmp/drive.xauth","--server-args=-screen 0 1440x1000x24 -nolisten tcp",`
+	}
 	dockerfile := fmt.Sprintf(`FROM %s
-COPY package /opt/fc-playwright
+%sCOPY package /opt/fc-playwright
 COPY fc.json %s
 USER pwuser
-ENTRYPOINT ["node", "/opt/fc-playwright/cli.js", "run-server", "--port", "%s", "--host", "0.0.0.0"]
-`, image, browserPolicyPath, browserPort)
+ENTRYPOINT [%s"node", "/opt/fc-playwright/cli.js", "run-server", "--port", "%s", "--host", "0.0.0.0"]
+`, image, display, browserPolicyPath, entry, browserPort)
 	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte(dockerfile), 0o600); err != nil {
 		return fmt.Errorf("write the browser Dockerfile: %w", err)
 	}
@@ -268,4 +274,28 @@ func waitListening(ctx context.Context, addr string, timeout time.Duration) erro
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
+}
+
+// RelayViewer connects a single viewer over stdio. Only the browser and
+// relay share this loopback interface. Docker publishes no ports.
+func (s *Sandbox) RelayViewer(ctx context.Context, in io.Reader, out io.Writer) error {
+	if s.browser == "" {
+		return errors.New("no sandbox browser")
+	}
+	if _, err := s.docker.output(ctx, "exec", s.browser, "x11vnc", "-display", ":99", "-auth", "/tmp/drive.xauth", "-localhost", "-no6", "-rfbport", "5900", "-nopw", "-nosel", "-once", "-bg", "-o", "/tmp/vnc.log"); err != nil {
+		return fmt.Errorf("start VNC: %w", err)
+	}
+	args := []string{"run", "--rm", "-i", "--network", "container:" + s.browser, "--read-only", "--user", browserUser, "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--memory", "128m", "--cpus", "1", "--pids-limit", "64"}
+	if s.runtime != "" {
+		args = append(args, "--runtime", s.runtime)
+	}
+	args = append(args, s.labels()...)
+	args = append(args, "--entrypoint", "node", s.browserImage, "-e", `const v=require("net").connect(5900,"127.0.0.1");process.stdin.pipe(v).pipe(process.stdout);v.on("close",()=>process.stdin.destroy())`)
+	cmd := exec.CommandContext(ctx, s.docker.bin, args...) //nolint:gosec // fixed relay command in the sandbox image
+	cmd.Env, cmd.Dir = s.docker.env, s.docker.dir
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, s.docker.log
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("relay VNC: %w", err)
+	}
+	return nil
 }

@@ -163,3 +163,21 @@ and any value the manifest schema does not allow.
 #### Scenario: a value the schema does not allow
 - **WHEN** a developer runs `fcx config set model.provider nope`
 - **THEN** the command exits 3, names the providers the schema allows, and the file is unchanged
+
+### Requirement: Interactive drive stays in the sandbox
+
+`fcx drive` SHALL boot the committed head with the base manifest, validate the requested role and relay one viewer on IPv4 loopback only. The browser MUST stay on the locked run network without the host display socket. Disconnect or cancellation MUST release the listener and sandbox.
+
+<!-- anchor: cli-and-local.drive -->
+
+#### Scenario: local debugging
+- **WHEN** a developer starts drive with a valid role
+- **THEN** the runner opens the app with that role in the sandbox browser and fcx prints the local VNC address
+
+#### Scenario: the viewer disconnects
+- **WHEN** the single viewer closes the connection
+- **THEN** the listener refuses new connections and the runner closes its app and browser
+
+#### Scenario: an unattended run
+- **WHEN** drive runs in CI
+- **THEN** it refuses before booting the sandbox
