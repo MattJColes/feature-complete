@@ -177,7 +177,12 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 			t.Fatal(err)
 		}
 		page := tools.NewPage(a)
-		testTextareas(t, a, page)
+		t.Run("autofocus before interaction", func(t *testing.T) {
+			testAutofocus(t, a, page)
+		})
+		t.Run("textarea dimensions", func(t *testing.T) {
+			testTextareaDimensions(t, a, page)
+		})
 		if err := a.Page().SetContent(`<button onmouseenter="document.querySelector('output').hidden=false">Help</button><output hidden>Hover tip</output>`); err != nil {
 			t.Fatal(err)
 		}
