@@ -268,4 +268,24 @@ func TestResumeAfterKillDuringSecondCriterion(t *testing.T) {
 		got.Criteria[0].Status != contract.StatusVerified || got.Criteria[1].Status != contract.StatusVerified {
 		t.Errorf("expected a replayed first criterion and fresh second attempt, got %+v", got.Criteria)
 	}
+	raw, err := os.ReadFile(filepath.Join(dir, "evidence", capture.IndexFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var index contract.EvidenceIndex
+	if err := json.Unmarshal(raw, &index); err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range got.Criteria {
+		want := fmt.Sprintf("ac-%d", i+1)
+		if c.Criterion.ID != want || len(c.EvidenceIDs) != 1 {
+			t.Fatalf("expected %s with one exchange, got %+v", want, c)
+		}
+		id := c.EvidenceIDs[0]
+		if !slices.ContainsFunc(index.Items, func(item contract.EvidenceItem) bool {
+			return item.ID == id && item.CriterionID == want && item.Attempt == c.Attempts
+		}) {
+			t.Errorf("%s missing from %s attempt %d", id, want, c.Attempts)
+		}
+	}
 }
