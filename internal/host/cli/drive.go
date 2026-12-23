@@ -103,7 +103,7 @@ func drive(ctx context.Context, base, role, goos string, getenv func(string) str
 	defer writer.Close()
 	ctx, cancel := context.WithTimeout(ctx, time.Hour)
 	defer cancel()
-	relay := &viewer{ctx: ctx, out: out, input: writer}
+	relay := &viewer{ctx: ctx, out: out, input: writer, wait: 2 * time.Minute}
 	defer relay.close()
 	err = runTool(ctx, req, []string{"drive", "--role", role}, nil, filepath.Join(dir, runnerLog), reader, relay, out, func(head string) error { return checkout(ctx, gw.Root(), pr.Head.SHA, head) })
 	if err == nil && relay.conn == nil {
@@ -112,12 +112,13 @@ func drive(ctx context.Context, base, role, goos string, getenv func(string) str
 	return err
 }
 
-// Listen only once the sandbox sends the VNC greeting.
+// The command stdout copier owns conn until cmd.Wait joins it.
 type viewer struct {
 	ctx   context.Context
 	out   io.Writer
 	input *os.File
 	conn  net.Conn
+	wait  time.Duration
 }
 
 func (v *viewer) close() {
@@ -144,7 +145,7 @@ func (v *viewer) accept() error {
 	defer l.Close()
 	stop := context.AfterFunc(v.ctx, func() { _ = l.Close() })
 	defer stop()
-	if err := l.SetDeadline(time.Now().Add(2 * time.Minute)); err != nil {
+	if err := l.SetDeadline(time.Now().Add(v.wait)); err != nil {
 		return fmt.Errorf("VNC deadline: %w", err)
 	}
 	if _, err := fmt.Fprintf(v.out, "VNC %s\n", l.Addr()); err != nil {

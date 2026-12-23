@@ -346,6 +346,9 @@ func tool(args []string) {
 		os.Exit(3)
 	}
 	if args[0] == "drive" {
+		if flag("--role") == "admin" {
+			return
+		}
 		if flag("--role") != "clerk" {
 			os.Exit(2)
 		}

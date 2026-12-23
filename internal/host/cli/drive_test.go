@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -115,6 +116,8 @@ func TestDriveWithNoManifestIsNotRunnable(t *testing.T) {
 
 func TestDriveRelaysOneLocalViewerAndCloses(t *testing.T) {
 	driveRepo(t)
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
 	t.Setenv("FC_RUNNER", "host")
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
@@ -151,8 +154,39 @@ func TestDriveRelaysOneLocalViewerAndCloses(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
+	if dirs, err := filepath.Glob(filepath.Join(tmp, "fc-drive-*")); err != nil || len(dirs) != 0 {
+		t.Errorf("drive workspaces left: %v, %v", dirs, err)
+	}
 	if second, err := dialer.DialContext(ctx, "tcp", addr); err == nil {
 		_ = second.Close()
 		t.Fatal("listener survived disconnect")
+	}
+}
+
+func TestViewerStopsWaitingOnCancellationOrDeadline(t *testing.T) {
+	for _, cancelled := range []bool{true, false} {
+		ctx, cancel := context.WithCancel(t.Context())
+		if cancelled {
+			cancel()
+		}
+		v := viewer{ctx: ctx, out: io.Discard, wait: time.Millisecond}
+		err := v.accept()
+		cancel()
+		if err == nil {
+			v.close()
+			t.Fatal("accepted without a viewer")
+		}
+		if !cancelled && !os.IsTimeout(err) && !errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatalf("expected accept timeout: %v", err)
+		}
+	}
+}
+
+func TestDriveRefusesAnEmptyStream(t *testing.T) {
+	driveRepo(t)
+	t.Setenv("FC_RUNNER", "host")
+	err := drive(t.Context(), "", "admin", runtime.GOOS, os.Getenv, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "browser closed before") {
+		t.Fatalf("empty stream: %v", err)
 	}
 }
