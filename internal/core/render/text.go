@@ -63,7 +63,7 @@ func Agent(r contract.Result, idx contract.EvidenceIndex) string {
 		}
 		b.WriteString(evidenceSuffix(c.EvidenceIDs, paths) + "\n")
 	}
-	for _, f := range r.Findings {
+	for _, f := range reportFindings(r, idx) {
 		state := "confirmed"
 		if !f.Confirmed {
 			state = "unconfirmed"
@@ -129,13 +129,17 @@ func Human(r contract.Result, idx contract.EvidenceIndex, o HumanOptions) string
 	}
 	if len(r.Findings) > 0 {
 		b.WriteString("\nFindings\n")
-		for _, f := range sortedFindings(r.Findings) {
+		paths := evidencePaths(idx)
+		for _, f := range sortedFindings(reportFindings(r, idx)) {
 			sev := fmt.Sprintf("%-6s", strings.ToUpper(plain(string(f.Severity))))
 			title := plain(f.Title)
 			if !f.Confirmed {
 				title += " (unconfirmed)"
 			}
 			fmt.Fprintf(&b, "  %s  %-13s  %s\n", paint(severityColour(f.Severity), sev), plain(f.Category), title)
+			if f.Suggestion != "" {
+				fmt.Fprintf(&b, "    Suggested fix: %s%s\n", plain(f.Suggestion), evidenceSuffix(f.EvidenceIDs, paths))
+			}
 			if where := plainWhere(f); where != "" {
 				fmt.Fprintf(&b, "  %s  %s\n", strings.Repeat(" ", 6+2+13), paint(ansiDim, where))
 			}

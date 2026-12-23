@@ -88,6 +88,19 @@ func cite(f contract.Finding, item contract.EvidenceItem) contract.Finding {
 		return f
 	}
 	f.Confirmed, f.EvidenceIDs = true, []string{item.ID}
+	if item.Redaction == contract.RedactionFailed {
+		return f
+	}
+	switch f.Rule {
+	case "revert-check-pass":
+		f.Suggestion = "Assert the changed behaviour with an input that fails on the base version and passes on the head."
+	case "mutant-survived":
+		f.Suggestion = "Choose an input that distinguishes the two versions and assert the expected result. Check for equivalent behaviour first."
+	case "test-edited-to-pass":
+		f.Suggestion = "Compare the old and new assertions with the requirement. Restore the original assertion if the behaviour should stay the same."
+	case "deleted-test-fails":
+		f.Suggestion = "Restore coverage of the deleted case or add a replacement test for the intended behaviour."
+	}
 	return f
 }
 

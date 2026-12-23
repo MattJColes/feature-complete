@@ -176,6 +176,9 @@ func TestANewTestThatPassesWithoutTheChangeIsAFinding(t *testing.T) {
 		t.Fatalf("findings = %+v, want one", findings)
 	}
 	f := findings[0]
+	if !strings.Contains(f.Suggestion, "base") {
+		t.Errorf("missing a suggested assertion against base: %+v", f)
+	}
 	if f.ID != "f-1" || f.Severity != contract.SeverityMedium || f.Category != "tests" || f.Rule != "revert-check-pass" ||
 		f.Source != "test_audit" || !f.Confirmed || f.Path != "export/x_test.go" || f.Line != 12 ||
 		!slices.Equal(f.EvidenceIDs, []string{"ev-0007"}) {

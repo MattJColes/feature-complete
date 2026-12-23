@@ -381,3 +381,55 @@ func TestAnItemWhoseRedactionFailedIsNotLinked(t *testing.T) {
 		t.Error("the criterion's evidence row should say the file was removed")
 	}
 }
+
+func TestSuggestedFixIsOnlyTextBesideEvidence(t *testing.T) {
+	r, idx := sample(t)
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("target.go", []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f := contract.Finding{ID: "f-1", Title: "Revert still passes", Path: "target.go", Line: 1, Confirmed: true, Severity: contract.SeverityMedium, Category: "tests", Source: "test_audit", EvidenceIDs: []string{idx.Items[0].ID}}
+	for _, suggestion := range []string{"", "Replace target.go with <script>bad()</script>"} {
+		f.Suggestion = suggestion
+		r.Findings = []contract.Finding{f}
+		html := renderHTML(t, r, idx, sampleHTMLOptions())
+		if strings.Contains(html, "<script>bad()") {
+			t.Fatal("suggestion escaped the report")
+		}
+		sarif, err := SARIF(r, idx, SARIFOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, text := range map[string]string{"sarif": string(sarif), "html": html, "human": Human(r, idx, HumanOptions{}), "agent": Agent(r, idx), "markdown": Markdown(r, idx, MarkdownOptions{})} {
+			if strings.Contains(text, "Replace target") != (suggestion != "") {
+				t.Errorf("%s suggestion presence for %q", name, suggestion)
+			}
+		}
+	}
+	if raw, err := os.ReadFile("target.go"); err != nil || string(raw) != "original" {
+		t.Errorf("checkout changed: %s %v", raw, err)
+	}
+}
+
+func TestSuggestionRequiresConfirmedIndexedEvidence(t *testing.T) {
+	r, idx := sample(t)
+	r.Findings = []contract.Finding{{ID: "f-1", Title: "Title", Suggestion: "Advisory hint", Confirmed: true, EvidenceIDs: []string{"missing"}}}
+	for _, state := range []string{"missing", "unconfirmed", "redaction failed"} {
+		if state != "missing" {
+			r.Findings[0].EvidenceIDs = []string{idx.Items[0].ID}
+		}
+		r.Findings[0].Confirmed = state != "unconfirmed"
+		if state == "redaction failed" {
+			idx.Items[0].Redaction = contract.RedactionFailed
+		}
+		sarif, err := SARIF(r, idx, SARIFOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, out := range []string{string(sarif), renderHTML(t, r, idx, sampleHTMLOptions()), Human(r, idx, HumanOptions{}), Agent(r, idx), Markdown(r, idx, MarkdownOptions{})} {
+			if strings.Contains(out, "Advisory hint") {
+				t.Errorf("showed suggestion for %s", state)
+			}
+		}
+	}
+}

@@ -230,3 +230,21 @@ SHALL count as killed. `fcx` SHALL add the score to the tests line.
 #### Scenario: a mutation record over its size cap
 - **WHEN** the mutation test result item is over its size cap, or the bundle cap, and is left out
 - **THEN** the check reports no score and no `mutant-survived` finding, and its skipped reason names the size cap
+
+### Requirement: Test fixes are advisory and cite evidence
+
+fc-runner SHALL attach advisory suggestions to confirmed findings about tests that pass without the change, surviving mutants and unexplained edited or deleted tests. A suggestion MUST NOT change a verdict or edit a checkout. Reports MUST withhold advice without a confirmed finding and usable cited evidence.
+
+<!-- anchor: test-audit.advisory -->
+
+#### Scenario: a test passes without the change
+- **WHEN** the revert check has a transcript and the test passes on base
+- **THEN** the finding suggests an assertion that distinguishes the head from the base and cites the recorded run
+
+#### Scenario: evidence is unavailable
+- **WHEN** a finding has no indexed evidence or its redaction failed
+- **THEN** the human report shows no suggested fix for that finding
+
+#### Scenario: a suggestion is wrong
+- **WHEN** a suggestion contradicts a recorded outcome
+- **THEN** the report treats it as text and the evidence rules still decide the verdict

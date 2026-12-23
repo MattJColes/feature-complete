@@ -252,6 +252,9 @@ func TestForwardFindingsTellAnEditFromARequestedChange(t *testing.T) {
 		t.Fatalf("findings = %+v, want three", findings)
 	}
 	edit, asked, gone := findings[0], findings[1], findings[2]
+	if edit.Suggestion == "" || gone.Suggestion == "" || asked.Suggestion != "" {
+		t.Errorf("unexpected advice: edit %q, deleted %q, explained %q", edit.Suggestion, gone.Suggestion, asked.Suggestion)
+	}
 	if edit.Rule != "test-edited-to-pass" || edit.Severity != contract.SeverityMedium || edit.Path != "invoices/total_test.go" || edit.Line != 7 ||
 		!edit.Confirmed || !slices.Equal(edit.EvidenceIDs, []string{"ev-0007", "ev-0002"}) || edit.Category != "tests" || edit.Source != "test_audit" {
 		t.Errorf("edit = %+v, want a confirmed medium test-edited-to-pass citing both runs", edit)

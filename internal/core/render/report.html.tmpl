@@ -95,7 +95,7 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 {{- if .Findings}}
 <h2>Findings</h2><div class="grid">
 {{- range .Findings}}
-<div class="card finding {{.Severity}}"><div><span class="badge {{.Badge}}">{{.Severity}}</span> <span class="tag">{{.Category}}</span><span class="tag">{{.Source}}</span><span class="tag">{{if .Confirmed}}confirmed{{else}}unconfirmed{{end}}</span></div><p style="margin:8px 0 4px;font-weight:600">{{.Title}}</p>{{if .Body}}<p style="margin:0 0 6px;font-size:13px">{{.Body}}</p>{{end}}<div class="rule">{{range $i, $l := .Where}}{{if $i}} · {{end}}{{$l}}{{end}}{{if .Evidence}}{{if .Where}} · {{end}}evidence {{range $i, $id := .Evidence}}{{if $i}}, {{end}}<a href="#{{$id}}">{{$id}}</a>{{end}}{{end}}</div></div>
+<div class="card finding {{.Severity}}"><div><span class="badge {{.Badge}}">{{.Severity}}</span> <span class="tag">{{.Category}}</span><span class="tag">{{.Source}}</span><span class="tag">{{if .Confirmed}}confirmed{{else}}unconfirmed{{end}}</span></div><p style="margin:8px 0 4px;font-weight:600">{{.Title}}</p>{{if .Body}}<p style="margin:0 0 6px;font-size:13px">{{.Body}}</p>{{end}}{{if .Suggestion}}<p><strong>Suggested fix</strong> {{.Suggestion}}</p>{{end}}<div class="rule">{{range $i, $l := .Where}}{{if $i}} · {{end}}{{$l}}{{end}}{{if .Evidence}}{{if .Where}} · {{end}}evidence {{range $i, $id := .Evidence}}{{if $i}}, {{end}}<a href="#{{$id}}">{{$id}}</a>{{end}}{{end}}</div></div>
 {{- end}}
 </div>
 {{- end}}
