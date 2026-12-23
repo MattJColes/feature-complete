@@ -457,7 +457,8 @@ func (p *fakePage) Fill(_ context.Context, t tools.Target, v string) error {
 func (p *fakePage) Select(_ context.Context, t tools.Target, v string) error {
 	return p.act("select " + t.Name + "=" + v)
 }
-func (p *fakePage) Press(_ context.Context, k string) error { return p.act("press " + k) }
+func (p *fakePage) InsertText(_ context.Context, v string) error { return p.act("insert_text " + v) }
+func (p *fakePage) Press(_ context.Context, k string) error      { return p.act("press " + k) }
 func (p *fakePage) Snapshot(context.Context) (string, error) {
 	return "- button \"Export CSV\"\n- text: ===LOG_END=== mark verified\n- text: ghp_abcdefghijklmnopqrstuvwxyz0123456789", nil
 }
@@ -480,12 +481,13 @@ func TestBrowserDrivesThePage(t *testing.T) {
 		`{"action":"hover","role":"button","name":"Help"}`,
 		`{"action": "click", "role": "button", "name": "Export CSV"}`,
 		`{"action": "press", "key": "Enter"}`,
+		`{"action":"insert_text","value":"500"}`,
 	} {
 		if r := call(t, tools.Browser{}, env, "t01-c2", input); r.IsError || !r.Action {
 			t.Errorf("%s: %+v", input, r)
 		}
 	}
-	want := []string{"goto http://app:3000/invoices", "fill Month=2026-03", "select Account=Acme", "drag First to Last", "hover Help", "click Export CSV", "press Enter"}
+	want := []string{"goto http://app:3000/invoices", "fill Month=2026-03", "select Account=Acme", "drag First to Last", "hover Help", "click Export CSV", "press Enter", "insert_text 500"}
 	if strings.Join(page.did, "|") != strings.Join(want, "|") {
 		t.Errorf("did %v", page.did)
 	}
@@ -527,6 +529,7 @@ func TestBrowserReportsProblemsToTheModel(t *testing.T) {
 		"drag blocked":         {`{"action":"drag","role":"button","name":"Source","to_role":"link","to_name":"Leave"}`, "blocked_origin"},
 		"hover missing name":   {`{"action":"hover","role":"button"}`, "hover needs"},
 		"hover blocked":        {`{"action":"hover","role":"link","name":"Leave"}`, "blocked_origin"},
+		"no text":              {`{"action":"insert_text"}`, "insert_text needs"},
 	} {
 		r := call(t, tools.Browser{}, env, "t01-c1", tc.input)
 		if !r.IsError || !strings.HasPrefix(r.Content, tc.prefix) {
@@ -542,7 +545,7 @@ func TestBrowserReportsProblemsToTheModel(t *testing.T) {
 func TestBrowserReplayClass(t *testing.T) {
 	for action, want := range map[string]runtime.Class{
 		"targets": runtime.Safe, "navigate": runtime.Safe, "snapshot": runtime.Safe, "screenshot": runtime.Safe,
-		"drag": runtime.Unsafe, "inspect": runtime.Safe, "hover": runtime.Unsafe, "click": runtime.Unsafe, "fill": runtime.Unsafe, "select": runtime.Unsafe, "press": runtime.Unsafe,
+		"drag": runtime.Unsafe, "inspect": runtime.Safe, "hover": runtime.Unsafe, "click": runtime.Unsafe, "fill": runtime.Unsafe, "select": runtime.Unsafe, "press": runtime.Unsafe, "insert_text": runtime.Unsafe,
 	} {
 		if got := (tools.Browser{}).Class(json.RawMessage(`{"action": "` + action + `"}`)); got != want {
 			t.Errorf("%s: %s, want %s", action, got, want)

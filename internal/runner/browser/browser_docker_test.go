@@ -228,6 +228,32 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 		t.Run("textarea dimensions", func(t *testing.T) {
 			testTextareaDimensions(t, a, page)
 		})
+		t.Run("literal text replaces the selection only in a focused editor", func(t *testing.T) {
+			if err := a.Page().SetContent(`<input type="number" value="5"><textarea readonly>original</textarea><button>Save</button><input type="file">`); err != nil {
+				t.Fatal(err)
+			}
+			number := a.Page().Locator("input[type=number]")
+			if err := number.Focus(); err != nil {
+				t.Fatal(err)
+			}
+			if err := page.Press(t.Context(), "Control+a"); err != nil {
+				t.Fatal(err)
+			}
+			if err := page.InsertText(t.Context(), "500"); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := number.InputValue(); err != nil || got != "500" {
+				t.Fatalf("typed %q: %v", got, err)
+			}
+			for _, selector := range []string{"textarea", "button", "input[type=file]"} {
+				if err := a.Page().Locator(selector).Focus(); err != nil {
+					t.Fatal(err)
+				}
+				if err := page.InsertText(t.Context(), "SGVsbG8="); err == nil {
+					t.Errorf("insert accepted for %s", selector)
+				}
+			}
+		})
 		if err := a.Page().SetContent(`<button onmouseenter="document.querySelector('output').hidden=false">Help</button><output hidden>Hover tip</output>`); err != nil {
 			t.Fatal(err)
 		}
