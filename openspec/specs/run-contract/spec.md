@@ -196,7 +196,7 @@ entry MUST name the check and reason, with a route when one applies.
 
 ### Requirement: Contract 4.5 limits concurrent criteria
 
-fc-runner SHALL accept an optional integer `manifest.parallelism` from 1 to 4, defaulting to 1. It MUST use at most one app per criterion and stay serial when app state or the synthesis service cannot be isolated.
+fc-runner SHALL accept an optional integer `manifest.parallelism` from 1 to 4, defaulting to 1. It MUST cap exercise apps at that limit, reuse them across batches and run serially when it cannot isolate app state or the synthesis service.
 
 <!-- anchor: run-contract.parallelism -->
 
