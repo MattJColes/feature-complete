@@ -216,5 +216,5 @@ def test_ci_starts_long_go_packages_first_and_runs_the_full_suite() -> None:
     args = next(step["run"] for step in steps if step.get("name") == "Test").split()
     assert args[:2] == ["go", "test"]
     assert "-race" in args
-    assert "-parallel=2" in args
+    assert not any(arg == "-p" or arg.startswith(("-p=", "-parallel")) for arg in args)
     assert args[-3:] == ["./tests", "./internal/runner/stages/testaudit", "./..."]

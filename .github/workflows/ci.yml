@@ -101,8 +101,8 @@ jobs:
           # The report.html test opens the page in the runner image's Chrome.
           FC_REQUIRE_BROWSER: ${{ runner.os == 'Linux' && '1' || '' }}
         # Start the two longest suites early. Go deduplicates packages
-        # in the final wildcard. Allow two parallel audit fixtures per runner.
-        run: go test -race -timeout 30m -parallel=2 ./tests ./internal/runner/stages/testaudit ./...
+        # in the final wildcard. Leave -p and -parallel at Go’s GOMAXPROCS defaults.
+        run: go test -race -timeout 30m ./tests ./internal/runner/stages/testaudit ./...
       - name: Fuzz the artifact boundary
         if: runner.os == 'Linux'
         run: |
