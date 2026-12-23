@@ -216,6 +216,7 @@ def test_ci_isolates_linux_integration_tests_and_runs_the_full_suite() -> None:
     assert job["strategy"]["matrix"]["include"] == [
         {"os": "ubuntu-latest", "suite": "packages"},
         {"os": "ubuntu-latest", "suite": "integration"},
+        {"os": "ubuntu-latest", "suite": "audit"},
         {"os": "macos-latest", "suite": "all"},
     ]
     test = next(step for step in job["steps"] if step.get("name") == "Test")
@@ -224,8 +225,9 @@ def test_ci_isolates_linux_integration_tests_and_runs_the_full_suite() -> None:
     script = test["run"]
     assert "integration) set -- ./tests" in script
     assert "all) set -- ./tests ./internal/runner/stages/testaudit ./..." in script
-    assert "integration=$(go list ./tests)" in script
-    assert 'go list ./internal/runner/stages/testaudit ./... | grep -Fxv "$integration"' in script
+    assert "audit) set -- ./internal/runner/stages/testaudit" in script
+    assert "isolated=$(go list ./tests ./internal/runner/stages/testaudit)" in script
+    assert 'go list ./... | grep -Fxv "$isolated"' in script
     assert 'mapfile -t args <<< "$packages"' in script
     assert 'set -- "${args[@]}"' in script
     assert "*) exit 1" in script

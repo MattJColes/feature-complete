@@ -59,7 +59,7 @@ jobs:
   # Go build, vet, lint and test on Linux and macOS. tests/boundary_test.go
   # holds the trust boundary import rule.
   go:
-    name: go (${{ matrix.suite == 'integration' && 'linux-integration' || matrix.os }})
+    name: go (${{ matrix.suite == 'integration' && 'linux-integration' || matrix.suite == 'audit' && 'linux-audit' || matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -69,6 +69,8 @@ jobs:
             suite: packages
           - os: ubuntu-latest
             suite: integration
+          - os: ubuntu-latest
+            suite: audit
           - os: macos-latest
             suite: all
     steps:
@@ -79,16 +81,16 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Modules are tidy
-        if: matrix.suite != 'integration'
+        if: matrix.suite == 'packages' || matrix.suite == 'all'
         run: go mod tidy -diff
       - name: Build both binaries
-        if: matrix.suite != 'integration'
+        if: matrix.suite == 'packages' || matrix.suite == 'all'
         run: CGO_ENABLED=0 go build -o bin/ ./cmd/fcx ./cmd/fc-runner
       - name: Vet
-        if: matrix.suite != 'integration'
+        if: matrix.suite == 'packages' || matrix.suite == 'all'
         run: go vet ./...
       - name: Lint
-        if: matrix.suite != 'integration'
+        if: matrix.suite == 'packages' || matrix.suite == 'all'
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           # Pinned; Dependabot moves the action, not the linter. Bump by hand
@@ -117,10 +119,11 @@ jobs:
         run: |
           case "$SUITE" in
             integration) set -- ./tests ;;
+            audit) set -- ./internal/runner/stages/testaudit ;;
             all) set -- ./tests ./internal/runner/stages/testaudit ./... ;;
             packages)
-              integration=$(go list ./tests)
-              packages=$(go list ./internal/runner/stages/testaudit ./... | grep -Fxv "$integration")
+              isolated=$(go list ./tests ./internal/runner/stages/testaudit)
+              packages=$(go list ./... | grep -Fxv "$isolated")
               mapfile -t args <<< "$packages"
               set -- "${args[@]}"
               ;;
