@@ -143,16 +143,19 @@ func (v *viewer) accept() error {
 		return fmt.Errorf("VNC listen: %w", err)
 	}
 	defer l.Close()
-	stop := context.AfterFunc(v.ctx, func() { _ = l.Close() })
-	defer stop()
 	if err := l.SetDeadline(time.Now().Add(v.wait)); err != nil {
 		return fmt.Errorf("VNC deadline: %w", err)
 	}
 	if _, err := fmt.Fprintf(v.out, "VNC %s\n", l.Addr()); err != nil {
 		return fmt.Errorf("VNC address: %w", err)
 	}
+	stop := context.AfterFunc(v.ctx, func() { _ = l.Close() })
+	defer stop()
 	conn, err := l.AcceptTCP()
 	if err != nil {
+		if cause := v.ctx.Err(); cause != nil {
+			return fmt.Errorf("VNC accept: %w", cause)
+		}
 		return fmt.Errorf("VNC accept: %w", err)
 	}
 	v.conn = conn

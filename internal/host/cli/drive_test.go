@@ -170,11 +170,17 @@ func TestViewerStopsWaitingOnCancellationOrDeadline(t *testing.T) {
 			cancel()
 		}
 		v := viewer{ctx: ctx, out: io.Discard, wait: time.Millisecond}
+		if cancelled {
+			v.wait = time.Second
+		}
 		err := v.accept()
 		cancel()
 		if err == nil {
 			v.close()
 			t.Fatal("accepted without a viewer")
+		}
+		if cancelled && !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected cancellation: %v", err)
 		}
 		if !cancelled && !os.IsTimeout(err) && !errors.Is(err, os.ErrDeadlineExceeded) {
 			t.Fatalf("expected accept timeout: %v", err)
