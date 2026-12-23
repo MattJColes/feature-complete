@@ -2,6 +2,7 @@ package agent_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -33,10 +34,14 @@ func (c *ticker) Now() time.Time {
 // kept keeps each step's output by name, as a durable runtime would.
 type kept struct {
 	runtime.Runtime
-	outputs map[string]string
+	outputs         map[string]string
+	interruptBefore string
 }
 
 func (r *kept) Step(ctx context.Context, name string, class runtime.Class, fn runtime.StepFunc) ([]byte, error) {
+	if name == r.interruptBefore {
+		return nil, runtime.ErrInterrupted
+	}
 	out, err := r.Runtime.Step(ctx, name, class, fn)
 	if err == nil {
 		r.outputs[name] = string(out)
@@ -156,9 +161,10 @@ func TestAResumedAttemptStopsAtTheSameTurn(t *testing.T) {
 	cfg.Limit = budget.Limit{Budget: budget.Budget{MaxMinutes: 1}, Started: start, Now: clock.Now}
 	rec := &kept{Runtime: cfg.Runtime, outputs: map[string]string{}}
 	first := cfg
-	first.Runtime, first.MaxTurns = rec, 2 // the process dies after turn 2
-	if _, err := agent.Loop(t.Context(), first, env, ""); err != nil {
-		t.Fatal(err)
+	first.Runtime = rec
+	rec.interruptBefore = "turn-03/budget"
+	if _, err := agent.Loop(t.Context(), first, env, ""); !errors.Is(err, runtime.ErrInterrupted) {
+		t.Fatalf("expected interruption before turn 3, got %v", err)
 	}
 	if len(rec.outputs) != 6 {
 		t.Fatalf("first pass recorded %d steps", len(rec.outputs))
