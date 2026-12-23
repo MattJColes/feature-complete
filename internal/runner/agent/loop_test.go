@@ -423,7 +423,7 @@ func TestAgentGuidesUIAssertions(t *testing.T) {
 	if _, err := agent.Loop(t.Context(), cfg, env, ""); err != nil {
 		t.Fatal(err)
 	}
-	for _, instruction := range []string{"confirm the Given", "different control", "propose unverified", "Then requires the control to appear", "scope code", "empty true"} {
+	for _, instruction := range []string{"confirm the Given", "different control", "propose unverified", "Then requires the control to appear", "scope code", "empty true", "focused", "before clicking or filling"} {
 		if !strings.Contains(m.sent[0].System, instruction) {
 			t.Errorf("missing guidance: %s", instruction)
 		}

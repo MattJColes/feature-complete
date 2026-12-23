@@ -886,6 +886,8 @@ func (p *fakePage) Inspect(_ context.Context, target tools.Target, property stri
 
 func TestElementAssertions(t *testing.T) {
 	for _, tc := range []struct{ name, property, assert, want string }{
+		{"unfocused control", "focused", `"equals":"false"`, "pass"},
+		{"wrong focus", "focused", `"equals":"true"`, "fail"},
 		{"exact state", "disabled", `"equals":"false"`, "pass"},
 		{"wrong state", "disabled", `"equals":"true"`, "fail"},
 		{"label cannot prove result", "disabled", `"contains":"Save"`, "fail"},

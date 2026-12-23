@@ -109,6 +109,8 @@ func (pp playwrightPage) Inspect(ctx context.Context, t Target, property string)
 		switch property {
 		case "text":
 			raw, err = l.InnerText()
+		case "focused":
+			raw, err = l.Evaluate(`el => String(el.getRootNode().activeElement === el)`, nil)
 		case "disabled", "checked":
 			var state bool
 			if property == "disabled" {

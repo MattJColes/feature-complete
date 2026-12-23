@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -177,6 +178,60 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 			t.Fatal(err)
 		}
 		page := tools.NewPage(a)
+		t.Run("autofocus before interaction", func(t *testing.T) {
+			if err := a.Page().SetContent(`<textarea aria-label="Expression" autofocus focused="true" style="field-sizing:content;width:80px"></textarea><input aria-label="Other">`); err != nil {
+				t.Fatal(err)
+			}
+			if err := a.Page().Locator("textarea:focus").WaitFor(); err != nil {
+				t.Fatal(err)
+			}
+			target := tools.Target{Role: "textbox", Name: "Expression"}
+			inspect := func(property string) string {
+				t.Helper()
+				got, err := page.Inspect(t.Context(), target, property)
+				if err != nil || got == nil {
+					t.Fatalf("inspect %s: %v, %v", property, got, err)
+				}
+				return *got
+			}
+			if got := inspect("focused"); got != "true" {
+				t.Fatalf("autofocus = %q", got)
+			}
+			if err := page.Press(t.Context(), "7"); err != nil {
+				t.Fatal(err)
+			}
+			if tree, err := page.Snapshot(t.Context()); err != nil || !strings.Contains(tree, "7") {
+				t.Fatalf("typed without clicking: %s, %v", tree, err)
+			}
+			height := func() float64 {
+				t.Helper()
+				px, err := strconv.ParseFloat(strings.TrimSuffix(inspect("height"), "px"), 64)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return px
+			}
+			short := height()
+			if err := page.Fill(t.Context(), target, strings.Repeat("3+4", 32)); err != nil {
+				t.Fatal(err)
+			}
+			if long := height(); long <= short {
+				t.Fatalf("height did not grow: %g to %g", short, long)
+			}
+			if err := page.Press(t.Context(), "Tab"); err != nil {
+				t.Fatal(err)
+			}
+			if got := inspect("focused"); got != "false" {
+				t.Fatalf("focused after Tab = %q", got)
+			}
+			other := tools.Target{Role: "textbox", Name: "Other"}
+			if got, err := page.Inspect(t.Context(), other, "focused"); err != nil || got == nil || *got != "true" {
+				t.Fatalf("other textbox after Tab: %v, %v", got, err)
+			}
+			if _, err := page.Inspect(t.Context(), tools.Target{Role: "textbox"}, "focused"); err == nil {
+				t.Fatal("ambiguous focus target accepted")
+			}
+		})
 		if err := a.Page().SetContent(`<button onmouseenter="document.querySelector('output').hidden=false">Help</button><output hidden>Hover tip</output>`); err != nil {
 			t.Fatal(err)
 		}
