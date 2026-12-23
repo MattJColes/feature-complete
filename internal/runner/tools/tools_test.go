@@ -542,10 +542,35 @@ func TestBrowserReportsProblemsToTheModel(t *testing.T) {
 	}
 }
 
+func (p *fakePage) Upload(_ context.Context, value string) error { return p.act("upload " + value) }
+
+func TestBrowserUploadIsBoundedAndLocked(t *testing.T) {
+	env := newEnv(t, "http://app:3000")
+	page := &fakePage{blockOn: "blocked"}
+	env.Page = page
+	for _, raw := range []string{
+		`{"action":"upload","path":"local.txt"}`,
+		`{"action":"upload","path":"local.txt","value":"Hello"}`,
+		`{"action":"upload","name":"local.txt","value":"Hello"}`,
+		`{"action":"upload","value":""}`,
+		`{"action":"upload","value":"` + strings.Repeat("x", 4097) + `"}`,
+	} {
+		if got := call(t, tools.Browser{}, env, "t01-c1", raw); !got.IsError || got.Action {
+			t.Errorf("invalid upload: %+v", got)
+		}
+	}
+	if len(page.did) != 0 {
+		t.Fatal("invalid input reached the browser")
+	}
+	if got := call(t, tools.Browser{}, env, "t02-c1", `{"action":"upload","value":"blocked"}`); !got.IsError || !strings.HasPrefix(got.Content, "blocked_origin") {
+		t.Fatalf("upload lock: %+v", got)
+	}
+}
+
 func TestBrowserReplayClass(t *testing.T) {
 	for action, want := range map[string]runtime.Class{
 		"targets": runtime.Safe, "navigate": runtime.Safe, "snapshot": runtime.Safe, "screenshot": runtime.Safe,
-		"drag": runtime.Unsafe, "inspect": runtime.Safe, "hover": runtime.Unsafe, "click": runtime.Unsafe, "fill": runtime.Unsafe, "select": runtime.Unsafe, "press": runtime.Unsafe, "insert_text": runtime.Unsafe,
+		"upload": runtime.Unsafe, "drag": runtime.Unsafe, "inspect": runtime.Safe, "hover": runtime.Unsafe, "click": runtime.Unsafe, "fill": runtime.Unsafe, "select": runtime.Unsafe, "press": runtime.Unsafe, "insert_text": runtime.Unsafe,
 	} {
 		if got := (tools.Browser{}).Class(json.RawMessage(`{"action": "` + action + `"}`)); got != want {
 			t.Errorf("%s: %s, want %s", action, got, want)

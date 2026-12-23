@@ -177,6 +177,34 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 			t.Fatal(err)
 		}
 		page := tools.NewPage(a)
+		t.Run("upload replaces the in-memory file", func(t *testing.T) {
+			if err := a.Page().SetContent(`<button>Browse files</button>
+				<input type="file" hidden onchange="const f=this.files[0]; f.text().then(text=>document.querySelector('output').textContent=f.name+' '+f.type+' '+btoa(text))">
+				<output></output>`); err != nil {
+				t.Fatal(err)
+			}
+			for _, fixture := range []struct{ input, encoded string }{
+				{`{"action":"upload","value":"Hello"}`, "SGVsbG8="},
+				{`{"action":"upload","value":"World"}`, "V29ybGQ="},
+			} {
+				got, err := tools.Browser{}.Call(t.Context(), &tools.Env{Page: page}, tools.Call{Input: json.RawMessage(fixture.input)})
+				if err != nil || got.IsError || !got.Action {
+					t.Fatalf("upload: %+v, %v", got, err)
+				}
+				if err := a.Page().GetByText("fixture.txt text/plain " + fixture.encoded).WaitFor(); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+		t.Run("upload refuses ambiguous inputs", func(t *testing.T) {
+			if err := a.Page().SetContent(`<input type="file"><input type="file">`); err != nil {
+				t.Fatal(err)
+			}
+			got, err := tools.Browser{}.Call(t.Context(), &tools.Env{Page: page}, tools.Call{Input: json.RawMessage(`{"action":"upload","value":"Hello"}`)})
+			if err != nil || !got.IsError || !strings.Contains(got.Content, "strict mode violation") {
+				t.Fatalf("ambiguous upload: %+v, %v", got, err)
+			}
+		})
 		t.Run("resolve duplicate controls by reference", func(t *testing.T) {
 			if err := a.Page().SetContent(`<label>Input <input aria-label="Please Input" value="start"></label><label>Output <input aria-label="Please Input" value="end"></label>`); err != nil {
 				t.Fatal(err)
