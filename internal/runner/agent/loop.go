@@ -108,6 +108,26 @@ When a snapshot shows a textbox and code output, use scope code for the result a
 
 Work in small steps. Set up the Given, do the When, then record the Then: a snapshot or photo for the browser, the exchange for http, the transcript for shell. To verify navigation after an action, take a browser snapshot and check page_url on that snapshot against the expected path and query. Do not search a screenshot, HTML or framework data for a URL. Use check to assert what the Then says over recorded evidence, and check only what the Then states. A failing check fails the criterion; proposing verified over a failing check leaves it unverified at best. When you are done, call propose. Propose failed when you saw the Then not hold, and unverified when you could not tell.`
 
+// With only one turn the agent still needs a chance to collect evidence.
+func proposalOnly(turn, limit int) bool {
+	return limit > 1 && turn == limit
+}
+
+func turnRequest(cfg Config, turn int, msgs []model.Message, specs []model.Tool, maxTokens int64) model.Request {
+	req := model.Request{Model: cfg.ModelName, System: system, Messages: msgs, Tools: specs, MaxTokens: maxTokens}
+	switch {
+	case proposalOnly(turn, cfg.MaxTurns):
+		req.Tools = specs[:1]
+		req.System += "\nFinal turn. Call propose now using only recorded evidence. If the evidence is incomplete, propose unverified."
+	case turn == cfg.MaxTurns-1:
+		req.System += "\nThis is your last opportunity to record evidence. Check the Then now if possible. The next turn is for propose only."
+	default:
+		// Keep the prefix stable across ordinary turns for prompt caching.
+		req.System += fmt.Sprintf("\nLimit: %d turns including propose. Record the decisive check early. Once the Then is settled, propose immediately. Do not repeat unchanged observations.", cfg.MaxTurns)
+	}
+	return req
+}
+
 // Loop runs the agent on env's criterion until it proposes, reaches
 // MaxTurns or runs out of the run's budget. featureMap is the whole map;
 // the agent gets its general sections and the entries that match the
@@ -150,9 +170,7 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 			return out, nil
 		}
 		out.Turns = turn
-		resp, err := modelTurn(ctx, cfg, turn, model.Request{
-			Model: cfg.ModelName, System: system, Messages: msgs, Tools: specs, MaxTokens: maxTokens,
-		})
+		resp, err := modelTurn(ctx, cfg, turn, turnRequest(cfg, turn, msgs, specs, maxTokens))
 		if err != nil {
 			return Outcome{}, err
 		}
@@ -317,6 +335,11 @@ func toolCall(ctx context.Context, cfg Config, env *tools.Env, turn, n int, tc m
 	call := tools.Call{Key: fmt.Sprintf("t%02d-c%d", turn, n), Input: tc.Input}
 	raw, err := cfg.Runtime.Step(ctx, fmt.Sprintf("turn-%02d/call-%d/%s", turn, n, tc.Name), tool.Class(tc.Input),
 		func(ctx context.Context) ([]byte, runtime.Usage, error) {
+			// Guard fresh calls inside the step so older recorded results still replay.
+			if proposalOnly(turn, cfg.MaxTurns) {
+				b, err := json.Marshal(tools.Result{Content: "only propose is available", IsError: true})
+				return b, runtime.Usage{}, err
+			}
 			r, err := tool.Call(ctx, env, call)
 			if err != nil {
 				return nil, runtime.Usage{}, err //nolint:wrapcheck // wrapped below

@@ -201,7 +201,9 @@ func TestAnAPICriterionEndsWithAProposalAndAnExchange(t *testing.T) {
 func TestRunningOutOfTurnsIsUnverifiedAndKeepsTheEvidence(t *testing.T) {
 	a := newVoidApp(t)
 	call := []model.ToolCall{use("http", `{"url": "/api/invoices"}`)}
-	cfg, env, _, _ := setup(t, a.srv.URL, call, call, call)
+	cfg, env, _, _ := setup(t, a.srv.URL, call, append(call, call...),
+		[]model.ToolCall{use("http", `{"method":"POST","url":"/unexpected"}`)},
+	)
 	cfg.MaxTurns = 3
 	out, err := agent.Loop(t.Context(), cfg, env, "")
 	if err != nil {
@@ -209,6 +211,9 @@ func TestRunningOutOfTurnsIsUnverifiedAndKeepsTheEvidence(t *testing.T) {
 	}
 	if out.Proposal.Status != contract.StatusUnverified || out.Proposal.Reason != "max_turns" || out.Turns != 3 {
 		t.Errorf("proposal = %+v", out.Proposal)
+	}
+	if a.posts.Load() != 0 {
+		t.Error("executed an unoffered POST on the proposal turn")
 	}
 	if len(out.Items) != 3 {
 		t.Errorf("items = %d, want every exchange kept", len(out.Items))
@@ -422,5 +427,45 @@ func TestAgentGuidesUIAssertions(t *testing.T) {
 		if !strings.Contains(m.sent[0].System, instruction) {
 			t.Errorf("missing guidance: %s", instruction)
 		}
+	}
+}
+
+func TestLastTurnReservesTheProposalAfterCheckingEvidence(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, m, _ := setup(t, a.srv.URL,
+		[]model.ToolCall{use("http", `{"url":"/api/invoices"}`)},
+		[]model.ToolCall{use("check", `{"evidence_id":"ev-0001","status":403}`)},
+		[]model.ToolCall{use("propose", `{"status":"verified","evidence_ids":["ev-0001","ev-0002"],"reasoning":"403 recorded"}`)},
+	)
+	cfg.MaxTurns = 3
+	out, err := agent.Loop(t.Context(), cfg, env, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Turns != 3 || len(out.Items) != 2 || out.Proposal.Status != contract.StatusVerified {
+		t.Fatalf("attempt = %+v", out)
+	}
+	if req := m.sent[1]; len(req.Tools) != 5 || !strings.Contains(req.System, "last opportunity") {
+		t.Error("missing warning to record the final check while tools are available")
+	}
+	last := m.sent[2]
+	if len(last.Tools) != 1 || last.Tools[0].Name != "propose" || !strings.Contains(last.System, "unverified") {
+		t.Error("final turn must request only a proposal and allow incomplete evidence")
+	}
+}
+
+func TestOneTurnCanStillCollectEvidence(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, _, _ := setup(t, a.srv.URL, []model.ToolCall{use("http", `{"method":"POST","url":"/api/invoices"}`)})
+	cfg.MaxTurns = 1
+	out, err := agent.Loop(t.Context(), cfg, env, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.posts.Load() != 1 {
+		t.Errorf("POST count = %d, want 1", a.posts.Load())
+	}
+	if len(out.Items) != 1 || out.Proposal.Status != contract.StatusUnverified || out.Turns != 1 {
+		t.Fatalf("attempt = %+v", out)
 	}
 }

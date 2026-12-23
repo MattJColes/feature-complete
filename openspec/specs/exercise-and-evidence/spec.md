@@ -64,6 +64,10 @@ containers and volumes, repeat setup and login, and stop on reset failure.
 - **WHEN** one criterion creates invoices and the next checks an aggregate
 - **THEN** the second criterion starts with the manifest's seed data and none of the first criterion's invoices
 
+#### Scenario: the last turn of a multi-turn attempt
+- **WHEN** only two turns remain
+- **THEN** the agent is warned to collect the last evidence and the final turn offers only `propose` within the existing limit
+
 #### Scenario: the agent runs out of turns
 - **WHEN** an attempt reaches `max_turns` without a proposal
 - **THEN** the proposal is `unverified`, the recorded evidence is kept, and the reasoning counts the attempt's calls per tool, tool errors, rejected proposals and turns with no tool call
