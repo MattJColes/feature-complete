@@ -142,7 +142,13 @@ func (pp playwrightPage) Inspect(ctx context.Context, t Target, property string)
 		var err error
 		switch property {
 		case "text":
-			raw, err = l.InnerText()
+			raw, err = l.Evaluate(`el => {
+				if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+					throw new Error("Use a fresh snapshot for input and textarea contents")
+				}
+				if (typeof el.innerText !== "string") throw new Error("Expected an HTML element")
+				return el.innerText
+			}`, nil)
 		case "focused":
 			raw, err = l.Evaluate(`el => String(el.getRootNode().activeElement === el)`, nil)
 		case "rows":

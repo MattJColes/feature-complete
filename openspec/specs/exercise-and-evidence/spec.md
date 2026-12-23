@@ -22,7 +22,7 @@ Tools SHALL be limited to `browser`, `http`, `shell` and `check`. Each MUST decl
 - **AND** text checks on snapshots with a textbox and code require a scope, either the page or one plain code output which can also be checked for emptiness
 - **AND** `inspect` records the live document title or one element property, including textarea `rows` and `placeholder`. Checks distinguish missing attributes from empty values and search only the value. `focused` checks keyboard focus without moving it or reading input. `overflows-y` compares scroll height with client height and returns no value for zero client height.
 - **AND** `page_url` compares the browser URL recorded by each snapshot with an exact URL or app path, including query and fragment
-- **AND** unsupported evidence or a redacted URL returns a tool error without recording a passing or failing check
+- **AND** unsupported evidence or a redacted URL returns a tool error without recording a passing or failing check. Inspecting `text` on an input or textarea requests a fresh snapshot and records no property.
 - **AND** UI text checks on JavaScript responses ask for a browser snapshot and record no assertion
 
 #### Scenario: the browser changes the query
