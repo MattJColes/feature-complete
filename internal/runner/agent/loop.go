@@ -311,7 +311,14 @@ func (t tally) String() string {
 func opening(env *tools.Env, featureMap string) string {
 	c := env.Criterion
 	var b strings.Builder
-	fmt.Fprintf(&b, "Criterion %s, surface %s. The app is at %s.\n", c.ID, c.Surface, env.BaseURL)
+	fmt.Fprintf(&b, "Criterion %s, surface %s.", c.ID, c.Surface)
+	if env.BaseURL != "" {
+		fmt.Fprintf(&b, " The app is at %s.", env.BaseURL)
+	}
+	b.WriteByte('\n')
+	if c.Surface == contract.SurfaceCLI {
+		b.WriteString("For a worker, check a transcript for the job ID and completion result. A queue receipt alone cannot prove completion. Check duplicate delivery against the original effect. On timeout propose unverified unless the criterion specifies the expected timeout.\n")
+	}
 	if c.Role != "" {
 		fmt.Fprintf(&b, "You act as the test user with role %s; the session is already signed in.\n", c.Role)
 	}

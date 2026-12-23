@@ -108,6 +108,24 @@ stdout, stderr and exit code.
 - **WHEN** the agent calls `GET /api/invoices/export` as an outsider
 - **THEN** the exchange item shows status 403 and the `authorization` header as `[REDACTED]`
 
+### Requirement: CLI guidance distinguishes worker completion from submission
+
+fc-runner SHALL tell the agent to check the job ID and completion result in a CLI transcript, compare the effects of duplicate delivery and treat an unexpected wait timeout as unverified.
+
+<!-- anchor: exercise-and-evidence.worker -->
+
+#### Scenario: a job is queued
+- **WHEN** a CLI command returns a receipt for the job
+- **THEN** the instructions require a completion check for that same job
+
+#### Scenario: duplicate delivery
+- **WHEN** the criterion requires one effect from two deliveries
+- **THEN** the agent checks the effect against the original job
+
+#### Scenario: the deadline passes
+- **WHEN** the worker does not finish within the wait and the criterion does not expect a timeout
+- **THEN** the instructions call for an unverified proposal
+
 ### Requirement: The baseline sweep checks every touched page
 
 After the criteria, the runner SHALL visit each page and endpoint the change

@@ -54,3 +54,24 @@ func TestCLIWithoutWebEndpoints(t *testing.T) {
 		t.Fatalf("got %d transcripts for one command", transcripts)
 	}
 }
+
+func TestWorkerReportsCompletionDuplicateAndTimeout(t *testing.T) {
+	options := exportOptions{container: os.Getenv("FC_RUNNER") == "container" || (runtime.GOOS == "darwin" && os.Getenv("FC_RUNNER") == "")}
+	deliver := loopTurn{"shell", `{"service":"tool","command":["sh","/jobs.sh","deliver"]}`}
+	run := verifyFixture(t, options, fixtureChange{
+		app: "greet", change: "worker", message: "Greet once and report a missing job",
+		model: &exportModel{t: t, criteria: `{"criteria":[{"given":"a greeting worker","when":"job 7 arrives twice and job 8 is missing","then":"job 7 completes once and job 8 times out","surface":"cli","risk":"medium","source":"stated","quote":"Greet once and report a missing job"}]}`,
+			turns: []loopTurn{
+				deliver,
+				{"check", `{"evidence_id":"{{ev}}","contains":"job 7 completed: Welcome, Alice (effects=1)"}`},
+				deliver,
+				{"check", `{"evidence_id":"{{ev}}","contains":"job 7 duplicate: Welcome, Alice (effects=1)"}`},
+				{"shell", `{"service":"tool","command":["sh","/jobs.sh","wait"]}`},
+				{"check", `{"evidence_id":"{{ev}}","contains":"job 8 timed out\n[exit 124]"}`},
+				{"propose", `{"status":"verified","evidence_ids":{{all}},"reasoning":"One completion, one duplicate and the expected timeout."}`},
+			}},
+	})
+	if got := run.result(t); got.Verdict != contract.VerdictVerified {
+		t.Fatalf("worker: %+v", got.Criteria)
+	}
+}

@@ -529,3 +529,22 @@ func TestToolFailuresByNameNeverEchoAnUnknownCall(t *testing.T) {
 		t.Fatalf("reasoning = %s", why)
 	}
 }
+
+func TestCLIWorkerNeedsCompletionEvidence(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, m, _ := setup(t, a.srv.URL, []model.ToolCall{use("propose", `{"status":"unverified","evidence_ids":[],"reasoning":"Only queued"}`)})
+	env.Criterion.Surface = contract.SurfaceCLI
+	env.BaseURL = ""
+	if _, err := agent.Loop(t.Context(), cfg, env, ""); err != nil {
+		t.Fatal(err)
+	}
+	opening := m.sent[0].Messages[0].Text
+	for _, text := range []string{"job ID", "completion", "duplicate", "timeout", "unverified"} {
+		if !strings.Contains(opening, text) {
+			t.Errorf("missing worker guidance: %s", text)
+		}
+	}
+	if strings.Contains(opening, "app is at") {
+		t.Errorf("invented app URL: %s", opening)
+	}
+}

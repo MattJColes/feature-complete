@@ -71,3 +71,10 @@ exercise-and-evidence.browser-fakes:
     kind: method_declaration
     has: { field: name, regex: '^fulfil$' }
   files: [internal/runner/browser/browser.go]
+
+exercise-and-evidence.worker:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^opening$' }
+  files: [internal/runner/agent/loop.go]
