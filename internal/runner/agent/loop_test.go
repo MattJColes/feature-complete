@@ -235,7 +235,7 @@ func TestRunningOutOfTurnsSaysWhatTheAttemptDid(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "The attempt reached max_turns (3) without a proposal. " +
-		"Tool calls: browser 1, http 2. Tool errors: 1. Rejected proposals: 1. Turns with no tool call: 1."
+		"Tool calls: browser 1, http 2. Tool errors: 1. Errors by tool: browser 1. Rejected proposals: 1. Turns with no tool call: 1."
 	if out.Proposal.Reasoning != want {
 		t.Errorf("reasoning =\n%s\nwant\n%s", out.Proposal.Reasoning, want)
 	}
@@ -509,5 +509,23 @@ func TestThreeIdenticalSnapshotsPromptOnceWithoutStoppingTheAttempt(t *testing.T
 		if got := strings.Contains(results[0].Content, "Three identical snapshots"); got != (i == 4) {
 			t.Errorf("snapshot %d reminder = %t", i+1, got)
 		}
+	}
+}
+
+func TestToolFailuresByNameNeverEchoAnUnknownCall(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, _, _ := setup(t, a.srv.URL,
+		[]model.ToolCall{use("http", `{"url":"/api/invoices"}`), use("check", `{}`), use("untrusted-call", `{}`)},
+		[]model.ToolCall{use("browser", `{"action":"click"}`), use("check", `{}`)},
+		nil,
+	)
+	cfg.MaxTurns = 3
+	out, err := agent.Loop(t.Context(), cfg, env, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	why := out.Proposal.Reasoning
+	if !strings.Contains(why, "Tool errors: 4. Errors by tool: browser 1, check 2, unknown 1.") || strings.Contains(why, "untrusted-call") {
+		t.Fatalf("reasoning = %s", why)
 	}
 }

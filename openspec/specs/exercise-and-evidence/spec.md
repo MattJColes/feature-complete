@@ -70,7 +70,7 @@ containers and volumes, repeat setup and login, and stop on reset failure.
 
 #### Scenario: the agent runs out of turns
 - **WHEN** an attempt reaches `max_turns` without a proposal
-- **THEN** the proposal is `unverified`, the recorded evidence is kept, and the reasoning counts the attempt's calls per tool, tool errors, rejected proposals and turns with no tool call
+- **THEN** the proposal is `unverified`, the recorded evidence is kept, and the reasoning counts the attempt's calls and errors per tool, total errors, rejected proposals and turns with no tool call
 
 #### Scenario: the runner is killed mid-attempt
 - **WHEN** the runner dies before the attempt's context closes
