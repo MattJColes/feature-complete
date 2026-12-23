@@ -20,6 +20,9 @@ were #713 and #476. The [per-head table](#per-head-evidence) lists the
 outcomes in registration order. Keep the releases separate because both
 used the same first 75 heads.
 
+The [v0.24.3 follow-up](#targeted-reassessment-on-v0243) returned two
+partial verdicts. Neither change qualified for a new rate.
+
 **With an active probe:** no scored run is recorded. The runner only
 [counts redaction matches](../docs/how-to/write-a-manifest.md#configure-the-redaction-count)
 during the sweep. The false failure rate, the change in rate, findings on
@@ -746,3 +749,39 @@ would exceed 10%. No additional runs were dispatched.
 | #475 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060396726) | partially_verified | 7/8 | disputed (1) |
 | #474 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060397079) | partially_verified | 6/7 | disputed (1) |
 | #471 | [Run](https://github.com/MattJColes/feature-complete-bench/actions/runs/51062891895) | failed | 4/6 | The heading failed and one criterion remained unresolved. |
+
+## Targeted reassessment on v0.24.3
+
+[PR #233](https://github.com/MattJColes/feature-complete/pull/233) changed
+how checks match quoted text in browser snapshots. Two private runs on
+[v0.24.3](https://github.com/MattJColes/feature-complete/releases/tag/v0.24.3)
+revisited the [two false failures](#false-failures) without an active probe.
+They used the same [pinned heads](https://github.com/MattJColes/feature-complete-bench/blob/da4c9ed86ae1651f6e0415227f5ed59f6b98b23df6eb5816e8b19d2571af6e3c/team/sample.tsv)
+and DeepSeek V4.1 Flash through OpenRouter. Each run generated fresh criteria.
+
+| IT Tools change | v0.23.0 | v0.24.3 | What reached the 20-turn limit |
+| --- | --- | --- | --- |
+| #713 Math evaluator | [Failed, 7/8 verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/51004457409) | [Partial, 4/6 verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/51087553407) | Autofocus and automatic input height. |
+| #476 Monospace inputs | [Failed, 4/7 verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/51060396663) | [Partial, 3/6 verified](https://github.com/MattJColes/feature-complete-bench/actions/runs/51087559674) | Shared transformer font, default font and SQL input dimensions. |
+
+Both reports say `partially_verified`. Seven criteria verified, five
+remained unverified and none failed. The [scoring rules](#scoring) exclude
+partial results. With no qualifying changes, the false failure rate is
+undefined. These selected reruns cannot replace the v0.23.0 score of 2/10.
+
+### Replay of the original checks
+
+Replaying the same eight failed assertions against their saved evidence
+isolated the effect of #233. All eight failed with the previous matcher.
+With the fix, the textbox assertion on #713 and five list item assertions
+on #476 passed. Two font checks still failed on #476. One checked an
+unrelated input and one expected a proportional font in the SQL output.
+The replay changes no recorded verdict.
+
+### Follow-up budget
+
+All 174 indexed files from the two new reports matched their sizes and
+SHA-256 digests. The reports recorded 166 model calls and estimated
+US$0.2236 together. After the [earlier reserve](#evidence-and-budget),
+that leaves about US$2.9628 of the US$25 allowance. Actual billing is
+unknown. The replay used no model calls.
