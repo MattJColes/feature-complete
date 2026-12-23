@@ -208,3 +208,13 @@ def test_openspec_uses_the_locked_install() -> None:
     script = next(step["run"] for step in steps if "openspec-archives" in step.get("run", ""))
     assert "npm ci --prefix .github/scripts --ignore-scripts" in script
     assert ".github/scripts/node_modules/.bin" in script
+
+
+def test_ci_starts_long_go_packages_first_and_runs_the_full_suite() -> None:
+    workflow = yaml.safe_load((_ROOT / ".github/workflows/ci.yml").read_text())
+    steps = workflow["jobs"]["go"]["steps"]
+    args = next(step["run"] for step in steps if step.get("name") == "Test").split()
+    assert args[:2] == ["go", "test"]
+    assert "-race" in args
+    assert "-parallel=2" in args
+    assert args[-3:] == ["./tests", "./internal/runner/stages/testaudit", "./..."]
