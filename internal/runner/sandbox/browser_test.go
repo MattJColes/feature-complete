@@ -79,7 +79,10 @@ func TestBrowserContextCopiesTheDriverAndChecksItsVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"x11vnc=", "ENV DISPLAY=:99", "Xvfb :99", "-nolisten tcp", "USER pwuser"} {
+	if strings.Contains(string(df), " -ac") {
+		t.Fatal("X access control disabled")
+	}
+	for _, want := range []string{"x11vnc=", "ENV DISPLAY=:99", "xvfb-run", "--auth-file", "/tmp/drive.xauth", "-nolisten tcp", "USER pwuser"} {
 		if !strings.Contains(string(df), want) {
 			t.Errorf("headed Dockerfile lacks %q", want)
 		}
@@ -100,7 +103,7 @@ func TestRelayUsesOnlyBrowserLoopbackAndCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := f.calls()
-	if len(calls) < 2 || !strings.Contains(calls[0], "x11vnc -display :99 -localhost") || !strings.Contains(calls[1], "--network container:fc-abcdef12-browser") || !strings.Contains(calls[1], "--rm") || strings.Contains(calls[1], "--publish") || strings.Contains(calls[1], " -p ") {
+	if len(calls) < 2 || !strings.Contains(calls[0], "x11vnc -display :99 -auth /tmp/drive.xauth -localhost") || !strings.Contains(calls[1], "--network container:fc-abcdef12-browser") || !strings.Contains(calls[1], "--rm") || strings.Contains(calls[1], "--publish") || strings.Contains(calls[1], " -p ") {
 		t.Fatalf("viewer calls %q", calls)
 	}
 	for _, want := range []string{"rm -f fc-abcdef12-browser", "image rm -f test-image", "network rm fc-abcdef12-run"} {

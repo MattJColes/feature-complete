@@ -144,9 +144,8 @@ func (s *Sandbox) stopBrowser(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// browserContext writes the browser image's build context: the driver's
-// package folder, the managed policy and a Dockerfile with no RUN step, so
-// the build needs no network beyond the base image.
+// Only the headed image needs package access for x11vnc. The headless
+// image builds offline once the base image and driver are available.
 func browserContext(dir, driverDir, image string, hosts []string, headed bool) error {
 	pkg := filepath.Join(driverDir, "package")
 	raw, err := os.ReadFile(filepath.Join(pkg, "package.json")) //nolint:gosec // the runner's own driver directory
@@ -177,7 +176,7 @@ func browserContext(dir, driverDir, image string, hosts []string, headed bool) e
 	display, entry := "", ""
 	if headed {
 		display = "USER root\nRUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends x11vnc=0.9.16-10 && rm -rf /var/lib/apt/lists/*\nENV DISPLAY=:99\n"
-		entry = `"sh","-c","Xvfb :99 -screen 0 1440x1000x24 -nolisten tcp -ac & exec \"$@\"","drive",`
+		entry = `"xvfb-run","--server-num=99","--auth-file","/tmp/drive.xauth","--server-args=-screen 0 1440x1000x24 -nolisten tcp",`
 	}
 	dockerfile := fmt.Sprintf(`FROM %s
 %sCOPY package /opt/fc-playwright
@@ -283,7 +282,7 @@ func (s *Sandbox) RelayViewer(ctx context.Context, in io.Reader, out io.Writer) 
 	if s.browser == "" {
 		return errors.New("no sandbox browser")
 	}
-	if _, err := s.docker.output(ctx, "exec", s.browser, "x11vnc", "-display", ":99", "-localhost", "-no6", "-rfbport", "5900", "-nopw", "-nosel", "-once", "-bg", "-o", "/tmp/vnc.log"); err != nil {
+	if _, err := s.docker.output(ctx, "exec", s.browser, "x11vnc", "-display", ":99", "-auth", "/tmp/drive.xauth", "-localhost", "-no6", "-rfbport", "5900", "-nopw", "-nosel", "-once", "-bg", "-o", "/tmp/vnc.log"); err != nil {
 		return fmt.Errorf("start VNC: %w", err)
 	}
 	args := []string{"run", "--rm", "-i", "--network", "container:" + s.browser, "--read-only", "--user", browserUser, "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--memory", "128m", "--cpus", "1", "--pids-limit", "64"}
