@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -203,6 +205,15 @@ func TestParallelCriteriaShareBudgetAndReportInOrder(t *testing.T) {
 		t.Fatalf("got %d apps for %d criteria", len(stages.apps), len(got.Criteria))
 	}
 	checkIsolatedExchanges(t, wd, stages.isolatedStages, got)
+	// Intent and sweep cost $0.06 together, plus two $0.55 attempts.
+	if got.Usage == nil || got.Usage.EstimatedUSD == nil || math.Abs(*got.Usage.EstimatedUSD-1.16) > 1e-9 || got.Usage.ModelCalls == nil || *got.Usage.ModelCalls != 5 {
+		t.Fatalf("unexpected spend: %+v", got.Usage)
+	}
+	if !slices.ContainsFunc(got.Warnings, func(w contract.Warning) bool {
+		return w.Code == "budget_exhausted" && strings.Contains(w.Message, "max_usd") && strings.Contains(w.Message, "ac-4")
+	}) {
+		t.Errorf("missing spend warning: %+v", got.Warnings)
+	}
 	for i, id := range []string{"ac-1", "ac-3", "ac-4"} {
 		c := got.Criteria[i]
 		if c.Criterion.ID != id || i < 2 && c.Status != contract.StatusVerified || i == 2 && c.ReasonCode != "not_attempted" {
@@ -222,5 +233,36 @@ func TestCancellationDrainsBothApps(t *testing.T) {
 	}
 	if len(stages.apps) != 2 || !stages.apps[0].closed || !stages.apps[1].closed {
 		t.Fatal("cancelled run left apps open")
+	}
+}
+
+type failSecondLaunch struct {
+	runtime.Runtime
+	drained bool
+}
+
+func (r *failSecondLaunch) ChildRun(ctx context.Context, suffix string, input []byte) (runtime.ChildResult, error) {
+	if suffix == "c/3/a/1" {
+		return nil, errors.New("second launch failed")
+	}
+	wait, err := r.Runtime.ChildRun(ctx, suffix, input)
+	if err != nil {
+		return nil, err
+	}
+	return func() ([]byte, error) {
+		out, err := wait()
+		r.drained = true
+		return out, err
+	}, nil
+}
+
+func TestPartialBatchDrainsStartedChild(t *testing.T) {
+	wd := newWorld(t)
+	stages := &isolatedStages{fake: &fake{t: t, w: wd.w, criteria: 2}}
+	r := run.New(run.Deps{Request: wd.req, Stages: stages, Events: wd.stream, Evidence: wd.w, RunnerVersion: "0.1.0-test", Parallelism: 2})
+	rt := &failSecondLaunch{Runtime: runtime.NewMemory(r.Workflows())}
+	_, err := r.Run(t.Context(), rt)
+	if err == nil || !strings.Contains(err.Error(), "second launch failed") || !rt.drained {
+		t.Fatalf("drained=%v err=%v", rt.drained, err)
 	}
 }
