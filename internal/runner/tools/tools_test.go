@@ -515,16 +515,18 @@ func TestBrowserReportsProblemsToTheModel(t *testing.T) {
 		input  string
 		prefix string
 	}{
-		"blocked":             {`{"action": "click", "role": "link", "name": "Leave"}`, "blocked_origin"},
-		"missing":             {`{"action": "click", "role": "button", "name": "Missing"}`, "click failed"},
-		"no target":           {`{"action": "click", "role": "button"}`, "click needs"},
-		"no key":              {`{"action": "press"}`, "press needs"},
-		"unknown action":      {`{"action": "unknown"}`, "unknown action"},
-		"missing source":      {`{"action":"drag","to_role":"button","to_name":"Target"}`, "drag needs"},
-		"missing destination": {`{"action":"drag","role":"button","name":"Source"}`, "drag needs"},
-		"drag blocked":        {`{"action":"drag","role":"button","name":"Source","to_role":"link","to_name":"Leave"}`, "blocked_origin"},
-		"hover missing name":  {`{"action":"hover","role":"button"}`, "hover needs"},
-		"hover blocked":       {`{"action":"hover","role":"link","name":"Leave"}`, "blocked_origin"},
+		"blocked":              {`{"action": "click", "role": "link", "name": "Leave"}`, "blocked_origin"},
+		"missing":              {`{"action": "click", "role": "button", "name": "Missing"}`, "click failed"},
+		"no target":            {`{"action": "click", "role": "button"}`, "click needs"},
+		"missing visible text": {`{"action":"inspect","role":"text","property":"text"}`, "role text needs"},
+		"text fill":            {`{"action":"fill","role":"text","name":"English"}`, "role text needs"},
+		"no key":               {`{"action": "press"}`, "press needs"},
+		"unknown action":       {`{"action": "unknown"}`, "unknown action"},
+		"missing source":       {`{"action":"drag","to_role":"button","to_name":"Target"}`, "drag needs"},
+		"missing destination":  {`{"action":"drag","role":"button","name":"Source"}`, "drag needs"},
+		"drag blocked":         {`{"action":"drag","role":"button","name":"Source","to_role":"link","to_name":"Leave"}`, "blocked_origin"},
+		"hover missing name":   {`{"action":"hover","role":"button"}`, "hover needs"},
+		"hover blocked":        {`{"action":"hover","role":"link","name":"Leave"}`, "blocked_origin"},
 	} {
 		r := call(t, tools.Browser{}, env, "t01-c1", tc.input)
 		if !r.IsError || !strings.HasPrefix(r.Content, tc.prefix) {
