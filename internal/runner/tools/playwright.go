@@ -39,6 +39,13 @@ func locate(p playwright.Page, t Target) playwright.Locator {
 	})
 }
 
+func (pp playwrightPage) Upload(ctx context.Context, value string) error {
+	return pp.a.Do(ctx, func(p playwright.Page) error { //nolint:wrapcheck // the tool reports it as is
+		file := playwright.InputFile{Name: "fixture.txt", MimeType: "text/plain", Buffer: []byte(value)}
+		return p.Locator(`input[type="file"]`).SetInputFiles(file) //nolint:wrapcheck // Do wraps it
+	})
+}
+
 func (pp playwrightPage) Goto(ctx context.Context, url string) error {
 	return pp.a.Goto(ctx, url) //nolint:wrapcheck // the tool reports it as is
 }
