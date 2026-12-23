@@ -44,6 +44,12 @@ func testAutofocus(t *testing.T, a *browser.Attempt, page tools.Page) {
 		}
 		return px
 	}
+	for _, name := range []string{"Expression", "Other"} {
+		got, err := page.Inspect(t.Context(), tools.Target{Role: "textbox", Name: name}, "text")
+		if got != nil || err == nil || !strings.Contains(err.Error(), "snapshot") {
+			t.Fatalf("text on %s: %v, %v", name, got, err)
+		}
+	}
 	short := height()
 	if err := page.Fill(t.Context(), target, strings.Repeat("3+4", 32)); err != nil {
 		t.Fatal(err)
