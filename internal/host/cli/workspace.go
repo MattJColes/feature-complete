@@ -94,11 +94,14 @@ func checkout(ctx context.Context, repo, commit, dir string) error {
 		return fmt.Errorf("git archive: %w", err)
 	}
 	extractErr := extract(out, dir)
-	if extractErr != nil {
-		_, _ = io.Copy(io.Discard, out)
-	}
+	// Tar EOF can precede pipe EOF. Git cannot exit while a final block of
+	// padding is stuck in a full pipe, even when extraction succeeded.
+	_, drainErr := io.Copy(io.Discard, out)
 	if err := cmd.Wait(); err != nil {
 		return fmt.Errorf("git archive %s: %s: %w", commit, strings.TrimSpace(stderr.String()), err)
+	}
+	if drainErr != nil {
+		return errors.Join(extractErr, fmt.Errorf("drain git archive: %w", drainErr))
 	}
 	return extractErr
 }
