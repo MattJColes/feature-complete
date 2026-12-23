@@ -11,9 +11,10 @@ folder. Fold each into its living spec, with its anchor, in the task that
 builds it. The living `security-probe` requirements get their anchors in the
 task named beside them.
 
-Tasks 68 to 75 are baseline and belong to Phase 3. They land before the
-Phase 3 gate closes, and task 75 re-scores the gate's sample with them on. Tasks 76 to 80 are `standard`
-and can wait for Phase 4.
+Tasks 68 to 75 belong to baseline and 76 to 80 to standard. Phase 4
+implementation can proceed independently. Defer complex or human-led
+verification and the stored benchmarks in tasks 75 and 80 to
+[final acceptance](../../../plan/README.md#final-acceptance).
 
 ## 68. Contract 4.4 and the Test User's Account
 

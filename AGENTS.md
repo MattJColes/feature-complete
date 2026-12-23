@@ -8,11 +8,12 @@ to look. For how a feature behaves, follow its pointer (`docs/explanation/`,
 
 ## Finding work
 
-[Phase gates](plan/README.md) track progress. For CI and GitHub work,
-see the [Phase 2 gate record](plan/phase-2-gate.md) and the deferred bot
-probe in the [Phase 2 tasks](openspec/changes/0002-ci-and-github/tasks.md).
-For Phase 3, follow the [security probe tasks](openspec/changes/0006-security-probe/tasks.md)
-in order, one task per pull request.
+Follow the [Phase 4 tasks](openspec/changes/0007-phase-4-scale/tasks.md)
+from task 81, one task per pull request. Keep routine tests, review and CI
+on each change. Track complex, human-led and paid checks in
+[final acceptance](plan/README.md#final-acceptance). Keep paid benchmarking
+paused until that stage and an approved budget. Earlier gates stay recorded
+in the [plan](plan/README.md).
 
 ## What This Is
 
