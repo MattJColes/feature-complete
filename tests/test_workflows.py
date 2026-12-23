@@ -210,11 +210,20 @@ def test_openspec_uses_the_locked_install() -> None:
     assert ".github/scripts/node_modules/.bin" in script
 
 
-def test_ci_starts_long_go_packages_first_and_runs_the_full_suite() -> None:
+def test_ci_isolates_linux_integration_tests_and_runs_the_full_suite() -> None:
     workflow = yaml.safe_load((_ROOT / ".github/workflows/ci.yml").read_text())
-    steps = workflow["jobs"]["go"]["steps"]
-    args = next(step["run"] for step in steps if step.get("name") == "Test").split()
-    assert args[:2] == ["go", "test"]
-    assert "-race" in args
-    assert not any(arg == "-p" or arg.startswith(("-p=", "-parallel")) for arg in args)
-    assert args[-3:] == ["./tests", "./internal/runner/stages/testaudit", "./..."]
+    job = workflow["jobs"]["go"]
+    assert job["strategy"]["matrix"]["include"] == [
+        {"os": "ubuntu-latest", "suite": "packages"},
+        {"os": "ubuntu-latest", "suite": "integration"},
+        {"os": "macos-latest", "suite": "all"},
+    ]
+    test = next(step for step in job["steps"] if step.get("name") == "Test")
+    assert test["env"]["SUITE"] == "${{ matrix.suite }}"
+    assert test["shell"] == "bash"
+    script = test["run"]
+    assert "integration) set -- ./tests" in script
+    assert "all) set -- ./tests ./internal/runner/stages/testaudit ./..." in script
+    assert "go list ./internal/runner/stages/testaudit ./... | grep -Fxv" in script
+    assert 'go test -race -timeout 30m "$@"' in script
+    assert "go" in workflow["jobs"]["check"]["needs"]
