@@ -30,6 +30,12 @@ func TestCLIWithoutWebEndpoints(t *testing.T) {
 	if result.Sweep != nil || result.Gate.ExitCode != 0 {
 		t.Fatalf("unexpected sweep or exit: %+v, %d", result.Sweep, result.Gate.ExitCode)
 	}
+	checkTranscripts(t, run, "Welcome, Alice\n[exit 0]")
+}
+
+func checkTranscripts(t *testing.T, run *exportRun, want ...string) {
+	t.Helper()
+	result := run.result(t)
 	var idx contract.EvidenceIndex
 	readJSON(t, filepath.Join(run.dir, "evidence", "evidence.json"), &idx)
 	var transcripts int
@@ -45,13 +51,13 @@ func TestCLIWithoutWebEndpoints(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := strings.TrimSpace(string(raw))
-		if !strings.Contains(text, "Welcome, Alice") || !strings.HasSuffix(text, "[exit 0]") {
+		if transcripts >= len(want) || !strings.HasSuffix(text, want[transcripts]) {
 			t.Errorf("unexpected transcript: %q", raw)
 		}
 		transcripts++
 	}
-	if transcripts != 1 {
-		t.Fatalf("got %d transcripts for one command", transcripts)
+	if transcripts != len(want) {
+		t.Fatalf("got %d transcripts, want %d", transcripts, len(want))
 	}
 }
 
@@ -74,4 +80,5 @@ func TestWorkerReportsCompletionDuplicateAndTimeout(t *testing.T) {
 	if got := run.result(t); got.Verdict != contract.VerdictVerified {
 		t.Fatalf("worker: %+v", got.Criteria)
 	}
+	checkTranscripts(t, run, "job 7 completed: Welcome, Alice (effects=1)\n[exit 0]", "job 7 duplicate: Welcome, Alice (effects=1)\n[exit 0]", "job 8 timed out\n[exit 124]")
 }
