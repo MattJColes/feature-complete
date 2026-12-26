@@ -3746,6 +3746,11 @@ your model provider.
     }
     ```
 
+    Each model request has a two-minute timeout, a default to tune.
+    A shorter caller deadline wins. The SDK stops on a timeout or HTTP 429
+    without sending the request again. Check provider usage before starting
+    a new run. The provider may have processed a timed-out request.
+
     `estimated_usd` is the figure the budget counts. It is not a bill.
     It is left out when any call had no price, because the true figure is
     unknown. `input_tokens` includes cached tokens. A run that resumed after a crash

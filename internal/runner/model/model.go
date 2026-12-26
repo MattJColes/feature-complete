@@ -4,7 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 )
+
+// A default to tune. A shorter caller deadline still wins.
+const completionTimeout = 2 * time.Minute
 
 // Client is the port every model provider sits behind. One call is one
 // request and one reply; the agent loop lives above it.
