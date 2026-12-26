@@ -130,8 +130,9 @@ commit starts a new run. Look for `resumed` in the summary.
 ## Choose the Posting Account
 
 The Action defaults to `post-identity: github-token`. Comments come
-from `github-actions[bot]`. Keep that setting while the GitHub App is
-unregistered and the identity service runs only in local tests.
+from `github-actions[bot]`. Keep that setting for 1.0. Private repositories
+keep media in the workflow artifact. The GitHub App and private attachments
+are deferred. The identity service has only run in local tests.
 
 The optional `github-app` mode needs an installation of the
 `feature-complete` App and a hosted identity service. Give only the

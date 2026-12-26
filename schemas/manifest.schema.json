@@ -384,7 +384,7 @@
       "additionalProperties": false,
       "properties": {
         "level": {
-          "description": "off: no probe. baseline: native checks only. standard: adds ZAP and nuclei.",
+          "description": "baseline and standard count redaction matches in sweep responses. off skips the count and warning. No security probe runs.",
           "enum": [
             "off",
             "baseline",
@@ -393,7 +393,7 @@
           "default": "baseline"
         },
         "exclude_paths": {
-          "description": "Route globs the probe never touches.",
+          "description": "Path globs excluded from the count only. Evidence is still redacted.",
           "type": "array",
           "items": {
             "type": "string",
@@ -402,7 +402,7 @@
           "default": []
         }
       },
-      "description": "The scoped security probe. It runs against the sandbox only."
+      "description": "Passive reporting only. Zero matches cannot establish that the app is secure."
     },
     "budget": {
       "description": "Hard limits for one run. Defaults to tune.",

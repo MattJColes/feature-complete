@@ -35,11 +35,9 @@ def test_every_manifest_key_is_described() -> None:
 
 
 def test_keys_for_unbuilt_features_stay_off_the_page() -> None:
-    """The schema already accepts security, triggers and evidence, but the
-    probe, CI triggers and evidence stores are not built, so a user reading
-    the reference must not be told to set them."""
+    """Keep accepted keys with no effect out of the manifest reference."""
     page = generate_manifest()
-    for key in ("security", "triggers", "evidence"):
+    for key in ("triggers", "evidence"):
         assert f"| `{key}" not in page, f"the manifest reference documents unbuilt `{key}`"
 
 
@@ -55,3 +53,12 @@ def test_unbuilt_nested_keys_stay_off_the_page() -> None:
     assert "adds an OpenAPI document" not in api_row, (
         f"surfaces.api promises an unbuilt OpenAPI document: {api_row}"
     )
+
+
+def test_manifest_describes_only_passive_security_coverage() -> None:
+    page = generate_manifest()
+    level = next(row for row in page.splitlines() if row.startswith("| `security.level` |"))
+    assert "count redaction matches" in level
+    assert "No security probe runs" in level
+    paths = next(row for row in page.splitlines() if row.startswith("| `security.exclude_paths` |"))
+    assert "Evidence is still redacted" in paths
