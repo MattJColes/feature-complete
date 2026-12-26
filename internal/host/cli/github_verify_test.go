@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
@@ -22,6 +24,7 @@ type verifyEvent struct {
 
 type verifyCheckout struct {
 	base, head, tip string
+	editText        func(string, string)
 }
 
 func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
@@ -73,8 +76,13 @@ func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
 	if event.mode == "" {
 		event.mode = "verified"
 	}
-	detail := fmt.Sprintf(`{"number":1,"title":"fake: %s","body":"the invoice is ready","base":{"ref":"main","sha":%q,"repo":{"full_name":"acme/app"}},"head":{"ref":"feat","sha":%q,"repo":{"full_name":%q,"fork":%t}},"labels":%s}`, event.mode, tip, head, headRepo, event.fork, labels)
-	writeFile(t, filepath.Join(dir, "event.json"), fmt.Sprintf(`{"action":"opened","repository":{"full_name":"acme/app"},"number":1,"pull_request":%s}`, detail))
+	var detail atomic.Pointer[string]
+	editText := func(title, body string) {
+		value := fmt.Sprintf(`{"number":1,"title":%q,"body":%q,"base":{"ref":"main","sha":%q,"repo":{"full_name":"acme/app"}},"head":{"ref":"feat","sha":%q,"repo":{"full_name":%q,"fork":%t}},"labels":%s}`, title, body, tip, head, headRepo, event.fork, labels)
+		detail.Store(&value)
+	}
+	editText("fake: "+event.mode, "the invoice is ready")
+	writeFile(t, filepath.Join(dir, "event.json"), fmt.Sprintf(`{"action":"opened","repository":{"full_name":"acme/app"},"number":1,"pull_request":%s}`, *detail.Load()))
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer fc-fixture-token" {
 			t.Errorf("unexpected write or invalid read token: %s %s", r.Method, r.URL.Path)
@@ -90,7 +98,7 @@ func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
 		case "/contents/.feature-complete/feature-map.md":
 			http.NotFound(w, r)
 		case "/pulls/1":
-			fmt.Fprint(w, detail)
+			fmt.Fprint(w, *detail.Load())
 		case "/compare/" + tip + "..." + head:
 			if strings.Contains(r.Header.Get("Accept"), "diff") {
 				fmt.Fprint(w, diff)
@@ -119,7 +127,7 @@ func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
 	previous := http.DefaultTransport
 	http.DefaultTransport = fixtureTransport{server}
 	t.Cleanup(func() { http.DefaultTransport = previous; server.Close() })
-	return verifyCheckout{base, head, tip}
+	return verifyCheckout{base, head, tip, editText}
 }
 
 func runGitHubVerify(t *testing.T, extra ...string) outcome {
@@ -227,6 +235,123 @@ func TestGitHubVerifyResumesAfterCrash(t *testing.T) {
 	second := runGitHubVerify(t)
 	if second.code != 0 || !strings.Contains(second.stderr, "resumed after a crash") {
 		t.Fatalf("retry %d: %s", second.code, second.stderr)
+	}
+}
+
+func TestGitHubVerifyRestoresOnlyTheWorkflowCache(t *testing.T) {
+	prepareGitHubVerify(t, verifyEvent{label: "verify", mode: "ci crash"})
+	t.Setenv("GITHUB_RUN_ID", "42")
+	t.Setenv("GITHUB_RUN_ATTEMPT", "1")
+	if out := runGitHubVerify(t); out.code == 0 {
+		t.Fatal("expected a crash")
+	}
+	restoreVerifyCache(t)
+	raw, err := os.ReadFile(".fc-verify/.fc/state/fcx-inputs-v1.sha256")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum, err := hex.DecodeString(string(raw)); err != nil || len(sum) != 32 {
+		t.Fatal("cache metadata must be a SHA-256 digest alone")
+	}
+	t.Setenv("GITHUB_RUN_ATTEMPT", "2")
+	if out := runGitHubVerify(t); out.code != 0 || !strings.Contains(out.stderr, "resumed after a crash") {
+		t.Fatalf("retry %d: %s", out.code, out.stderr)
+	}
+}
+
+func TestGitHubVerifyRejectsUnverifiableState(t *testing.T) {
+	for _, file := range []string{".fc/state/db-wal", "evidence/old.txt", ".fc/state/fcx-inputs-v1.sha256"} {
+		t.Run(file, func(t *testing.T) {
+			prepareGitHubVerify(t, verifyEvent{label: "verify"})
+			path := filepath.Join(".fc-verify", file)
+			writeFile(t, path, "private contents")
+			out := runGitHubVerify(t)
+			if out.code == 0 || !strings.Contains(out.stderr, "cached") || strings.Contains(out.stderr, "private contents") {
+				t.Fatalf("expected private refusal, exit %d: %s", out.code, out.stderr)
+			}
+			if _, err := os.Stat(".fc-verify/runs"); !os.IsNotExist(err) {
+				t.Fatalf("runner started: %v", err)
+			}
+			if raw, err := os.ReadFile(path); err != nil || string(raw) != "private contents" {
+				t.Fatalf("lost old state: %v", err)
+			}
+		})
+	}
+}
+
+func TestGitHubVerifyRefusesEvidenceWhenOnlyMetadataSurvived(t *testing.T) {
+	prepareGitHubVerify(t, verifyEvent{label: "verify", mode: "ci crash"})
+	if out := runGitHubVerify(t); out.code == 0 {
+		t.Fatal("expected a crash")
+	}
+	restoreVerifyCache(t)
+	if err := os.Rename(".fc-verify/.fc/state/db-wal", "not-restored"); err != nil {
+		t.Fatal(err)
+	}
+	out := runGitHubVerify(t)
+	if out.code == 0 || !strings.Contains(out.stderr, "cached") {
+		t.Fatalf("expected a refusal for missing recovery state, exit %d: %s", out.code, out.stderr)
+	}
+	if _, err := os.Stat(".fc-verify/runs"); !os.IsNotExist(err) {
+		t.Fatalf("runner started with orphaned evidence: %v", err)
+	}
+}
+
+func TestGitHubVerifyRefusesCompletedCacheFromAnotherWorkflowRun(t *testing.T) {
+	prepareGitHubVerify(t, verifyEvent{label: "verify"})
+	t.Setenv("GITHUB_RUN_ID", "42")
+	if out := runGitHubVerify(t); out.code != 0 {
+		t.Fatal(out.stderr)
+	}
+	restoreVerifyCache(t)
+	t.Setenv("GITHUB_RUN_ID", "43")
+	out := runGitHubVerify(t, "--output", "retry-out")
+	if out.code == 0 || !strings.Contains(out.stderr, "cached") {
+		t.Fatalf("expected a refusal for another run, exit %d: %s", out.code, out.stderr)
+	}
+	if _, err := os.Stat(".fc-verify/runs"); !os.IsNotExist(err) {
+		t.Fatalf("runner started from another run's cache: %v", err)
+	}
+}
+
+// GitHub restores only these two directories, without the old run request.
+func restoreVerifyCache(t *testing.T) {
+	t.Helper()
+	if err := os.Rename(".fc-verify", "previous"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{".fc/state", "evidence"} {
+		if err := os.CopyFS(filepath.Join(".fc-verify", name), os.DirFS(filepath.Join("previous", name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestGitHubVerifyRefusesInterruptedCacheAfterTextEdit(t *testing.T) {
+	for _, tc := range []struct{ name, title, body string }{
+		{"description", "fake: ci crash", "private edit"},
+		{"title", "fake: private edit", "the invoice is ready"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pr := prepareGitHubVerify(t, verifyEvent{label: "verify", mode: "ci crash"})
+			if out := runGitHubVerify(t); out.code == 0 {
+				t.Fatal("expected a crash")
+			}
+			restoreVerifyCache(t)
+			pr.editText(tc.title, tc.body)
+			out := runGitHubVerify(t)
+			if out.code == 0 || !strings.Contains(out.stderr, "cached") || strings.Contains(out.stderr, "private edit") {
+				t.Fatalf("expected private cache refusal, exit %d: %s", out.code, out.stderr)
+			}
+			if _, err := os.Stat(".fc-verify/runs"); !os.IsNotExist(err) {
+				t.Fatalf("runner started after edit: %v", err)
+			}
+			for _, name := range []string{".fc/state/db-wal", "evidence/first.txt"} {
+				if raw, err := os.ReadFile(filepath.Join(".fc-verify", name)); err != nil || string(raw) != "one" {
+					t.Fatalf("lost interrupted run %s: %v", name, err)
+				}
+			}
+		})
 	}
 }
 

@@ -604,6 +604,9 @@ func writeChange(ctx context.Context, req *contract.Request, src workspaceSource
 		}
 		req.FeatureMapPath = mapFile
 	}
+	if req.Mode == "ci" {
+		return bindCIState(*req, src.Diff, fm)
+	}
 	return nil
 }
 
