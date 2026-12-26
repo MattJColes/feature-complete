@@ -11,7 +11,7 @@ verdict are on [Verdict rules](verdict-rules.md).
 | Code | Meaning | Verdicts |
 |---|---|---|
 | 0 | Pass | `verified`, `not_applicable`, and `partially_verified` when `gate.partial` is `pass` |
-| 1 | The change failed | `failed`, and `partially_verified` when `gate.partial` is `fail` (the default) |
+| 1 | The gate blocked the run | `failed`, and `partially_verified` when `gate.partial` is `fail` (the default) |
 | 2 | The change could not be run | `not_runnable` |
 | 3 | `fcx` or `fc-runner` itself failed, the run was interrupted, or the command was used wrongly | None. Code 3 is never a verdict |
 
@@ -35,9 +35,10 @@ At least one of these is true:
 - a confirmed [finding](glossary.md#finding) is at or above `gate.fail_on`, which defaults to `high`;
 - the run is `partially_verified`, and `gate.partial` is `fail`, the default.
 
-The default for `gate.partial` is `fail` because "some of it is proven" is
-not a pass. Open `report.html` in the run folder to see which criterion or
-finding caused it, then fix the change.
+A partial result leaves a question open. Read the reasons in `report.html`
+before changing the code. Suggested test fixes are advice. Only the rules
+above can block the run. After you address a gap, keep the old evidence
+and try a new folder with `fcx verify --output .fc/retry`.
 
 ## Code 2
 
