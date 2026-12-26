@@ -86,12 +86,13 @@ type fake struct {
 }
 
 func (f *fake) Intent(ctx context.Context, events intent.Emitter) (intent.Outcome, error) {
-	if f.intentErr != nil {
-		return intent.Outcome{Spend: runtime.Usage{InputTokens: 100, ModelCalls: 2, UnpricedCalls: 1}}, f.intentErr
-	}
 	out := intent.Outcome{Class: intent.Runtime, Skip: f.skip != "", Reason: f.skip,
 		Warnings: []contract.Warning{{Code: "infra_not_verified", Message: "infra/main.tf got no criteria."}},
 		Spend:    runtime.Usage{InputTokens: 2000, CostUSD: 0.05, ModelCalls: 2}}
+	if f.intentErr != nil {
+		out.Spend = runtime.Usage{InputTokens: 100, ModelCalls: 2, UnpricedCalls: 1}
+		return out, f.intentErr
+	}
 	if f.skip != "" {
 		return out, nil
 	}
@@ -1412,6 +1413,11 @@ func TestMalformedIntentRetainsUsageAndStopsBeforeBoot(t *testing.T) {
 	saved := wd.written()
 	if u := saved.Usage; u == nil || u.ModelCalls == nil || *u.ModelCalls != 2 || u.InputTokens == nil || *u.InputTokens != 100 || u.EstimatedUSD != nil {
 		t.Fatalf("incomplete usage: %+v", u)
+	}
+	if !slices.ContainsFunc(saved.Warnings, func(w contract.Warning) bool {
+		return w.Code == "infra_not_verified" && w.Message == "infra/main.tf got no criteria."
+	}) {
+		t.Fatalf("lost infrastructure warning: %+v", saved.Warnings)
 	}
 	if !strings.Contains(fmt.Sprint(saved.Warnings), "schema") || strings.Contains(fmt.Sprint(saved.Warnings), "private reply text") {
 		t.Fatalf("missing or unsafe diagnostic: %+v", saved.Warnings)
