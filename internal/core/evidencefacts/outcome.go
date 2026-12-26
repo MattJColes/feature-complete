@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
@@ -32,6 +34,27 @@ const (
 type Expectation struct {
 	Kind      ObservationKind
 	Assertion Assertion
+}
+
+// VerifyOutcome checks the criterion's predeclared observation against
+// measured evidence. Both verdict stages read from a confined evidence root.
+func VerifyOutcome(root *os.Root, c contract.Criterion, window contract.AttemptWindow, baseURL string, valid []contract.EvidenceItem) (bool, error) {
+	e := c.Expected
+	if e == nil || e.Kind == "unsupported" {
+		return false, nil
+	}
+	want := Expectation{
+		Kind:      ObservationKind(e.Kind),
+		Assertion: Assertion{Contains: e.Contains, Absent: e.Absent, Status: e.Status, Equals: e.Equals, PageURL: e.PageURL},
+	}
+	return want.Verify(c, window, baseURL, valid, func(it contract.EvidenceItem) ([]byte, error) {
+		f, err := root.Open(filepath.FromSlash(it.Path))
+		if err != nil {
+			return nil, fmt.Errorf("open observation: %w", err)
+		}
+		defer f.Close()
+		return bounded(f, it.Size)
+	})
 }
 
 // Verify replays saved checks inside the deciding attempt. Missing proof is
@@ -66,7 +89,11 @@ func (want Expectation) Verify(c contract.Criterion, window contract.AttemptWind
 		if err := strictRecord(raw, &record); err != nil {
 			return false, fmt.Errorf("read check %s: %w", it.ID, err)
 		}
-		if record.Of == "" || record.Of != record.Asserted.EvidenceID || record.Outcome != it.Outcome || (it.Outcome != "pass" && it.Outcome != "fail") {
+		// C2 handles failed checks even if their target was dropped.
+		if record.Outcome == "fail" && it.Outcome == "fail" {
+			continue
+		}
+		if record.Of == "" || record.Of != record.Asserted.EvidenceID || record.Outcome != it.Outcome || it.Outcome != "pass" {
 			return false, fmt.Errorf("inconsistent check %s", it.ID)
 		}
 		target := byID[record.Of]
@@ -90,7 +117,7 @@ func (want Expectation) Verify(c contract.Criterion, window contract.AttemptWind
 		}
 		expected := want.Assertion
 		expected.EvidenceID = target.ID
-		if observed && record.Outcome == "pass" && target.Subkind == string(want.Kind) && !expected.redacted() && reflect.DeepEqual(expected, record.Asserted) {
+		if observed && target.Subkind == string(want.Kind) && !expected.redacted() && reflect.DeepEqual(expected, record.Asserted) {
 			proven = true
 		}
 	}
