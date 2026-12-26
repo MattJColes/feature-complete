@@ -177,6 +177,7 @@ func TestGitHubCriteriaCommentNeverDispatchesWithoutPriorEvidence(t *testing.T) 
 		{"writer", "created", "write", edit, "unavailable", false},
 		{"bad list", "created", "write", edit + "\n3. [ui] Given home | When I click | Then I see orders", "1. [api] Given", false},
 		{"reader", "created", "read", edit, "write access", false},
+		{"closed reader", "created", "read", edit, "write access", true},
 		{"permission failure", "created", "unavailable", edit, "", false},
 		{"edit", "edited", "write", edit, "", false},
 		{"deleted", "deleted", "write", edit, "", false},
@@ -186,7 +187,7 @@ func TestGitHubCriteriaCommentNeverDispatchesWithoutPriorEvidence(t *testing.T) 
 			f := setupComment(t, tc.action, tc.body, tc.permission, false, tc.closed)
 			for range 2 {
 				out := fcx(t, "github", "comment")
-				if (out.code != 0) != tc.closed || strings.Contains(out.stdout+out.stderr, "private-input") {
+				if (out.code != 0) != (tc.closed && tc.permission == "write") || strings.Contains(out.stdout+out.stderr, "private-input") {
 					t.Fatalf("exit %d, stdout %q stderr %q", out.code, out.stdout, out.stderr)
 				}
 			}

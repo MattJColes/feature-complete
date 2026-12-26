@@ -94,10 +94,10 @@ func (g *Gateway) criteriaReply(ctx context.Context, id int64, body string, allo
 		return fmt.Errorf("missing criteria comment ID")
 	}
 	reply := "The /fc criteria command needs write access to this repository."
-	if _, err := g.openHead(ctx); err != nil {
-		return err
-	}
 	if allowed {
+		if _, err := g.openHead(ctx); err != nil {
+			return err
+		}
 		if !slash.ValidCriteria(body) {
 			reply = "Use /fc criteria on its own line, then number every criterion from 1. Use ui, api or cli. For example,\n\n" +
 				"    1. [api] Given an order | When I export | Then a CSV downloads\n\nNo criteria changed."
