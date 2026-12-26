@@ -57,3 +57,10 @@ run-contract.parallelism:
     kind: method_declaration
     has: { field: name, regex: '^CriterionLimit$' }
   files: [internal/contract/manifest.go]
+
+run-contract.replay-assertion:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: ^VerifyOutcome$ }
+  files: [internal/core/evidencefacts/outcome.go]

@@ -125,26 +125,34 @@ The page has these parts, in order:
 `--format human` is the terminal summary:
 
 ```text
-feature-complete: failed (3 of 5 criteria verified)
+feature-complete: failed (1 of 5 criteria verified)
+Warning (dependency_refused): The gateway refused metrics.test.
+
+Outside calls
+  payments.test - fake file fc/fakes/payments.test.yml (HTTP 200) [ev-0035]
+  metrics.test - refused (HTTP 502) [ev-0035]
+  Fake file changed in this PR: fc/fakes/payments.test.yml
 
 Criteria
-  1  verified    A CSV of every invoice they can see downloads (stated)
+  1  unverified  A CSV of every invoice they can see downloads (stated) - missing outcome check
   2  failed      The CSV holds only March 2026 invoices (stated) - check failed
-  3  verified    Invoices from every account are returned (stated)
+  3  unverified  Invoices from every account are returned (stated) - missing outcome check
   4  unverified  The response is 403 (stated) - model unverified
   5  verified    An empty state reads 'No invoices yet' (assumed)
 
 Findings
   MEDIUM  accessibility  Accessibility: button-name on GET /invoices
                          GET /invoices
+  MEDIUM  tests          An equality operator mutant on line 15 survives the tests
+                         src/app/api/invoices/export/route.ts:15
   LOW     tests          answers the export request only checks that the code ran (unconfirmed)
                          tests/export.test.ts:34
 
-Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
+Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. Mutation check on the changed lines: mutants 5/6 killed (1 by timing out), 1 survived. No new test covers criterion 3, criterion 4, criterion 5.
 Runtime   3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 
-Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
-Report: .fc/runs/9f3c2a71d4e8-e3b0c44298fc1c14/report.html
+Model claude-sonnet-5-5. Rules v3, rule V4. Exit 1.
+Report: .fc/runs/sample/report.html
 ```
 
 When present, the Security line follows Tests and shows the same details
@@ -168,7 +176,7 @@ on one line with its control characters removed. This excerpt shows one
 criterion and one finding:
 
 ```text
-feature-complete ran this change: failed, 3 of 5 criteria verified (rules v2, rule V4, exit 1).
+feature-complete ran this change: failed, 1 of 5 criteria verified (rules v3, rule V4, exit 1).
 Act as the developer: fix each criterion that is not verified and each confirmed finding below, then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.
 
 criterion 2: failed (C2 check failed), stated. Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: Filtered to March 2026 the list held 4 invoices, but Export CSV still reported 'Exported 24 invoices'. The check for 'Exported 4 invoices' failed, so the export ignores the filter. Evidence: evidence/ac-2/a1/t02-c1-snapshot.txt, evidence/ac-2/a1/t05-c1-snapshot.txt, evidence/ac-2/a1/t05-c2-photo.png, evidence/ac-2/a1/t06-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip, evidence/ac-2/a1/network.har.zip

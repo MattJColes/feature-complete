@@ -177,7 +177,7 @@ nothing.
 - **Side:** shared (`examples/github/verify.yml`, `internal/host/cli`)
 - **Spec:** durability, "CI retries resume through cached state" (delta), "A resumed run says so", "A stale sandbox restarts the attempt"
 - **Inputs:** task 36; the spike's kill-and-resume findings.
-- **Outputs:** the verify example restores the newest save for the pull request and head with `actions/cache/restore`, and saves the run folder's `.fc/state/` and `evidence/` with `actions/cache/save` under `if: always()` and a key ending in `run_attempt`. The post example restores nothing. `fcx github verify` prints the runner's recovery-limit line. The summary shows `resumed` when the run was resumed.
+- **Outputs:** the verify example restores the newest save for the same event, pull request, head and workflow run with `actions/cache/restore`, and saves the run folder's `.fc/state/` and `evidence/` with `actions/cache/save` under `if: always()` and a key ending in `run_attempt`. The post example restores nothing. `fcx github verify` checks the input digest before launch and prints the runner's recovery-limit line. The summary shows `resumed` when the run was resumed.
 - **Acceptance test:** in `action-e2e.yml`, a job killed by its own `timeout-minutes` during criterion 2, then re-run, emits `run_resumed`, replays intent and criterion 1 with its evidence, boots again, and posts one summary; `tests/test_workflows.py` checks the save step runs on every exit and the post example has no cache step.
 - **Docs:** `docs/how-to/verify-pull-requests-in-github-actions.md` (re-runs), `docs/explanation/how-a-run-works.md` (durability in CI), `docs/how-to/troubleshoot-a-run.md` (a run past its recovery limit).
 

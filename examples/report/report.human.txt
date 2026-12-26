@@ -1,4 +1,4 @@
-feature-complete: failed (3 of 5 criteria verified)
+feature-complete: failed (1 of 5 criteria verified)
 Warning (dependency_refused): The gateway refused metrics.test.
 
 Outside calls
@@ -7,9 +7,9 @@ Outside calls
   Fake file changed in this PR: fc/fakes/payments.test.yml
 
 Criteria
-  1  verified    A CSV of every invoice they can see downloads (stated)
+  1  unverified  A CSV of every invoice they can see downloads (stated) - missing outcome check
   2  failed      The CSV holds only March 2026 invoices (stated) - check failed
-  3  verified    Invoices from every account are returned (stated)
+  3  unverified  Invoices from every account are returned (stated) - missing outcome check
   4  unverified  The response is 403 (stated) - model unverified
   5  verified    An empty state reads 'No invoices yet' (assumed)
 
@@ -24,5 +24,5 @@ Findings
 Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. Mutation check on the changed lines: mutants 5/6 killed (1 by timing out), 1 survived. No new test covers criterion 3, criterion 4, criterion 5.
 Runtime   3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 
-Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
+Model claude-sonnet-5-5. Rules v3, rule V4. Exit 1.
 Report: .fc/runs/sample/report.html

@@ -45,8 +45,8 @@ func TestTheHTMLHoldsTheReportSections(t *testing.T) {
 		`<title>feature-complete report - acme/ledgerly #482</title>`,
 		`<div class="notice">Sample report.`,
 		`<span class="badge failed">failed</span>`,
-		`3 of 5 criteria verified`,
-		`acme/ledgerly #482, "Export invoices as CSV" · head <code>9f3c2a71d4e8</code> · model <code>claude-sonnet-5-5</code> · rules v2, rule V4 · exit 1`,
+		`1 of 5 criteria verified`,
+		`acme/ledgerly #482, "Export invoices as CSV" · head <code>9f3c2a71d4e8</code> · model <code>claude-sonnet-5-5</code> · rules v3, rule V4 · exit 1`,
 		`<h2>Criteria</h2>`,
 		`From the pull request: "Members can export their invoices as CSV."`,
 		`<video controls preload="metadata" src="evidence/ac-1/a1/video.mp4"`,
@@ -263,6 +263,7 @@ func TestWhyUnverifiedNamesTheRule(t *testing.T) {
 	}{
 		{contract.CriterionResult{ReasonCode: "not_attempted"}, "never attempted"},
 		{contract.CriterionResult{ReasonCode: "runtime_errors"}, "logged errors"},
+		{contract.CriterionResult{ReasonCode: "missing_outcome_check"}, "check the expected result"},
 		{contract.CriterionResult{ReasonCode: "model_unverified"}, "did not propose verified"},
 		{contract.CriterionResult{ReasonCode: "check_disputed"}, "proposed verified, but a check it wrote failed"},
 		{contract.CriterionResult{ReasonCode: "no_evidence", ProposedStatus: contract.StatusFailed, Criterion: ui}, "proposed failed"},

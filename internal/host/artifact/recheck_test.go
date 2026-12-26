@@ -20,7 +20,7 @@ import (
 )
 
 func sampleGate() Gate {
-	return Gate{FailOn: contract.SeverityHigh, Partial: verdict.PartialFail, Allows: func(string) bool { return true }}
+	return Gate{BaseURL: "http://app:3000", FailOn: contract.SeverityHigh, Partial: verdict.PartialFail, Allows: func(string) bool { return true }}
 }
 
 func openedSample(t *testing.T, dir string) *Bundle {
@@ -92,7 +92,7 @@ func hiddenPageError(t *testing.T, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := io.WriteString(w, strings.Repeat("{\"type\":\"before\"}\n", 7)); err != nil {
+	if _, err := io.WriteString(w, strings.Repeat("{\"type\":\"before\"}\n", 8)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := io.WriteString(w, `{"type":"event","class":"BrowserContext","method":"pageError","params":{"error":{"error":{"message":"boom","name":"Error"}}}}`); err != nil {
@@ -101,17 +101,20 @@ func hiddenPageError(t *testing.T, dir string) {
 	if err := z.Close(); err != nil {
 		t.Fatal(err)
 	}
-	replaceEvidence(t, dir, "ac-1/a1/trace.zip", trace.Bytes())
+	replaceEvidence(t, dir, "ac-5/a1/trace.zip", trace.Bytes())
 }
 
 func TestRecheckIgnoresPageErrorOutsideAttemptWindow(t *testing.T) {
 	dir := sampleBundle(t)
 	hiddenPageError(t, dir)
 	b := openedSample(t, dir)
-	cr := &b.Result.Criteria[0]
+	cr := &b.Result.Criteria[4]
+	if cr.Status != contract.StatusVerified {
+		t.Fatal("a page error can only demote a verified criterion")
+	}
 	for i := range b.Index.Items {
 		it := &b.Index.Items[i]
-		if it.Path == "ac-1/a1/trace.zip" {
+		if it.Path == "ac-5/a1/trace.zip" {
 			it.CapturedAt = cr.AttemptWindows[0].FinishedAt.Add(time.Second)
 			cr.EvidenceIDs = slices.DeleteFunc(cr.EvidenceIDs, func(id string) bool { return id == it.ID })
 		}
@@ -150,6 +153,9 @@ func TestRecheckRefusesChangedClaims(t *testing.T) {
 			trusted, err := Recheck(b, sampleGate())
 			if err == nil || trusted != nil {
 				t.Fatal("trusted an altered claim")
+			}
+			if tc.name == "hidden page error" && !strings.Contains(err.Error(), "runtime_errors") {
+				t.Fatalf("expected C6 to refuse the hidden page error: %v", err)
 			}
 			if strings.TrimSpace(ValidationNotice(err)) == "" {
 				t.Fatal("empty refusal notice")
@@ -226,6 +232,36 @@ func TestRecheckRefusesContradictoryEvidence(t *testing.T) {
 				t.Error("accepted index inconsistent with evidence")
 			}
 		})
+	}
+}
+
+func TestRecheckReplaysAPassAgainstTheSavedResponse(t *testing.T) {
+	dir := sampleBundle(t)
+	replaceEvidence(t, dir, "ac-3/a1/t02-c1-check.json", []byte(`{"of":"ev-0021","asserted":{"evidence_id":"ev-0021","contains":"Globex"},"outcome":"pass","detail":["matched"]}`))
+	bundle := func() *Bundle {
+		b := openedSample(t, dir)
+		cr := &b.Result.Criteria[2]
+		cr.Criterion.Expected = &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api/invoices?account_id=all", Contains: "Globex"}
+		cr.ProposedStatus, cr.Status = contract.StatusVerified, contract.StatusVerified
+		cr.Rule, cr.ReasonCode = "C7", "ok"
+		return b
+	}
+	b := bundle()
+	if _, err := Recheck(b, sampleGate()); err != nil {
+		t.Fatalf("refused matching check: %v", err)
+	}
+	b.Result.Criteria[2].Criterion.Expected.Method = "POST"
+	if _, err := Recheck(b, sampleGate()); err == nil || !strings.Contains(err.Error(), "missing_outcome_check") {
+		t.Fatalf("accepted a different HTTP method: %v", err)
+	}
+	b = bundle()
+	b.Result.Criteria[2].Criterion.Expected.Contains = "Initech"
+	if _, err := Recheck(b, sampleGate()); err == nil || !strings.Contains(err.Error(), "missing_outcome_check") {
+		t.Fatalf("expected rejection of unrelated check: %v", err)
+	}
+	replaceEvidence(t, dir, "ac-3/a1/t01-c1-http.json", []byte(`{"request":{"method":"GET","url":"http://app:3000/api/invoices"},"response":{"status":200,"body":"Acme only"}}`))
+	if _, err := Recheck(bundle(), sampleGate()); err == nil || !strings.Contains(err.Error(), "disagrees with its target") {
+		t.Fatalf("accepted an inconsistent HTTP 200 or refused for the wrong reason: %v", err)
 	}
 }
 

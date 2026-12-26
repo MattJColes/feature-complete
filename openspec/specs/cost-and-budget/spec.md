@@ -104,6 +104,7 @@ SHALL use one provider and one credential set.
 #### Scenario: a structured reply needs correction
 - **WHEN** a reply fails its schema
 - **THEN** the runner asks once for a corrected reply, counts both requests and retains known usage even if the correction fails
+- **AND** if intent still fails its schema, the result records `no_criteria_attempted` with a fixed warning and no model reply text
 
 #### Scenario: no triage model
 - **WHEN** `triage_model` is unset

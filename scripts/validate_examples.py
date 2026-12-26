@@ -13,7 +13,7 @@ It checks:
    index records.
 4. Cross-references hold: criterion and finding evidence IDs exist, and an
    item listed under a criterion belongs to it.
-5. The example result's statuses and verdict are the ones verdict rules v2
+5. The example result's statuses and verdict are the ones verdict rules v3
    reach from its evidence (docs/decisions/0009-verdict-rules.md). This is a
    reference model for the Go implementation, not a replacement for it.
 6. Example GitHub workflows pin every third-party action to a commit SHA.
@@ -29,6 +29,7 @@ import hashlib
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import yaml
@@ -150,7 +151,7 @@ class Checker:
             where = f"evidence {item['id']}"
             if item["id"] in by_id:
                 self.fail(where, "duplicate ID")
-            by_id[item["id"]] = item
+            by_id[item["id"]] = item.copy()
             path = (evidence_dir / item["path"]).resolve()
             if root not in path.parents:
                 self.fail(where, f"path escapes evidence/: {item['path']}")
@@ -163,6 +164,10 @@ class Checker:
                 self.fail(where, f"size {len(data)} != index {item['size']}")
             if hashlib.sha256(data).hexdigest() != item["sha256"]:
                 self.fail(where, "sha256 does not match the file")
+            elif len(data) == item["size"] and (
+                item["kind"] == "check" or item.get("subkind") == "aria_snapshot"
+            ):
+                by_id[item["id"]]["_data"] = data
         return by_id
 
     def check_refs(self, result: dict, items: dict[str, dict]) -> None:
@@ -186,14 +191,14 @@ class Checker:
             if (status, rule) != (cr["status"], cr["rule"]):
                 self.fail(
                     f"criterion {cid}",
-                    f"rules v2 give {status} by {rule}, result says {cr['status']} by {cr['rule']}",
+                    f"rules v3 give {status} by {rule}, result says {cr['status']} by {cr['rule']}",
                 )
             statuses.append(status)
         verdict, rule = run_rule(result, statuses, fail_on="high")
         if (verdict, rule) != (result["verdict"], result["verdict_rule"]):
             self.fail(
                 "run",
-                f"rules v2 give {verdict} by {rule}, "
+                f"rules v3 give {verdict} by {rule}, "
                 f"result says {result['verdict']} by {result['verdict_rule']}",
             )
         expected_gate = GATE[verdict]
@@ -233,23 +238,60 @@ GATE = {
 }
 
 
-def valid_items(cid: str, items: dict[str, dict]) -> list[dict]:
-    """Step 1 of rules v2. Every index item for the criterion is a candidate,
-    not only those the model cites, so a failed check cannot be left out. The
-    attempt window check needs attempt times the example does not record, so
-    it is left to the Go tests (internal/core/verdict)."""
+def valid_items(cr: dict, items: dict[str, dict]) -> list[dict]:
+    """Check all recorded attempts, including evidence the model did not cite."""
+    windows = {w["number"]: w for w in cr.get("attempt_windows", [])}
     out = []
     for item in items.values():
-        if item.get("criterion_id") != cid:
+        if item.get("criterion_id") != cr["criterion"]["id"]:
             continue
         if item["redaction"] == "failed" or item["source"] != "tool":
             continue
-        out.append(item)
+        window = windows.get(item.get("attempt"))
+        if window:
+            captured = datetime.fromisoformat(item["captured_at"])
+            start = datetime.fromisoformat(window["started_at"])
+            end = datetime.fromisoformat(window["finished_at"])
+            if start <= captured <= end:
+                out.append(item)
     return out
 
 
+def proves_outcome(cr: dict, valid: list[dict]) -> bool:
+    """Replay the sample's exact snapshot check. Go covers the other observation kinds."""
+    expected = cr["criterion"].get("expected") or {}
+    text = expected.get("contains")
+    if expected.get("kind") != "aria_snapshot" or not text or cr["criterion"]["surface"] != "ui":
+        return False
+    current = {
+        i["id"]: i
+        for i in valid
+        if i.get("attempt") == cr["attempts"] and i.get("stage") == "exercise"
+    }
+    for item in current.values():
+        if item["kind"] != "check" or item.get("outcome") != "pass" or "_data" not in item:
+            continue
+        check = json.loads(item["_data"])
+        target = current.get(check.get("of"))
+        if not target:
+            continue
+        observed = datetime.fromisoformat(target["captured_at"])
+        if (
+            observed <= datetime.fromisoformat(item["captured_at"])
+            and target["kind"] == "log"
+            and target.get("subkind") == "aria_snapshot"
+            and target.get("tool") == "browser"
+            and item.get("tool") == "check"
+            and check.get("outcome") == "pass"
+            and check.get("asserted") == {"evidence_id": target["id"], "contains": text}
+            and text.encode() in target.get("_data", b"")
+        ):
+            return True
+    return False
+
+
 def sufficient(surface: str, valid: list[dict]) -> bool:
-    """Step 2 of rules v2: required kinds per surface."""
+    """Step 2 of rules v3: required kinds per surface."""
     if surface == "ui":
         photo = any(i["kind"] == "photo" and i.get("after_last_action") for i in valid)
         motion = any(i["kind"] in ("video", "trace") and i.get("actions", 0) >= 1 for i in valid)
@@ -262,27 +304,27 @@ def sufficient(surface: str, valid: list[dict]) -> bool:
 
 
 def criterion_rule(cr: dict, items: dict[str, dict]) -> tuple[str, str]:
-    """Step 3 of rules v2. Runtime errors (C6) come from the attempt's
+    """Step 3 of rules v3. Runtime errors (C6) come from the attempt's
     sweep data, which the example does not split per attempt."""
     crit = cr["criterion"]
     proposed = cr.get("proposed_status")
     if cr["attempts"] == 0:
         return "unverified", "C1"
-    valid = valid_items(crit["id"], items)
+    valid = valid_items(cr, items)
     if any(i["kind"] == "check" and i.get("outcome") == "fail" for i in valid):
         # A verified proposal over a failed check is disputed, not failed.
         return ("unverified", "C2") if proposed == "verified" else ("failed", "C2")
     if proposed == "failed":
         return ("failed", "C3") if valid else ("unverified", "C4")
     if proposed == "verified":
-        if not sufficient(crit["surface"], valid):
+        if not sufficient(crit["surface"], valid) or not proves_outcome(cr, valid):
             return "unverified", "C5"
         return "verified", "C7"
     return "unverified", "C8"
 
 
 def run_rule(result: dict, statuses: list[str], fail_on: str) -> tuple[str, str]:
-    """Step 4 of rules v2."""
+    """Step 4 of rules v3."""
     reason = result.get("reason")
     if reason in {
         "no_manifest",

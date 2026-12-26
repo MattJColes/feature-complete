@@ -56,7 +56,7 @@ func TestRunRefusesABadRequest(t *testing.T) {
 		edit func(r map[string]any)
 		want string
 	}{
-		"another major":  {func(r map[string]any) { r["contract_version"] = "5.0" }, "majors differ"},
+		"another major":  {func(r map[string]any) { r["contract_version"] = "4.5" }, "majors differ"},
 		"not the schema": {func(r map[string]any) { delete(r, "run_key") }, "not valid"},
 		"empty rerun":    {func(r map[string]any) { r["rerun"] = []int{} }, "prior evidence"},
 		"unbound rerun":  {func(r map[string]any) { r["rerun"] = []int{2} }, "prior evidence"},

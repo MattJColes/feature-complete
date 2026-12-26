@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/MattJColes/feature-complete/internal/core/evidencelimits"
 )
 
 // Run runs args in a fresh container of service, made for this call alone
@@ -17,7 +19,8 @@ import (
 // or change the live app's processes, memory or scratch files, and nothing
 // one command leaves behind outside a volume is there for the next. It
 // carries the sandbox's labels, so Close and a later boot's reaper remove
-// it if the call is cut off. err is for a call that could not run.
+// it if the call is cut off. An error means the call could not run or its
+// output was too large to keep as a complete transcript.
 func (s *Sandbox) Run(ctx context.Context, service string, args ...string) (output string, exit int, err error) {
 	if len(args) == 0 {
 		return "", -1, errors.New("run a command: no program")
@@ -30,7 +33,10 @@ func (s *Sandbox) Run(ctx context.Context, service string, args ...string) (outp
 	s.cliRuns++
 	name := fmt.Sprintf("%s-cli-%d", s.project, s.cliRuns)
 	flags := append([]string{"--rm", "--no-deps", "--name", name, "--entrypoint", args[0]}, s.labels()...)
-	res, err := s.docker.run(ctx, nil, s.inContainer(Command{Sub: "run", Flags: flags, Service: service, Args: args[1:]})...)
+	// A diagnostic tail cannot establish that text was absent from the output.
+	cmd := s.inContainer(Command{Sub: "run", Flags: flags, Service: service, Args: args[1:]})
+	limit := evidencelimits.DefaultCaps().Log
+	data, truncated, exit, err := s.docker.capture(ctx, int(limit), cmd...)
 	if ctx.Err() != nil {
 		// The client was stopped, so --rm may not have run; the container
 		// may still be going. Remove it now rather than leave it to Close.
@@ -40,5 +46,8 @@ func (s *Sandbox) Run(ctx context.Context, service string, args ...string) (outp
 			fmt.Fprintf(s.opts.Log, "fc-sandbox: remove %s after its call was stopped: %v\n", name, rerr)
 		}
 	}
-	return res.tail, res.exit, err
+	if truncated {
+		return "", -1, fmt.Errorf("run a command: output exceeded %d bytes; transcript withheld", limit)
+	}
+	return string(data), exit, err
 }

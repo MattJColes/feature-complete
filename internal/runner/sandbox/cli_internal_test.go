@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/MattJColes/feature-complete/internal/core/evidencelimits"
 )
 
 func cliSandbox(t *testing.T, d *dockerCLI) *Sandbox {
@@ -67,5 +69,23 @@ func TestRunRefusesAProgramComposeWouldSplit(t *testing.T) {
 		if n := len(f.calls()); n != 0 {
 			t.Errorf("program %q reached docker in %d calls", program, n)
 		}
+	}
+}
+
+func TestRunKeepsOutputBeforeTheDiagnosticTail(t *testing.T) {
+	want := "first row\n" + strings.Repeat("another row\n", tailLines)
+	_, d := newFakeDocker(t, rule{pattern: "compose *", output: want, code: 2})
+	got, exit, err := cliSandbox(t, d).Run(t.Context(), "app", "export")
+	if err != nil || exit != 2 || got != want {
+		t.Fatalf("got %d bytes, exit %d, %v; want all %d bytes and exit 2", len(got), exit, err, len(want))
+	}
+}
+
+func TestRunWithholdsIncompleteCommandOutput(t *testing.T) {
+	limit := int(evidencelimits.DefaultCaps().Log)
+	_, d := newFakeDocker(t, rule{pattern: "compose *", output: strings.Repeat("x", limit+1)})
+	got, exit, err := cliSandbox(t, d).Run(t.Context(), "app", "export")
+	if err == nil || exit != -1 || got != "" {
+		t.Fatalf("got %d bytes, exit %d, %v; want no transcript and an error", len(got), exit, err)
 	}
 }

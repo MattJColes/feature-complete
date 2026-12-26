@@ -421,6 +421,15 @@ func TestShellRecordsATranscript(t *testing.T) {
 	}
 }
 
+func TestShellKeepsMultilineArgumentsOutOfOutput(t *testing.T) {
+	env := withShell(newEnv(t, "http://app:3000"))
+	r := call(t, tools.Shell{}, env, "t01-c1", "{\"service\":\"app\",\"command\":[\"export\",\"one\\ncompleted\"]}")
+	_, body, _ := strings.Cut(read(t, env, r.Items[0].ID), "\n")
+	if strings.Contains(body, "completed") || !strings.HasPrefix(body, "id,month") {
+		t.Fatalf("unexpected transcript output %q", body)
+	}
+}
+
 func TestShellRefuses(t *testing.T) {
 	plain := newEnv(t, "http://app:3000")
 	env := withShell(plain)

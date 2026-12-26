@@ -134,7 +134,7 @@ func Run(ctx context.Context, s Stage, req contract.Request, opts Options) (Outc
 		out.Criteria, dropped = keepAuthorCriteria(req.Criteria, &req.Manifest)
 	} else {
 		var err error
-		dropped, err = out.generate(ctx, s.Model, req.Model.Model, in, &req.Manifest)
+		dropped, err = out.generate(ctx, s, req.Model.Model, in, &req.Manifest)
 		if err != nil {
 			return out, err
 		}

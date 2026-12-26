@@ -149,10 +149,14 @@ func printCriteria(w io.Writer, format string, out *launch.CriteriaOutcome) erro
 			b.WriteString(comment.Prose(skipped) + "\n")
 			break
 		}
-		b.WriteString("| # | Given | When | Then | Surface | Risk | Source |\n|---|---|---|---|---|---|---|\n")
+		b.WriteString("| # | Given | When | Then | Surface | Risk | Source | Expected check |\n|---|---|---|---|---|---|---|---|\n")
 		for _, c := range out.Criteria {
-			fmt.Fprintf(&b, "| %d | %s | %s | %s | %s | %s | %s |\n", c.Number, comment.Prose(c.Given),
-				comment.Prose(c.When), comment.Prose(c.Then), c.Surface, comment.Prose(c.Risk), comment.Prose(c.Source))
+			expected, err := json.Marshal(c.Expected)
+			if err != nil {
+				return fmt.Errorf("encode expected check: %w", err)
+			}
+			fmt.Fprintf(&b, "| %d | %s | %s | %s | %s | %s | %s | %s |\n", c.Number, comment.Prose(c.Given),
+				comment.Prose(c.When), comment.Prose(c.Then), c.Surface, comment.Prose(c.Risk), comment.Prose(c.Source), comment.Prose(string(expected)))
 		}
 		for _, warn := range out.Warnings {
 			fmt.Fprintf(&b, "\n**Warning (%s):** %s\n", comment.Prose(warn.Code), comment.Prose(warn.Message))
@@ -173,6 +177,11 @@ func printCriteria(w io.Writer, format string, out *launch.CriteriaOutcome) erro
 				tags = append(tags, "as "+c.Role)
 			}
 			fmt.Fprintf(&b, "   [%s]\n", terminal(strings.Join(tags, ", ")))
+			expected, err := json.Marshal(c.Expected)
+			if err != nil {
+				return fmt.Errorf("encode expected check: %w", err)
+			}
+			fmt.Fprintf(&b, "   Expected check: %s\n", terminal(string(expected)))
 		}
 		for _, warn := range out.Warnings {
 			fmt.Fprintf(&b, "Warning %s: %s\n", terminal(warn.Code), terminal(warn.Message))

@@ -7,30 +7,23 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/evidencefacts"
 )
-
-// sampleWindows are the attempt windows of the sample report's criteria.
-// examples/contract/run-events.ndjson records ac-1's attempt (09:05:32 to
-// 09:06:14); the others are not in that excerpt, so their windows sit around
-// the evidence each attempt recorded.
-func sampleWindows() map[string][2]string {
-	return map[string][2]string{
-		"ac-1": {"2026-12-14T09:05:32Z", "2026-12-14T09:06:14Z"},
-		"ac-2": {"2026-12-14T09:06:15Z", "2026-12-14T09:07:08Z"},
-		"ac-3": {"2026-12-14T09:07:09Z", "2026-12-14T09:07:31Z"},
-		"ac-4": {"2026-12-14T09:07:32Z", "2026-12-14T09:07:52Z"},
-		"ac-5": {"2026-12-14T09:07:53Z", "2026-12-14T09:08:36Z"},
-	}
-}
 
 // TestSampleReportComesOutUnchanged re-runs the rules over
 // examples/report, measuring every evidence file, and requires the statuses,
 // rules, verdict and gate the report publishes.
 func TestSampleReportComesOutUnchanged(t *testing.T) {
 	dir := filepath.Join("..", "..", "..", "examples", "report")
+	var req contract.Request
+	readJSON(t, filepath.Join(dir, "..", "contract", "run-request.json"), &req)
+	root, err := os.OpenRoot(filepath.Join(dir, "evidence"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
 	var result contract.Result
 	readJSON(t, filepath.Join(dir, "report.json"), &result)
 	var evidence contract.EvidenceIndex
@@ -38,7 +31,7 @@ func TestSampleReportComesOutUnchanged(t *testing.T) {
 
 	idx := Index{Items: evidence.Items, Files: map[string]File{}}
 	for _, it := range evidence.Items {
-		data, err := os.ReadFile(filepath.Join(dir, "evidence", filepath.FromSlash(it.Path)))
+		data, err := root.ReadFile(filepath.FromSlash(it.Path))
 		if err != nil {
 			t.Fatalf("read %s: %v", it.Path, err)
 		}
@@ -51,11 +44,19 @@ func TestSampleReportComesOutUnchanged(t *testing.T) {
 	}
 	var summaries []Summary
 	for _, cr := range result.Criteria {
-		var attempts []Attempt
-		if w, ok := sampleWindows()[cr.Criterion.ID]; ok && cr.Attempts > 0 {
-			attempts = []Attempt{{Number: 1, Start: parseTime(t, w[0]), End: parseTime(t, w[1])}}
+		if len(cr.AttemptWindows) != 1 || cr.Attempts != 1 {
+			t.Fatalf("%s: expected one recorded sample attempt", cr.Criterion.ID)
 		}
-		got := CriterionRule(CriterionInput{Criterion: cr.Criterion, Proposed: cr.ProposedStatus, Attempts: attempts}, idx)
+		w := cr.AttemptWindows[0]
+		attempts := []Attempt{{Number: w.Number, Start: w.StartedAt, End: w.FinishedAt}}
+		valid := ValidEvidence(cr.Criterion, attempts, idx)
+		proven, err := evidencefacts.VerifyOutcome(root, cr.Criterion, w, req.Manifest.App.BaseURL, valid)
+		if err != nil {
+			t.Fatalf("%s: replay outcome: %v", cr.Criterion.ID, err)
+		}
+		got := CriterionRule(CriterionInput{
+			Criterion: cr.Criterion, Proposed: cr.ProposedStatus, Attempts: attempts, OutcomeProven: proven,
+		}, idx)
 		want := CriterionOutcome{Status: cr.Status, Rule: Rule(cr.Rule), ReasonCode: cr.ReasonCode}
 		if got != want {
 			t.Errorf("%s: rules give %+v, the report says %+v", cr.Criterion.ID, got, want)
@@ -88,13 +89,4 @@ func readJSON(t *testing.T, path string, v any) {
 	if err := json.Unmarshal(raw, v); err != nil {
 		t.Fatalf("parse %s: %v", path, err)
 	}
-}
-
-func parseTime(t *testing.T, s string) time.Time {
-	t.Helper()
-	v, err := time.Parse(time.RFC3339, s)
-	if err != nil {
-		t.Fatalf("parse %q: %v", s, err)
-	}
-	return v
 }

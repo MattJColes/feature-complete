@@ -53,9 +53,9 @@ const correction = "/fc criteria\n" +
 
 func previousCriteria() []contract.Criterion {
 	return []contract.Criterion{
-		{ID: "ac-1", Number: 1, Given: "orders", When: "I export", Then: "I get a CSV", Surface: contract.SurfaceAPI, Risk: "medium", Source: "assumed", EditedByAuthor: new(true)},
-		{ID: "ac-2", Number: 2, Given: "a CSV", When: "I upload", Then: "the orders appear", Surface: contract.SurfaceUI, Risk: "high", Source: "stated", Quote: "Upload orders", Route: "/import", Role: "admin"},
-		{ID: "ac-3", Number: 3, Given: "orders", When: "I count", Then: "I see 3", Surface: contract.SurfaceCLI, Risk: "low", Source: "assumed"},
+		{ID: "ac-1", Number: 1, Given: "orders", When: "I export", Then: "I get a CSV", Expected: &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/export", Contains: "order_id"}, Surface: contract.SurfaceAPI, Risk: "medium", Source: "assumed", EditedByAuthor: new(true)},
+		{ID: "ac-2", Number: 2, Given: "a CSV", When: "I upload", Then: "the orders appear", Expected: &contract.Expectation{Kind: "aria_snapshot", Contains: "Orders"}, Surface: contract.SurfaceUI, Risk: "high", Source: "stated", Quote: "Upload orders", Route: "/import", Role: "admin"},
+		{ID: "ac-3", Number: 3, Given: "orders", When: "I count", Then: "I see 3", Expected: &contract.Expectation{Kind: "transcript", Contains: "3"}, Surface: contract.SurfaceCLI, Risk: "low", Source: "assumed"},
 	}
 }
 
@@ -79,6 +79,9 @@ func TestCompareCriteriaSelectsOnlyTheEditedNumber(t *testing.T) {
 		c := got[1]
 		if line := fmt.Sprintf("2. [%s] Given %s | When %s | Then %s", c.Surface, c.Given, c.When, c.Then); line != strings.Split(body, "\n")[2] {
 			t.Fatalf("wrong edit %q: %s", edit.to, line)
+		}
+		if c.Expected != nil {
+			t.Fatalf("changed criterion kept stale outcome proof: %+v", c.Expected)
 		}
 		if c.ID != "ac-2" || c.Number != 2 || c.Role != "admin" || c.Route != "/import" || c.Risk != "high" || c.Source != "stated" || c.Quote != "Upload orders" || c.EditedByAuthor == nil || !*c.EditedByAuthor {
 			t.Fatalf("lost metadata for edit %q: %+v", edit.to, c)

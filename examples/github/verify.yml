@@ -105,9 +105,9 @@ jobs:
           path: |
             .fc-verify/.fc/state/
             .fc-verify/evidence/
-          key: fc-${{ github.event_name }}-state-${{ inputs.pr || github.event.pull_request.number }}-${{ inputs.head_sha || github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: fc-state-v1-${{ github.event_name }}-${{ inputs.pr || github.event.pull_request.number }}-${{ inputs.head_sha || github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            fc-${{ github.event_name }}-state-${{ inputs.pr || github.event.pull_request.number }}-${{ inputs.head_sha || github.event.pull_request.head.sha }}-
+            fc-state-v1-${{ github.event_name }}-${{ inputs.pr || github.event.pull_request.number }}-${{ inputs.head_sha || github.event.pull_request.head.sha }}-${{ github.run_id }}-
 
       - name: Verify
         timeout-minutes: 35
@@ -130,7 +130,7 @@ jobs:
           path: |
             .fc-verify/.fc/state/
             .fc-verify/evidence/
-          key: fc-${{ github.event_name }}-state-${{ inputs.pr || github.event.pull_request.number }}-${{ inputs.head_sha || github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: fc-state-v1-${{ github.event_name }}-${{ inputs.pr || github.event.pull_request.number }}-${{ inputs.head_sha || github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload result
         if: always()

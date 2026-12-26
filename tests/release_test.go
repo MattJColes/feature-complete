@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -61,11 +62,11 @@ func readGoreleaser(t *testing.T) goreleaser {
 
 func repoRootDir(t *testing.T) string {
 	t.Helper()
-	dir, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate release test source")
 	}
-	return dir
+	return filepath.Dir(filepath.Dir(file))
 }
 
 // versionFlag is the linker flag that sets buildinfo's version.
@@ -164,5 +165,13 @@ func TestTheReleaseLdflagsSetTheVersion(t *testing.T) {
 	}
 	if !strings.HasPrefix(string(out), "fcx 9.8.7\n") {
 		t.Errorf("fcx version printed %q, want fcx 9.8.7", out)
+	}
+}
+
+func TestReleaseCheckoutSurvivesFixtureChdir(t *testing.T) {
+	want := repoRootDir(t)
+	t.Chdir(t.TempDir())
+	if got := repoRootDir(t); got != want {
+		t.Fatalf("checkout moved from %q to %q", want, got)
 	}
 }

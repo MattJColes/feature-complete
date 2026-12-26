@@ -188,6 +188,7 @@ const criteriaSystem = `You turn a pull request into acceptance criteria. A test
 - FEATUREMAP: the repository's index of features and how to drive them.
 - LEADS: findings from a code review that may point at runtime bugs.
 
+Fix one expected observation before exercise. For API use exchange with the uppercase method, exact app path including query and promised response content on success, or status only when the status itself is the entire promise. For UI use aria_snapshot with contains or page_url, or browser_property with the exact role, name, property and equals. For CLI use transcript with the output or worker completion effect, never the command or a queue receipt. Expect exit zero unless the promise specifies a different exit_code. Use kind unsupported if the result cannot be checked, including scoped code and empty assertions. Never substitute a weaker promise.
 Write each criterion as Given, When, Then, about behaviour a user or client can see. Use only the surfaces you are told are on.
 Write one criterion for each behaviour the INTENT block states. Split a sentence that states several behaviours, and give a default, an error case or a limit its own criterion.
 Name each affected control in its page context, including distinct inputs that share a style. Do not infer an opposite requirement for unrelated controls or unchanged outputs from the absence of a setting. Require a comparison only if the INTENT, DIFF or a lead calls for one.
@@ -235,6 +236,20 @@ func criteriaPrompt(in inputs, m *contract.Manifest) string {
 	return b.String()
 }
 
+// The retry starts a new conversation. Carry only the validated citations
+// that keepsPromises requires, including every occurrence of a shared quote.
+func sourcePrompt(in inputs, m *contract.Manifest, criteria []contract.Criterion, redact func(string) string) string {
+	var quotes strings.Builder
+	quotes.WriteString("\n\nPreviously cited words, one entry per stated criterion:\n")
+	for _, c := range criteria {
+		if c.Source == "stated" {
+			fmt.Fprintf(&quotes, "%q\n", redact(c.Quote))
+		}
+	}
+	in.intent += quotes.String()
+	return criteriaPrompt(in, m)
+}
+
 func manifestRoles(m *contract.Manifest) []string {
 	if m.Auth == nil {
 		return nil
@@ -254,4 +269,4 @@ const conversionCorrection = `
 The proposal paired empty JSON with XML attributes. Keep the conversion criterion and use a matching input and result grounded in the change. Never copy attributes from another example.`
 
 const sourceCorrection = `
-The proposal included unsupported assumptions. Keep each stated promise with its exact quote. Include only assumptions supported by a changed line in diff_line or an ID from LEADS in lead.`
+A citation was missing or unsupported. Keep each stated promise with its exact quote. The end of INTENT lists the previously cited words. Preserve every occurrence, even when several behaviours share a quote. Include only assumptions supported by a complete changed line in diff_line or an ID from LEADS in lead.`
