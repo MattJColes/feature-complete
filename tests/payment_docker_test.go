@@ -3,7 +3,6 @@ package tests
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -60,8 +59,7 @@ func TestNotesPaymentGateway(t *testing.T) {
 
 func verifyPayment(t *testing.T, extra map[string]string, exit int) *exportRun {
 	t.Helper()
-	options := exportOptions{extra: extra, disableSynthesis: exit == 1, container: os.Getenv("FC_RUNNER") == "container" ||
-		(runtime.GOOS == "darwin" && os.Getenv("FC_RUNNER") == "")}
+	options := exportOptions{extra: extra, disableSynthesis: exit == 1}
 	return verifyFixture(t, options, fixtureChange{
 		app: "notes", change: "payment", message: "Upgrades return a payment receipt", exit: exit,
 		model: &exportModel{t: t, criteria: `{"criteria": [

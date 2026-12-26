@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/host/cli"
+	"github.com/MattJColes/feature-complete/internal/host/launch"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox/sandboxtest"
 )
 
@@ -231,7 +233,10 @@ type exportRun struct {
 // fcx exits 1.
 func verifyExport(t *testing.T, extra map[string]string) *exportRun {
 	t.Helper()
-	return verifyExportWith(t, exportOptions{extra: extra})
+	return verifyFixture(t, exportOptions{extra: extra}, fixtureChange{
+		app: "invoices", change: "export", message: exportTitle + "\n\n" + exportBody,
+		model: &exportModel{t: t}, exit: 1,
+	})
 }
 
 // exportOptions vary the export run.
@@ -239,19 +244,6 @@ type exportOptions struct {
 	disableSynthesis bool
 	// extra are files committed with the change.
 	extra map[string]string
-	// container is set when fc-runner runs in a container, which reaches
-	// the scripted model through host.docker.internal rather than the
-	// host's loopback.
-	container bool
-}
-
-// verifyExportWith is verifyExport with options.
-func verifyExportWith(t *testing.T, o exportOptions) *exportRun {
-	t.Helper()
-	return verifyFixture(t, o, fixtureChange{
-		app: "invoices", change: "export", message: exportTitle + "\n\n" + exportBody,
-		model: &exportModel{t: t}, exit: 1,
-	})
 }
 
 type fixtureChange struct {
@@ -263,11 +255,14 @@ type fixtureChange struct {
 func verifyFixture(t *testing.T, o exportOptions, fixture fixtureChange) *exportRun {
 	t.Helper()
 	sandboxtest.RequireDocker(t)
-	runner := sandboxtest.HelperBinary(t)
+	mode, err := launch.ModeFor(runtime.GOOS, os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
 	r := &exportRun{model: fixture.model}
 	srv := httptest.NewUnstartedServer(r.model)
 	modelURL := ""
-	if o.container {
+	if mode.Container() {
 		// Every interface, since the runner's container must reach the scripted model.
 		ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "0.0.0.0:0")
 		if err != nil {
@@ -277,6 +272,8 @@ func verifyFixture(t *testing.T, o exportOptions, fixture fixtureChange) *export
 		srv.Start()
 		modelURL = fmt.Sprintf("http://host.docker.internal:%d", ln.Addr().(*net.TCPAddr).Port)
 	} else {
+		runner := sandboxtest.HelperBinary(t)
+		t.Setenv("PATH", filepath.Dir(runner)+string(os.PathListSeparator)+os.Getenv("PATH"))
 		srv.Start()
 		modelURL = srv.URL
 	}
@@ -315,7 +312,6 @@ func verifyFixture(t *testing.T, o exportOptions, fixture fixtureChange) *export
 	gitRun(t, repo, "commit", "-q", "-m", fixture.message)
 
 	t.Chdir(repo)
-	t.Setenv("PATH", filepath.Dir(runner)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	for _, k := range []string{"ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"} {
 		t.Setenv(k, "")
 	}

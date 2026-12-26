@@ -49,7 +49,7 @@ var sandboxOf = regexp.MustCompile(`booting sandbox (fc-[a-z0-9]+)`)
 // to the run folder on the host, and no runner container or sandbox left.
 func TestVerifyInContainerMode(t *testing.T) {
 	containerMode(t)
-	r := verifyExportWith(t, exportOptions{container: true})
+	r := verifyExport(t, nil)
 	res := r.result(t)
 	byID := map[string]contract.CriterionResult{}
 	for _, c := range res.Criteria {
