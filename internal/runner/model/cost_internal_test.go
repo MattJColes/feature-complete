@@ -119,3 +119,23 @@ func TestUsageSumsTheReportedCost(t *testing.T) {
 		t.Errorf("unreported + a free report = %+v, want it unreported", got)
 	}
 }
+
+func TestUsageAddAttemptOnlyMarksFailedCallsWithoutACostReportMissing(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		reply Usage
+		err   error
+		want  Usage
+	}{
+		{"no report on error", Usage{}, io.ErrUnexpectedEOF, Usage{Calls: 1, Missing: 1}},
+		{"paid on error", Usage{CostReported: true, CostUSD: 0.25}, io.ErrUnexpectedEOF, Usage{Calls: 1, CostReported: true, CostUSD: 0.25}},
+		{"free on error", Usage{CostReported: true}, io.ErrUnexpectedEOF, Usage{Calls: 1, CostReported: true}},
+		{"tokens on success", Usage{Calls: 1, InputTokens: 10}, nil, Usage{Calls: 1, InputTokens: 10}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := (Usage{}).AddAttempt(tc.reply, tc.err); got != tc.want {
+				t.Errorf("usage %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
