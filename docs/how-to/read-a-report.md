@@ -195,7 +195,9 @@ The examples on this page come from a sample run with made-up data.
     stopped before it.
 
 8. **Check what the [security probe](../reference/glossary.md#security-probe) covered.**
-   If the report has a Security line, read the route count and the list of
+   The current runner only counts responses with redaction matches.
+   Read `probe_tool_missing` below. Zero matches cannot establish that the app is secure.
+   If a result supplies a Security line, read the route count and the list of
    excluded paths. Each skipped check gives a reason and, where known, a
    route. A check that did not run tells you nothing about that route.
    Only confirmed findings count as hits. With the probe off, the line

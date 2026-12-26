@@ -23,6 +23,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/host/cli"
 	"github.com/MattJColes/feature-complete/internal/host/launch"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox/sandboxtest"
+	"github.com/MattJColes/feature-complete/tests/testimage"
 )
 
 // The seeded change's description. Its second sentence is the filter the
@@ -272,6 +273,10 @@ func verifyFixture(t *testing.T, o exportOptions, fixture fixtureChange) *export
 	srv := httptest.NewUnstartedServer(r.model)
 	modelURL := ""
 	if mode.Container() {
+		if runtime.GOOS == "darwin" {
+			t.Setenv("FC_RUNNER_IMAGE", testimage.Build(t, repoRootDir(t)))
+		}
+
 		// Every interface, since the runner's container must reach the scripted model.
 		ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "0.0.0.0:0")
 		if err != nil {

@@ -221,7 +221,7 @@ nothing.
 - **Docs:** `docs/how-to/verify-pull-requests-in-github-actions.md` (the bot identity), `docs/decisions/open-questions.md`.
 
 - [x] 40.1 Red
-- [ ] 40.2 Green (live bot and attachment check at [final acceptance](../../../plan/README.md#final-acceptance))
+- [ ] 40.2 Green (deferred beyond 1.0 under [#279](https://github.com/MattJColes/feature-complete/issues/279). The live bot and private attachment check needs an installed App, a hosted broker and an authorised private test repository.)
 - [x] 40.3 Docs and the open questions
 
 ## 41. Dogfooding on This Repo

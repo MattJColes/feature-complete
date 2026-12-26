@@ -32,6 +32,11 @@ If GitHub cannot confirm that access, the job dispatches nothing.
 A successful reply names the commit. The job runs even without a label
 or matching path and bypasses the initial change filter.
 
+Only `/fc verify` starts a run. The GitHub comment handler checks the
+format of a writer's `/fc criteria` list on an open pull request. It
+cannot yet reuse earlier evidence, so it leaves the previous report
+unchanged. It never treats a correction as approval to run a fork.
+
 If the head moves before checkout, review the new commit and comment
 again. If the job reports `sandbox_unavailable`, check that Docker lists
 `runsc`. See [Harden Runners for Public Repos](harden-runners-for-public-repos.md).

@@ -1,0 +1,22 @@
+## MODIFIED Requirements
+
+### Requirement: /fc criteria replaces the criteria
+
+A new `/fc criteria` comment from a verified writer on an open pull request SHALL supply a full list numbered from 1. Each line MUST use `1. [api] Given ... | When ... | Then ...` with surface ui, api or cli. The host SHALL only replace criteria after validating the prior run and matching inputs. It MUST mark changed or added items `edited_by_author` and rerun only those items.
+
+#### Scenario: invalid list
+- **WHEN** a writer omits a clause, repeats a number or skips an entry
+- **THEN** the host replies with the expected format and leaves the run unchanged
+
+#### Scenario: unavailable prior evidence
+- **WHEN** a valid edit lacks a matching verified receipt and prior bundle
+- **THEN** the host explains that the edit cannot run and changes no result
+
+#### Scenario: one change
+- **WHEN** only the second of three criteria changes at matching inputs
+- **THEN** only criterion 2 gets a fresh attempt and the report names the edit
+- **AND** criteria 1 and 3 retain their validated evidence
+
+#### Scenario: the author adds a criterion
+- **WHEN** the author posts `/fc criteria` with a sixth criterion
+- **THEN** criterion 6 is exercised and 1 to 5 keep their results

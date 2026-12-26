@@ -22,7 +22,13 @@ Once code lands:
 From a clean checkout on Linux or a Mac with Docker running, install Go
 as specified in `go.mod`, FFmpeg (including ffprobe) and Chrome or Chromium.
 On a Mac, share the checkout and temporary directory with Docker Desktop.
-Use a local Docker socket. Run this from the repository root.
+Use a local Docker socket. The Mac tests build the runner image from
+this checkout. Set `FC_TEST_CHROME` if your browser is outside the usual
+locations. Check for both libx264 and libwebp_anim in `ffmpeg -encoders`.
+If the Homebrew build lacks WebP, install `ffmpeg-full` and run
+`export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"` in this shell.
+
+Run this from the repository root.
 
 ```sh
 FC_REQUIRE_DOCKER=1 FC_REQUIRE_FFMPEG=1 FC_REQUIRE_BROWSER=1 \
@@ -44,3 +50,9 @@ Record the revision, OS, architecture, Docker version, failures and skips
 on [#271](https://github.com/MattJColes/feature-complete/issues/271).
 Compare `docker network ls` and `docker ps -a` before and after teardown.
 Hosted macOS CI skips Docker. It cannot replace a Mac run with Docker.
+
+For a single Linux host, select **Linux Docker acceptance** in Actions
+and run it on `main`. The job tests the selected commit without model
+keys. It lists failures and skips in the summary. Compare the Docker IDs
+in the log. Any change to the network or container set fails the job.
+The separate mutation image checks can skip when their image is absent.

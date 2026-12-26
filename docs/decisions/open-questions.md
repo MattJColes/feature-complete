@@ -42,13 +42,14 @@ the maintainer's call.
    and a model credential, and needs gVisor or an ephemeral VM runner
    ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 2. **Does the [criteria](../reference/glossary.md#criterion) comment block the run?** **Default:** no. The run
-   goes on with the posted criteria. An author's `/fc criteria` edit reruns
-   only the criteria it changes.
+   goes on with the posted criteria. The GitHub comment handler checks
+   the format of `/fc criteria`. Selective reruns need a verified prior run
+   and remain unavailable.
 3. **Private GitHub repos and inline media.** **Default:** artifact only, no
    inline media. GitHub CLI 2.107.0 lists `--attach` in both `gh pr comment
    --help` and `gh issue comment --help`. The private repository upload
-   with an installation token awaits App registration. If it works,
-   attachments become the default. Who pays for a bucket store: the user,
+   with an installation token is deferred beyond 1.0. Keep media in the
+   workflow artifact until access and playback are verified. Who pays for a bucket store: the user,
    in their own cloud account ([0008](0008-evidence-stores.md)).
 4. **Gate for `partially_verified`.** **Default:** fail (exit 1, check
    `failure`), because an unverified criterion should not merge unseen.
@@ -90,7 +91,8 @@ the maintainer's call.
     App and broker audience (`https://feature-complete.coles.codes/github-app-identity`),
     modelled on lgtmaybe's. Local tests verify the signed audience,
     repository, owner and default branch. App registration and hosting
-    are deferred. Confirm the author on a real pull request after both.
+    are deferred beyond 1.0. Use `github-token` for 1.0. Confirm the App
+    author on a real pull request after registration and hosting.
 
 17. **Playwright server container.** The spike proved the Linux host
     shortcut, not `BrowserType.Connect` to a `run-server` container on the

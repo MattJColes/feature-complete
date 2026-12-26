@@ -233,3 +233,43 @@ def test_ci_isolates_linux_integration_tests_and_runs_the_full_suite() -> None:
     assert "*) exit 1" in script
     assert 'go test -race -p 2 -parallel 2 -timeout 30m "$@"' in script
     assert "go" in workflow["jobs"]["check"]["needs"]
+
+
+def test_docker_acceptance_is_manual_and_runs_one_trusted_suite() -> None:
+    path = _ROOT / ".github/workflows/docker-acceptance.yml"
+    workflow = yaml.safe_load(path.read_text())
+    assert workflow[True] == {"workflow_dispatch": None}
+    assert workflow["permissions"] == {"contents": "read"}
+    assert "secrets." not in path.read_text()
+    (job,) = workflow["jobs"].values()
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    assert job["runs-on"] == "ubuntu-latest"
+    assert "strategy" not in job
+    (checkout,) = _steps_using_checkout(job)
+    assert checkout["with"]["ref"] == "${{ github.sha }}"
+    versions, suite = job["steps"][-2:]
+    for command in (
+        "git rev-parse HEAD",
+        "go version",
+        "docker version",
+        "google-chrome",
+        "ffmpeg",
+    ):
+        assert command in versions["run"]
+    assert suite["shell"] == "bash"
+    assert suite["env"] == {
+        "FC_REQUIRE_DOCKER": "1",
+        "FC_REQUIRE_FFMPEG": "1",
+        "FC_REQUIRE_BROWSER": "1",
+    }
+    script = suite["run"]
+    assert script.count("go test ") == 1
+    test = "go test -race -p 2 -parallel 2 -count=1 -timeout 30m -json ./..."
+    assert script.index("snapshot before") < script.index(test) < script.index("snapshot after")
+    assert "docker network ls --quiet --no-trunc" in script
+    assert "docker container ls --all --quiet --no-trunc" in script
+    assert "GITHUB_STEP_SUMMARY" in script
+    assert '.Action == "fail" or .Action == "skip"' in script
+    assert "|| status=$?" in script
+    assert 'diff -u "$RUNNER_TEMP/$kind.before" "$RUNNER_TEMP/$kind.after"' in script
+    assert 'exit "$status"' in script

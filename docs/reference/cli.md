@@ -94,13 +94,13 @@ Boot the current commit with the base manifest. Connect one VNC viewer to the pr
 
 ## `fcx github comment`
 
-Handle a writer's /fc verify comment.
+Handle /fc verify or check the format of /fc criteria.
 
 ```text
 fcx github comment
 ```
 
-Read a new issue_comment event on a pull request. Check write access and dispatch verification on the default branch.
+Read a new issue_comment event on a pull request. Check write access. Only /fc verify starts a run on the default branch. The /fc criteria command checks syntax only.
 
 ## `fcx github post`
 

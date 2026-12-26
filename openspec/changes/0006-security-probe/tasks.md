@@ -1,5 +1,11 @@
 # Phase 3 Tasks: The Security Probe
 
+**Deferred beyond 1.0 ([#277](https://github.com/MattJColes/feature-complete/issues/277)).**
+Keep the passive sweep count and warning. Tasks 68 to 74 and 76 to 79
+remain open for the planned checks in ADR 0013. Existing contract fields
+and report fixtures do not establish that a probe ran. Tasks 75 and 80
+have no comparison results. The separate team evaluation stays in #290.
+
 One task per pull request, in order. Start each with its acceptance test and
 watch it fail. Every probe request goes to the sandbox only, through the
 target lock. Keep forge tokens in `fcx`.

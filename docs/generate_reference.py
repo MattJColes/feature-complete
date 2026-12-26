@@ -30,9 +30,9 @@ MANIFEST_OUT = DOCS / "reference" / "manifest.md"
 CLI_OUT = DOCS / "reference" / "cli.md"
 
 # Top-level manifest keys the schema accepts for features that are not built
-# yet: the security probe, CI triggers and evidence stores. The docs describe
+# yet: CI triggers and evidence stores. The docs describe
 # only what runs, so these stay off the reference until their feature ships.
-UNBUILT_KEYS = frozenset({"security", "triggers", "evidence"})
+UNBUILT_KEYS = frozenset({"triggers", "evidence"})
 # Nested keys the same holds for, with everything under them. Nothing reads
 # an OpenAPI document yet.
 UNBUILT_PATHS = frozenset({"surfaces.api.openapi"})

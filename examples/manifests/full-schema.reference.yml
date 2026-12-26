@@ -2,7 +2,7 @@
 # file: start from one of the other examples in this folder.
 #
 # Some keys here are planned and have no effect yet: surfaces.api.openapi,
-# security, triggers and evidence. fcx accepts them so a manifest written
+# triggers and evidence. fcx accepts them so a manifest written
 # today keeps working when they are built. app.stop is not used either: the
 # sandbox always removes what the run started. scripts/validate_examples.py
 # checks this file against the schema, so every key stays covered.
@@ -66,7 +66,9 @@ viewports:
   - name: mobile
     width: 390
     height: 844
-# Planned: the security probe. No effect yet.
+# baseline and standard count sweep responses with redaction matches.
+# No security probe runs. "off" skips the count and warning.
+# Excluded paths still get evidence redaction.
 security:
   level: baseline
   exclude_paths: [/admin/billing/*]

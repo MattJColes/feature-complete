@@ -58,6 +58,9 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `tests.mutation.max_mutants` | integer | no | `40` | The most mutants one run tries. A default to tune, not measured. |
 | `tests.mutation.timeout` | duration | no | `"300s"` | How long the mutation check may run. A default to tune, not measured. |
 | `tests.mutation.lgtmaybe_author` | string | no | `"lgtmaybe[bot]"` | The login whose lgtmaybe summary carries the risk level. |
+| `security` | object | no |  | Passive reporting only. Zero matches cannot establish that the app is secure. |
+| `security.level` | `off` / `baseline` / `standard` | no | `"baseline"` | baseline and standard count redaction matches in sweep responses. off skips the count and warning. No security probe runs. |
+| `security.exclude_paths` | list of string | no | `[]` | Path globs excluded from the count only. Evidence is still redacted. |
 | `budget` | object | no |  | Hard limits for one run. Defaults to tune. |
 | `budget.max_minutes` | integer | no | `25` | Wall-clock limit for the whole run. |
 | `budget.max_usd` | number | no | `5` | Model spend limit: the cost the provider reported, or an estimate from token counts. Enforced, never posted. |
