@@ -15,6 +15,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/agent"
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
+	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/intent"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/testaudit"
@@ -264,7 +265,12 @@ func (r *Runner) intentStage(ctx context.Context, s *state) error {
 		// key, ends the run not_runnable. It is recorded as the step's
 		// output, so a resumed run reads the same ending.
 		var reasoned interface{ Reason() string }
-		if errors.As(err, &reasoned) {
+		if errors.Is(err, model.ErrSchema) {
+			// The raw validation error can include untrusted model output.
+			const msg = "The intent reply failed its schema twice. Check the model and retry verification."
+			out, err = intent.Outcome{Skip: true, Spend: out.Spend, Reason: "no_criteria_attempted", Stopped: msg,
+				Warnings: []contract.Warning{{Code: "criterion_dropped", Message: msg}}}, nil
+		} else if errors.As(err, &reasoned) {
 			out, err = intent.Outcome{Skip: true, Spend: out.Spend, Reason: reasoned.Reason(), Stopped: r.d.Evidence.Redact(err.Error())}, nil
 		}
 		if err != nil {
