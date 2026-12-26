@@ -22,7 +22,13 @@ Once code lands:
 From a clean checkout on Linux or a Mac with Docker running, install Go
 as specified in `go.mod`, FFmpeg (including ffprobe) and Chrome or Chromium.
 On a Mac, share the checkout and temporary directory with Docker Desktop.
-Use a local Docker socket. Run this from the repository root.
+Use a local Docker socket. The Mac tests build the runner image from
+this checkout. Set `FC_TEST_CHROME` if your browser is outside the usual
+locations. Check for both libx264 and libwebp_anim in `ffmpeg -encoders`.
+If the Homebrew build lacks WebP, install `ffmpeg-full` and run
+`export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"` in this shell.
+
+Run this from the repository root.
 
 ```sh
 FC_REQUIRE_DOCKER=1 FC_REQUIRE_FFMPEG=1 FC_REQUIRE_BROWSER=1 \

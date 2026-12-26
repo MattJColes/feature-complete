@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/host/cli"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox/sandboxtest"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/crawl"
+	"github.com/MattJColes/feature-complete/tests/testimage"
 )
 
 // invoicesRepo makes a git repo of the invoices app with manifest as its
@@ -19,6 +21,9 @@ import (
 func invoicesRepo(t *testing.T, manifest string) string {
 	t.Helper()
 	sandboxtest.RequireDocker(t)
+	if runtime.GOOS == "darwin" {
+		t.Setenv("FC_RUNNER_IMAGE", testimage.Build(t, repoRootDir(t)))
+	}
 	runner := sandboxtest.HelperBinary(t)
 	app := sandboxtest.InvoicesDir(t)
 	repo := t.TempDir()

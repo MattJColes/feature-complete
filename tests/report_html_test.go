@@ -32,6 +32,7 @@ func chrome(t *testing.T) string {
 	}
 	found, _ := filepath.Glob("/opt/pw-browsers/chromium-*/chrome-linux*/chrome")
 	candidates = append(candidates, found...)
+	candidates = append(candidates, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium")
 	for _, c := range candidates {
 		if c == "" {
 			continue
