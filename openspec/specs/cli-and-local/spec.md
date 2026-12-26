@@ -65,8 +65,8 @@ and the `doctor --no-boot` runner check SHALL use the host on all platforms.
 `fcx verify` SHALL print again a valid result for the same run key that the
 run folder already holds, rather than run twice, unless its verdict is
 `not_runnable`. A `not_runnable` result, or a run folder whose request
-names another base, another model choice, another budget, another
-manifest source or another risk level, MUST NOT be reused: `fcx` SHALL
+has a different title, description, base, model choice, budget,
+manifest source or risk level, MUST NOT be reused: `fcx` SHALL
 remove the result, the evidence and the durable state, and run again.
 
 <!-- anchor: cli-and-local.verify-reuse -->
@@ -78,6 +78,10 @@ remove the result, the evidence and the durable state, and run again.
 #### Scenario: a run that could not run
 - **WHEN** a run ends `not_runnable` because Docker was stopped, and the developer starts Docker and runs `fcx verify` again on the same commit
 - **THEN** `fcx` runs it again from scratch
+
+#### Scenario: edited pull request text
+- **WHEN** the author changes the title or description without a new commit and the developer repeats `fcx verify --pr`
+- **THEN** `fcx` runs again from scratch against the updated text
 
 #### Scenario: the same head against another base
 - **WHEN** a run against `--base main` finished and the developer runs `fcx verify --base release` on the same commit, whose base commit differs

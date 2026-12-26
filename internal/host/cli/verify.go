@@ -268,6 +268,9 @@ func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 		now.Model, now.Budget, now.Risk = req.Model, req.Budget, req.Risk
 	}
 	var differs []string
+	if last.Change.Title != req.Change.Title || last.Change.Body != req.Change.Body {
+		differs = append(differs, "a different title or description")
+	}
 	if !reflect.DeepEqual(last.Leads, req.Leads) {
 		differs = append(differs, "different leads")
 	}

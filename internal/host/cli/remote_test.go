@@ -28,6 +28,7 @@ func (f fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 type remoteFixture struct {
 	t                       *testing.T
 	base, head, title, diff string
+	body                    string
 	mu                      sync.Mutex
 	output                  string
 	writes                  []string
@@ -68,6 +69,7 @@ func setupRemoteManifest(t *testing.T, title, manifest string) *remoteFixture {
 	t.Setenv("GITHUB_TOKEN", "fc-fixture-token")
 	t.Setenv("GH_TOKEN", "fc-fixture-token")
 	f := &remoteFixture{t: t, base: gitIn(t, remote, "rev-parse", "main"), head: gitIn(t, remote, "rev-parse", "HEAD"), title: title, diff: gitIn(t, remote, "diff", "main", "HEAD"), comments: []map[string]any{}, checks: []map[string]any{}}
+	f.body = "the invoice is ready"
 	server := httptest.NewTLSServer(f)
 	previous := http.DefaultTransport
 	http.DefaultTransport = fixtureTransport{server}
@@ -92,7 +94,7 @@ func (f *remoteFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/user":
 		fmt.Fprint(w, `{"login":"dev"}`)
 	case "/pulls/1":
-		fmt.Fprintf(w, `{"title":%q,"body":"the invoice is ready","base":{"sha":%q,"ref":"main"},"head":{"sha":%q,"ref":"feat","repo":{"full_name":"acme/app"}}}`, f.title, f.base, f.head)
+		fmt.Fprintf(w, `{"title":%q,"body":%q,"base":{"sha":%q,"ref":"main"},"head":{"sha":%q,"ref":"feat","repo":{"full_name":"acme/app"}}}`, f.title, f.body, f.base, f.head)
 	case "/compare/" + f.base + "..." + f.head:
 		if strings.Contains(r.Header.Get("Accept"), "diff") {
 			fmt.Fprint(w, f.diff)
@@ -192,6 +194,29 @@ func TestVerifyRemoteWithoutPost(t *testing.T) {
 	defer f.mu.Unlock()
 	if len(f.writes) != 0 {
 		t.Errorf("unexpected writes %v", f.writes)
+	}
+}
+
+func TestVerifyRemoteRechecksEditedPullRequestText(t *testing.T) {
+	f := setupRemote(t, "fake: verified")
+	for _, tc := range []struct {
+		title, body, runs string
+		code              int
+	}{
+		{"fake: verified", "download invoices", "1", 0},
+		{"fake: verified", "filter invoices by date", "2", 0},
+		{"fake: failed", "filter invoices by date", "3", 1},
+		{"fake: failed", "filter invoices by date", "3", 1},
+	} {
+		f.mu.Lock()
+		f.title, f.body = tc.title, tc.body
+		f.mu.Unlock()
+		out := fcx(t, "verify", "--pr", "1")
+		runs, err := os.ReadFile(filepath.Join(runDir(t, "."), "runs"))
+		if err != nil || string(runs) != tc.runs || out.code != tc.code {
+			t.Errorf("%q %q: got %s runs (%v), exit %d, want %s runs, exit %d\n%s",
+				tc.title, tc.body, runs, err, out.code, tc.runs, tc.code, out.stderr)
+		}
 	}
 }
 
