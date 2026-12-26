@@ -52,6 +52,21 @@ def test_ui_photo_alone_is_not_enough():
     assert ve.criterion_rule(cr, photo) == ("unverified", "C5")
 
 
+def test_only_a_matching_outcome_check_verifies_the_empty_state():
+    cr = copy.deepcopy(next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-5"))
+    items = ve.Checker().check_files(ROOT / "examples/report/evidence", INDEX["items"])
+    assert ve.criterion_rule(cr, items) == ("verified", "C7")
+    cr["criterion"]["expected"]["contains"] = "Invoices"
+    assert ve.criterion_rule(cr, items) == ("unverified", "C5")
+
+
+def test_check_from_another_attempt_cannot_verify_the_sample():
+    cr = next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-5")
+    items = ve.Checker().check_files(ROOT / "examples/report/evidence", INDEX["items"])
+    items["ev-0025"] = dict(items["ev-0025"], attempt=2)
+    assert ve.criterion_rule(cr, items) == ("unverified", "C5")
+
+
 def test_failed_check_disputes_a_verified_claim():
     cr = copy.deepcopy(next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-2"))
     cr["proposed_status"] = "verified"
@@ -66,11 +81,10 @@ def test_failed_check_fails_any_other_claim():
 
 
 def test_model_evidence_does_not_count():
-    items = copy.deepcopy(ITEMS)
-    for item in items.values():
-        if item.get("criterion_id") == "ac-3":
-            item["source"] = "model"
-    cr = next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-3")
+    items = ve.Checker().check_files(ROOT / "examples/report/evidence", INDEX["items"])
+    cr = next(c for c in REPORT["criteria"] if c["criterion"]["id"] == "ac-5")
+    assert ve.criterion_rule(cr, items) == ("verified", "C7")
+    items["ev-0025"]["source"] = "model"
     assert ve.criterion_rule(cr, items) == ("unverified", "C5")
 
 

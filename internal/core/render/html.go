@@ -235,6 +235,8 @@ func whyUnverified(c contract.CriterionResult) string {
 		return "the run never attempted it."
 	case "runtime_errors":
 		return "the app logged errors during the last attempt."
+	case "missing_outcome_check":
+		return "no passing check proved the expected outcome. Record the effect and check the expected result in the same attempt."
 	case "model_unverified":
 		return "the model did not propose verified."
 	case "check_disputed":
