@@ -57,6 +57,8 @@ def test_unbuilt_nested_keys_stay_off_the_page() -> None:
 
 def test_manifest_describes_only_passive_security_coverage() -> None:
     page = generate_manifest()
+    block = next(row for row in page.splitlines() if row.startswith("| `security` |"))
+    assert "Passive reporting only" in block
     level = next(row for row in page.splitlines() if row.startswith("| `security.level` |"))
     assert "count redaction matches" in level
     assert "No security probe runs" in level
