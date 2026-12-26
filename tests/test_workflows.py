@@ -136,6 +136,18 @@ def test_writer_dispatch_can_reply_on_the_pull_request() -> None:
 
 
 @pytest.mark.parametrize("prefix", ["examples/github/", ".github/workflows/fc-"])
+@pytest.mark.parametrize(("job", "artifact"), [("verify", "fc-result"), ("post", "fc-report")])
+def test_github_evidence_expires_after_fourteen_days(prefix: str, job: str, artifact: str) -> None:
+    workflow = yaml.safe_load((_ROOT / f"{prefix}{job}.yml").read_text())
+    steps = workflow["jobs"][job]["steps"]
+    (upload,) = [
+        s["with"] for s in steps if s.get("uses", "").startswith("actions/upload-artifact@")
+    ]
+    assert upload["name"] == artifact
+    assert upload["retention-days"] == 14
+
+
+@pytest.mark.parametrize("prefix", ["examples/github/", ".github/workflows/fc-"])
 def test_writer_dispatch_posts_after_a_failed_or_successful_verification(prefix: str) -> None:
     verify = yaml.safe_load((_ROOT / f"{prefix}verify.yml").read_text())["jobs"]
     call = verify["post"]
