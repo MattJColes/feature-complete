@@ -211,7 +211,14 @@ func decideCriterion(root *os.Root, lock *browser.Lock, idx rules.Index, cr Crit
 		if err != nil {
 			return res, fmt.Errorf("verdict: %s attempt %d: %w", c.ID, a.Number, err)
 		}
-		attempts = []rules.Attempt{{Number: a.Number, Start: a.Start, End: a.End, RuntimeErrors: len(errs) > 0}}
+		attempts = []rules.Attempt{{Number: a.Number, Start: a.Start, End: a.End}}
+		// Inspect every file above, but only valid evidence can affect C6.
+		for _, it := range rules.ValidEvidence(c, attempts, idx) {
+			res.EvidenceIDs = append(res.EvidenceIDs, it.ID)
+			if errs[it.ID] {
+				attempts[0].RuntimeErrors = true
+			}
+		}
 		res.ProposedStatus = a.Proposed
 		res.Reasoning = redactWith(redactFn, a.Reasoning)
 		res.Attempts = max(a.Count, 1)
@@ -219,9 +226,6 @@ func decideCriterion(root *os.Root, lock *browser.Lock, idx rules.Index, cr Crit
 	}
 	out := rules.CriterionRule(rules.CriterionInput{Criterion: c, Proposed: res.ProposedStatus, Attempts: attempts}, idx)
 	res.Status, res.Rule, res.ReasonCode = out.Status, string(out.Rule), out.ReasonCode
-	for _, it := range rules.ValidEvidence(c, attempts, idx) {
-		res.EvidenceIDs = append(res.EvidenceIDs, it.ID)
-	}
 	return res, nil
 }
 

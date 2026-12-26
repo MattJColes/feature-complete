@@ -240,6 +240,22 @@ func TestRuntimeErrorsInTheAttemptStopVerified(t *testing.T) {
 	}
 }
 
+func TestServerErrorOutsideAttemptWindowDoesNotCount(t *testing.T) {
+	r := newRun(t)
+	c := criterion(1, contract.SurfaceAPI)
+	r.exchange(c, 1, 503)
+	ok := r.exchange(c, 1, 200)
+	in := r.input(attempted(c, ok.CapturedAt, contract.StatusVerified))
+	in.Index.Items[0].CapturedAt = ok.CapturedAt.Add(-time.Second)
+	res := decide(t, in)
+	if got := statuses(res); got != "ac-1:verified/C7/ok" {
+		t.Errorf("criteria %s", got)
+	}
+	if !slices.Equal(res.Criteria[0].EvidenceIDs, []string{ok.ID}) {
+		t.Errorf("evidence %v, want only the 200", res.Criteria[0].EvidenceIDs)
+	}
+}
+
 func TestA404IsNotARuntimeError(t *testing.T) {
 	r := newRun(t)
 	start := time.Now().UTC()

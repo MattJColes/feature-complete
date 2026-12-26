@@ -9,8 +9,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/render"
@@ -100,6 +102,23 @@ func hiddenPageError(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	replaceEvidence(t, dir, "ac-1/a1/trace.zip", trace.Bytes())
+}
+
+func TestRecheckIgnoresPageErrorOutsideAttemptWindow(t *testing.T) {
+	dir := sampleBundle(t)
+	hiddenPageError(t, dir)
+	b := openedSample(t, dir)
+	cr := &b.Result.Criteria[0]
+	for i := range b.Index.Items {
+		it := &b.Index.Items[i]
+		if it.Path == "ac-1/a1/trace.zip" {
+			it.CapturedAt = cr.AttemptWindows[0].FinishedAt.Add(time.Second)
+			cr.EvidenceIDs = slices.DeleteFunc(cr.EvidenceIDs, func(id string) bool { return id == it.ID })
+		}
+	}
+	if _, err := Recheck(b, sampleGate()); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestRecheckRefusesChangedClaims(t *testing.T) {

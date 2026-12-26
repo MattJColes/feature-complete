@@ -186,23 +186,20 @@ func (m measured) check(cr contract.CriterionResult) error {
 		if w.Number != cr.Attempts || w.StartedAt.After(w.FinishedAt) {
 			return fmt.Errorf("invalid standing attempt window")
 		}
-		a := verdict.Attempt{Number: w.Number, Start: w.StartedAt, End: w.FinishedAt}
-		for _, it := range m.index.Items {
-			if it.CriterionID == cr.Criterion.ID && it.Attempt == a.Number && m.runtime[it.ID] {
-				a.RuntimeErrors = true
-			}
-		}
-		attempts = []verdict.Attempt{a}
+		attempts = []verdict.Attempt{{Number: w.Number, Start: w.StartedAt, End: w.FinishedAt}}
 	} else if len(cr.AttemptWindows) != 0 {
 		return fmt.Errorf("unexpected attempt_windows")
-	}
-	out := verdict.CriterionRule(verdict.CriterionInput{Criterion: cr.Criterion, Proposed: cr.ProposedStatus, Attempts: attempts}, m.index)
-	if out.Status != cr.Status || string(out.Rule) != cr.Rule || out.ReasonCode != cr.ReasonCode {
-		return fmt.Errorf("expected %s by %s (%s)", out.Status, out.Rule, out.ReasonCode)
 	}
 	var ids []string
 	for _, it := range verdict.ValidEvidence(cr.Criterion, attempts, m.index) {
 		ids = append(ids, it.ID)
+		if m.runtime[it.ID] {
+			attempts[0].RuntimeErrors = true
+		}
+	}
+	out := verdict.CriterionRule(verdict.CriterionInput{Criterion: cr.Criterion, Proposed: cr.ProposedStatus, Attempts: attempts}, m.index)
+	if out.Status != cr.Status || string(out.Rule) != cr.Rule || out.ReasonCode != cr.ReasonCode {
+		return fmt.Errorf("expected %s by %s (%s)", out.Status, out.Rule, out.ReasonCode)
 	}
 	if !slices.Equal(ids, cr.EvidenceIDs) {
 		return fmt.Errorf("evidence IDs differ from the attempt")
