@@ -58,6 +58,8 @@ func TestRunRefusesABadRequest(t *testing.T) {
 	}{
 		"another major":  {func(r map[string]any) { r["contract_version"] = "5.0" }, "majors differ"},
 		"not the schema": {func(r map[string]any) { delete(r, "run_key") }, "not valid"},
+		"empty rerun":    {func(r map[string]any) { r["rerun"] = []int{} }, "prior evidence"},
+		"unbound rerun":  {func(r map[string]any) { r["rerun"] = []int{2} }, "prior evidence"},
 		"a folder outside the run directory": {func(r map[string]any) {
 			r["workspace"].(map[string]any)["evidence_dir"] = "../elsewhere"
 		}, "leaves the run directory"},

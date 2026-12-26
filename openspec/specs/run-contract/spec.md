@@ -22,6 +22,10 @@ token or store credential; model credentials travel only as environment.
 - **WHEN** `fcx verify` starts a run
 - **THEN** the run directory holds a schema-valid `run-request.json` with `rules_version` 1
 
+#### Scenario: a selective request without prior evidence
+- **WHEN** a request includes `rerun` without verified prior evidence
+- **THEN** the runner refuses it before model selection, events or result writes and never falls back to a full run
+
 #### Scenario: a token in the environment
 - **WHEN** `GITHUB_TOKEN` is set in `fcx`'s environment
 - **THEN** `fc-runner`'s environment does not contain it
