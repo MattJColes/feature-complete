@@ -174,10 +174,11 @@ func TestCompleteJSONNeedsAnOutput(t *testing.T) {
 }
 
 func TestFailedSchemaCorrectionRetainsUsage(t *testing.T) {
-	usage := Usage{InputTokens: 12, OutputTokens: 3}
+	usage := Usage{InputTokens: 12, OutputTokens: 3, CostReported: true, CostUSD: 0.01}
 	c := &scripted{replies: []Response{{JSON: json.RawMessage(`{}`), Usage: usage}}}
 	_, resp, err := CompleteJSON(t.Context(), c, structuredRequest("m"))
-	if err == nil || len(c.requests) != 2 || resp.Usage.Calls != 2 || resp.Usage.InputTokens != usage.InputTokens || resp.Usage.OutputTokens != usage.OutputTokens {
+	usage.Calls, usage.Missing = 2, 1
+	if err == nil || len(c.requests) != 2 || resp.Usage != usage {
 		t.Errorf("error %v, requests %d, usage %+v", err, len(c.requests), resp.Usage)
 	}
 }

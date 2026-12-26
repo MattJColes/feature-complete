@@ -390,9 +390,11 @@ func TestSchemaCorrectionCountsEveryModelCall(t *testing.T) {
 
 func TestIntentErrorKeepsUsageBeforeFailedCorrection(t *testing.T) {
 	req, m := recorded(t, "vague")
+	req.Model.Model = "claude-sonnet-5-5"
+	req.Model.TriageModel = ""
 	m.replies[1] = json.RawMessage(`{}`)
 	out, err := intent.Run(t.Context(), intent.Stage{Model: m, Events: &events{}}, req, intent.Options{})
-	if err == nil || len(m.sent) != 3 || out.Spend.ModelCalls != 3 || out.Spend.InputTokens != 200 {
+	if err == nil || len(m.sent) != 3 || out.Spend.ModelCalls != 3 || out.Spend.UnpricedCalls != 1 || out.Spend.CostUSD <= 0 || out.Spend.InputTokens != 200 {
 		t.Errorf("error %v, %d requests, spend %+v", err, len(m.sent), out.Spend)
 	}
 }

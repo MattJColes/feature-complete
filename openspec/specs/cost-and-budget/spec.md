@@ -98,6 +98,7 @@ SHALL use one provider and one credential set.
 #### Scenario: provider timeout or throttle
 - **WHEN** either tier times out or receives HTTP 429
 - **THEN** the adapter surfaces the error without an SDK retry
+- **AND** usage counts the attempted call and omits the total spend estimate if the failed request supplied no cost report
 - **AND** each completion respects the earlier of the caller deadline or two minutes, a default to tune
 
 #### Scenario: a structured reply needs correction

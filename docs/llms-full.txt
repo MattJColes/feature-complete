@@ -3717,7 +3717,7 @@ your model provider.
     The runner prints this warning once:
 
     ```text
-    fc-runner: warning: a model call had no known price and its provider reported no cost, so budget.max_usd does not count it and cannot stop the run; budget.max_minutes and budget.max_turns still apply, and run-result.json leaves out usage.estimated_usd
+    fc-runner: warning: a model call had no known price or no usage report after an error, so budget.max_usd does not count it and cannot stop the run; budget.max_minutes and budget.max_turns still apply, and run-result.json leaves out usage.estimated_usd
     ```
 
     If a run mixes priced and unpriced calls, the priced spend still
@@ -3746,9 +3746,12 @@ your model provider.
     }
     ```
 
-    `model_calls` includes a second request when a structured reply
-    needs a schema correction. The runner allows one such correction.
-    It counts both replies even when the second one still fails.
+    `model_calls` counts attempts, including timeouts, HTTP 429 responses
+    and failed requests. A schema correction counts as a second attempt.
+    The runner allows one correction per structured reply. If a request
+    fails without a cost report, the runner keeps earlier usage and leaves
+    out `estimated_usd`. An error that stops the process can leave no result
+    file at all.
 
     Each model request has a two-minute timeout, a default to tune.
     A shorter caller deadline wins. The SDK stops on a timeout or HTTP 429

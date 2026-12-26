@@ -106,7 +106,10 @@ const (
 // reported it. The cost only feeds the run's budget: posted output names the
 // model, never a cost.
 type Usage struct {
-	Calls            int
+	// Calls counts attempts, including errors and schema corrections.
+	Calls int
+	// Missing counts failed requests without a cost report. The provider may still have billed them.
+	Missing          int
 	InputTokens      int64
 	OutputTokens     int64
 	CacheReadTokens  int64
@@ -114,14 +117,26 @@ type Usage struct {
 	// CostUSD is what the provider said the calls cost, in US dollars. It
 	// counts only when CostReported is set.
 	CostUSD float64
-	// CostReported is set when the provider reported the cost of every call
+	// CostReported is set when the provider reported the cost of every reply
 	// summed here. OpenRouter does, and ollama reports a cost of nothing;
 	// the other providers do not.
 	CostReported bool
 }
 
+// AddAttempt counts one call to Complete, including failed attempts that
+// may have reached the provider without returning a usage report.
+func (u Usage) AddAttempt(reply Usage, err error) Usage {
+	reply.Calls = 0
+	total := u.Add(reply)
+	total.Calls++
+	if err != nil && !reply.CostReported {
+		total.Missing++
+	}
+	return total
+}
+
 // Add sums usage across calls. The sum carries a reported cost only when
-// every call it adds up reported one. Usage of nothing, where a sum starts,
+// every reply it adds up reported one. Usage of nothing, where a sum starts,
 // leaves the other side as it is.
 func (u Usage) Add(o Usage) Usage {
 	switch {
@@ -132,6 +147,7 @@ func (u Usage) Add(o Usage) Usage {
 	}
 	return Usage{
 		Calls:            u.Calls + o.Calls,
+		Missing:          u.Missing + o.Missing,
 		InputTokens:      u.InputTokens + o.InputTokens,
 		OutputTokens:     u.OutputTokens + o.OutputTokens,
 		CacheReadTokens:  u.CacheReadTokens + o.CacheReadTokens,

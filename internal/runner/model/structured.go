@@ -29,8 +29,7 @@ func CompleteJSON(ctx context.Context, c Client, req Request) (json.RawMessage, 
 	var usage Usage
 	for attempt := 1; ; attempt++ {
 		resp, err := c.Complete(ctx, req)
-		resp.Usage.Calls = 1
-		usage = usage.Add(resp.Usage)
+		usage = usage.AddAttempt(resp.Usage, err)
 		resp.Usage = usage
 		if err != nil {
 			return nil, resp, err

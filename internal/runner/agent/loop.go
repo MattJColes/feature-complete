@@ -352,16 +352,17 @@ func modelTurn(ctx context.Context, cfg Config, turn int, req model.Request) (mo
 	raw, err := cfg.Runtime.Step(ctx, fmt.Sprintf("turn-%02d/model", turn), runtime.Safe,
 		func(ctx context.Context) ([]byte, runtime.Usage, error) {
 			resp, err := cfg.Model.Complete(ctx, req)
-			if err != nil {
-				return nil, runtime.Usage{}, fmt.Errorf("model turn %d: %w", turn, err)
-			}
-			resp.Usage.Calls = 1
-			b, err := json.Marshal(resp)
+			resp.Usage = model.Usage{}.AddAttempt(resp.Usage, err)
 			name := resp.Model
 			if name == "" {
 				name = cfg.ModelName
 			}
-			return b, budget.Cost(name, resp.Usage), err
+			cost := budget.Cost(name, resp.Usage)
+			if err != nil {
+				return nil, cost, fmt.Errorf("model turn %d: %w", turn, err)
+			}
+			b, err := json.Marshal(resp)
+			return b, cost, err
 		})
 	if err != nil {
 		return model.Response{}, fmt.Errorf("agent: %w", err)

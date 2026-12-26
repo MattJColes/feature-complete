@@ -140,9 +140,9 @@ func TestModelCallsBoundedWithoutTransportRetries(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				_, err := c.Complete(ctx, scenario("m"))
-				if calls != 1 || err == nil {
-					t.Fatalf("requests %d, error %v", calls, err)
+				_, resp, err := CompleteJSON(ctx, c, structuredRequest("m"))
+				if calls != 1 || err == nil || resp.Usage.Calls != calls || resp.Usage.Missing != 1 {
+					t.Fatalf("requests %d, error %v, usage %+v", calls, err, resp.Usage)
 				}
 				if failure == "timeout" && !errors.Is(err, context.DeadlineExceeded) {
 					t.Errorf("deadline error lost: %v", err)

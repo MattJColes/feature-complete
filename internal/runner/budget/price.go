@@ -82,10 +82,11 @@ func PriceOf(name string) (Price, bool) {
 // are marked unpriced, and it adds nothing to the spend.
 func Cost(name string, u model.Usage) runtime.Usage {
 	out := runtime.Usage{
-		InputTokens:  u.InputTokens + u.CacheReadTokens + u.CacheWriteTokens,
-		OutputTokens: u.OutputTokens,
-		CostUSD:      u.CostUSD,
-		ModelCalls:   u.Calls,
+		InputTokens:   u.InputTokens + u.CacheReadTokens + u.CacheWriteTokens,
+		OutputTokens:  u.OutputTokens,
+		CostUSD:       u.CostUSD,
+		ModelCalls:    u.Calls,
+		UnpricedCalls: u.Missing,
 	}
 	if u.CostReported {
 		return out
