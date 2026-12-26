@@ -106,8 +106,8 @@ func TestCriteriaForACSVExportStartsNoContainer(t *testing.T) {
 		t.Fatalf("criteria %+v, want the two the change states", got)
 	}
 	checks := []contract.Expectation{
-		{Kind: "exchange", Contains: "Acme,500,2026-01-10"},
-		{Kind: "exchange", Absent: "2026-01-10"},
+		{Kind: "exchange", Method: "GET", Path: "/api/invoices/export", Contains: "Acme,500,2026-01-10"},
+		{Kind: "exchange", Method: "GET", Path: "/api/invoices/export?from=2026-03-01&to=2026-03-31", Absent: "2026-01-10"},
 	}
 	for i, want := range []string{"the reply is CSV with a row for the invoice", "the CSV lists only the March invoice"} {
 		c := got.Criteria[i]

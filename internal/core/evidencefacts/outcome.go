@@ -104,7 +104,7 @@ func (want Expectation) Verify(c contract.Criterion, window contract.AttemptWind
 		if err != nil {
 			return false, err
 		}
-		observed, err := observedOutput(target, data, record.Asserted, c.Expected)
+		observed, err := observedOutput(target, data, record.Asserted, c.Expected, baseURL)
 		if err != nil {
 			return false, fmt.Errorf("read target %s: %w", target.ID, err)
 		}
@@ -174,7 +174,7 @@ func (a Assertion) redacted() bool {
 }
 
 // A check can agree with the recorded bytes without proving the result.
-func observedOutput(it contract.EvidenceItem, data []byte, a Assertion, expected *contract.Expectation) (bool, error) {
+func observedOutput(it contract.EvidenceItem, data []byte, a Assertion, expected *contract.Expectation, baseURL string) (bool, error) {
 	switch ObservationKind(it.Subkind) {
 	case ExchangeKind:
 		var ex struct {
@@ -189,6 +189,14 @@ func observedOutput(it contract.EvidenceItem, data []byte, a Assertion, expected
 		}
 		if ex.Request.URL == "" || ex.Request.Method == "" || ex.Response.Status < 100 || ex.Response.Status > 599 || ex.Response.Body == nil {
 			return false, fmt.Errorf("incomplete exchange")
+		}
+		if expected == nil || expected.Method != ex.Request.Method || baseURL == "" ||
+			!strings.HasPrefix(expected.Path, "/") || strings.Contains(expected.Path, redact.Placeholder) ||
+			strings.TrimRight(baseURL, "/")+expected.Path != ex.Request.URL {
+			return false, nil
+		}
+		if a.Status == nil && (ex.Response.Status < 200 || ex.Response.Status >= 300) {
+			return false, nil
 		}
 		for key := range ex.Response.Headers {
 			if key != strings.ToLower(key) {

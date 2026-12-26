@@ -55,7 +55,8 @@ The valid items must show the interaction:
 Rules v3 also require a passing check of the expected result. Intake fixes
 the observation and comparison before exercise. The runner and post job
 replay the same check on the saved observation from the same attempt.
-A successful request alone cannot prove the response body. A queue receipt
+HTTP proof must match the app origin, method, path and query. Body checks
+need a successful response. A status alone cannot prove body contents. A queue receipt
 alone cannot prove a job finished. If the tools cannot check the promise,
 keep it unverified. Inspect the missing observation and retry with a
 criterion that names a result the tools can measure.
@@ -70,8 +71,7 @@ Apply in order. The first rule that matches decides.
 | C2 | A valid `check` item for the criterion has `outcome: fail` | `unverified` if proposed `verified`, else `failed` | `check_disputed` if proposed `verified`, else `check_failed` |
 | C3 | Proposed `failed` and at least one valid evidence item | `failed` | `model_failed` |
 | C4 | Proposed `failed` and no valid evidence | `unverified` | `no_evidence` |
-| C5 | Proposed `verified` without sufficient evidence | `unverified` | `no_evidence` |
-| C5 | Interaction recorded but the expected check is missing | `unverified` | `missing_outcome_check` |
+| C5 | Proposed `verified` without interaction or outcome proof | `unverified` | `no_evidence` for missing interaction, else `missing_outcome_check` |
 | C6 | Proposed `verified`, and the attempt window has an uncaught page error or a 5xx response from the sandbox origin | `unverified` | `runtime_errors` |
 | C7 | Proposed `verified` with sufficient evidence | `verified` | `ok` |
 | C8 | Anything else (`unverified` proposed, or no proposal) | `unverified` | `model_unverified` |

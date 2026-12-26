@@ -20,7 +20,7 @@ import (
 )
 
 func sampleGate() Gate {
-	return Gate{FailOn: contract.SeverityHigh, Partial: verdict.PartialFail, Allows: func(string) bool { return true }}
+	return Gate{BaseURL: "http://app:3000", FailOn: contract.SeverityHigh, Partial: verdict.PartialFail, Allows: func(string) bool { return true }}
 }
 
 func openedSample(t *testing.T, dir string) *Bundle {
@@ -241,7 +241,7 @@ func TestRecheckReplaysAPassAgainstTheSavedResponse(t *testing.T) {
 	bundle := func() *Bundle {
 		b := openedSample(t, dir)
 		cr := &b.Result.Criteria[2]
-		cr.Criterion.Expected = &contract.Expectation{Kind: "exchange", Contains: "Globex"}
+		cr.Criterion.Expected = &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api/invoices?account_id=all", Contains: "Globex"}
 		cr.ProposedStatus, cr.Status = contract.StatusVerified, contract.StatusVerified
 		cr.Rule, cr.ReasonCode = "C7", "ok"
 		return b
@@ -250,6 +250,11 @@ func TestRecheckReplaysAPassAgainstTheSavedResponse(t *testing.T) {
 	if _, err := Recheck(b, sampleGate()); err != nil {
 		t.Fatalf("refused matching check: %v", err)
 	}
+	b.Result.Criteria[2].Criterion.Expected.Method = "POST"
+	if _, err := Recheck(b, sampleGate()); err == nil || !strings.Contains(err.Error(), "missing_outcome_check") {
+		t.Fatalf("accepted a different HTTP method: %v", err)
+	}
+	b = bundle()
 	b.Result.Criteria[2].Criterion.Expected.Contains = "Initech"
 	if _, err := Recheck(b, sampleGate()); err == nil || !strings.Contains(err.Error(), "missing_outcome_check") {
 		t.Fatalf("expected rejection of unrelated check: %v", err)

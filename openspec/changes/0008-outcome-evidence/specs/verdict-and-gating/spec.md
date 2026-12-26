@@ -6,7 +6,7 @@ Under rules 3, C5 SHALL require a valid passing check of the expected result and
 
 #### Scenario: HTTP content
 - **WHEN** the Then requires a response value and the exchange returns 200
-- **THEN** status alone cannot verify it and a matching body check can supply outcome proof
+- **THEN** status alone cannot verify it and a passing body check can supply proof only on a successful response for the expected app origin, method, path and query
 
 #### Scenario: Browser state
 - **WHEN** the Then requires a selected option

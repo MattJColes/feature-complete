@@ -48,7 +48,7 @@ func newRun(t *testing.T) *run {
 }
 
 func criterion(n int, s contract.Surface) contract.Criterion {
-	expected := &contract.Expectation{Kind: "exchange", Status: new(200)}
+	expected := &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api/invoices", Status: new(200)}
 	if s == contract.SurfaceUI {
 		expected = &contract.Expectation{Kind: "aria_snapshot", Contains: "Ready"}
 	}
@@ -229,6 +229,7 @@ func TestDecideReplaysTheOutcomeCheck(t *testing.T) {
 		name, expected, asserted, rule string
 	}{
 		{"matched", "{}", "{}", "C7"},
+		{"another endpoint", "{}", "{}", "C5"},
 		{"no check", "{}", "", "C5"},
 		{"wrong comparison", "{}", "{", "C5"},
 		{"claimed pass on wrong response", "missing", "missing", "error"},
@@ -237,8 +238,11 @@ func TestDecideReplaysTheOutcomeCheck(t *testing.T) {
 			r := newRun(t)
 			start := time.Now().UTC()
 			c := criterion(1, contract.SurfaceAPI)
-			c.Expected = &contract.Expectation{Kind: "exchange", Contains: tc.expected}
+			c.Expected = &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api/invoices", Contains: tc.expected}
 			target := r.exchange(c, 1, 200)
+			if tc.name == "another endpoint" {
+				c.Expected.Path = "/health"
+			}
 			if tc.asserted != "" {
 				r.contains(c, target, tc.asserted)
 			}

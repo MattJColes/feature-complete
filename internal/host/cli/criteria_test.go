@@ -31,7 +31,7 @@ func TestCriteriaPrintsTheIntentStageAnswer(t *testing.T) {
 	for _, want := range []string{
 		"1. Given the app is running, when a client calls it, then ",
 		"only March.\n   [api, risk medium, assumed, /api/thing]\n",
-		"Expected check: ", "exchange", "contains",
+		"Expected check: ", "exchange", "contains", `"method":"GET"`, `"path":"/api/thing"`,
 		"Warning infra_not_verified: infra/",
 	} {
 		if !strings.Contains(out.stdout, want) {
@@ -91,7 +91,7 @@ func TestCriteriaFormats(t *testing.T) {
 		t.Errorf("--format json: %+v", got)
 	}
 	md := fcx(t, "criteria", "--format", "markdown")
-	for _, want := range []string{"Expected check", "exchange", "contains", "| # | Given | When | Then | Surface |", "| 1 | the app is running | a client calls it | fake: verified only March | api | medium | assumed |"} {
+	for _, want := range []string{"Expected check", "exchange", "contains", "method", "GET", "path", "/api/thing", "| # | Given | When | Then | Surface |", "| 1 | the app is running | a client calls it | fake: verified only March | api | medium | assumed |"} {
 		if !strings.Contains(md.stdout, want) {
 			t.Errorf("--format markdown lacks %q:\n%s", want, md.stdout)
 		}

@@ -47,6 +47,7 @@ func recordedProof(t *testing.T, s contract.Surface, want evidencefacts.Expectat
 	case "transcript":
 		target.Tool = "shell"
 	case "exchange":
+		p.c.Expected = &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/invoice"}
 		target.Kind, target.Tool, target.MediaType, target.RequestsCompleted = contract.EvidenceNetwork, "http", "application/json", new(1)
 	}
 	in := want.Assertion
@@ -168,6 +169,11 @@ func TestProofRequiresObservedOutput(t *testing.T) {
 	}{
 		{"command echo", contract.SurfaceCLI, evidencefacts.Expectation{Kind: "transcript", Assertion: evidencefacts.Assertion{Contains: "completed"}}, "$ jobs --filter completed\nqueued\n[exit 0]\n"},
 		{"exit alone", contract.SurfaceCLI, evidencefacts.Expectation{Kind: "transcript", Assertion: evidencefacts.Assertion{Contains: "[exit 0]"}}, "$ jobs\nqueued\n[exit 0]\n"},
+		{"wrong method", contract.SurfaceAPI, evidencefacts.Expectation{Kind: "exchange", Assertion: evidencefacts.Assertion{Absent: "rejected"}}, strings.Replace(paid, "GET", "POST", 1)},
+		{"wrong path", contract.SurfaceAPI, evidencefacts.Expectation{Kind: "exchange", Assertion: evidencefacts.Assertion{Absent: "rejected"}}, strings.Replace(paid, "/invoice", "/health", 1)},
+		{"wrong query", contract.SurfaceAPI, evidencefacts.Expectation{Kind: "exchange", Assertion: evidencefacts.Assertion{Absent: "rejected"}}, strings.Replace(paid, "/invoice", "/invoice?id=2", 1)},
+		{"wrong origin", contract.SurfaceAPI, evidencefacts.Expectation{Kind: "exchange", Assertion: evidencefacts.Assertion{Absent: "rejected"}}, strings.Replace(paid, "http://app/", "http://other/", 1)},
+		{"not found", contract.SurfaceAPI, evidencefacts.Expectation{Kind: "exchange", Assertion: evidencefacts.Assertion{Absent: "rejected"}}, strings.Replace(paid, "200", "404", 1)},
 		{"truncated response", contract.SurfaceAPI, evidencefacts.Expectation{Kind: "exchange", Assertion: evidencefacts.Assertion{Absent: "rejected"}}, strings.Replace(paid, `"body":`, `"body_truncated":true,"body":`, 1)},
 		{"redacted operand", contract.SurfaceAPI, evidencefacts.Expectation{Kind: "exchange", Assertion: evidencefacts.Assertion{Contains: "[REDACTED]"}}, strings.Replace(paid, "settled", "[REDACTED]", 1)},
 	} {

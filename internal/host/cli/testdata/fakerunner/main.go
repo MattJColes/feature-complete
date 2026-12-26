@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/evidencefacts"
 	"github.com/MattJColes/feature-complete/internal/core/featuremap"
 	"github.com/MattJColes/feature-complete/internal/core/verdict"
 )
@@ -145,8 +146,9 @@ func main() {
 		then = "the change works"
 	}
 	crit := contract.Criterion{
-		ID: "ac-1", Number: 1, Given: "the app is running", When: "a client calls it", Then: then, Expected: &contract.Expectation{Kind: "exchange", Contains: "ok"},
-		Surface: contract.SurfaceAPI, Risk: "medium", Source: "assumed",
+		ID: "ac-1", Number: 1, Given: "the app is running", When: "a client calls it", Then: then,
+		Expected: &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/", Contains: "ok"},
+		Surface:  contract.SurfaceAPI, Risk: "medium", Source: "assumed",
 	}
 	emit(&contract.CriteriaProposed{Criteria: []contract.Criterion{crit}})
 	if mode == "remote post" {
@@ -178,7 +180,11 @@ func main() {
 	case contract.VerdictNotRunnable, contract.VerdictNotApplicable:
 		status, rule, code = contract.StatusUnverified, "C1", "not_attempted"
 	}
-	evidence := []byte(`{"request":{"method":"GET","url":"/"},"response":{"status":200,"body":"ok"}}` + "\n")
+	evidence, err := json.Marshal(evidencefacts.Exchange{
+		Request:  evidencefacts.ExchangeRequest{Method: "GET", URL: strings.TrimRight(req.Manifest.App.BaseURL, "/") + "/"},
+		Response: evidencefacts.ExchangeResponse{Status: 200, Body: "ok"},
+	})
+	must(err)
 	sum := sha256.Sum256(evidence)
 	evPath := filepath.Join(dir, req.Workspace.EvidenceDir, "ac-1", "a1", "requests.json")
 	must(os.MkdirAll(filepath.Dir(evPath), 0o700))
@@ -261,8 +267,9 @@ func criteria(req contract.Request, mode string) {
 		then = "the change works"
 	}
 	emit(&contract.CriteriaProposed{Criteria: []contract.Criterion{{
-		ID: "ac-1", Number: 1, Given: "the app is running", When: "a client calls it", Then: then, Expected: &contract.Expectation{Kind: "exchange", Contains: "ok"},
-		Surface: contract.SurfaceAPI, Risk: "medium", Source: "assumed", Route: "/api/thing",
+		ID: "ac-1", Number: 1, Given: "the app is running", When: "a client calls it", Then: then,
+		Expected: &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api/thing", Contains: "ok"},
+		Surface:  contract.SurfaceAPI, Risk: "medium", Source: "assumed", Route: "/api/thing",
 	}}})
 	emit(&contract.WarningRaised{Code: "infra_not_verified", Message: "infra/\x1b[31mmain.tf\x1b[0m got no criteria"})
 	emit(&contract.StageFinished{Stage: contract.StageIntent, Outcome: "ok"})

@@ -25,10 +25,11 @@ import (
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/intent"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/testaudit"
+	"github.com/MattJColes/feature-complete/internal/runner/tools"
 )
 
 // fake stands in for the real stages: five api criteria, each attempt
-// recording one exchange and spending costPerAttempt.
+// recording one exchange and its status check and spending costPerAttempt.
 type fake struct {
 	t        *testing.T
 	w        *capture.Writer
@@ -97,7 +98,8 @@ func (f *fake) Intent(ctx context.Context, events intent.Emitter) (intent.Outcom
 	for n := 1; n <= f.criteria; n++ {
 		out.Criteria = append(out.Criteria, contract.Criterion{
 			ID: fmt.Sprintf("ac-%d", n), Number: n, Given: "a member", When: "they call the API", Then: "it answers",
-			Surface: contract.SurfaceAPI, Risk: "medium", Source: "stated", Quote: "It answers.",
+			Expected: &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api", Status: new(200)},
+			Surface:  contract.SurfaceAPI, Risk: "medium", Source: "stated", Quote: "It answers.",
 		})
 	}
 	return out, events.Emit(ctx, &contract.CriteriaProposed{Criteria: out.Criteria})
@@ -224,10 +226,38 @@ func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Crite
 			Turns: 1, Items: []contract.EvidenceItem{it}, Stopped: stop,
 		}}, nil
 	}
+	check, err := f.checkStatus(ctx, rt, c, it)
+	if err != nil {
+		return agent.AttemptResult{}, err
+	}
 	return agent.AttemptResult{Attempt: attempt, Outcome: &agent.Outcome{
-		Proposal: agent.Proposal{Status: contract.StatusVerified, EvidenceIDs: []string{it.ID}, Reasoning: "It answered.", Reason: "proposed"},
-		Turns:    2, Items: []contract.EvidenceItem{it}, FeatureEntries: []string{"Invoices List"},
+		Proposal: agent.Proposal{Status: contract.StatusVerified, EvidenceIDs: []string{it.ID, check.ID}, Reasoning: "It answered.", Reason: "proposed"},
+		Turns:    2, Items: []contract.EvidenceItem{it, check}, FeatureEntries: []string{"Invoices List"},
 	}}, nil
+}
+
+func (f *fake) checkStatus(ctx context.Context, rt runtime.Runtime, c contract.Criterion, exchange contract.EvidenceItem) (contract.EvidenceItem, error) {
+	raw, err := rt.Step(ctx, "check", runtime.Safe, func(ctx context.Context) ([]byte, runtime.Usage, error) {
+		env := &tools.Env{Criterion: c, Attempt: exchange.Attempt, Evidence: f.w, BaseURL: "http://app:3000"}
+		call := tools.Call{Key: "t02-c1", Input: json.RawMessage(fmt.Sprintf(`{"evidence_id":%q,"status":200}`, exchange.ID))}
+		result, err := (tools.Check{}).Call(ctx, env, call)
+		if err != nil {
+			return nil, runtime.Usage{}, err
+		}
+		if result.IsError || len(result.Items) != 1 {
+			return nil, runtime.Usage{}, fmt.Errorf("status check: %s", result.Content)
+		}
+		b, err := json.Marshal(result.Items[0])
+		return b, runtime.Usage{}, err
+	})
+	if err != nil {
+		return contract.EvidenceItem{}, err
+	}
+	var check contract.EvidenceItem
+	if err := json.Unmarshal(raw, &check); err != nil {
+		return contract.EvidenceItem{}, err
+	}
+	return check, f.w.Commit([]contract.EvidenceItem{check})
 }
 
 func (f *fake) Tests(ctx context.Context, criteria []contract.Criterion) (testaudit.Result, error) {
@@ -601,9 +631,9 @@ func TestTheBudgetStopsNewWorkAfterCriterion3Of5(t *testing.T) {
 		"stage_started:boot", "stage_finished:boot:ok",
 		"stage_started:sweep", "stage_finished:sweep:ok",
 		"stage_started:exercise",
-		"budget", "attempt_started:ac-1", "evidence_recorded", "attempt_finished",
-		"budget", "attempt_started:ac-2", "evidence_recorded", "attempt_finished",
-		"budget", "attempt_started:ac-3", "evidence_recorded", "attempt_finished",
+		"budget", "attempt_started:ac-1", "evidence_recorded", "evidence_recorded", "attempt_finished",
+		"budget", "attempt_started:ac-2", "evidence_recorded", "evidence_recorded", "attempt_finished",
+		"budget", "attempt_started:ac-3", "evidence_recorded", "evidence_recorded", "attempt_finished",
 		"budget", "warning", "stage_finished:exercise:ok",
 		"stage_started:test_audit", "stage_finished:test_audit:skipped",
 		"stage_started:verdict", "finding_recorded", "stage_finished:verdict:ok",
@@ -1263,7 +1293,7 @@ func TestEvidenceWarningsAreRaisedAsTheyHappen(t *testing.T) {
 		"finished sweep",
 		"evidence_dropped: exercise/ac-1/attempt-1/shell.txt (100 bytes, over its cap of 64 bytes) was left out of the evidence, so it counts for nothing.",
 		"finished exercise",
-		"redaction_failed: Redaction failed for ev-0002 (test_audit/suite.log), so its file was removed and it counts for nothing.",
+		"redaction_failed: Redaction failed for ev-0003 (test_audit/suite.log), so its file was removed and it counts for nothing.",
 		"finished test_audit", "finished verdict",
 	}
 	if !slices.Equal(got, want) {

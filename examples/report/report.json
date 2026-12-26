@@ -143,6 +143,8 @@
         "when": "they call the export endpoint",
         "then": "the response is 403",
         "expected": {
+          "method": "GET",
+          "path": "/api/invoices/export",
           "kind": "exchange",
           "status": 403
         },

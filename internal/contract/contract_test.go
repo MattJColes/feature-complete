@@ -711,9 +711,11 @@ func TestExpectedObservation(t *testing.T) {
 		expected string
 		valid    bool
 	}{
-		{`{"kind":"exchange","contains":"paid"}`, true},
+		{`{"kind":"exchange","contains":"paid"}`, false},
+		{`{"kind":"exchange","method":"GET","path":"//other","contains":"paid"}`, false},
+		{`{"kind":"exchange","method":"GET","path":"/invoice","contains":"paid"}`, true},
 		{`{"kind":"browser_property","equals":"true"}`, false},
-		{`{"kind":"exchange","status":200}`, true},
+		{`{"kind":"exchange","path":"/invoice","method":"GET","status":200}`, true},
 		{`{"kind":"unsupported"}`, true},
 		{`{"kind":"exchange"}`, false},
 		{`{"kind":"exchange","contains":""}`, false},

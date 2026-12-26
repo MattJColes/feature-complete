@@ -332,7 +332,7 @@ func opening(env *tools.Env, featureMap string) string {
 	}
 	crit := fmt.Sprintf("Given %s\nWhen %s\nThen %s\n", c.Given, c.When, c.Then)
 	if c.Expected != nil {
-		b.WriteString("Use check with the exact expected comparison and the observed evidence_id. If unsupported or missing, propose unverified.\n")
+		b.WriteString("Use check with the exact expected comparison and the observed evidence_id. Use method and path including query for http. Pass only the comparison and evidence_id to check. If unsupported or missing, propose unverified.\n")
 		raw, _ := json.Marshal(c.Expected)
 		crit += "Expected observation: " + string(raw) + "\n"
 	}

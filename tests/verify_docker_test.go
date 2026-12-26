@@ -115,11 +115,11 @@ func (m *exportModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		input = `{"criteria": [
 			{"given": "a member with an invoice", "when": "they call GET /api/invoices/export",
-			 "expected": {"kind":"exchange","contains":"Acme,500,2026-01-10"},
+			 "expected": {"kind":"exchange","method":"GET","path":"/api/invoices/export","contains":"Acme,500,2026-01-10"},
 			 "then": "the reply is CSV with a row for the invoice", "surface": "api", "risk": "medium",
 			 "source": "stated", "quote": "Members can export their invoices as CSV", "route": "/api/invoices/export", "role": "member"},
 			{"given": "invoices dated in January and March", "when": "a member exports with from=2026-03-01 and to=2026-03-31",
-			 "expected": {"kind":"exchange","absent":"2026-01-10"},
+			 "expected": {"kind":"exchange","method":"GET","path":"/api/invoices/export?from=2026-03-01&to=2026-03-31","absent":"2026-01-10"},
 			 "then": "the CSV lists only the March invoice", "surface": "api", "risk": "high",
 			 "source": "stated", "quote": "to export only the invoices dated in that range", "route": "/api/invoices/export", "role": "member"}]}`
 	case "synthesised_answer":

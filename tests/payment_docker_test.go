@@ -64,7 +64,7 @@ func verifyPayment(t *testing.T, extra map[string]string, exit int) *exportRun {
 		app: "notes", change: "payment", message: "Upgrades return a payment receipt", exit: exit,
 		model: &exportModel{t: t, criteria: `{"criteria": [
 			{"given": "a notes account", "when": "a client calls POST /api/upgrade",
-			 "expected": {"kind":"exchange","contains":"paid-500"},
+			 "expected": {"kind":"exchange","method":"POST","path":"/api/upgrade","contains":"paid-500"},
 			 "then": "the reply contains a payment receipt", "surface": "api", "risk": "medium",
 			 "source": "stated", "quote": "Upgrades return a payment receipt", "route": "/api/upgrade"}]}`,
 			turns: []loopTurn{
