@@ -4,6 +4,7 @@ package testimage
 import (
 	"context"
 	"crypto/rand"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,4 +53,28 @@ func Build(t *testing.T, root string) string {
 		}
 	})
 	return image
+}
+
+// MutationRef reads the digest the loopback registry actually received.
+// Docker can push only the native manifest but retain the source index
+// digest in RepoDigests. That index does not exist in the test registry.
+func MutationRef(t *testing.T, hostPort string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, "http://"+hostPort+"/v2/fc-mutation-tools/manifests/test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Accept", "application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	digest := resp.Header.Get("Docker-Content-Digest")
+	if resp.StatusCode != http.StatusOK || digest == "" {
+		t.Fatalf("missing mutation tools digest after push: %s", resp.Status)
+	}
+	return hostPort + "/fc-mutation-tools@" + digest
 }

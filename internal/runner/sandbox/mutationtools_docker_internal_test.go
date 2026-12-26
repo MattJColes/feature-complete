@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/MattJColes/feature-complete/tests/testimage"
 )
 
 // The images the acceptance test runs the tools in, pinned like every
@@ -65,15 +67,7 @@ func TestMutationToolsImageInstallsEachToolOffline(t *testing.T) {
 	tag := repo + ":test"
 	sh("tag", image, tag)
 	sh("push", "--quiet", tag)
-	var ref string
-	for _, rd := range strings.Fields(strings.Trim(sh("image", "inspect", "--format", "{{range .RepoDigests}}{{println .}}{{end}}", tag), "[]")) {
-		if strings.HasPrefix(rd, repo+"@") {
-			ref = rd
-		}
-	}
-	if ref == "" {
-		t.Fatalf("no digest for %s after the push", tag)
-	}
+	ref := testimage.MutationRef(t, hostPort)
 	// Drop the registry's name for it, so prepare has to pull it by digest.
 	sh("image", "rm", tag)
 
