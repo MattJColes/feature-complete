@@ -29,6 +29,18 @@ type HumanOptions struct {
 	ReportPath string
 }
 
+func partialGuidance(r contract.Result) string {
+	if r.Verdict != contract.VerdictPartiallyVerified {
+		return ""
+	}
+	gate := "Partial results exit 1 (gate.partial: fail)."
+	if r.Gate.ExitCode == 0 {
+		gate = "Partial results exit 0 (gate.partial: pass)."
+	}
+	return gate + " No criterion failed. Review the evidence and reason for each unverified criterion. " +
+		"After addressing the gaps, retry locally in a fresh folder. Example: fcx verify --output .fc/retry"
+}
+
 // Agent renders --format agent: a header, then exactly one line per
 // criterion and one per finding, each with its evidence paths relative to
 // the run folder, for a coding agent to read and act on. It never writes
@@ -42,8 +54,11 @@ func Agent(r contract.Result, idx contract.EvidenceIndex) string {
 	if r.Reason != "" {
 		fmt.Fprintf(&b, "Reason: %s.\n", plainWords(r.Reason))
 	}
-	b.WriteString("Act as the developer: fix each criterion that is not verified and each confirmed finding below, " +
-		"then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.\n")
+	if advice := partialGuidance(r); advice != "" {
+		b.WriteString(advice + " ")
+	}
+	b.WriteString("Investigate unverified criteria before changing code. Review failed criteria and confirmed findings. " +
+		"Suggested fixes are advisory. Evidence paths are relative to the run folder.\n")
 	for _, w := range r.Warnings {
 		fmt.Fprintf(&b, "warning %s: %s\n", plain(w.Code), plain(w.Message))
 	}
@@ -108,6 +123,9 @@ func Human(r contract.Result, idx contract.EvidenceIndex, o HumanOptions) string
 		paint(ansiBold+statusColour(string(r.Verdict)), string(r.Verdict)), verifiedCount(r), len(r.Criteria))
 	if r.Reason != "" {
 		fmt.Fprintf(&b, "Reason: %s.\n", plainWords(r.Reason))
+	}
+	if advice := partialGuidance(r); advice != "" {
+		b.WriteString(advice + "\n")
 	}
 	for _, w := range r.Warnings {
 		fmt.Fprintf(&b, "Warning (%s): %s\n", plain(w.Code), plain(w.Message))

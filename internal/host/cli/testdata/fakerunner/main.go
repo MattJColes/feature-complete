@@ -173,7 +173,9 @@ func main() {
 	switch v {
 	case contract.VerdictFailed:
 		status, rule, code = contract.StatusFailed, "C2", "check_failed"
-	case contract.VerdictPartiallyVerified, contract.VerdictNotRunnable, contract.VerdictNotApplicable:
+	case contract.VerdictPartiallyVerified:
+		status, rule, code = contract.StatusUnverified, "C8", "model_unverified"
+	case contract.VerdictNotRunnable, contract.VerdictNotApplicable:
 		status, rule, code = contract.StatusUnverified, "C1", "not_attempted"
 	}
 	evidence := []byte(`{"request":{"method":"GET","url":"/"},"response":{"status":200,"body":"ok"}}` + "\n")
@@ -209,13 +211,17 @@ func main() {
 		EvidenceIndex: "evidence/evidence.json",
 	}
 	switch v {
+	case contract.VerdictVerified:
+		res.VerdictRule = "V5"
+	case contract.VerdictPartiallyVerified:
+		res.VerdictRule = "V6"
+		res.Criteria[0].ProposedStatus = contract.StatusUnverified
 	case contract.VerdictNotRunnable:
 		res.VerdictRule, res.Reason = "V1", "boot_failed"
 	case contract.VerdictNotApplicable:
 		res.VerdictRule, res.Reason = "V2", "docs_only"
 	}
 	if req.Forge != nil && v == contract.VerdictVerified {
-		res.VerdictRule = "V5"
 		res.Criteria[0].AttemptWindows = []contract.AttemptWindow{{Number: 1, StartedAt: now, FinishedAt: now}}
 	}
 	writeJSON(filepath.Join(dir, req.Workspace.EvidenceDir, "evidence.json"), index)

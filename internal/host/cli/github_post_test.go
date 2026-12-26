@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +12,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/verdict"
 )
 
 const (
@@ -21,8 +25,8 @@ const (
 )
 
 type postEvent struct {
-	fork, absent, wrongKey bool
-	file, conclusion       string
+	fork, absent, wrongKey    bool
+	file, conclusion, partial string
 }
 
 type postFixture struct {
@@ -125,7 +129,7 @@ func (f *postFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.t.Errorf("untrusted manifest ref %s", r.URL.RawQuery)
 		}
 		f.manifestRead = true
-		fmt.Fprint(w, strings.ReplaceAll(manifestYAML, "8080", "3000")+"gate:\n  fail_on: high\n  partial: fail\n")
+		fmt.Fprint(w, strings.ReplaceAll(manifestYAML, "8080", "3000")+"gate:\n  fail_on: high\n  partial: "+cmp.Or(f.event.partial, "fail")+"\n")
 	case "/commits/" + postHead + "/check-runs":
 		_ = json.NewEncoder(w).Encode(map[string]any{"check_runs": f.checks})
 	case "/issues/482/comments":
@@ -225,7 +229,7 @@ func TestGitHubPostRechecksAndUpdatesOneSummaryPerHead(t *testing.T) {
 }
 
 func TestGitHubPostRefusesUntrustedRun(t *testing.T) {
-	for name, e := range map[string]postEvent{"empty edited workflow": {file: postFlow, absent: true, conclusion: "success"}, "another PR": {wrongKey: true}, "workflow edit": {file: postFlow}, "action edit": {file: ".github/actions/start/action.yml"}, "failed without artifact": {absent: true}} {
+	for name, e := range map[string]postEvent{"empty edited workflow": {file: postFlow, absent: true, conclusion: "success"}, "another PR": {wrongKey: true}, "workflow edit": {file: postFlow}, "action edit": {file: ".github/actions/start/action.yml"}, "failed without artifact": {absent: true}, "failed without artifact under pass": {absent: true, partial: "pass"}} {
 		t.Run(name, func(t *testing.T) {
 			f := setupPost(t, e)
 			runPost(t, 3)
@@ -372,5 +376,54 @@ func TestGitHubPostRefusesProbeFindingWithSweepEvidence(t *testing.T) {
 	}
 	if _, err := os.Stat("fc-report"); !os.IsNotExist(err) {
 		t.Fatalf("expected no report artifact, stat error: %v", err)
+	}
+}
+
+func TestGitHubPostGatePolicies(t *testing.T) {
+	for _, policy := range []string{"fail", "pass"} {
+		partial := "failure"
+		if policy == "pass" {
+			partial = "neutral"
+		}
+		for _, tc := range []struct {
+			result                   contract.Verdict
+			rule, reason, conclusion string
+		}{
+			{contract.VerdictVerified, "V5", "", "success"},
+			{contract.VerdictPartiallyVerified, "V6", "", partial},
+			{contract.VerdictFailed, "V4", "", "failure"},
+			{contract.VerdictNotApplicable, "V2", "docs_only", "neutral"},
+			{contract.VerdictNotRunnable, "V1", "boot_failed", "action_required"},
+		} {
+			t.Run(policy+"/"+string(tc.result), func(t *testing.T) {
+				f := setupPost(t, postEvent{partial: policy})
+				r := readResult(t, "fc-in")
+				r.Verdict, r.VerdictRule, r.Reason = tc.result, tc.rule, tc.reason
+				switch tc.result {
+				case contract.VerdictNotApplicable, contract.VerdictNotRunnable:
+					r.Criteria = []contract.CriterionResult{}
+				case contract.VerdictVerified:
+					r.Criteria = r.Criteria[:1]
+				case contract.VerdictPartiallyVerified:
+					r.Criteria = []contract.CriterionResult{r.Criteria[0], r.Criteria[3]}
+				}
+				gate, err := verdict.Gate(tc.result, verdict.Partial(policy))
+				if err != nil {
+					t.Fatal(err)
+				}
+				r.Gate = gate
+				raw, err := json.Marshal(r)
+				if err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, "fc-in/run-result.json", string(raw))
+				runPost(t, 0)
+				f.mu.Lock()
+				defer f.mu.Unlock()
+				if len(f.checks) != 1 || f.checks[0]["conclusion"] != tc.conclusion {
+					t.Errorf("want %s, got %v", tc.conclusion, f.checks)
+				}
+			})
+		}
 	}
 }

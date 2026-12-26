@@ -91,6 +91,9 @@ func summaryHead(r contract.Result, idx contract.EvidenceIndex, o MarkdownOption
 	if r.Reason != "" {
 		fmt.Fprintf(&b, "**Reason:** %s.\n\n", words(r.Reason))
 	}
+	if advice := partialGuidance(r); advice != "" {
+		b.WriteString(advice + "\n\n")
+	}
 	if len(r.Criteria) > 0 {
 		b.WriteString("| # | Criterion | Result | Evidence |\n|---|-----------|--------|----------|\n")
 		kinds := kindsByCriterion(idx)
