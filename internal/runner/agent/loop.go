@@ -209,6 +209,14 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 				name = "unknown"
 			}
 			did.call(name, r.IsError)
+			if r.IsError && !r.interrupted && did.failures[name] == 2 {
+				switch name {
+				case "check":
+					r.Content += "\nCheck the evidence ID and use an assertion supported by that observation. If the Then cannot be checked, propose unverified and name the missing proof."
+				case "browser":
+					r.Content += "\nTake a fresh snapshot and use the current role and name, including any language change. Check the state before repeating an action. If blocked, propose unverified."
+				}
+			}
 			if r.interrupted {
 				out.Interrupted = append(out.Interrupted, tc.Name)
 			}
