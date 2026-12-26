@@ -132,6 +132,12 @@ func (in Assertion) Evaluate(item contract.EvidenceItem, data []byte, surface co
 		}
 	} else if item.Kind != contract.EvidenceLog || item.Subkind != "transcript" {
 		return CheckRecord{}, InvalidAssertion(fmt.Sprintf("cannot search %s for text; use a browser snapshot, HTTP exchange or shell transcript", item.Kind))
+	} else {
+		body, _, err := transcriptOutput(data)
+		if err != nil {
+			return CheckRecord{}, fmt.Errorf("check: read transcript %s: %w", item.ID, err)
+		}
+		text = string(body)
 	}
 
 	var detail []string

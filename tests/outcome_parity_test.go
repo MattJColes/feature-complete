@@ -29,7 +29,7 @@ func TestOutcomeParityAcrossTheArtifactBoundary(t *testing.T) {
 			`{"role":"option","name":"Blue","property":"selected","value":"%s"}`, "true", "false"},
 		{"HTTP", contract.SurfaceAPI, contract.Expectation{Kind: "exchange", Method: "GET", Path: "/invoice", Contains: "settled"},
 			`{"request":{"method":"GET","url":"http://app:3000/invoice"},"response":{"status":200,"body":"%s"}}`, "settled", "pending"},
-		{"CLI", contract.SurfaceCLI, contract.Expectation{Kind: "transcript", Contains: "3 rows"}, "$ export\n%s\n[exit 0]\n", "3 rows", "0 rows"},
+		{"CLI", contract.SurfaceCLI, contract.Expectation{Kind: "transcript", Contains: "3 rows"}, "$ export --expect \"3 rows\"\n%s\n[exit 0]\n", "3 rows", "0 rows"},
 		{"worker", contract.SurfaceCLI, contract.Expectation{Kind: "transcript", Contains: "job 7 completed"}, "$ jobs\n%s\n[exit 0]\n", "job 7 completed", "job 7 queued"},
 	} {
 		for _, tc := range []struct {
