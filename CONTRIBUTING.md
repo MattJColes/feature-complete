@@ -33,7 +33,11 @@ Limit both packages and parallel tests within each package to two. This
 reduces contention for Docker subnets. Each sandbox can use three networks. If Docker
 reports exhausted address pools, check `docker network ls` and retry with
 `-p 1` after other runs finish. A network creation failure precedes gateway
-startup. For a gateway timeout, repeat the boot and crawl on its own.
+startup. For a gateway timeout, record the container state and whether
+the helper reported listening. A listening message confirms that the
+helper bound its port. The host may still be unable to reach it. On macOS,
+these Go tests dial the container from the host. The [release runner](docs/decisions/0015-runner-in-a-container-on-macos.md)
+joins the run network instead. Repeat the failing test on its own.
 
 ```sh
 FC_REQUIRE_DOCKER=1 go test -race -count=1 -v ./internal/runner/live \
