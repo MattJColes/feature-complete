@@ -712,6 +712,7 @@ func TestExpectedObservation(t *testing.T) {
 		valid    bool
 	}{
 		{`{"kind":"exchange","contains":"paid"}`, true},
+		{`{"kind":"browser_property","equals":"true"}`, false},
 		{`{"kind":"exchange","status":200}`, true},
 		{`{"kind":"unsupported"}`, true},
 		{`{"kind":"exchange"}`, false},

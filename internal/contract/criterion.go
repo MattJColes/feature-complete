@@ -12,6 +12,9 @@ const (
 
 // Expectation records the outcome requested before any observations exist.
 type Expectation struct {
+	Role     string  `json:"role,omitempty"`
+	Name     string  `json:"name,omitempty"`
+	Property string  `json:"property,omitempty"`
 	Kind     string  `json:"kind"`
 	Contains string  `json:"contains,omitempty"`
 	Absent   string  `json:"absent,omitempty"`

@@ -257,8 +257,16 @@ func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 		return fmt.Errorf("read %s: %w", requestFile, err)
 	}
 	var last contract.Request
-	if err := json.Unmarshal(raw, &last); err != nil || last.RunKey != r.key {
+	if err := json.Unmarshal(raw, &last); err != nil {
 		return nil //nolint:nilerr // a broken request is rewritten, not reported
+	}
+	if last.ContractVersion != "" {
+		if err := contract.CheckVersion(last.ContractVersion); err != nil {
+			return fmt.Errorf("preserve the saved run and use --output with a new folder: %w", err)
+		}
+	}
+	if last.RunKey != r.key {
+		return nil
 	}
 	now := contract.Request{Base: r.pr.Base, ManifestSource: config.SourceBase}
 	if r.o.useHead {

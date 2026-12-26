@@ -104,7 +104,7 @@ func (want Expectation) Verify(c contract.Criterion, window contract.AttemptWind
 		if err != nil {
 			return false, err
 		}
-		observed, err := observedOutput(target, data, record.Asserted)
+		observed, err := observedOutput(target, data, record.Asserted, c.Expected)
 		if err != nil {
 			return false, fmt.Errorf("read target %s: %w", target.ID, err)
 		}
@@ -174,7 +174,7 @@ func (a Assertion) redacted() bool {
 }
 
 // A check can agree with the recorded bytes without proving the result.
-func observedOutput(it contract.EvidenceItem, data []byte, a Assertion) (bool, error) {
+func observedOutput(it contract.EvidenceItem, data []byte, a Assertion, expected *contract.Expectation) (bool, error) {
 	switch ObservationKind(it.Subkind) {
 	case ExchangeKind:
 		var ex struct {
@@ -203,6 +203,9 @@ func observedOutput(it contract.EvidenceItem, data []byte, a Assertion) (bool, e
 		}
 		if err := strictRecord(data, &obs); err != nil {
 			return false, err
+		}
+		if expected != nil && (expected.Property != obs.Property || expected.Role != obs.Role || expected.Name != obs.Name) {
+			return false, nil
 		}
 		if obs.Property == "" || obs.Value == nil {
 			return false, fmt.Errorf("incomplete browser property")

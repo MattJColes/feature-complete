@@ -30,13 +30,16 @@
         "contains": {"type": "string", "minLength": 1, "pattern": "\\S"},
         "absent": {"type": "string", "minLength": 1, "pattern": "\\S"},
         "status": {"type": "integer", "minimum": 100, "maximum": 599},
+        "role": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "property": {"type": "string", "minLength": 1},
         "equals": {"type": "string"},
         "page_url": {"type": "string", "minLength": 1}
       },
       "oneOf": [
         {"properties": {"kind": {"const": "unsupported"}}, "maxProperties": 1},
         {"properties": {"kind": {"const": "exchange"}}, "required": ["status"], "maxProperties": 2},
-        {"properties": {"kind": {"const": "browser_property"}}, "required": ["equals"], "maxProperties": 2},
+        {"properties": {"kind": {"const": "browser_property"}}, "required": ["role", "name", "property", "equals"], "maxProperties": 5},
         {"properties": {"kind": {"const": "aria_snapshot"}}, "required": ["page_url"], "maxProperties": 2},
         {"properties": {"kind": {"enum": ["exchange", "aria_snapshot", "transcript"]}}, "anyOf": [{"required": ["contains"]}, {"required": ["absent"]}], "maxProperties": 2}
       ]

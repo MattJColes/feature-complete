@@ -216,3 +216,18 @@ func TestProofChecksEveryMatchingRecord(t *testing.T) {
 		t.Fatalf("later contradiction: %v, %v", ok, err)
 	}
 }
+
+func TestSameValueOnADifferentControlIsNotProof(t *testing.T) {
+	want := evidencefacts.Expectation{Kind: "browser_property", Assertion: evidencefacts.Assertion{Equals: new("true")}}
+	p := recordedProof(t, contract.SurfaceUI, want, `{"role":"option","name":"Red","property":"selected","value":"true"}`)
+	if err := json.Unmarshal([]byte(`{"kind":"browser_property","role":"option","name":"Blue","property":"selected","equals":"true"}`), &p.c.Expected); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := p.verify(want); err != nil || got {
+		t.Fatalf("wrong option: %t, %v", got, err)
+	}
+	p.set(0, `{"role":"option","name":"Blue","property":"selected","value":"true"}`)
+	if got, err := p.verify(want); err != nil || !got {
+		t.Fatalf("right option: %t, %v", got, err)
+	}
+}
