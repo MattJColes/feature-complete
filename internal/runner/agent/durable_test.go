@@ -51,12 +51,13 @@ type helperItem struct {
 }
 
 type helperReport struct {
-	Attempt     int          `json:"attempt"`
-	Status      string       `json:"status"`
-	Interrupted []string     `json:"interrupted"`
-	Items       []helperItem `json:"items"`
-	Removed     []string     `json:"removed"`
-	Error       string       `json:"error"`
+	RetryRefused bool         `json:"retry_refused"`
+	Attempt      int          `json:"attempt"`
+	Status       string       `json:"status"`
+	Interrupted  []string     `json:"interrupted"`
+	Items        []helperItem `json:"items"`
+	Removed      []string     `json:"removed"`
+	Error        string       `json:"error"`
 }
 
 var recordedAs = regexp.MustCompile(`Recorded as (ev-[0-9]{4,})`)
@@ -64,9 +65,9 @@ var recordedAs = regexp.MustCompile(`Recorded as (ev-[0-9]{4,})`)
 // script plays the model: list the invoices, void one, check the listing
 // it recorded, then propose. It picks its move from the turns so far, so a
 // resumed process carries on where the recorded turns stop.
-type script struct{}
+type script struct{ retryRefused atomic.Bool }
 
-func (script) Complete(_ context.Context, req model.Request) (model.Response, error) {
+func (s *script) Complete(_ context.Context, req model.Request) (model.Response, error) {
 	turn, first := 0, ""
 	interrupted := false
 	for _, m := range req.Messages {
@@ -74,6 +75,9 @@ func (script) Complete(_ context.Context, req model.Request) (model.Response, er
 			turn++
 		}
 		for _, r := range m.ToolResults {
+			if r.CallID == "call_2" && r.IsError && strings.Contains(r.Content, "earlier call was interrupted") {
+				s.retryRefused.Store(true)
+			}
 			if r.IsError && strings.HasPrefix(r.Content, "interrupted:") {
 				interrupted = true
 			}
@@ -125,6 +129,7 @@ func agentHelper() int {
 	// The workflows can be recovered while New is still launching, so they
 	// wait until the runtime is there.
 	var rt *dbos.Runtime
+	var replies script
 	ready := make(chan struct{})
 	run := func(ctx context.Context, _ []byte) ([]byte, error) {
 		<-ready
@@ -146,7 +151,7 @@ func agentHelper() int {
 		if err := json.Unmarshal(in, &n); err != nil {
 			return nil, err
 		}
-		cfg := agent.Config{Runtime: rt, Model: script{}, ModelName: "main-model",
+		cfg := agent.Config{Runtime: rt, Model: &replies, ModelName: "main-model",
 			Tools: tools.Set(tools.HTTP{}, tools.Check{}), MaxTurns: 6}
 		env := &tools.Env{Criterion: crit, Attempt: n, BaseURL: app, Lock: lock, Evidence: w}
 		res, err := agent.Attempt(ctx, cfg, env, "", sandbox)
@@ -178,7 +183,7 @@ func agentHelper() int {
 	if err != nil {
 		return report(helperReport{Error: err.Error()})
 	}
-	r := helperReport{Attempt: res.Attempt, Status: string(res.Outcome.Proposal.Status),
+	r := helperReport{RetryRefused: replies.retryRefused.Load(), Attempt: res.Attempt, Status: string(res.Outcome.Proposal.Status),
 		Interrupted: res.Outcome.Interrupted, Removed: removed}
 	for _, it := range w.Index().Items {
 		what := it.Subkind
@@ -304,6 +309,9 @@ func TestKilledMidSubmitResumesInterruptedWithOneSubmission(t *testing.T) {
 
 	if got := r.app.posts.Load(); got != 1 {
 		t.Errorf("the void reached the app %d times, want once", got)
+	}
+	if !rep.RetryRefused {
+		t.Error("the model did not receive the refusal for the retry after resuming")
 	}
 	if rep.Attempt != 1 || strings.Join(rep.Interrupted, ",") != "http" || rep.Status != string(contract.StatusUnverified) {
 		t.Errorf("report = %+v", rep)

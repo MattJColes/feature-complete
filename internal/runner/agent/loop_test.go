@@ -599,10 +599,16 @@ func TestInterruptedAttemptAllowsObservationsButNoFurtherUnsafeCalls(t *testing.
 	if len(out.Items) != 1 || out.Items[0].Subkind != "exchange" || len(out.Interrupted) != 1 || out.Proposal.Status != contract.StatusUnverified {
 		t.Fatalf("want only the follow-up observation, got %+v", out)
 	}
-	for _, msg := range []model.Message{m.sent[1].Messages[2], m.sent[3].Messages[6]} {
-		blocked := msg.ToolResults[len(msg.ToolResults)-1]
-		if !blocked.IsError || !strings.Contains(blocked.Content, "interrupted") {
-			t.Errorf("missing reason for refusing unsafe call: %+v", blocked)
+	batch := m.sent[1].Messages[2].ToolResults
+	if len(batch) != 2 || batch[0].CallID != "call_1_0" || !strings.HasPrefix(batch[0].Content, "interrupted:") {
+		t.Fatalf("want the interrupted call and its same-batch retry, got %+v", batch)
+	}
+	checkRefusal := func(id string, result model.ToolResult) {
+		t.Helper()
+		if result.CallID != id || !result.IsError || !strings.Contains(result.Content, "earlier call was interrupted") {
+			t.Errorf("want refusal of %s, got %+v", id, result)
 		}
 	}
+	checkRefusal("call_1_1", batch[1])
+	checkRefusal("call_3_0", m.sent[3].Messages[6].ToolResults[0])
 }
