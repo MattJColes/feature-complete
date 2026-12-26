@@ -105,8 +105,16 @@ func TestCriteriaForACSVExportStartsNoContainer(t *testing.T) {
 	if got.Skipped || len(got.Criteria) != 2 {
 		t.Fatalf("criteria %+v, want the two the change states", got)
 	}
+	checks := []contract.Expectation{
+		{Kind: "exchange", Contains: "Acme,500,2026-01-10"},
+		{Kind: "exchange", Absent: "2026-01-10"},
+	}
 	for i, want := range []string{"the reply is CSV with a row for the invoice", "the CSV lists only the March invoice"} {
-		if c := got.Criteria[i]; c.Number != i+1 || c.Then != want || c.Source != "stated" {
+		c := got.Criteria[i]
+		if c.Expected == nil || *c.Expected != checks[i] {
+			t.Errorf("criterion %d expected check %+v, want %+v", i+1, c.Expected, checks[i])
+		}
+		if c.Number != i+1 || c.Then != want || c.Source != "stated" {
 			t.Errorf("criterion %d is %+v, want %q, stated", i+1, c, want)
 		}
 	}
@@ -129,4 +137,22 @@ func TestCriteriaForACSVExportStartsNoContainer(t *testing.T) {
 		t.Errorf("fcx criteria made run folders %v", runs)
 	}
 	t.Logf("stderr:\n%s", stderr.String())
+}
+
+func TestExportChecksUseTheSameRecordedExchange(t *testing.T) {
+	m := exportModel{t: t}
+	var req anthropicRequest
+	if err := json.Unmarshal([]byte(`{"messages":[
+		{"role":"user","content":"Criterion ac-1"},
+		{"role":"assistant","content":"post"},{"role":"user","content":"ev-0001"},
+		{"role":"assistant","content":"export"},{"role":"user","content":"ev-0002"},
+		{"role":"assistant","content":"check status"},{"role":"user","content":"ev-0003"}
+	]}`), &req); err != nil {
+		t.Fatal(err)
+	}
+	tool, raw := m.exercise(req)
+	var check map[string]string
+	if tool != "check" || json.Unmarshal([]byte(raw), &check) != nil || len(check) != 2 || check["evidence_id"] != "ev-0002" || check["contains"] != "Acme,500,2026-01-10" {
+		t.Fatalf("want the expected check on the export, got %s %s", tool, raw)
+	}
 }
