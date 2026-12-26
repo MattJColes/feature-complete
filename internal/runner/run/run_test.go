@@ -20,6 +20,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/runner/agent"
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
+	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/run"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
@@ -1425,5 +1426,24 @@ func TestABootFailureNamesTheRefusedOutsideCalls(t *testing.T) {
 	}
 	if res.Reason != "boot_failed" || !found {
 		t.Errorf("reason %s, warnings %+v", res.Reason, res.Warnings)
+	}
+}
+
+func TestMalformedIntentRetainsUsageAndStopsBeforeBoot(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{intentErr: fmt.Errorf("%w: private reply text", model.ErrSchema)}
+	res, err := wd.run(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Verdict != contract.VerdictNotRunnable || res.Reason != "no_criteria_attempted" || f.booted {
+		t.Fatalf("verdict %s (%s), booted %v", res.Verdict, res.Reason, f.booted)
+	}
+	saved := wd.written()
+	if u := saved.Usage; u == nil || u.ModelCalls == nil || *u.ModelCalls != 2 || u.InputTokens == nil || *u.InputTokens != 100 || u.EstimatedUSD != nil {
+		t.Fatalf("incomplete usage: %+v", u)
+	}
+	if !strings.Contains(fmt.Sprint(saved.Warnings), "schema") || strings.Contains(fmt.Sprint(saved.Warnings), "private reply text") {
+		t.Fatalf("missing or unsafe diagnostic: %+v", saved.Warnings)
 	}
 }
