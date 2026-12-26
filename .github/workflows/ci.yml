@@ -129,7 +129,7 @@ jobs:
               ;;
             *) exit 1 ;;
           esac
-          go test -race -timeout 30m "$@"
+          go test -race -p 2 -parallel 2 -timeout 30m "$@"
       - name: Fuzz the artifact boundary
         if: matrix.suite == 'packages'
         run: |
