@@ -75,7 +75,7 @@ type SupportsInlineFindings interface {
 type CheckRun struct {
 	DetailsURL string
 	HeadSHA    string
-	// Conclusion is the gate's check_conclusion: success, failure or neutral.
+	// Conclusion is the gate's check_conclusion: success, failure, action_required or neutral.
 	Conclusion string
 	Title      string
 	Summary    string
