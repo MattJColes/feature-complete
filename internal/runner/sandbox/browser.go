@@ -260,11 +260,21 @@ func randomToken() (string, error) {
 
 // waitListening dials addr until it accepts a connection or timeout passes.
 func waitListening(ctx context.Context, addr string, timeout time.Duration) error {
+	var d net.Dialer
+	return waitListeningWithDial(ctx, addr, timeout, d.DialContext)
+}
+
+func waitListeningWithDial(ctx context.Context, addr string, timeout time.Duration, dial func(context.Context, string, string) (net.Conn, error)) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	var d net.Dialer
 	for {
-		conn, err := d.DialContext(ctx, "tcp", addr)
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("%s: %w", addr, err)
+		}
+		// Leave time for another probe if a dial stalls. One second is a default to tune.
+		attempt, stop := context.WithTimeout(ctx, time.Second)
+		conn, err := dial(attempt, "tcp", addr)
+		stop()
 		if err == nil {
 			return conn.Close() //nolint:wrapcheck // closing a probe connection
 		}

@@ -1,14 +1,71 @@
 package sandbox
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 )
+
+func TestWaitListeningRetriesStalledDial(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		attempts := 0
+		dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
+			attempts++
+			if attempts == 1 {
+				<-ctx.Done()
+				return nil, ctx.Err()
+			}
+			client, server := net.Pipe()
+			t.Cleanup(func() { _ = server.Close() })
+			return client, nil
+		}
+		start := time.Now()
+		if err := waitListeningWithDial(t.Context(), "gateway:3128", gatewayWait, dial); err != nil {
+			t.Fatal(err)
+		}
+		if attempts != 2 || time.Since(start) >= gatewayWait {
+			t.Fatalf("got %d dials in %s, want a retry before the deadline", attempts, time.Since(start))
+		}
+	})
+}
+
+func TestWaitListeningHonoursEarlierDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+		defer cancel()
+		attempts := 0
+		dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
+			attempts++
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		err := waitListeningWithDial(ctx, "gateway:3128", gatewayWait, dial)
+		if attempts != 1 || !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("got %d dials and %v, want one dial before the parent deadline", attempts, err)
+		}
+	})
+}
+
+func TestWaitListeningSkipsCancelledDial(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	dial := func(context.Context, string, string) (net.Conn, error) {
+		t.Fatal("dial after cancellation")
+		return nil, nil
+	}
+	if err := waitListeningWithDial(ctx, "gateway:3128", gatewayWait, dial); !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want cancellation", err)
+	}
+}
 
 func TestBrowserPolicy(t *testing.T) {
 	raw, err := browserPolicy([]string{"app", "api.test", "web"})
