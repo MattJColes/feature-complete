@@ -53,8 +53,9 @@ Rules v3 also require a passing check of the expected result. Intake fixes
 the observation and comparison before exercise. The runner and post job
 replay the same check on the saved observation from the same attempt.
 HTTP proof must match the app origin, method, path and query. Body checks
-need a successful response. A status alone cannot prove body contents. A queue receipt
-alone cannot prove a job finished. If the tools cannot check the promise,
+need a successful response. A status alone cannot prove body contents. A command must
+produce the expected output and exit with the expected code (zero by default).
+A queue receipt alone cannot prove a job finished. If the tools cannot check the promise,
 keep it unverified. Inspect the missing observation and retry with a
 criterion that names a result the tools can measure.
 

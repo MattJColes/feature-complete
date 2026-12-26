@@ -237,3 +237,17 @@ func TestSameValueOnADifferentControlIsNotProof(t *testing.T) {
 		t.Fatalf("right option: %t, %v", got, err)
 	}
 }
+
+func TestTranscriptRequiresExpectedExitAndOutput(t *testing.T) {
+	want := evidencefacts.Expectation{Kind: "transcript", Assertion: evidencefacts.Assertion{Contains: "timed out"}}
+	p := recordedProof(t, contract.SurfaceCLI, want, "$ wait\ntimed out\n[exit 124]\n")
+	if ok, err := p.verify(want); ok || err != nil {
+		t.Fatalf("unexpected exit verified: %v, %v", ok, err)
+	}
+	if err := json.Unmarshal([]byte(`{"kind":"transcript","contains":"timed out","exit_code":124}`), &p.c.Expected); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := p.verify(want); !ok || err != nil {
+		t.Fatalf("expected timeout: %v, %v", ok, err)
+	}
+}

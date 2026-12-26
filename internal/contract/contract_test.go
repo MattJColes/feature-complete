@@ -722,6 +722,9 @@ func TestExpectedObservation(t *testing.T) {
 		{`{"kind":"exchange","status":800}`, false},
 		{`{"kind":"exchange","evidence_id":"ev-0001","contains":"paid"}`, false},
 		{`{"kind":"transcript","status":200}`, false},
+		{`{"kind":"transcript","contains":"timeout","exit_code":124}`, true},
+		{`{"kind":"transcript","contains":"timeout","exit_code":256}`, false},
+		{`{"kind":"transcript","contains":"timeout","absent":"pass"}`, false},
 		{`{"kind":"unsupported","contains":"paid"}`, false},
 	} {
 		data := []byte(`{"id":"ac-1","number":1,"given":"an invoice","when":"read","then":"paid","risk":"high","surface":"api","source":"assumed","expected":` + tc.expected + `}`)

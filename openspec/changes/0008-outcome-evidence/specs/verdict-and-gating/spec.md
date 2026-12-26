@@ -14,7 +14,7 @@ Under rules 3, C5 SHALL require a valid passing check of the expected result and
 
 #### Scenario: Command output
 - **WHEN** the Then requires exported text
-- **THEN** exit zero alone cannot verify it and a matching output check can supply outcome proof
+- **THEN** exit zero alone cannot verify it and a matching output check needs the expected exit code (zero by default)
 
 #### Scenario: Worker completion
 - **WHEN** the Then requires a completed job

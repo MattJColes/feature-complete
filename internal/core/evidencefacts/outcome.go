@@ -225,8 +225,16 @@ func observedOutput(it contract.EvidenceItem, data []byte, a Assertion, expected
 		if !found || !bytes.HasPrefix(command, []byte("$ ")) || end < 0 || !bytes.HasSuffix(body, []byte("]\n")) {
 			return false, fmt.Errorf("incomplete shell transcript")
 		}
-		if _, err := strconv.Atoi(string(body[end+len("\n[exit ") : len(body)-2])); err != nil {
+		exit, err := strconv.Atoi(string(body[end+len("\n[exit ") : len(body)-2]))
+		if err != nil || exit < 0 || exit > 255 {
 			return false, fmt.Errorf("invalid shell exit")
+		}
+		wantExit := 0
+		if expected != nil {
+			wantExit = expected.ExitCode
+		}
+		if exit != wantExit {
+			return false, nil
 		}
 		if a.Contains != "" && !bytes.Contains(body[:end], []byte(a.Contains)) {
 			return false, nil

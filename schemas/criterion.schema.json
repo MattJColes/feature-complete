@@ -27,6 +27,7 @@
       "required": ["kind"],
       "properties": {
         "kind": {"enum": ["unsupported", "exchange", "aria_snapshot", "browser_property", "transcript"]},
+        "exit_code": {"type": "integer", "minimum": 0, "maximum": 255},
         "method": {"type": "string", "pattern": "^[A-Z]+$"},
         "path": {"type": "string", "pattern": "^/([^/#\\s][^#\\s]*)?$"},
         "contains": {"type": "string", "minLength": 1, "pattern": "\\S"},
@@ -43,7 +44,8 @@
         {"properties": {"kind": {"const": "exchange"}}, "required": ["method", "path"], "anyOf": [{"required": ["status"]}, {"required": ["contains"]}, {"required": ["absent"]}], "maxProperties": 4},
         {"properties": {"kind": {"const": "browser_property"}}, "required": ["role", "name", "property", "equals"], "maxProperties": 5},
         {"properties": {"kind": {"const": "aria_snapshot"}}, "required": ["page_url"], "maxProperties": 2},
-        {"properties": {"kind": {"enum": ["aria_snapshot", "transcript"]}}, "anyOf": [{"required": ["contains"]}, {"required": ["absent"]}], "maxProperties": 2}
+        {"properties": {"kind": {"const": "aria_snapshot"}}, "anyOf": [{"required": ["contains"]}, {"required": ["absent"]}], "maxProperties": 2},
+        {"properties": {"kind": {"const": "transcript"}}, "oneOf": [{"required": ["contains"]}, {"required": ["absent"]}], "maxProperties": 3, "propertyNames": {"enum": ["kind", "contains", "absent", "exit_code"]}}
       ]
     },
     "surface": {
