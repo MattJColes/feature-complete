@@ -164,10 +164,11 @@ Each has a default, so no task waits on it.
    checkout at any other commit. The example workflow checks out base with
    full history so the step can move to it.
 7. **Cache keys for CI state.** A cache key cannot be overwritten, so a
-   re-run cannot save under the key it restored. **Default:** the key is
-   pull request, head SHA and `run_attempt`, restored by the prefix without
-   the attempt. A runner lost with its machine saves nothing, so its re-run
-   starts from the last save or from scratch.
+   re-run cannot save under the key it restored. **Default:** the versioned
+   key includes event, pull request, head SHA, `run_id` and `run_attempt`.
+   Restore by the prefix without the attempt. The host checks a digest of
+   the inputs before starting recovery. If a runner disappears, a retry
+   uses the last save from that run or starts fresh if there is none.
 8. **Criteria posted early.** The verify job holds no write token.
    **Default:** in CI the criteria arrive with the summary. Early posting
    stays for `fcx verify --pr --post`.

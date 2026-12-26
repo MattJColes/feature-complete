@@ -112,12 +112,21 @@ be kept, outside the new attempt's window.
 
 ### Requirement: CI retries resume through cached state
 
-The CI integrations SHALL cache the whole `.fc/state/` directory, including
-SQLite's `-wal` and `-shm` files, keyed by pull request and head SHA, so a
-retried job resumes the run. A run past its recovery limit SHALL
-end `not_runnable` with reason `sandbox_unavailable`. The result has no
-field for why, so `fc-runner` SHALL say on stderr that the run crashed too
-often, naming the limit, and `fcx` SHALL show that line.
+CI SHALL cache all of `.fc/state/`, including SQLite's `-wal` and `-shm`
+files, by pull request and head SHA. GitHub MUST scope recovery to one
+workflow run, restore evidence with state and check the input digest
+before launching the runner. A run past its recovery limit SHALL end
+`not_runnable` with reason `sandbox_unavailable`. The runner SHALL name
+that limit on stderr and `fcx` SHALL show that line.
+
+#### Scenario: edited inputs at the same head
+- **WHEN** a retry restores saved work but its input digest is missing, invalid or different
+- **THEN** the host refuses recovery before launch and keeps the saved work
+- **AND** diagnostics and the digest file contain no pull request text
+
+#### Scenario: another workflow at the same head
+- **WHEN** a new GitHub workflow run verifies the same pull request and commit
+- **THEN** it starts fresh and cannot restore the earlier workflow's saved state
 
 #### Scenario: a crash loop
 - **WHEN** the runner crashes on the same step six times: the first run and five recoveries

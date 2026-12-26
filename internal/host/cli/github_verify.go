@@ -2,19 +2,24 @@ package cli
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
 	"github.com/MattJColes/feature-complete/internal/host/artifact"
 	"github.com/MattJColes/feature-complete/internal/host/config"
 	"github.com/MattJColes/feature-complete/internal/host/federation"
@@ -225,6 +230,85 @@ func prepareCIState(dir string) error {
 		}
 		return nil
 	})
+}
+
+// Retries can start at another time, on another machine.
+func ciInputDigest(req contract.Request, diff string, featureMap []byte) (string, error) {
+	req.Workspace.Dir = ""
+	req.CreatedAt = time.Time{}
+	raw, err := json.Marshal(struct {
+		Request          contract.Request
+		Diff, FeatureMap [sha256.Size]byte
+		Host, Event, Run string
+	}{
+		Request: req, Diff: sha256.Sum256([]byte(diff)), FeatureMap: sha256.Sum256(featureMap),
+		Host: buildinfo.Version(), Event: os.Getenv("GITHUB_EVENT_NAME"), Run: os.Getenv("GITHUB_RUN_ID"),
+	})
+	if err != nil {
+		return "", fmt.Errorf("encode CI recovery inputs: %w", err)
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(raw)), nil
+}
+
+// GitHub restores state and evidence without the previous request. Check the
+// inputs before launching fc-runner: DBOS can resume work as soon as it opens.
+// The digest detects stale inputs. It grants no authority to publish or edit.
+func bindCIState(req contract.Request, diff string, featureMap []byte) error {
+	want, err := ciInputDigest(req, diff, featureMap)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(req.Workspace.Dir)
+	if err != nil {
+		return fmt.Errorf("open CI workspace: %w", err)
+	}
+	defer root.Close()
+	const marker = "fcx-inputs-v1.sha256"
+	state := req.Workspace.StateDir
+	if err := root.MkdirAll(state, 0700); err != nil {
+		return fmt.Errorf("create CI state directory: %w", err)
+	}
+	files, err := fs.ReadDir(root.FS(), filepath.ToSlash(state))
+	if err != nil {
+		return fmt.Errorf("inspect cached state: %w", err)
+	}
+	evidence, err := fs.ReadDir(root.FS(), filepath.ToSlash(req.Workspace.EvidenceDir))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect cached evidence: %w", err)
+	}
+	path := filepath.Join(state, marker)
+	f, err := root.Open(path)
+	if err == nil {
+		defer f.Close()
+		saved, err := io.ReadAll(io.LimitReader(f, int64(len(want)+1)))
+		if err != nil {
+			return fmt.Errorf("read cached input digest: %w", err)
+		}
+		if string(saved) != want {
+			return errors.New("cached verification inputs changed or are invalid. Start a new workflow run")
+		}
+		if len(evidence) > 0 && !slices.ContainsFunc(files, func(e fs.DirEntry) bool {
+			return !e.IsDir() && e.Name() != marker
+		}) {
+			return errors.New("cached evidence has no recovery state. Start a new workflow run")
+		}
+		return nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("open cached input digest: %w", err)
+	}
+	if len(files) != 0 || len(evidence) != 0 {
+		return errors.New("cached verification has no input digest. Start a new workflow run")
+	}
+	f, err = root.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return fmt.Errorf("create cached input digest: %w", err)
+	}
+	_, err = f.WriteString(want)
+	if err = errors.Join(err, f.Close()); err != nil {
+		return fmt.Errorf("save cached input digest: %w", err)
+	}
+	return nil
 }
 
 func newGithubCommentCmd() *cobra.Command {
