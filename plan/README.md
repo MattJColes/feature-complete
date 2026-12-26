@@ -113,6 +113,71 @@ smoke tests, local OMP with Swift-Qwen4-35B-A3B can take synthetic prompts.
 Keep private evidence and credentials out of prompts. Local results do not
 count towards the team gate.
 
+## Route to 1.0
+
+**Hold** until the release owner records a decision on [#266](https://github.com/MattJColes/feature-complete/issues/266).
+Start with advisory use. Keep the product verdict optional in branch protection.
+Merge each reviewed fix after its checks pass. Close a card only when its
+acceptance evidence is linked, including any independent review.
+
+| Order | Cards and work | Evidence needed to move on |
+| --- | --- | --- |
+| 1. Scope | #270 owners, compatibility and support matrix, then #277 passive security reporting and disposition of tasks 68 to 80 | Link the signed-off decisions. Use the [defaults](../docs/decisions/open-questions.md) for development. Never count an unavailable check as clean. |
+| 2. Correctness | Start #271 Docker reproduction now. After scope, replay stated and inferred promises (#272), propose criterion and attempt outcome checks before changing the contract (#273), then replay the first blockers at fixed budgets (#274). Check both partial policies across reports and exits (#275). | Record Linux and Mac results, paired wrong and right outcomes per surface, independent omission counts and the change in completion, calls and time. |
+| 3. Candidate | After #271, rehearse install, upgrade and rollback (#284) and recovery under load (#281). Check privacy and expiry (#276), App identity or explicit deferral (#279) and offline model fixtures (#283). After #275, test live delivery (#280) and independent review (#282). | Use the same revision and digests for every supported combination. Link redacted proof, environment, skips and blockers on each card. |
+| 4. Launch preparation | Reconcile onboarding with #277 and run a fresh-user trial (#285). Verify protection and recovery with an admin (#286). Name support and rollback owners and rehearse a patch and withdrawal (#292). | Record the public install path, required job results, response targets and rollback rehearsal before the release decision. |
+| 5. Evaluation and release | Prepare #289 after scope. Freeze cohorts, reviewers, model, limits and retry policy before scoring. Run #290 last with explicit budget approval. Require owner approval on #266 before #291 publication. | Verify provenance and public installs. Pause on skew or lost evidence. Record #292 decisions at launch, 24 hours and seven days. |
+
+Keep the controlled, [team](phase-3-gate.md#scoring) and held-out cohorts
+separate. Require at least eight of ten eligible seeds caught, zero failed
+controls and at most 10% false failures among at least ten correct completed
+changes. Report partials and independently adjudicable results over all 101
+team heads. Require fewer than 20% partials (at most 20), at least 80%
+adjudicable (at least 81) and zero confirmed false verifications across
+all cohorts. Report counts and 95% Wilson intervals for each rate. Preserve
+first completions and retry history. A changed
+candidate needs fresh scoring and affected acceptance checks.
+
+### Release scope and compatibility (#270)
+
+MattJColes, as repository maintainer, owns scope, engineering, distribution,
+evaluation, support and rollback. Independent review stays separate. Record
+the reviewer's name before unblinding any results. These are qualification
+targets. No combination has passed 1.0 acceptance yet.
+
+| Status | Combinations |
+| --- | --- |
+| Target | Linux amd64 with local Docker, serial web and HTTP runs, CLI or same-repository GitHub Actions with the default token, local reports or GitHub artifacts. Qualify Anthropic API key access with `claude-sonnet-5-5` for both roles. |
+| Preview | macOS, arm64, remote Docker, parallel runs, CLI and worker targets, interactive drive, mutation and suggestions, GitLab and other forge adapters, external stores, other models and keyless access. Exercise these where the cards require it and report gaps. |
+| Deferred | Windows, hosted runners, opt-in fork execution, App identity and private attachments (40.2), active probes and comparisons (68 to 80 of 0006). Keep the team re-score in #290. No active probe result is available. |
+
+Keep the feature-complete name and `fcx` command. Adopt the
+[documented defaults](../docs/decisions/open-questions.md) for 1.0 within
+this scope. Forks without credentials remain `not_runnable`. Private GitHub
+media stays artifact only. Use the browser pinned by playwright-go. Mark
+assumed criteria and count them. Keep partial exit 1 by default and allow
+exit 0 with a neutral check via `gate.partial: pass`. Keep checks advisory
+until a team explicitly opts into enforcement.
+
+Within 1.x preserve CLI flags, exit meanings, manifest keys and defaults,
+Action inputs, JSON fields and report links. Announce deprecations in
+release notes with a migration at least one minor release before removal
+in a new major. Add optional contract fields in a minor and bump the
+contract major for other changes. Pair host and runner versions. Keep the
+original binaries to resume saved runs. Export reports before upgrading,
+start fresh runs on the new version and retain old reports for rollback.
+Preview modes carry no stability promise.
+
+### Repository checks on 26 December 2026
+
+At `9e6e9a3`, the GitHub branch protection API listed only `check` as
+required on `main`. It returned no pull request review rule, and the branch
+rules endpoint returned no rules. Confirm PR-only enforcement and add
+`commitlint` with the repository admin under #286. Private vulnerability
+reporting was enabled. Pages had the custom domain and HTTPS enforcement,
+and the docs root returned HTTP 200. The About fields were empty. Verify
+account ownership and finish the settings below under #285.
+
 ## Final acceptance
 
 Run this checklist after all planned features are implemented. Add any new

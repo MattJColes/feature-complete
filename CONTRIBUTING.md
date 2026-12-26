@@ -1,8 +1,6 @@
 # Contributing
 
-Thanks for looking. The MVP, the local CLI, is done and released. Phase 2, CI
-and GitHub, is being built one task at a time, in the order of
-[`openspec/changes/0002-ci-and-github/tasks.md`](openspec/changes/0002-ci-and-github/tasks.md).
+See the [route to 1.0](plan/README.md#route-to-10) for current work.
 Issues that challenge a design decision are welcome; the decisions and their
 reasons are in [`docs/decisions/`](docs/decisions/).
 

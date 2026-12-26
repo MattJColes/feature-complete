@@ -15,11 +15,12 @@ feature-complete runs it and shows you whether the feature works.
 
 📖 **Docs:** <https://feature-complete.coles.codes/>
 
-> **Status: before 1.0.** Download `fcx` from a
-> [release](https://github.com/MattJColes/feature-complete/releases) and run it
-> on your own machine against a branch in a git repository:
-> [Install fcx](https://feature-complete.coles.codes/how-to/install-the-cli/).
-> The GitHub Action and posting to pull requests come next.
+> **Status: before 1.0.** [Install fcx](docs/how-to/install-the-cli.md) to check a local branch.
+>
+> [Verify pull requests with GitHub Actions](docs/how-to/verify-pull-requests-in-github-actions.md)
+> or [verify merge requests in GitLab](docs/how-to/verify-merge-requests-in-gitlab.md).
+> Start with an optional check. [Read the report](docs/how-to/read-a-report.md)
+> before using verdicts to block merges.
 
 ## Why
 
