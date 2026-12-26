@@ -10,7 +10,7 @@ import (
 
 // RulesVersion is the version of the rules this package applies. A result
 // records it, and a change to any rule bumps it.
-const RulesVersion = 2
+const RulesVersion = 3
 
 // CheckRunName is the name of the check run on the forge, fixed so branch
 // protection can require it.
@@ -129,9 +129,10 @@ func Sufficient(s contract.Surface, valid []contract.EvidenceItem) bool {
 // CriterionInput is what the criterion rules read: the criterion, the
 // model's proposal (empty when it made none) and the attempts that ran.
 type CriterionInput struct {
-	Criterion contract.Criterion
-	Proposed  contract.CriterionStatus
-	Attempts  []Attempt
+	Criterion     contract.Criterion
+	Proposed      contract.CriterionStatus
+	Attempts      []Attempt
+	OutcomeProven bool
 }
 
 // CriterionOutcome is a criterion's final status, the rule that decided it
@@ -171,6 +172,9 @@ func CriterionRule(in CriterionInput, idx Index) CriterionOutcome {
 	case contract.StatusVerified:
 		if !Sufficient(in.Criterion.Surface, valid) {
 			return CriterionOutcome{contract.StatusUnverified, C5, "no_evidence"}
+		}
+		if !in.OutcomeProven {
+			return CriterionOutcome{contract.StatusUnverified, C5, "missing_outcome_check"}
 		}
 		if lastAttempt(in.Attempts).RuntimeErrors {
 			return CriterionOutcome{contract.StatusUnverified, C6, "runtime_errors"}

@@ -332,9 +332,9 @@ func TestPullRequestTextReachesTheModelRedactedInsideMarkers(t *testing.T) {
 func TestAuthorCriteriaAreKeptWithoutAModelCall(t *testing.T) {
 	req, _ := recorded(t, "vague")
 	req.Criteria = []contract.Criterion{
-		{ID: "ac-1", Number: 1, Given: "g", When: "w", Then: "t", Surface: contract.SurfaceUI, Risk: "low", Source: "assumed"},
-		{ID: "ac-2", Number: 2, Given: "g", When: "w", Then: "t", Surface: contract.SurfaceCLI, Risk: "low", Source: "assumed"},
-		{ID: "ac-3", Number: 3, Given: "g", When: "w", Then: "t", Surface: contract.SurfaceAPI, Risk: "low", Source: "assumed"},
+		{ID: "ac-1", Number: 1, Given: "g", When: "w", Then: "t", Expected: &contract.Expectation{Kind: "unsupported"}, Surface: contract.SurfaceUI, Risk: "low", Source: "assumed"},
+		{ID: "ac-2", Number: 2, Given: "g", When: "w", Then: "t", Expected: &contract.Expectation{Kind: "unsupported"}, Surface: contract.SurfaceCLI, Risk: "low", Source: "assumed"},
+		{ID: "ac-3", Number: 3, Given: "g", When: "w", Then: "t", Expected: &contract.Expectation{Kind: "unsupported"}, Surface: contract.SurfaceAPI, Risk: "low", Source: "assumed"},
 	}
 	m := &scripted{replies: []json.RawMessage{json.RawMessage(`{"class": "runtime", "reason": "r"}`)}}
 	out, ev := run(t, req, m, intent.Options{})
@@ -824,5 +824,14 @@ func TestUnfoundedAssumptionStopsBeforeBoot(t *testing.T) {
 				t.Fatalf("calls %d, events %d, outcome %+v", len(m.sent), len(ev.got), out)
 			}
 		})
+	}
+}
+
+func TestExpectationFixedAtIntake(t *testing.T) {
+	req, m := recorded(t, "ui-feature")
+	m.replies[1] = json.RawMessage(strings.Replace(string(m.replies[1]), `"surface": "ui"`, `"surface":"ui","expected":{"kind":"aria_snapshot","contains":"Download complete"}`, 1))
+	out, _ := run(t, req, m, intent.Options{})
+	if got := out.Criteria[0].Expected; got == nil || got.Contains != "Download complete" {
+		t.Fatalf("expectation = %+v", got)
 	}
 }

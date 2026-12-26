@@ -24,7 +24,7 @@
       "$ref": "run-request.schema.json#/$defs/contract_version"
     },
     "rules_version": {
-      "const": 2
+      "const": 3
     },
     "run_key": {
       "$ref": "run-request.schema.json#/$defs/run_key"
@@ -490,6 +490,7 @@
             "check_disputed",
             "model_failed",
             "no_evidence",
+            "missing_outcome_check",
             "runtime_errors",
             "ok",
             "model_unverified"

@@ -6010,7 +6010,7 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 
 # Verdict Rules
 
-Rules version `2`. These rules decide every [verdict](glossary.md#verdict).
+Rules version `3`. These rules decide every [verdict](glossary.md#verdict).
 For each [criterion](glossary.md#criterion), the model proposes a status:
 `verified`, `failed` or `unverified`. The rules then look at the recorded
 [evidence](glossary.md#evidence) and decide. They can move a criterion away
@@ -6038,7 +6038,7 @@ out. Evidence from an earlier attempt does not count, even if it looks good.
 
 ## Sufficient Evidence per Surface
 
-A criterion has sufficient evidence when its valid items include the kinds
+A criterion needs the following kinds of evidence for the interaction that
 its [surface](glossary.md#surface) needs.
 
 | Surface | Required evidence |
@@ -6053,7 +6053,15 @@ trace still counts. A photo over its cap is dropped too. The attempt
 carries on, but without that photo the criterion cannot end `verified`.
 Without ffmpeg there is no video at all. The trace still counts then too,
 and the result warns `evidence_dropped`. The rules do not change: a photo
-and a trace with an action are still enough.
+and a trace with an action still show the interaction.
+
+Rules v3 also require a passing check of the expected result. Intake fixes
+the observation and comparison before exercise. The runner and post job
+replay the same check on the saved observation from the same attempt.
+A successful request alone cannot prove the response body. A queue receipt
+alone cannot prove a job finished. If the tools cannot check the promise,
+keep it unverified. Inspect the missing observation and retry with a
+criterion that names a result the tools can measure.
 
 ## Criterion Rules
 
@@ -6067,6 +6075,7 @@ The rules run in order. The first one that matches decides.
 | C3 | Proposed `failed`, with at least one valid evidence item | `failed` | `model_failed` |
 | C4 | Proposed `failed`, with no valid evidence | `unverified` | `no_evidence` |
 | C5 | Proposed `verified`, without sufficient evidence | `unverified` | `no_evidence` |
+| C5 | Interaction recorded but the expected check is missing | `unverified` | `missing_outcome_check` |
 | C6 | Proposed `verified`, but the last attempt saw a runtime error | `unverified` | `runtime_errors` |
 | C7 | Proposed `verified`, with sufficient evidence | `verified` | `ok` |
 | C8 | Anything else, including no proposal | `unverified` | `model_unverified` |
@@ -6445,26 +6454,34 @@ The page has these parts, in order:
 `--format human` is the terminal summary:
 
 ```text
-feature-complete: failed (3 of 5 criteria verified)
+feature-complete: failed (1 of 5 criteria verified)
+Warning (dependency_refused): The gateway refused metrics.test.
+
+Outside calls
+  payments.test - fake file fc/fakes/payments.test.yml (HTTP 200) [ev-0035]
+  metrics.test - refused (HTTP 502) [ev-0035]
+  Fake file changed in this PR: fc/fakes/payments.test.yml
 
 Criteria
-  1  verified    A CSV of every invoice they can see downloads (stated)
+  1  unverified  A CSV of every invoice they can see downloads (stated) - missing outcome check
   2  failed      The CSV holds only March 2026 invoices (stated) - check failed
-  3  verified    Invoices from every account are returned (stated)
+  3  unverified  Invoices from every account are returned (stated) - missing outcome check
   4  unverified  The response is 403 (stated) - model unverified
   5  verified    An empty state reads 'No invoices yet' (assumed)
 
 Findings
   MEDIUM  accessibility  Accessibility: button-name on GET /invoices
                          GET /invoices
+  MEDIUM  tests          An equality operator mutant on line 15 survives the tests
+                         src/app/api/invoices/export/route.ts:15
   LOW     tests          answers the export request only checks that the code ran (unconfirmed)
                          tests/export.test.ts:34
 
-Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. No new test covers criterion 3, criterion 4, criterion 5.
+Tests     docker compose -f compose.fc.yml exec -T app npm test -- passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. Mutation check on the changed lines: mutants 5/6 killed (1 by timing out), 1 survived. No new test covers criterion 3, criterion 4, criterion 5.
 Runtime   3 pages, 0 console errors, 0 failed requests, 0 server log errors, 1 axe violation, 1 visual change.
 
-Model claude-sonnet-5-5. Rules v2, rule V4. Exit 1.
-Report: .fc/runs/9f3c2a71d4e8-e3b0c44298fc1c14/report.html
+Model claude-sonnet-5-5. Rules v3, rule V4. Exit 1.
+Report: .fc/runs/sample/report.html
 ```
 
 When present, the Security line follows Tests and shows the same details
@@ -6488,7 +6505,7 @@ on one line with its control characters removed. This excerpt shows one
 criterion and one finding:
 
 ```text
-feature-complete ran this change: failed, 3 of 5 criteria verified (rules v2, rule V4, exit 1).
+feature-complete ran this change: failed, 1 of 5 criteria verified (rules v3, rule V4, exit 1).
 Act as the developer: fix each criterion that is not verified and each confirmed finding below, then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.
 
 criterion 2: failed (C2 check failed), stated. Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: Filtered to March 2026 the list held 4 invoices, but Export CSV still reported 'Exported 24 invoices'. The check for 'Exported 4 invoices' failed, so the export ignores the filter. Evidence: evidence/ac-2/a1/t02-c1-snapshot.txt, evidence/ac-2/a1/t05-c1-snapshot.txt, evidence/ac-2/a1/t05-c2-photo.png, evidence/ac-2/a1/t06-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip, evidence/ac-2/a1/network.har.zip
@@ -7269,8 +7286,8 @@ One JSON object. The main fields:
 
 | Field | What it holds |
 |---|---|
-| `contract_version` | `MAJOR.MINOR`, currently `4.5` |
-| `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `2` |
+| `contract_version` | `MAJOR.MINOR`, currently `5.0` |
+| `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `3` |
 | `run_key` | The [run key](glossary.md#run-key) that names this run |
 | `mode` | `local` for a worktree, `ci` for a pull request |
 | `forge` | Where the pull request lives. Absent in local mode |
@@ -7293,7 +7310,7 @@ One JSON object. The main fields:
 stderr, never stdout. Each event has an envelope:
 
 ```json
-{"contract_version": "4.5", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+{"contract_version": "5.0", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
 ```
 
 `seq` goes up by one per event. After a resume it carries on from the last
@@ -7401,6 +7418,14 @@ Version 3.0 adds `outside_calls` and two warning codes. `dependency_refused`
 names hosts the [gateway](glossary.md#gateway) could not answer.
 `dependency_synthesised` names hosts answered by the model. Affected criteria carry `synthesised: true`. A 3.0 reader
 rejects 2.0 results.
+
+Version 5.0 requires rules 3 and an `expected` observation per criterion.
+Use `unsupported` when the tools cannot check the result. Export reports
+before upgrading. Finish saved runs with the original host and runner.
+Upgrade both binaries and the post workflow together. Start new runs.
+To roll back, restore all three. A 5.0 reader rejects every 4.x result.
+
+Earlier contracts had the following compatibility rules.
 
 Version 4.0 adds `provider` to the allowed values of `answered_by` for
 test sign-in. A 4.0 reader rejects 3.0 results.
@@ -8839,7 +8864,7 @@ again before upload. Both binaries share one fixture test.
 
 - **Status:** accepted
 - **Date:** 2026-12-14
-- **Rules version:** `1`
+- **Rules version:** `3`
 
 ## Context
 
@@ -8877,13 +8902,21 @@ is that of the attempt it names, both ends included.
 
 ### Step 2: Required Kinds per Surface
 
-A criterion has **sufficient evidence** when its valid items include:
+The valid items must show the interaction:
 
 | Surface | Required |
 |---|---|
 | `ui` | a `photo` taken after the last action, and a `video` or a `trace` that records at least one user action (`actions` of 1 or more) |
 | `api` | a `network` item with at least one completed request to the sandbox origin |
 | `cli` | a `log` item of `subkind: transcript` with the command, its output and its exit code |
+
+Rules v3 also require a passing check of the expected result. Intake fixes
+the observation and comparison before exercise. The runner and post job
+replay the same check on the saved observation from the same attempt.
+A successful request alone cannot prove the response body. A queue receipt
+alone cannot prove a job finished. If the tools cannot check the promise,
+keep it unverified. Inspect the missing observation and retry with a
+criterion that names a result the tools can measure.
 
 ### Step 3: Criterion Rules
 
@@ -8896,6 +8929,7 @@ Apply in order. The first rule that matches decides.
 | C3 | Proposed `failed` and at least one valid evidence item | `failed` | `model_failed` |
 | C4 | Proposed `failed` and no valid evidence | `unverified` | `no_evidence` |
 | C5 | Proposed `verified` without sufficient evidence | `unverified` | `no_evidence` |
+| C5 | Interaction recorded but the expected check is missing | `unverified` | `missing_outcome_check` |
 | C6 | Proposed `verified`, and the attempt window has an uncaught page error or a 5xx response from the sandbox origin | `unverified` | `runtime_errors` |
 | C7 | Proposed `verified` with sufficient evidence | `verified` | `ok` |
 | C8 | Anything else (`unverified` proposed, or no proposal) | `unverified` | `model_unverified` |

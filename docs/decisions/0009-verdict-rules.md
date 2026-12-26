@@ -1,12 +1,12 @@
 ---
-description: The exact rules that turn proposed criterion results and recorded evidence into the final verdict, version 1.
+description: The exact rules that turn proposed criterion results and recorded evidence into the final verdict, version 3.
 ---
 
 # 0009: Verdict Rules, Version 1
 
 - **Status:** accepted
 - **Date:** 2026-12-14
-- **Rules version:** `1`
+- **Rules version:** `3`
 
 ## Context
 
@@ -44,13 +44,21 @@ is that of the attempt it names, both ends included.
 
 ### Step 2: Required Kinds per Surface
 
-A criterion has **sufficient evidence** when its valid items include:
+The valid items must show the interaction:
 
 | Surface | Required |
 |---|---|
 | `ui` | a `photo` taken after the last action, and a `video` or a `trace` that records at least one user action (`actions` of 1 or more) |
 | `api` | a `network` item with at least one completed request to the sandbox origin |
 | `cli` | a `log` item of `subkind: transcript` with the command, its output and its exit code |
+
+Rules v3 also require a passing check of the expected result. Intake fixes
+the observation and comparison before exercise. The runner and post job
+replay the same check on the saved observation from the same attempt.
+A successful request alone cannot prove the response body. A queue receipt
+alone cannot prove a job finished. If the tools cannot check the promise,
+keep it unverified. Inspect the missing observation and retry with a
+criterion that names a result the tools can measure.
 
 ### Step 3: Criterion Rules
 
@@ -63,6 +71,7 @@ Apply in order. The first rule that matches decides.
 | C3 | Proposed `failed` and at least one valid evidence item | `failed` | `model_failed` |
 | C4 | Proposed `failed` and no valid evidence | `unverified` | `no_evidence` |
 | C5 | Proposed `verified` without sufficient evidence | `unverified` | `no_evidence` |
+| C5 | Interaction recorded but the expected check is missing | `unverified` | `missing_outcome_check` |
 | C6 | Proposed `verified`, and the attempt window has an uncaught page error or a 5xx response from the sandbox origin | `unverified` | `runtime_errors` |
 | C7 | Proposed `verified` with sufficient evidence | `verified` | `ok` |
 | C8 | Anything else (`unverified` proposed, or no proposal) | `unverified` | `model_unverified` |

@@ -3,7 +3,7 @@
 ## Purpose
 
 How proposed results and recorded evidence become criterion statuses, a run
-verdict, an exit code, a check run and a commit status. Rules v2 are in
+verdict, an exit code, a check run and a commit status. Rules v3 are in
 ADR 0009; this spec states what the code in `internal/core/verdict` must do.
 
 ## Requirements

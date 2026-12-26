@@ -80,9 +80,9 @@ func TestLevelOfReadsOnlyKnownLevels(t *testing.T) {
 	}
 }
 
-// A 4.1 request has no risk field, so its level reads as unknown and the
+// A request can omit risk, so its level reads as unknown and the
 // default mode runs no mutants.
-func TestAContract41RequestReadsAsUnknown(t *testing.T) {
+func TestMissingRiskReadsAsUnknown(t *testing.T) {
 	raw, err := os.ReadFile("../../../examples/contract/run-request.json")
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +91,7 @@ func TestAContract41RequestReadsAsUnknown(t *testing.T) {
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
-	doc["contract_version"] = "4.1"
+	doc["contract_version"] = contract.Version
 	delete(doc, "risk")
 	old, err := json.Marshal(doc)
 	if err != nil {
@@ -102,7 +102,7 @@ func TestAContract41RequestReadsAsUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := v.Validate(contract.KindRequest, old); err != nil {
-		t.Fatalf("a 4.1 request was refused: %v", err)
+		t.Fatalf("a request without risk was refused: %v", err)
 	}
 	var req contract.Request
 	if err := json.Unmarshal(old, &req); err != nil {
@@ -116,6 +116,6 @@ func TestAContract41RequestReadsAsUnknown(t *testing.T) {
 		cfg = req.Manifest.Tests.Mutation
 	}
 	if run, _ := mutation.ShouldRun(cfg, req.Risk); run {
-		t.Fatal("a 4.1 request ran the mutation check")
+		t.Fatal("a request without risk ran the mutation check")
 	}
 }

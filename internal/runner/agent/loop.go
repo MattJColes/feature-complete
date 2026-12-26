@@ -323,6 +323,11 @@ func opening(env *tools.Env, featureMap string) string {
 		fmt.Fprintf(&b, "You act as the test user with role %s; the session is already signed in.\n", c.Role)
 	}
 	crit := fmt.Sprintf("Given %s\nWhen %s\nThen %s\n", c.Given, c.When, c.Then)
+	if c.Expected != nil {
+		b.WriteString("Use check with the exact expected comparison and the observed evidence_id. If unsupported or missing, propose unverified.\n")
+		raw, _ := json.Marshal(c.Expected)
+		crit += "Expected observation: " + string(raw) + "\n"
+	}
 	if c.Route != "" {
 		crit += "Start at: " + c.Route + "\n"
 	}

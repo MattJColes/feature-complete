@@ -15,6 +15,27 @@
           "given": { "type": "string", "minLength": 1 },
           "when": { "type": "string", "minLength": 1 },
           "then": { "type": "string", "minLength": 1 },
+          "expected": {
+            "type": "object",
+            "description": "The single observation that proves the Then. Fix it before exercise. Use unsupported when the tools cannot establish the effect.",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+              "kind": {"enum": ["unsupported", "exchange", "aria_snapshot", "browser_property", "transcript"]},
+              "contains": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "absent": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "status": {"type": "integer", "minimum": 100, "maximum": 599},
+              "equals": {"type": "string"},
+              "page_url": {"type": "string", "minLength": 1}
+            },
+            "oneOf": [
+              {"properties": {"kind": {"const": "unsupported"}}, "maxProperties": 1},
+              {"properties": {"kind": {"const": "exchange"}}, "required": ["status"], "maxProperties": 2},
+              {"properties": {"kind": {"const": "browser_property"}}, "required": ["equals"], "maxProperties": 2},
+              {"properties": {"kind": {"const": "aria_snapshot"}}, "required": ["page_url"], "maxProperties": 2},
+              {"properties": {"kind": {"enum": ["exchange", "aria_snapshot", "transcript"]}}, "anyOf": [{"required": ["contains"]}, {"required": ["absent"]}], "maxProperties": 2}
+            ]
+          },
           "surface": { "enum": ["ui", "api", "cli"] },
           "risk": { "enum": ["low", "medium", "high"] },
           "source": {

@@ -10,15 +10,26 @@ const (
 	SurfaceCLI Surface = "cli"
 )
 
+// Expectation records the outcome requested before any observations exist.
+type Expectation struct {
+	Kind     string  `json:"kind"`
+	Contains string  `json:"contains,omitempty"`
+	Absent   string  `json:"absent,omitempty"`
+	Status   *int    `json:"status,omitempty"`
+	Equals   *string `json:"equals,omitempty"`
+	PageURL  string  `json:"page_url,omitempty"`
+}
+
 // Criterion is one numbered Given/When/Then acceptance criterion
 // (schemas/criterion.schema.json).
 type Criterion struct {
-	ID      string  `json:"id"`
-	Number  int     `json:"number"`
-	Given   string  `json:"given"`
-	When    string  `json:"when"`
-	Then    string  `json:"then"`
-	Surface Surface `json:"surface"`
+	ID       string       `json:"id"`
+	Number   int          `json:"number"`
+	Given    string       `json:"given"`
+	When     string       `json:"when"`
+	Then     string       `json:"then"`
+	Expected *Expectation `json:"expected,omitempty"`
+	Surface  Surface      `json:"surface"`
 	// Risk is low, medium or high.
 	Risk string `json:"risk"`
 	// Source is stated (the pull request says it, Quote holds the words) or
