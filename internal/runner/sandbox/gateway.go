@@ -165,8 +165,8 @@ func (s *Sandbox) startGateway(ctx context.Context) error {
 	if err != nil {
 		return unavailable("find the gateway's address", err)
 	}
-	if err := waitListening(ctx, addr, gatewayWait); err != nil {
-		return unavailable("the gateway did not start", err)
+	if err := s.waitGateway(ctx, addr, gatewayWait); err != nil {
+		return &UnavailableError{Err: err}
 	}
 	s.gw = &gateway.Client{Base: "http://" + addr, Token: token}
 	if err := s.gw.LoadFakes(ctx, files); err != nil {
@@ -191,6 +191,46 @@ func (s *Sandbox) startGateway(ctx context.Context) error {
 		fmt.Fprintf(s.opts.Log, "fc-sandbox: the gateway answers from %d fake files\n", len(files))
 	}
 	return nil
+}
+
+func (s *Sandbox) waitGateway(ctx context.Context, addr string, timeout time.Duration) error {
+	err := waitListening(ctx, addr, timeout)
+	if err == nil {
+		return nil
+	}
+	if ctx.Err() != nil {
+		return fmt.Errorf("wait for the gateway: %w", err)
+	}
+	return fmt.Errorf("could not reach the gateway (%s): %w", s.gatewayState(ctx), err)
+}
+
+// A dial timeout alone says nothing about whether the gateway started.
+// Report only known states and the helper's own marker, never raw Docker
+// output. The two commands share a short timeout, a default to tune.
+func (s *Sandbox) gatewayState(ctx context.Context) string {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	state, cut, exit, err := s.docker.capture(ctx, 128, "inspect", "--format", "{{.State.Status}}", s.gateway)
+	if err != nil || cut || exit != 0 {
+		return "container state unavailable"
+	}
+	switch status := strings.TrimSpace(string(state)); status {
+	case "running":
+	case "created", "paused", "restarting", "removing", "exited", "dead":
+		return "container " + status
+	default:
+		return "container state unavailable"
+	}
+	logs, cut, exit, err := s.docker.capture(ctx, 4096, "logs", "--tail", "10", s.gateway)
+	if err != nil || cut || exit != 0 {
+		return "container running, logs unavailable"
+	}
+	for line := range strings.SplitSeq(string(logs), "\n") {
+		if line == fmt.Sprintf("fc-gateway: listening on [::]:%d", gateway.Port) || line == fmt.Sprintf("fc-gateway: listening on 0.0.0.0:%d", gateway.Port) {
+			return "container running, reported listening"
+		}
+	}
+	return "container running, no listening message"
 }
 
 // stopGatewayContainer removes the gateway. Its volume goes later, once
