@@ -334,7 +334,7 @@ func TestAuthorCriteriaAreKeptWithoutAModelCall(t *testing.T) {
 	req.Criteria = []contract.Criterion{
 		{ID: "ac-1", Number: 1, Given: "g", When: "w", Then: "t", Expected: &contract.Expectation{Kind: "unsupported"}, Surface: contract.SurfaceUI, Risk: "low", Source: "assumed"},
 		{ID: "ac-2", Number: 2, Given: "g", When: "w", Then: "t", Expected: &contract.Expectation{Kind: "unsupported"}, Surface: contract.SurfaceCLI, Risk: "low", Source: "assumed"},
-		{ID: "ac-3", Number: 3, Given: "g", When: "w", Then: "t", Expected: &contract.Expectation{Kind: "unsupported"}, Surface: contract.SurfaceAPI, Risk: "low", Source: "assumed"},
+		{ID: "ac-3", Number: 3, Given: "g", When: "w", Then: "the response includes paid", EditedByAuthor: new(true), Expected: &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/invoice", Contains: "paid"}, Surface: contract.SurfaceAPI, Risk: "low", Source: "assumed"},
 	}
 	m := &scripted{replies: []json.RawMessage{json.RawMessage(`{"class": "runtime", "reason": "r"}`)}}
 	out, ev := run(t, req, m, intent.Options{})
@@ -347,7 +347,10 @@ func TestAuthorCriteriaAreKeptWithoutAModelCall(t *testing.T) {
 		ids = append(ids, c.ID)
 	}
 	if !slices.Equal(ids, []string{"ac-1", "ac-3"}) {
-		t.Errorf("kept %v, want ac-1 and ac-3 with their numbers", ids)
+		t.Fatalf("kept %v, want ac-1 and ac-3 with their numbers", ids)
+	}
+	if c := out.Criteria[1]; c.EditedByAuthor == nil || !*c.EditedByAuthor || c.Expected == nil || *c.Expected != *req.Criteria[2].Expected {
+		t.Errorf("lost the author correction: %+v", c)
 	}
 	if _, ok := warning(out, "criterion_dropped"); !ok {
 		t.Error("the dropped cli criterion is not named")
