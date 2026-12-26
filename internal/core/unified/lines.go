@@ -12,6 +12,7 @@ import (
 // on the side where the content appears. Context belongs to the right.
 type Line struct {
 	Path           string
+	Raw            string // Includes the hunk prefix.
 	Number         int
 	Added, Deleted bool
 }
@@ -51,7 +52,7 @@ func Lines(diff string) iter.Seq[Line] {
 			if raw == "" || raw[0] == '\\' {
 				continue
 			}
-			line := Line{Path: file, Number: next, Added: raw[0] == '+', Deleted: raw[0] == '-'}
+			line := Line{Path: file, Raw: raw, Number: next, Added: raw[0] == '+', Deleted: raw[0] == '-'}
 			if line.Deleted {
 				line.Number = old
 			}

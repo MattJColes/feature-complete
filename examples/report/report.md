@@ -2,10 +2,10 @@
 
 | # | Criterion | Result | Evidence |
 |---|-----------|--------|----------|
-| 1 | A CSV of every invoice they can see downloads | verified | video, photo, trace, request log, log, check |
-| 2 | The CSV holds only March 2026 invoices | failed - check failed | video, photo, trace, request log, log, failed check |
-| 3 | Invoices from every account are returned | verified | request log, check |
-| 4 | The response is 403 | unverified - model unverified | request log |
+| 1 | A CSV of every invoice they can see downloads | verified (stated) | video, photo, trace, request log, log, check |
+| 2 | The CSV holds only March 2026 invoices | failed (stated) - check failed | video, photo, trace, request log, log, failed check |
+| 3 | Invoices from every account are returned | verified (stated) | request log, check |
+| 4 | The response is 403 | unverified (stated) - model unverified | request log |
 | 5 | An empty state reads 'No invoices yet' | verified (assumed) | video, photo, trace, request log, log, check |
 
 **Tests:** `docker compose -f compose.fc.yml exec -T app npm test --` passed: 9 passed, 0 failed, 0 skipped. 3 of 3 new tests fail without the change. Mutation check on the changed lines: mutants 5/6 killed (1 by timing out), 1 survived. 1 weak test flagged. No new test covers criterion 3, criterion 4, criterion 5.

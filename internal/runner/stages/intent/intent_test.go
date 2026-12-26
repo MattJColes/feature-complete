@@ -164,7 +164,7 @@ func TestForceRunsASkippedChange(t *testing.T) {
 	req, _ := recorded(t, "docs-only")
 	m := &scripted{replies: []json.RawMessage{json.RawMessage(`{"criteria": [
 		{"given": "the README", "when": "a reader opens it", "then": "it explains the export",
-		 "surface": "ui", "risk": "low", "source": "assumed", "route": "/"}]}`)}}
+		 "surface": "ui", "risk": "low", "source": "assumed", "diff_line":"+Export invoices as CSV from the invoices page.", "route": "/"}]}`)}}
 	out, ev := run(t, req, m, intent.Options{Force: true})
 	if out.Skip {
 		t.Fatalf("a forced run must not skip: %+v", out)
@@ -460,7 +460,8 @@ func TestAStageWithoutPortsIsAnError(t *testing.T) {
 
 func TestLongInputsAreCapped(t *testing.T) {
 	req, m := recorded(t, "vague")
-	huge := strings.Repeat("+// filler line for a very long diff\n", 10_000)
+	huge := "--- a/query.ts\n+++ b/query.ts\n@@ -0,0 +1,10001 @@\n+  if (month) where.issuedOn = monthRange(month);\n" +
+		strings.Repeat("+// filler line for a very long diff\n", 10_000)
 	if err := os.WriteFile(filepath.Join(req.Workspace.Dir, "change.diff"), []byte(huge), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -622,7 +623,7 @@ func customers(t *testing.T) (contract.Request, *scripted) {
 	req.Change.Title = "Count distinct billing customers"
 	req.Change.Body = "GET /api/summary includes customer_count, the number of distinct customers ignoring case. The three rows Acme, ACME and North should give customer_count 2 with count 3.\n\nCreate invoices with POST /invoices using form fields customer and amount_cents."
 	req.Change.Files = []contract.ChangedFile{{Path: "main.go", Status: "modified"}}
-	if err := os.WriteFile(filepath.Join(req.Workspace.Dir, "change.diff"), []byte("+ response[\"customer_count\"] = len(customers)\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(req.Workspace.Dir, "change.diff"), []byte("--- a/main.go\n+++ b/main.go\n@@ -0,0 +1 @@\n+ response[\"customer_count\"] = len(customers)\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	copyFile(t, "../../../../testdata/apps/invoices/.feature-complete/feature-map.md", filepath.Join(req.Workspace.Dir, "feature-map.md"))
@@ -630,11 +631,11 @@ func customers(t *testing.T) (contract.Request, *scripted) {
 	    "given":"the app is running and at least one invoice exists",
 	    "when":"I open /settings/team and choose Delete",
 	    "then":"the page still lists member@fc.test with its Delete button and no error is shown",
-	    "surface":"ui","risk":"high","source":"assumed","route":"/settings/team","role":"member"}]}`),
+	    "surface":"ui","risk":"high","source":"stated","quote":"deleting a member leaves the page unchanged","route":"/settings/team","role":"member"}]}`),
 		json.RawMessage(`{"criteria":[{
 	    "given":"invoices for Acme, ACME and North",
 	    "when":"I GET /api/summary","then":"customer_count is 2 and count is 3",
-	    "surface":"api","risk":"medium","source":"stated","quote":"GET /api/summary includes customer_count","route":"GET /api/summary"}]}`)}
+	    "surface":"api","risk":"medium","source":"stated","quote":"GET /api/summary includes customer_count","diff_line":"+ response[\"customer_count\"] = len(customers)","route":"GET /api/summary"}]}`)}
 	return req, m
 }
 
@@ -728,8 +729,8 @@ func TestAPIMentionInSetupDoesNotBlockUI(t *testing.T) {
 }
 
 func TestGeneratedConversionKeepsInputAndOutputTogether(t *testing.T) {
-	const bad = `{"criteria":[{"given":"the JSON to XML converter is open","when":"the tester enters the JSON '{}' into the input","then":"the output panel shows '<a x=&quot;1.234&quot; y=&quot;It&apos;s&quot;/>'","surface":"ui","risk":"high","source":"assumed","route":"/json-to-xml"}]}`
-	const good = `{"criteria":[{"given":"the JSON to XML converter is open","when":"I enter the JSON '{\"a\":{\"_attributes\":{\"x\":\"1.234\"}}}'","then":"the converted XML contains '<a x=\"1.234\"/>'","surface":"ui","risk":"high","source":"assumed","route":"/json-to-xml"}]}`
+	const bad = `{"criteria":[{"given":"the JSON to XML converter is open","when":"the tester enters the JSON '{}' into the input","then":"the output panel shows '<a x=&quot;1.234&quot; y=&quot;It&apos;s&quot;/>'","surface":"ui","risk":"high","source":"assumed","diff_line":"+return jsonToXML(input)","route":"/json-to-xml"}]}`
+	const good = `{"criteria":[{"given":"the JSON to XML converter is open","when":"I enter the JSON '{\"a\":{\"_attributes\":{\"x\":\"1.234\"}}}'","then":"the converted XML contains '<a x=\"1.234\"/>'","surface":"ui","risk":"high","source":"assumed","diff_line":"+return jsonToXML(input)","route":"/json-to-xml"}]}`
 	for _, tc := range []struct {
 		name, first, second string
 		calls               int
@@ -747,6 +748,9 @@ func TestGeneratedConversionKeepsInputAndOutputTogether(t *testing.T) {
 			req, m := recorded(t, "vague")
 			req.Change.Title = "Add conversion between JSON and XML"
 			req.Change.Body = ""
+			if err := os.WriteFile(filepath.Join(req.Workspace.Dir, "change.diff"), []byte("--- a/convert.ts\n+++ b/convert.ts\n@@ -0,0 +1 @@\n+return jsonToXML(input)\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
 			m.replies = []json.RawMessage{json.RawMessage(tc.first), json.RawMessage(tc.second)}
 			out, ev := run(t, req, m, intent.Options{Force: true})
 			if len(m.sent) != tc.calls || out.Skip != tc.stop {
@@ -761,6 +765,63 @@ func TestGeneratedConversionKeepsInputAndOutputTogether(t *testing.T) {
 				}
 			} else if len(out.Criteria) != 1 || (tc.calls == 2 && strings.Contains(out.Criteria[0].Then, "&quot;")) {
 				t.Fatalf("wrong criteria: %+v", out.Criteria)
+			}
+		})
+	}
+}
+
+func TestStyleChangeDoesNotRequireUnchangedControls(t *testing.T) {
+	req, m := recorded(t, "vague")
+	req.Change.Title = "Use monospace for the SQL input"
+	req.Change.Body = ""
+	req.Change.Files = []contract.ChangedFile{{Path: "src/editor.tsx", Status: "modified"}}
+	diff := "--- a/src/editor.tsx\n+++ b/src/editor.tsx\n@@ -1,3 +1,3 @@\n-<Input name='sql' />\n+<Input name='sql' monospace />\n <Output name='sql' />\n <Input name='search' />\n"
+	if err := os.WriteFile(filepath.Join(req.Workspace.Dir, "change.diff"), []byte(diff), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const stated = `{"given":"the editor","when":"I enter SQL","then":"the SQL input uses monospace","surface":"ui","risk":"low","source":"stated","quote":"Use monospace for the SQL input"}`
+	const invented = `{"given":"the editor","when":"I enter SQL","then":"the SQL output uses a proportional font","surface":"ui","risk":"low","source":"assumed","diff_line":"+<Output name='sql' />"}`
+	m.replies = []json.RawMessage{json.RawMessage(`{"criteria":[` + stated + `,` + invented + `]}`), json.RawMessage(`{"criteria":[` + stated + `]}`)}
+	out, ev := run(t, req, m, intent.Options{Force: true})
+	if len(m.sent) != 2 || len(ev.got) != 1 || len(out.Criteria) != 1 || out.Criteria[0].Then != "the SQL input uses monospace" {
+		t.Fatalf("calls %d, events %d, criteria %+v", len(m.sent), len(ev.got), out.Criteria)
+	}
+}
+
+func TestCorrectionKeepsTheStatedPromises(t *testing.T) {
+	req, _ := recorded(t, "vague")
+	req.Change.Body = "Filter by month. Export CSV."
+	const filter = `{"given":"March","when":"I export","then":"only March appears","surface":"ui","risk":"medium","source":"stated","quote":"Filter by month"}`
+	const csv = `{"given":"invoices","when":"I export","then":"I receive CSV","surface":"ui","risk":"medium","source":"stated","quote":"Export CSV"}`
+	const unrelated = `{"given":"March","when":"I export","then":"the heading is red","surface":"ui","risk":"low","source":"assumed"}`
+	for _, retry := range []string{csv, filter, ""} {
+		m := &scripted{replies: []json.RawMessage{
+			json.RawMessage(`{"criteria":[` + filter + `,` + csv + `,` + unrelated + `]}`),
+			json.RawMessage(`{"criteria":[` + retry + `]}`),
+		}}
+		out, ev := run(t, req, m, intent.Options{Force: true})
+		if !out.Skip || len(ev.got) != 0 {
+			t.Fatalf("incomplete correction accepted: %+v", out.Criteria)
+		}
+	}
+}
+
+func TestUnfoundedAssumptionStopsBeforeBoot(t *testing.T) {
+	for name, source := range map[string]string{
+		"unrelated search input": `"source":"assumed","diff_line":"+<Input name='search' />"`,
+		"no support":             `"source":"assumed"`,
+		"made up lead":           `"source":"assumed","lead":"f-42"`,
+		"made up quote":          `"source":"stated","quote":"all controls"`,
+		"prompt label":           `"source":"stated","quote":"Description:"`,
+		"file header":            `"source":"assumed","diff_line":"+++ b/src/server/export/query.ts"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			req, m := recorded(t, "vague")
+			reply := json.RawMessage(`{"criteria":[{"given":"the home page","when":"I type in search","then":"the input uses monospace","surface":"ui","risk":"low",` + source + `}]}`)
+			m.replies = []json.RawMessage{reply, reply}
+			out, ev := run(t, req, m, intent.Options{Force: true})
+			if len(m.sent) != 2 || len(ev.got) != 0 || len(out.Criteria) != 0 || !out.Skip || out.Reason != "no_criteria_attempted" || !strings.Contains(out.Stopped, "diff") {
+				t.Fatalf("calls %d, events %d, outcome %+v", len(m.sent), len(ev.got), out)
 			}
 		})
 	}

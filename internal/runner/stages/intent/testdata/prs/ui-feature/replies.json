@@ -29,6 +29,7 @@
         "surface": "ui",
         "risk": "medium",
         "source": "assumed",
+        "diff_line": "+  const rows = await visibleInvoices(req);",
         "route": "/invoices",
         "role": "auditor"
       }
