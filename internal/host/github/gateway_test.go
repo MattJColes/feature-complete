@@ -413,6 +413,44 @@ func TestContextRejectsPushDuringRead(t *testing.T) {
 	}
 }
 
+func TestPRContextRejectsAnEditDuringReadAndAcceptsTheStableRevision(t *testing.T) {
+	const mergeBase = "3333333333333333333333333333333333333333"
+	for _, tc := range []struct {
+		name, title, body, base string
+	}{
+		{"title", "Export filtered invoices", "Export all rows.", testBase},
+		{"body", "Export invoices", "Export selected rows.", testBase},
+		{"base tip", "Export invoices", "Export all rows.", "4444444444444444444444444444444444444444"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			title, body, base := "Export invoices", "Export all rows.", testBase
+			g := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/pulls/7":
+					fmt.Fprintf(w, `{"title":%q,"body":%q,"head":{"sha":%q},"base":{"sha":%q}}`, title, body, testHead, base)
+				case "/compare/" + base + "..." + testHead:
+					if strings.Contains(r.Header.Get("Accept"), "diff") {
+						title, body, base = tc.title, tc.body, tc.base
+						return
+					}
+					fmt.Fprintf(w, `{"merge_base_commit":{"sha":%q}}`, mergeBase)
+				case "/pulls/7/commits", "/pulls/7/files":
+					fmt.Fprint(w, "[]")
+				default:
+					http.NotFound(w, r)
+				}
+			})
+			if got, err := g.PRContext(t.Context()); got != nil || err == nil || !strings.Contains(err.Error(), "pull request changed") {
+				t.Fatalf("accepted mixed inputs or refused for the wrong reason: %+v, %v", got, err)
+			}
+			got, err := g.PRContext(t.Context())
+			if err != nil || got.Title != tc.title || got.Body != tc.body || got.Head.SHA != testHead || got.Base.SHA != mergeBase {
+				t.Fatalf("expected the stable inputs with the same head and merge base: %+v, %v", got, err)
+			}
+		})
+	}
+}
+
 func TestContextRejectsTruncatedPages(t *testing.T) {
 	for _, field := range []string{"changed_files", "commits"} {
 		t.Run(field, func(t *testing.T) {
