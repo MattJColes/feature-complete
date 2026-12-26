@@ -10,8 +10,8 @@ import (
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
 )
 
-func runtimeErrors(root *os.Root, lock *browser.Lock, items []contract.EvidenceItem) ([]string, error) {
-	var errs []string
+func runtimeErrors(root *os.Root, lock *browser.Lock, items []contract.EvidenceItem) (map[string]bool, error) {
+	errs := make(map[string]bool)
 	for _, it := range items {
 		if !evidencefacts.RecordsRuntime(it) {
 			continue
@@ -32,7 +32,7 @@ func runtimeErrors(root *os.Root, lock *browser.Lock, items []contract.EvidenceI
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", it.ID, err)
 		}
-		errs = append(errs, failures...)
+		errs[it.ID] = len(failures) > 0
 	}
 	return errs, nil
 }
