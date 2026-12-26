@@ -68,7 +68,11 @@ is never parsed.
 
 #### Scenario: a quote the pull request never wrote
 - **WHEN** the model marks a criterion `stated` with a quote that is not in the title, body or commit messages
-- **THEN** the criterion is `assumed` and carries no quote
+- **THEN** the criterion needs support as `assumed` and carries no quote
+
+#### Scenario: a generated assumption about an unchanged control
+- **WHEN** a generated assumption cites neither an added or removed line from the supplied diff nor a supplied runtime lead
+- **THEN** the runner asks once for corrected criteria and stops before boot with `no_criteria_attempted` if the assumption still lacks support
 
 #### Scenario: a description that states several behaviours
 - **WHEN** one sentence of the description states a sort order, its default and an error for an unknown value

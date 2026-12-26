@@ -20,13 +20,13 @@ const (
 // inputs is the change as the model may see it: redacted, with infrastructure
 // left out of the diff, but not yet wrapped in markers.
 type inputs struct {
-	// intent is the title, body and commit messages. Quotes are checked
-	// against it.
 	intent     string
+	sources    []string // Exclude prompt labels and quotes spanning different messages.
 	files      string
 	diff       string
 	featureMap string
 	leads      string
+	leadIDs    []string
 }
 
 // gather reads and redacts, with redact, everything the prompts need. Redaction comes
@@ -37,10 +37,14 @@ func gather(req contract.Request, infra []string, redact func(string) string) (i
 		return inputs{}, fmt.Errorf("intent: %w", err)
 	}
 	in := inputs{
-		intent: redact(intentText(req.Change)),
-		files:  redact(fileList(req.Change.Files, infra)),
-		diff:   redact(withoutFiles(diff, infra)),
+		sources: []string{redact(req.Change.Title), redact(req.Change.Body)},
+		files:   redact(fileList(req.Change.Files, infra)),
+		diff:    redact(withoutFiles(diff, infra)),
 	}
+	for _, commit := range req.Change.Commits {
+		in.sources = append(in.sources, redact(commit.Message))
+	}
+	in.intent = redact(intentText(in.sources))
 	if req.FeatureMapPath != "" {
 		featureMap, err := readWorkspace(req.Workspace.Dir, req.FeatureMapPath)
 		if err != nil {
@@ -54,17 +58,20 @@ func gather(req contract.Request, infra []string, redact func(string) string) (i
 			return inputs{}, fmt.Errorf("intent: encode leads: %w", err)
 		}
 		in.leads = redact(string(raw))
+		for _, l := range leads {
+			in.leadIDs = append(in.leadIDs, l.ID)
+		}
 	}
 	return in, nil
 }
 
-func intentText(c contract.Change) string {
+func intentText(sources []string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Title: %s\n\nDescription:\n%s\n", c.Title, c.Body)
-	if len(c.Commits) > 0 {
+	fmt.Fprintf(&b, "Title: %s\n\nDescription:\n%s\n", sources[0], sources[1])
+	if len(sources) > 2 {
 		b.WriteString("\nCommit messages:\n")
-		for _, commit := range c.Commits {
-			fmt.Fprintf(&b, "- %s\n", commit.Message)
+		for _, message := range sources[2:] {
+			fmt.Fprintf(&b, "- %s\n", message)
 		}
 	}
 	return b.String()
@@ -189,6 +196,7 @@ For conversions, pair the input and output of the same example in the same direc
 Never invent a route: start each criterion at a page or endpoint the INTENT, the DIFF or the FEATUREMAP names.
 If a UI change applies only when a flag is on or a control is already visible, put that condition in Given. If the change promises to show the control, keep its appearance in Then.
 Mark a criterion stated only when the INTENT block says it, and copy its words exactly into quote. Mark it assumed when you inferred it from the diff or a lead.
+For each assumption from the DIFF copy the complete added or removed line that supports the expected behaviour into diff_line, including its + or - prefix. Do not use context lines, headers or unchanged controls.
 For each lead about runtime behaviour, write an assumed criterion that would catch the bug it describes, and set lead to its ID.
 Set risk by how much harm a failure would do. Set role to one of the test user roles when the criterion needs a signed-in user. Set route to where the tester should start.
 
@@ -244,3 +252,6 @@ The previous proposal missed an explicit API response claim. For each such claim
 
 const conversionCorrection = `
 The proposal paired empty JSON with XML attributes. Keep the conversion criterion and use a matching input and result grounded in the change. Never copy attributes from another example.`
+
+const sourceCorrection = `
+The proposal included unsupported assumptions. Keep each stated promise with its exact quote. Include only assumptions supported by a changed line in diff_line or an ID from LEADS in lead.`

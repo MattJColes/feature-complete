@@ -25,6 +25,10 @@
             "description": "The exact words from the INTENT block, when stated.",
             "type": "string"
           },
+          "diff_line": {
+            "description": "For a behaviour inferred from the diff, copy one complete supporting added or removed line, including its + or - prefix.",
+            "type": "string"
+          },
           "route": {
             "description": "Where to start: a page path, or a method and a path, that the INTENT, DIFF or FEATUREMAP names.",
             "type": "string"
