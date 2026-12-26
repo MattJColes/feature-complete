@@ -44,3 +44,9 @@ Record the revision, OS, architecture, Docker version, failures and skips
 on [#271](https://github.com/MattJColes/feature-complete/issues/271).
 Compare `docker network ls` and `docker ps -a` before and after teardown.
 Hosted macOS CI skips Docker. It cannot replace a Mac run with Docker.
+
+For a single Linux host, select **Linux Docker acceptance** in Actions
+and run it on `main`. The job tests the selected commit without model
+keys. It lists failures and skips in the summary. Compare the Docker IDs
+in the log. Any change to the network or container set fails the job.
+The separate mutation image checks can skip when their image is absent.

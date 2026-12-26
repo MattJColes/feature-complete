@@ -1,0 +1,74 @@
+name: Linux Docker acceptance
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: linux-docker-acceptance
+
+jobs:
+  acceptance:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90 # Initial limit to tune for the combined suite.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check the host and record versions
+        shell: bash
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          {
+            git rev-parse HEAD
+            uname -sm
+            go version
+            docker version --format 'Docker {{.Server.Version}}'
+            docker compose version
+            google-chrome --version
+            ffmpeg -version | sed -n '1p'
+            ffprobe -version | sed -n '1p'
+          } > "$RUNNER_TEMP/versions"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/versions"
+      - name: Run the full suite and compare Docker IDs
+        shell: bash
+        env:
+          FC_REQUIRE_DOCKER: "1"
+          FC_REQUIRE_FFMPEG: "1"
+          FC_REQUIRE_BROWSER: "1"
+        run: |
+          snapshot() {
+            echo "Docker IDs $1"
+            docker network ls --quiet --no-trunc | sort | tee "$RUNNER_TEMP/networks.$1"
+            docker container ls --all --quiet --no-trunc | sort | tee "$RUNNER_TEMP/containers.$1"
+          }
+          snapshot before
+          status=0
+          results="$RUNNER_TEMP/tests.jsonl"
+          go test -race -p 2 -parallel 2 -count=1 -timeout 30m -json ./... |
+            tee "$results" | jq --unbuffered -j '.Output // empty' || status=$?
+          snapshot after
+          {
+            echo '### Failures and skips'
+            echo '~~~'
+            jq -r 'select(.Action == "fail" or .Action == "skip") | [.Action, .Package, .Test] | @tsv' "$results"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          for kind in networks containers; do
+            if ! diff -u "$RUNNER_TEMP/$kind.before" "$RUNNER_TEMP/$kind.after"; then
+              echo "Docker $kind changed" >> "$GITHUB_STEP_SUMMARY"
+              if (( status == 0 )); then status=1; fi
+            fi
+          done
+          exit "$status"
