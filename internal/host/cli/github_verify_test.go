@@ -227,7 +227,7 @@ func TestGitHubVerifyResumesAfterCrash(t *testing.T) {
 	if first.code == 0 {
 		t.Fatal("first run did not crash")
 	}
-	for _, name := range []string{".fc/state/db-wal", "evidence/first.txt"} {
+	for _, name := range []string{".fc/state/fc-runner.db", "evidence/first.txt"} {
 		if _, err := os.Stat(filepath.Join(".fc-verify", name)); err != nil {
 			t.Fatalf("%v: %s", err, first.stderr)
 		}
@@ -260,7 +260,7 @@ func TestGitHubVerifyRestoresOnlyTheWorkflowCache(t *testing.T) {
 }
 
 func TestGitHubVerifyRejectsUnverifiableState(t *testing.T) {
-	for _, file := range []string{".fc/state/db-wal", "evidence/old.txt", ".fc/state/fcx-inputs-v1.sha256"} {
+	for _, file := range []string{".fc/state/fc-runner.db", "evidence/old.txt", ".fc/state/fcx-inputs-v1.sha256"} {
 		t.Run(file, func(t *testing.T) {
 			prepareGitHubVerify(t, verifyEvent{label: "verify"})
 			path := filepath.Join(".fc-verify", file)
@@ -285,9 +285,18 @@ func TestGitHubVerifyRefusesEvidenceWhenOnlyMetadataSurvived(t *testing.T) {
 		t.Fatal("expected a crash")
 	}
 	restoreVerifyCache(t)
-	if err := os.Rename(".fc-verify/.fc/state/db-wal", "not-restored"); err != nil {
+	if err := os.Rename(".fc-verify/.fc/state/fc-runner.db", "not-restored"); err != nil {
 		t.Fatal(err)
 	}
+	assertNoRecovery(t)
+	writeFile(t, ".fc-verify/.fc/state/fc-runner.db-wal", "orphan")
+	assertNoRecovery(t)
+	writeFile(t, ".fc-verify/.fc/state/fc-runner.db", "")
+	assertNoRecovery(t)
+}
+
+func assertNoRecovery(t *testing.T) {
+	t.Helper()
 	out := runGitHubVerify(t)
 	if out.code == 0 || !strings.Contains(out.stderr, "cached") {
 		t.Fatalf("expected a refusal for missing recovery state, exit %d: %s", out.code, out.stderr)
@@ -346,7 +355,7 @@ func TestGitHubVerifyRefusesInterruptedCacheAfterTextEdit(t *testing.T) {
 			if _, err := os.Stat(".fc-verify/runs"); !os.IsNotExist(err) {
 				t.Fatalf("runner started after edit: %v", err)
 			}
-			for _, name := range []string{".fc/state/db-wal", "evidence/first.txt"} {
+			for _, name := range []string{".fc/state/fc-runner.db", "evidence/first.txt"} {
 				if raw, err := os.ReadFile(filepath.Join(".fc-verify", name)); err != nil || string(raw) != "one" {
 					t.Fatalf("lost interrupted run %s: %v", name, err)
 				}

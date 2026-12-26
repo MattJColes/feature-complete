@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -287,10 +286,14 @@ func bindCIState(req contract.Request, diff string, featureMap []byte) error {
 		if string(saved) != want {
 			return errors.New("cached verification inputs changed or are invalid. Start a new workflow run")
 		}
-		if len(evidence) > 0 && !slices.ContainsFunc(files, func(e fs.DirEntry) bool {
-			return !e.IsDir() && e.Name() != marker
-		}) {
-			return errors.New("cached evidence has no recovery state. Start a new workflow run")
+		if len(evidence) > 0 || len(files) > 1 {
+			db, err := root.Lstat(filepath.Join(state, contract.StateDatabase))
+			if err != nil {
+				return fmt.Errorf("inspect cached recovery database: %w. Start a new workflow run", err)
+			}
+			if !db.Mode().IsRegular() || db.Size() == 0 {
+				return errors.New("cached recovery database is empty or invalid. Start a new workflow run")
+			}
 		}
 		return nil
 	}

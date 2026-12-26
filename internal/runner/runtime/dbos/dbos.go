@@ -21,13 +21,14 @@ import (
 	// Registers the pure-Go modernc.org/sqlite driver for "sqlite:" URLs.
 	_ "github.com/dbos-inc/dbos-transact-golang/dbos/driver/sqlite"
 
+	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
 )
 
 // DatabaseFile is the SQLite file inside the state directory. After a crash
 // the state lives in its -wal file too, so a cache must keep the whole
 // directory.
-const DatabaseFile = "fc-runner.db"
+const DatabaseFile = contract.StateDatabase
 
 // shutdownTimeout bounds Close. A default to tune.
 const shutdownTimeout = 5 * time.Second
