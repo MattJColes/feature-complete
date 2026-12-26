@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/evidencefacts"
 	"github.com/MattJColes/feature-complete/internal/core/injection"
 	"github.com/MattJColes/feature-complete/internal/core/redact"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
@@ -77,26 +78,6 @@ func secretHeader(name string) bool {
 	return false
 }
 
-// exchange is the JSON an exchange item holds.
-type exchange struct {
-	Request  exchangeRequest  `json:"request"`
-	Response exchangeResponse `json:"response"`
-}
-
-type exchangeRequest struct {
-	Method  string            `json:"method"`
-	URL     string            `json:"url"`
-	Headers map[string]string `json:"headers,omitempty"`
-	Body    string            `json:"body,omitempty"`
-}
-
-type exchangeResponse struct {
-	Status        int               `json:"status"`
-	Headers       map[string]string `json:"headers,omitempty"`
-	Body          string            `json:"body"`
-	BodyTruncated bool              `json:"body_truncated,omitempty"`
-}
-
 // Call sends the request. The origin is checked before it is sent. A
 // redirect is not followed: its status and Location are the evidence, and
 // the agent can request the target itself, through the same check.
@@ -144,9 +125,9 @@ func (HTTP) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		body = body[:httpBodyCap]
 	}
 
-	ex := exchange{
-		Request: exchangeRequest{Method: method, URL: target, Headers: shown(req.Header), Body: in.Body},
-		Response: exchangeResponse{
+	ex := evidencefacts.Exchange{
+		Request: evidencefacts.ExchangeRequest{Method: method, URL: target, Headers: shown(req.Header), Body: in.Body},
+		Response: evidencefacts.ExchangeResponse{
 			Status: resp.StatusCode, Headers: shown(resp.Header), Body: string(body), BodyTruncated: truncated,
 		},
 	}

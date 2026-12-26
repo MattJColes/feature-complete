@@ -9,11 +9,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/evidencefacts"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
@@ -239,6 +241,18 @@ func TestCheckRecordsPassAndFail(t *testing.T) {
 		if it.Kind != contract.EvidenceCheck || it.Outcome != tc.want || it.Source != "tool" {
 			t.Errorf("check item = %+v, want outcome %s", it, tc.want)
 		}
+		var saved evidencefacts.CheckRecord
+		if err := json.Unmarshal([]byte(read(t, env, it.ID)), &saved); err != nil {
+			t.Fatal(err)
+		}
+		target, data, err := env.Evidence.Read(saved.Of)
+		if err != nil {
+			t.Fatal(err)
+		}
+		replayed, err := saved.Asserted.Evaluate(target, data, env.Criterion.Surface, env.BaseURL)
+		if err != nil || !reflect.DeepEqual(replayed, saved) {
+			t.Errorf("replay %+v, %v, want %+v", replayed, err, saved)
+		}
 	}
 	if a.posts.Load() != 1 {
 		t.Errorf("posts = %d", a.posts.Load())
@@ -340,6 +354,14 @@ func TestCheckRefuses(t *testing.T) {
 		if !r.IsError || len(r.Items) != 0 {
 			t.Errorf("%s: result = %+v", name, r)
 		}
+	}
+}
+
+func TestCheckRejectsAnEmptyAssertionBeforeReadingEvidence(t *testing.T) {
+	env := newEnv(t, "http://app:3000")
+	r := call(t, tools.Check{}, env, "t01-c1", `{"evidence_id":"ev-9999"}`)
+	if !r.IsError || !strings.Contains(r.Content, "give at least one") {
+		t.Fatalf("empty assertion: %+v", r)
 	}
 }
 
