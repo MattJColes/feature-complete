@@ -100,6 +100,10 @@ SHALL use one provider and one credential set.
 - **THEN** the adapter surfaces the error without an SDK retry
 - **AND** each completion respects the earlier of the caller deadline or two minutes, a default to tune
 
+#### Scenario: a structured reply needs correction
+- **WHEN** a reply fails its schema
+- **THEN** the runner asks once for a corrected reply, counts both requests and retains known usage even if the correction fails
+
 #### Scenario: no triage model
 - **WHEN** `triage_model` is unset
 - **THEN** every call uses `model.model`

@@ -96,20 +96,21 @@ func TestPricesMatchOpenRouterNamesForClaude(t *testing.T) {
 // the price table: an unknown model is not charged the highest list price.
 func TestCostUsesTheProvidersReportedCost(t *testing.T) {
 	u := budget.Cost("deepseek/deepseek-v4.1-flash", model.Usage{
+		Calls:       42,
 		InputTokens: 491_196, OutputTokens: 44_062, CostUSD: 0.0397, CostReported: true,
-	}, 42)
+	})
 	if !near(u.CostUSD, 0.0397) || u.InputTokens != 491_196 || u.OutputTokens != 44_062 || u.ModelCalls != 42 {
 		t.Errorf("Cost = %+v, want the reported $0.0397", u)
 	}
 	// A reported cost of nothing is still a report.
-	if u := budget.Cost("deepseek/deepseek-v4.1-flash", model.Usage{InputTokens: 10, CostReported: true}, 1); u.CostUSD != 0 {
+	if u := budget.Cost("deepseek/deepseek-v4.1-flash", model.Usage{Calls: 1, InputTokens: 10, CostReported: true}); u.CostUSD != 0 {
 		t.Errorf("a reported zero cost became %v", u.CostUSD)
 	}
-	if u := budget.Cost("deepseek/deepseek-v4.1-flash", model.Usage{InputTokens: 10, CostReported: true}, 1); u.UnpricedCalls != 0 {
+	if u := budget.Cost("deepseek/deepseek-v4.1-flash", model.Usage{Calls: 1, InputTokens: 10, CostReported: true}); u.UnpricedCalls != 0 {
 		t.Errorf("a reported cost left %d calls unpriced", u.UnpricedCalls)
 	}
 	// Without a report the table still applies.
-	if u := budget.Cost("anthropic/claude-sonnet-5.5", model.Usage{InputTokens: 1_000_000, CostUSD: 0.01}, 1); !near(u.CostUSD, 2) || u.UnpricedCalls != 0 {
+	if u := budget.Cost("anthropic/claude-sonnet-5.5", model.Usage{Calls: 1, InputTokens: 1_000_000, CostUSD: 0.01}); !near(u.CostUSD, 2) || u.UnpricedCalls != 0 {
 		t.Errorf("an unreported cost = %+v, want the table's 2", u)
 	}
 }
@@ -118,12 +119,12 @@ func TestCostUsesTheProvidersReportedCost(t *testing.T) {
 // one. Its tokens and calls are counted, its spend is not, and the calls
 // are marked unpriced so the run can say max_usd cannot be enforced.
 func TestCostLeavesAnUnknownModelUnpriced(t *testing.T) {
-	u := budget.Cost("gpt-5", model.Usage{InputTokens: 1_000_000, OutputTokens: 200_000, CacheReadTokens: 5}, 3)
+	u := budget.Cost("gpt-5", model.Usage{Calls: 3, InputTokens: 1_000_000, OutputTokens: 200_000, CacheReadTokens: 5})
 	want := runtime.Usage{InputTokens: 1_000_005, OutputTokens: 200_000, ModelCalls: 3, UnpricedCalls: 3}
 	if u != want {
 		t.Errorf("Cost = %+v, want %+v", u, want)
 	}
-	if u := budget.Cost("claude-opus-5-5", model.Usage{InputTokens: 1}, 1); u.UnpricedCalls != 0 {
+	if u := budget.Cost("claude-opus-5-5", model.Usage{Calls: 1, InputTokens: 1}); u.UnpricedCalls != 0 {
 		t.Errorf("a known model left %d calls unpriced", u.UnpricedCalls)
 	}
 }
@@ -142,13 +143,14 @@ func TestUnpricedWarningSaysMaxUSDCannotBeEnforced(t *testing.T) {
 
 func TestCostEstimatesSpendFromTokens(t *testing.T) {
 	u := budget.Cost("claude-opus-5-5", model.Usage{
+		Calls:       3,
 		InputTokens: 1_000_000, OutputTokens: 500_000, CacheReadTokens: 2_000_000, CacheWriteTokens: 1_000_000,
-	}, 3)
+	})
 	// 4 + 10 + 2*0.4 + 5
 	if !near(u.CostUSD, 19.8) || u.InputTokens != 4_000_000 || u.OutputTokens != 500_000 || u.ModelCalls != 3 {
 		t.Errorf("Cost = %+v", u)
 	}
-	if u := budget.Cost("claude-opus-5-5", model.Usage{}, 0); u != (runtime.Usage{}) {
+	if u := budget.Cost("claude-opus-5-5", model.Usage{}); u != (runtime.Usage{}) {
 		t.Errorf("no usage costs %+v", u)
 	}
 }

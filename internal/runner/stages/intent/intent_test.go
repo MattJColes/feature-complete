@@ -378,6 +378,25 @@ func TestTriageFallsBackToTheMainModel(t *testing.T) {
 	}
 }
 
+func TestSchemaCorrectionCountsEveryModelCall(t *testing.T) {
+	req, m := recorded(t, "vague")
+	req.Model.Model = "claude-sonnet-5-5"
+	m.replies = append([]json.RawMessage{json.RawMessage(`{}`)}, m.replies...)
+	out, _ := run(t, req, m, intent.Options{})
+	if len(m.sent) != 3 || out.Spend.ModelCalls != 3 || out.Spend.UnpricedCalls != 2 || out.Spend.InputTokens != 300 {
+		t.Errorf("%d requests, spend %+v", len(m.sent), out.Spend)
+	}
+}
+
+func TestIntentErrorKeepsUsageBeforeFailedCorrection(t *testing.T) {
+	req, m := recorded(t, "vague")
+	m.replies[1] = json.RawMessage(`{}`)
+	out, err := intent.Run(t.Context(), intent.Stage{Model: m, Events: &events{}}, req, intent.Options{})
+	if err == nil || len(m.sent) != 3 || out.Spend.ModelCalls != 3 || out.Spend.InputTokens != 200 {
+		t.Errorf("error %v, %d requests, spend %+v", err, len(m.sent), out.Spend)
+	}
+}
+
 func TestErrorsSurface(t *testing.T) {
 	cases := map[string]func(*contract.Request, *scripted){
 		"no model chosen": func(r *contract.Request, _ *scripted) { r.Model = nil },

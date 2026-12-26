@@ -80,19 +80,19 @@ func PriceOf(name string) (Price, bool) {
 // table for the model that answered. A model the table does not know is
 // not given a made-up price: its tokens and calls are counted, its calls
 // are marked unpriced, and it adds nothing to the spend.
-func Cost(name string, u model.Usage, calls int) runtime.Usage {
+func Cost(name string, u model.Usage) runtime.Usage {
 	out := runtime.Usage{
 		InputTokens:  u.InputTokens + u.CacheReadTokens + u.CacheWriteTokens,
 		OutputTokens: u.OutputTokens,
 		CostUSD:      u.CostUSD,
-		ModelCalls:   calls,
+		ModelCalls:   u.Calls,
 	}
 	if u.CostReported {
 		return out
 	}
 	p, known := PriceOf(name)
 	if !known {
-		out.CostUSD, out.UnpricedCalls = 0, calls
+		out.CostUSD, out.UnpricedCalls = 0, u.Calls
 		return out
 	}
 	out.CostUSD = (float64(u.InputTokens)*p.Input +

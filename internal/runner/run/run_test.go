@@ -86,7 +86,7 @@ type fake struct {
 
 func (f *fake) Intent(ctx context.Context, events intent.Emitter) (intent.Outcome, error) {
 	if f.intentErr != nil {
-		return intent.Outcome{}, f.intentErr
+		return intent.Outcome{Spend: runtime.Usage{InputTokens: 100, ModelCalls: 2, UnpricedCalls: 1}}, f.intentErr
 	}
 	out := intent.Outcome{Class: intent.Runtime, Skip: f.skip != "", Reason: f.skip,
 		Warnings: []contract.Warning{{Code: "infra_not_verified", Message: "infra/main.tf got no criteria."}},
@@ -937,6 +937,9 @@ func TestARejectedModelKeyEndsTheRunNotRunnable(t *testing.T) {
 	}
 	if res.Verdict != contract.VerdictNotRunnable || res.Reason != "no_model_credentials" || f.booted {
 		t.Errorf("verdict %s (%s), booted %v", res.Verdict, res.Reason, f.booted)
+	}
+	if u := wd.written().Usage; u == nil || u.ModelCalls == nil || *u.ModelCalls != 2 || u.InputTokens == nil || *u.InputTokens != 100 || u.EstimatedUSD != nil {
+		t.Errorf("lost known usage or reported an incomplete cost: %+v", u)
 	}
 	if wd.written().Reason != "no_model_credentials" {
 		t.Error("the file disagrees")

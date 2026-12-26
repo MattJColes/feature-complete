@@ -110,7 +110,7 @@ func TestCompleteJSONRetriesOnceWithTheError(t *testing.T) {
 	if !cmp.Equal(json.RawMessage(wantCriteria), got, jsonEqual()) {
 		t.Fatalf("got %s", got)
 	}
-	if resp.Usage != (Usage{InputTokens: 30, OutputTokens: 10}) {
+	if resp.Usage != (Usage{Calls: 2, InputTokens: 30, OutputTokens: 10}) {
 		t.Errorf("usage %+v, want both calls summed", resp.Usage)
 	}
 	if len(c.requests) != 2 {
@@ -170,5 +170,14 @@ func TestCompleteJSONNeedsAnOutput(t *testing.T) {
 	req.Output = nil
 	if _, _, err := CompleteJSON(t.Context(), &scripted{}, req); err == nil {
 		t.Fatal("no error for a request with no output schema")
+	}
+}
+
+func TestFailedSchemaCorrectionRetainsUsage(t *testing.T) {
+	usage := Usage{InputTokens: 12, OutputTokens: 3}
+	c := &scripted{replies: []Response{{JSON: json.RawMessage(`{}`), Usage: usage}}}
+	_, resp, err := CompleteJSON(t.Context(), c, structuredRequest("m"))
+	if err == nil || len(c.requests) != 2 || resp.Usage.Calls != 2 || resp.Usage.InputTokens != usage.InputTokens || resp.Usage.OutputTokens != usage.OutputTokens {
+		t.Errorf("error %v, requests %d, usage %+v", err, len(c.requests), resp.Usage)
 	}
 }

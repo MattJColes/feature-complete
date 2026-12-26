@@ -355,12 +355,13 @@ func modelTurn(ctx context.Context, cfg Config, turn int, req model.Request) (mo
 			if err != nil {
 				return nil, runtime.Usage{}, fmt.Errorf("model turn %d: %w", turn, err)
 			}
+			resp.Usage.Calls = 1
 			b, err := json.Marshal(resp)
 			name := resp.Model
 			if name == "" {
 				name = cfg.ModelName
 			}
-			return b, budget.Cost(name, resp.Usage, 1), err
+			return b, budget.Cost(name, resp.Usage), err
 		})
 	if err != nil {
 		return model.Response{}, fmt.Errorf("agent: %w", err)

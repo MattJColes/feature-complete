@@ -3746,6 +3746,10 @@ your model provider.
     }
     ```
 
+    `model_calls` includes a second request when a structured reply
+    needs a schema correction. The runner allows one such correction.
+    It counts both replies even when the second one still fails.
+
     Each model request has a two-minute timeout, a default to tune.
     A shorter caller deadline wins. The SDK stops on a timeout or HTTP 429
     without sending the request again. Check provider usage before starting

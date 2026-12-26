@@ -106,6 +106,7 @@ const (
 // reported it. The cost only feeds the run's budget: posted output names the
 // model, never a cost.
 type Usage struct {
+	Calls            int
 	InputTokens      int64
 	OutputTokens     int64
 	CacheReadTokens  int64
@@ -130,6 +131,7 @@ func (u Usage) Add(o Usage) Usage {
 		return u
 	}
 	return Usage{
+		Calls:            u.Calls + o.Calls,
 		InputTokens:      u.InputTokens + o.InputTokens,
 		OutputTokens:     u.OutputTokens + o.OutputTokens,
 		CacheReadTokens:  u.CacheReadTokens + o.CacheReadTokens,
