@@ -47,7 +47,7 @@ user with no capabilities.
 
 ## The Post Job
 
-The planned GitHub post job holds a write token. Its input comes from a
+The GitHub post job holds a write token. Its input comes from a
 different job that runs the change. Even a passing run could hand over a
 forged file. The [artifact validator](../decisions/0003-fork-safety-inverts-lgtmaybe.md)
 checks the downloaded folder before any report can be posted.
