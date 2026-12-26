@@ -3,7 +3,7 @@
 ## Purpose
 
 How proposed results and recorded evidence become criterion statuses, a run
-verdict, an exit code, a check run and a commit status. Rules v2 are in
+verdict, an exit code, a check run and a commit status. Rules v3 are in
 ADR 0009; this spec states what the code in `internal/core/verdict` must do.
 
 ## Requirements
@@ -37,14 +37,17 @@ SHALL need a `log` transcript.
 
 ### Requirement: Criterion rules C1 to C8 apply in order
 
-The rules SHALL apply C1 (not attempted), C2 (a failed check: `failed`, or
-`unverified` with `check_disputed` when the model proposed `verified`), C3 and C4
-(proposed failed with or without evidence), C5 (verified without sufficient
-evidence), C6 (runtime errors in the window), C7 (verified) and C8
-(anything else) in that order, and record the rule and reason code on each
-criterion. No rule MAY turn `unverified` into `verified`.
+The rules SHALL record the first matching rule and reason for each criterion.
+Apply C1 (no attempt), C2 (failed check), C3 and C4 (proposed failure with
+or without evidence), C5 (missing interaction or outcome proof), C6 (runtime
+errors in the window), C7 (verified) and C8 (otherwise) in order. No rule
+MAY promote an unverified proposal.
 
 <!-- anchor: verdict-and-gating.criterion-rules -->
+
+#### Scenario: interaction without the expected result
+- **WHEN** a verified proposal has surface evidence but lacks a passing check for the expected result
+- **THEN** C5 returns `unverified` with reason `missing_outcome_check`
 
 #### Scenario: a failed check disputes a verified claim
 - **WHEN** the model proposes `verified` and a valid check item has `outcome: fail`

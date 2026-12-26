@@ -1096,3 +1096,36 @@ func TestVerifyAgentLeads(t *testing.T) {
 		t.Fatalf("leads %+v", leads)
 	}
 }
+
+func TestVerifyPreservesAnEarlierContractRun(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: verified", "")
+	if o := fcx(t, "verify"); o.code != 0 {
+		t.Fatal(o.stderr)
+	}
+	path := filepath.Join(runDir(t, root), requestFile)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := bytes.Replace(raw, []byte(`"5.0"`), []byte(`"4.5"`), 1)
+	if bytes.Equal(raw, old) {
+		t.Fatal("missing contract version")
+	}
+	writeFile(t, path, string(old))
+	if o := fcx(t, "verify"); o.code != 3 || !strings.Contains(o.stderr, "--output") {
+		t.Errorf("exit %d: %s", o.code, o.stderr)
+	}
+	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(old, after) {
+		t.Fatal("replaced an older run")
+	}
+
+	writeFile(t, filepath.Join(root, "another.txt"), "new head")
+	gitIn(t, root, "add", "another.txt")
+	gitIn(t, root, "commit", "-m", "test: change the head")
+	if o := fcx(t, "verify", "--output", filepath.Dir(path)); o.code != 3 || !strings.Contains(o.stderr, "--output") {
+		t.Errorf("different head, exit %d: %s", o.code, o.stderr)
+	}
+	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(old, after) {
+		t.Fatal("overwrote an older run for another key")
+	}
+}

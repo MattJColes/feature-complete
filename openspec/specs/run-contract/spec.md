@@ -20,7 +20,7 @@ token or store credential; model credentials travel only as environment.
 
 #### Scenario: a request is written
 - **WHEN** `fcx verify` starts a run
-- **THEN** the run directory holds a schema-valid `run-request.json` with `rules_version` 1
+- **THEN** the run directory holds a schema-valid `run-request.json` with `rules_version` 3
 
 #### Scenario: a token in the environment
 - **WHEN** `GITHUB_TOKEN` is set in `fcx`'s environment

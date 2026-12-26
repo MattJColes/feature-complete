@@ -97,12 +97,14 @@ func checkIsolatedExchanges(t *testing.T, wd *world, stages *isolatedStages, got
 			t.Errorf("%s closed=%v record=%q, want %s", a.id, a.closed, a.record, id)
 		}
 		c := got.Criteria[i]
-		if len(c.EvidenceIDs) != 1 {
-			t.Fatalf("missing exchange: %+v", c)
+		if len(c.EvidenceIDs) != 2 {
+			t.Fatalf("missing exchange or its check: %+v", c)
 		}
-		item, _, err := wd.w.Read(c.EvidenceIDs[0])
-		if err != nil || item.Path != "exercise/"+id+"/attempt-1/http.json" {
-			t.Errorf("%s path %s: %v", id, item.Path, err)
+		for n, file := range []string{"exercise/" + id + "/attempt-1/http.json", id + "/a1/t02-c1-check.json"} {
+			item, _, err := wd.w.Read(c.EvidenceIDs[n])
+			if err != nil || item.Path != file {
+				t.Errorf("%s path %s: %v", id, item.Path, err)
+			}
 		}
 	}
 }

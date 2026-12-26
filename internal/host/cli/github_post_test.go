@@ -403,9 +403,9 @@ func TestGitHubPostGatePolicies(t *testing.T) {
 				case contract.VerdictNotApplicable, contract.VerdictNotRunnable:
 					r.Criteria = []contract.CriterionResult{}
 				case contract.VerdictVerified:
-					r.Criteria = r.Criteria[:1]
+					r.Criteria = r.Criteria[4:5] // Only ac-5 has a matching outcome check.
 				case contract.VerdictPartiallyVerified:
-					r.Criteria = []contract.CriterionResult{r.Criteria[0], r.Criteria[3]}
+					r.Criteria = []contract.CriterionResult{r.Criteria[4], r.Criteria[3]}
 				}
 				gate, err := verdict.Gate(tc.result, verdict.Partial(policy))
 				if err != nil {
