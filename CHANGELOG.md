@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.26.0](https://github.com/MattJColes/feature-complete/compare/v0.25.0...v0.26.0) (2026-12-26)
+
+
+### Features
+
+* compare numbered author corrections against trusted criteria ([6d8dfca](https://github.com/MattJColes/feature-complete/commit/6d8dfca7f487083840bdb7bdc6c5d2657b28198715f9a671b240cf2920ba7001))
+
+
+### Bug Fixes
+
+* bound model calls and account for schema corrections ([b83e006](https://github.com/MattJColes/feature-complete/commit/b83e0065a2ef308493ed56eaa5b158d71947b00aaba5d04fa070bad81c12aa28))
+* bound model requests and stop automatic POST retries ([1a7a3ca](https://github.com/MattJColes/feature-complete/commit/1a7a3cac5c521da0707d7fcb040c1c00ddc25f904d307f3e4395fb8dd71d0b25))
+* build the matching runner image for Mac integration fixtures ([801b34c](https://github.com/MattJColes/feature-complete/commit/801b34ccc75c593c82ca1883676c2563d08d53b649e88ce68d37cf2bfe76effc))
+* build the matching runner image for Mac integration fixtures ([14dce4c](https://github.com/MattJColes/feature-complete/commit/14dce4c0e47a56167bfefe60f91db8a42013e17d0382e04ce2b2473677128f5c))
+* check author correction lists without dispatching unverified replay ([bc7dc0d](https://github.com/MattJColes/feature-complete/commit/bc7dc0d91bbc27676823c3fa7f14cd3c8fa69f24dbd59180682ae4976731754c))
+* check correction lists and refuse unverified selective replay ([c367899](https://github.com/MattJColes/feature-complete/commit/c3678998c43bd045598bf06ca13b4ff78e2cb82a9c9ba52edc67c5e6afbb2afc))
+* check criteria permissions before reading the pull request ([3efe8b9](https://github.com/MattJColes/feature-complete/commit/3efe8b968980275c7be8845e7c83dfa50aa0e60a672aa9c5cf852d9cbf3dee57))
+* **cli:** recheck intent after pull request text changes ([e84a32f](https://github.com/MattJColes/feature-complete/commit/e84a32f07ae828a83a6f97c0cca2cf6661edadc563d771b91b5832e83727ab05))
+* **cli:** recheck intent after pull request text changes ([8dadbc2](https://github.com/MattJColes/feature-complete/commit/8dadbc2eaa8cdd62f5f5097d186f29c1d5f62da6e6f77edb673b653a3610275a))
+* count failed model attempts without inventing spend ([55dcf77](https://github.com/MattJColes/feature-complete/commit/55dcf7747395aa5ca72d221642add4f1a8ac890a3efc442402e3734e1ef17587))
+* count schema corrections and retain known model usage ([23f5f32](https://github.com/MattJColes/feature-complete/commit/23f5f32c6f4d1dab86101ff1d939bb1297d23e3e88094160205eca296a99a702))
+* distinguish gateway startup from host reachability ([803a531](https://github.com/MattJColes/feature-complete/commit/803a53105ccd4ef9170e0f50fce90a0e4691f802ebaf774629eab6a343b2e5a5))
+* explain partial results and verify both gate policies ([408b103](https://github.com/MattJColes/feature-complete/commit/408b1034079cd59806e7f500c1999ddbd67663aace48cb7c504f65f51e95bddb))
+* explain partial results and verify both gate policies ([03b007d](https://github.com/MattJColes/feature-complete/commit/03b007d65010eeebd1d11e6f1064290024939fd97d6efab48cdbbb9ab0fec709))
+* **github:** reject changes to PR text during context reads ([1451e7e](https://github.com/MattJColes/feature-complete/commit/1451e7e0969f490b76d99c83f93ccc271a7c016fc997e100dbd86be1aeac70e0)), refs [#302](https://github.com/MattJColes/feature-complete/issues/302)
+* guide recovery after repeated browser and assertion errors ([69ea5c7](https://github.com/MattJColes/feature-complete/commit/69ea5c784cddcbb56dda440560f85e48c974cf6d391804dfbcec70057334f870))
+* guide recovery after repeated browser and assertion errors ([86c9e9c](https://github.com/MattJColes/feature-complete/commit/86c9e9cd80fe3e4cb4eacfb7b93f6809bb916cfa2f013f26a25e222e0bb13b4c))
+* post a blocking GitLab status for non-runnable checks ([4b5a0d3](https://github.com/MattJColes/feature-complete/commit/4b5a0d302f62c584ee57abcb9fe8631cfb74115d5f70f155539e3f7c6da7efb8))
+* post a blocking GitLab status for non-runnable checks ([bfcc673](https://github.com/MattJColes/feature-complete/commit/bfcc67391739b190cbeccc77ebc34204f210f15a45a6f596bda804e1fb71a856))
+* refuse selective runs without verified prior evidence ([e48990b](https://github.com/MattJColes/feature-complete/commit/e48990bffe963e590b006a3ab694b5591045b5f9b0b9de0cea462437e68bb61b))
+* refuse unbound reruns and select changed criteria ([82c2d8c](https://github.com/MattJColes/feature-complete/commit/82c2d8cd50d607638c27a4000f48cc090c28c2f23cfce6a00e6aa80e5ba19e08))
+* refuse unsafe calls after an interrupted submission ([13025d8](https://github.com/MattJColes/feature-complete/commit/13025d80fcb34e0a887dfc1dba8a63f2a7e25dcc29d7269d5d72b1042e3c275f))
+* refuse unsafe calls after an interrupted submission ([7b5aa0f](https://github.com/MattJColes/feature-complete/commit/7b5aa0ff49a8320921bff183fec5dbfb71380518f601b80b613a5800a8e83252))
+* require citations for generated assumptions ([5d9f270](https://github.com/MattJColes/feature-complete/commit/5d9f27009e8c970ef6f04abac7bf1e737f31f88d38050c6b93a31161ce54cbe9))
+* require citations for generated assumptions ([8a00ac9](https://github.com/MattJColes/feature-complete/commit/8a00ac956c61be8829c4b67430a3eec07d80ac3ef6908d676883ba9f646a5e81))
+* **sandbox:** bound each gateway and browser readiness dial ([9e6e9a3](https://github.com/MattJColes/feature-complete/commit/9e6e9a37ec0cab87575a8e791d7f3ae16da6b90da1d4dd75f57e78d0c3c86976))
+* **sandbox:** bound each gateway and browser readiness dial ([5929c57](https://github.com/MattJColes/feature-complete/commit/5929c57f7c99d2d71ccfb27e14137047bb2e018008001d17aa90f12f44c133f0))
+* **sandbox:** distinguish gateway reachability from startup ([a9ae76a](https://github.com/MattJColes/feature-complete/commit/a9ae76a8211f40243a91ef5e29078b18a64b610c3adb802d0e17958c2cee5356))
+* **tests:** respect runner placement in Docker fixtures ([183307f](https://github.com/MattJColes/feature-complete/commit/183307f6b97625267b2f736c891703c3416f2b85220127cf403fce714fd1c6c9))
+* **tests:** respect runner placement in Docker fixtures ([016581f](https://github.com/MattJColes/feature-complete/commit/016581f7978ae76150669891b7d2dc687988944a50360a1304efad6e8bfcfc71))
+* **tests:** use the pinned BusyBox image for shell fixtures ([5736344](https://github.com/MattJColes/feature-complete/commit/5736344305c86f31d76a6b9a7a1142d33d4c5339d8b841ecffaaf384e258817a))
+* use pinned BusyBox for command and worker fixtures ([41f6659](https://github.com/MattJColes/feature-complete/commit/41f665907d18857901cd4472205a742aaccbdd70d872ac82fc7fe603d1073ae3))
+* **verdict:** count runtime errors only within valid evidence windows ([a873a86](https://github.com/MattJColes/feature-complete/commit/a873a8607b4620b04428ee1841a038dd79b375c1a93cb3f513aea00c51ea2360))
+* **verdict:** count runtime errors only within valid evidence windows ([166de7c](https://github.com/MattJColes/feature-complete/commit/166de7cd6395bd408708daab7c17e48591a9247d873b15c4550c0341e451a7e7))
+
 ## [0.25.0](https://github.com/MattJColes/feature-complete/compare/v0.24.4...v0.25.0) (2026-12-23)
 
 
