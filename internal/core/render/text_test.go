@@ -197,3 +197,24 @@ func TestOutsideCallsShowAnswersAndChangedFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestPartialPassStillExplainsWhatIsUnknown(t *testing.T) {
+	r := contract.Result{
+		Verdict: contract.VerdictPartiallyVerified,
+		Gate:    contract.Gate{ExitCode: 0, CheckConclusion: "neutral", CommitStatus: "success"},
+		Criteria: []contract.CriterionResult{{
+			Criterion: contract.Criterion{Number: 1, Then: "the invoice downloads"},
+			Status:    contract.StatusUnverified, ReasonCode: "no_evidence",
+		}},
+	}
+	out := Human(r, contract.EvidenceIndex{}, HumanOptions{})
+	for _, want := range []string{
+		"Partial results exit 0 (gate.partial: pass). No criterion failed.",
+		"unverified", "The invoice downloads", "no evidence",
+		"fcx verify --output .fc/retry",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in %s", want, out)
+		}
+	}
+}

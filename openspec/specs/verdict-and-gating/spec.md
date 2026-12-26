@@ -108,6 +108,10 @@ neutral pass for `partially_verified`. The check run SHALL be named
 
 <!-- anchor: verdict-and-gating.gate -->
 
+#### Scenario: a partial report
+- **WHEN** the verdict is `partially_verified`
+- **THEN** the terminal, agent, Markdown and HTML reports name the partial policy, distinguish unverified criteria from failures and explain how to retry in a new folder
+
 #### Scenario: not runnable on GitHub
 - **WHEN** the verdict is `not_runnable`
 - **THEN** the check conclusion is `action_required` and the CLI exits 2

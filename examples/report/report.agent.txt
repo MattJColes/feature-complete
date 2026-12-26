@@ -1,5 +1,5 @@
 feature-complete ran this change: failed, 3 of 5 criteria verified (rules v2, rule V4, exit 1).
-Act as the developer: fix each criterion that is not verified and each confirmed finding below, then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.
+Investigate unverified criteria before changing code. Review failed criteria and confirmed findings. Suggested fixes are advisory. Evidence paths are relative to the run folder.
 warning dependency_refused: The gateway refused metrics.test.
 
 Outside calls
