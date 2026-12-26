@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -13,9 +12,7 @@ import (
 )
 
 func TestCLIWithoutWebEndpoints(t *testing.T) {
-	options := exportOptions{container: os.Getenv("FC_RUNNER") == "container" ||
-		(runtime.GOOS == "darwin" && os.Getenv("FC_RUNNER") == "")}
-	run := verifyFixture(t, options, fixtureChange{
+	run := verifyFixture(t, exportOptions{}, fixtureChange{
 		app: "greet", change: "welcome", message: "Welcome people by name",
 		model: &exportModel{t: t, criteria: `{"criteria":[{"given":"a name","when":"the user runs greet.sh Alice","then":"the greeting includes Alice","surface":"cli","risk":"medium","source":"stated","quote":"Welcome people by name"}]}`,
 			turns: []loopTurn{
@@ -72,9 +69,8 @@ func checkTranscripts(t *testing.T, run *exportRun, want ...transcript) {
 }
 
 func TestWorkerReportsCompletionDuplicateAndTimeout(t *testing.T) {
-	options := exportOptions{container: os.Getenv("FC_RUNNER") == "container" || (runtime.GOOS == "darwin" && os.Getenv("FC_RUNNER") == "")}
 	deliver := loopTurn{"shell", `{"service":"tool","command":["sh","/jobs.sh","deliver"]}`}
-	run := verifyFixture(t, options, fixtureChange{
+	run := verifyFixture(t, exportOptions{}, fixtureChange{
 		app: "greet", change: "worker", message: "Greet once and report a missing job",
 		model: &exportModel{t: t, criteria: `{"criteria":[{"given":"a greeting worker","when":"job 7 arrives twice and job 8 is missing","then":"job 7 completes once and job 8 times out","surface":"cli","risk":"medium","source":"stated","quote":"Greet once and report a missing job"}]}`,
 			turns: []loopTurn{
