@@ -2,6 +2,7 @@
 
 - [x] Reproduce ignored edits and verify the created-event and writer gate.
 - [x] Validate the numbered list on an open PR. Explain rejected input without repeating it. Leave dispatch disabled.
+- [x] Compare the full list against supplied trusted criteria locally. Reject omissions and renumbering. Retain unchanged criteria and select only edits and additions for fresh checks.
 
 ## Selective replay
 
