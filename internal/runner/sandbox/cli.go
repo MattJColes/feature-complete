@@ -19,8 +19,8 @@ import (
 // or change the live app's processes, memory or scratch files, and nothing
 // one command leaves behind outside a volume is there for the next. It
 // carries the sandbox's labels, so Close and a later boot's reaper remove
-// it if the call is cut off. An error means the call could not run or its
-// output was too large to keep as a complete transcript.
+// it if the call is cut off. An error means the command did not finish
+// with an exit code or its output was too large for a complete transcript.
 func (s *Sandbox) Run(ctx context.Context, service string, args ...string) (output string, exit int, err error) {
 	if len(args) == 0 {
 		return "", -1, errors.New("run a command: no program")
@@ -45,6 +45,12 @@ func (s *Sandbox) Run(ctx context.Context, service string, args ...string) (outp
 		if _, rerr := s.docker.output(rmCtx, "rm", "-f", name); rerr != nil {
 			fmt.Fprintf(s.opts.Log, "fc-sandbox: remove %s after its call was stopped: %v\n", name, rerr)
 		}
+	}
+	if exit < 0 {
+		if err == nil {
+			err = errors.New("run a command: Docker client stopped without an exit code; transcript withheld")
+		}
+		return "", -1, err
 	}
 	if truncated {
 		return "", -1, fmt.Errorf("run a command: output exceeded %d bytes; transcript withheld", limit)

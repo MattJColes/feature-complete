@@ -262,3 +262,21 @@ func TestTranscriptRequiresExpectedExitAndOutput(t *testing.T) {
 		t.Fatalf("expected timeout: %v, %v", ok, err)
 	}
 }
+
+func TestTranscriptAbsenceRequiresUnredactedOutputOnly(t *testing.T) {
+	want := evidencefacts.Expectation{Kind: "transcript", Assertion: evidencefacts.Assertion{Absent: "obsolete"}}
+	for _, tc := range []struct {
+		name, raw string
+		proven    bool
+	}{
+		{"argument", "$ export --key [REDACTED]\nclean\n[exit 0]\n", true},
+		{"output", "$ export\n[REDACTED]\n[exit 0]\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := recordedProof(t, contract.SurfaceCLI, want, tc.raw)
+			if ok, err := p.verify(want); err != nil || ok != tc.proven {
+				t.Fatalf("absence proven = %t, %v, want %t", ok, err, tc.proven)
+			}
+		})
+	}
+}
