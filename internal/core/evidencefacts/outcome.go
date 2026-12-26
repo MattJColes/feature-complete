@@ -219,7 +219,7 @@ func observedOutput(it contract.EvidenceItem, data []byte, a Assertion, expected
 			return false, fmt.Errorf("incomplete browser property")
 		}
 	case TranscriptKind:
-		_, exit, err := transcriptOutput(data)
+		body, exit, err := transcriptOutput(data)
 		if err != nil {
 			return false, err
 		}
@@ -227,6 +227,7 @@ func observedOutput(it contract.EvidenceItem, data []byte, a Assertion, expected
 		if expected != nil {
 			wantExit = expected.ExitCode
 		}
+		data = body
 		if exit != wantExit {
 			return false, nil
 		}
