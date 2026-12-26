@@ -317,6 +317,16 @@ func TestActionsAreCounted(t *testing.T) {
 	}
 }
 
+func TestFailedTurnCountsAnUnpricedAttempt(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, m, rt := setup(t, a.srv.URL)
+	cfg.ModelName = "claude-sonnet-5-5"
+	_, err := agent.Loop(t.Context(), cfg, env, "")
+	if got := rt.Usage(); err == nil || len(m.sent) != 1 || got.ModelCalls != 1 || got.UnpricedCalls != 1 || got.CostUSD != 0 {
+		t.Fatalf("error %v, requests %d, usage %+v", err, len(m.sent), got)
+	}
+}
+
 func TestLoopErrorsSurface(t *testing.T) {
 	a := newVoidApp(t)
 	cfg, env, _, _ := setup(t, a.srv.URL)

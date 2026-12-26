@@ -95,6 +95,16 @@ SHALL use one provider and one credential set.
 
 <!-- anchor: cost-and-budget.tiers -->
 
+#### Scenario: provider timeout or throttle
+- **WHEN** either tier times out or receives HTTP 429
+- **THEN** the adapter surfaces the error without an SDK retry
+- **AND** usage counts the attempted call and omits the total spend estimate if the failed request supplied no cost report
+- **AND** each completion respects the earlier of the caller deadline or two minutes, a default to tune
+
+#### Scenario: a structured reply needs correction
+- **WHEN** a reply fails its schema
+- **THEN** the runner asks once for a corrected reply, counts both requests and retains known usage even if the correction fails
+
 #### Scenario: no triage model
 - **WHEN** `triage_model` is unset
 - **THEN** every call uses `model.model`

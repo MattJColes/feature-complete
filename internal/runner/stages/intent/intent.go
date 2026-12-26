@@ -104,7 +104,7 @@ func Run(ctx context.Context, s Stage, req contract.Request, opts Options) (Outc
 			class, usage, err := triage(ctx, s.Model, req.Model.Triage(), in)
 			out.spent(req.Model.Triage(), usage)
 			if err != nil {
-				return Outcome{}, err
+				return out, err
 			}
 			out.Class = class
 			if class != Runtime {
@@ -136,7 +136,7 @@ func Run(ctx context.Context, s Stage, req contract.Request, opts Options) (Outc
 		var err error
 		dropped, err = out.generate(ctx, s.Model, req.Model.Model, in, &req.Manifest)
 		if err != nil {
-			return Outcome{}, err
+			return out, err
 		}
 	}
 	out.Warnings = append(out.Warnings, dropped...)
@@ -160,10 +160,10 @@ func skip(out Outcome, class Class) Outcome {
 	return out
 }
 
-// spent adds one model call's usage, priced for the model that answered.
+// spent adds a request and any schema correction, priced for the model that answered.
 func (o *Outcome) spent(name string, u model.Usage) {
 	o.Usage = o.Usage.Add(u)
-	o.Spend = o.Spend.Add(budget.Cost(name, u, 1))
+	o.Spend = o.Spend.Add(budget.Cost(name, u))
 }
 
 // maxWorkspaceRead caps how much of one workspace file the stage reads. The

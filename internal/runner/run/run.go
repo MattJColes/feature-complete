@@ -265,10 +265,10 @@ func (r *Runner) intentStage(ctx context.Context, s *state) error {
 		// output, so a resumed run reads the same ending.
 		var reasoned interface{ Reason() string }
 		if errors.As(err, &reasoned) {
-			out, err = intent.Outcome{Skip: true, Reason: reasoned.Reason(), Stopped: r.d.Evidence.Redact(err.Error())}, nil
+			out, err = intent.Outcome{Skip: true, Spend: out.Spend, Reason: reasoned.Reason(), Stopped: r.d.Evidence.Redact(err.Error())}, nil
 		}
 		if err != nil {
-			return nil, runtime.Usage{}, err
+			return nil, out.Spend, err
 		}
 		b, err := json.Marshal(out)
 		return b, out.Spend, err

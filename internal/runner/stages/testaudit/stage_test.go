@@ -581,8 +581,8 @@ func TestAMappingReplyThatNeverFitsKeepsTheSuiteAndTheRevertCheck(t *testing.T) 
 	if !strings.Contains(mapped.Body, "does not match its schema") {
 		t.Errorf("mapping finding body = %q, want the model error", mapped.Body)
 	}
-	if got := out.Spend; got.ModelCalls != 1 || got.InputTokens == 0 {
-		t.Errorf("spend = %+v, want the mapping call counted", got)
+	if got := out.Spend; got.ModelCalls != 2 || got.InputTokens != 20 {
+		t.Errorf("spend = %+v, want the mapping and correction counted", got)
 	}
 }
 

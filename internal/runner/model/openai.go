@@ -75,7 +75,10 @@ func (c *openaiClient) Complete(ctx context.Context, req Request) (Response, err
 	if err != nil {
 		return Response{}, err
 	}
-	cc, err := c.client.Chat.Completions.New(ctx, params)
+	ctx, cancel := context.WithTimeout(ctx, completionTimeout)
+	defer cancel()
+	// A timed-out generation can already have been billed.
+	cc, err := c.client.Chat.Completions.New(ctx, params, option.WithMaxRetries(0))
 	if err != nil {
 		return Response{}, openaiError(c.provider, err)
 	}
