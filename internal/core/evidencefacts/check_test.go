@@ -27,10 +27,16 @@ func TestReplayUsesTheRecordedResult(t *testing.T) {
 			"Page URL: http://app/saved\n- text: saved", "Page URL: http://app/edit\n- link: /saved"},
 		{"shell output", contract.SurfaceCLI, contract.EvidenceItem{Kind: contract.EvidenceLog, Subkind: "transcript", Tool: "shell"},
 			evidencefacts.Assertion{Contains: "exported 3 rows"},
-			"exported 3 rows\nexit 0", "exported 0 rows\nexit 0"},
+			"$ export\nexported 3 rows\n[exit 0]\n", "$ export\nexported 0 rows\n[exit 0]\n"},
+		{"argument excluded", contract.SurfaceCLI, contract.EvidenceItem{Kind: contract.EvidenceLog, Subkind: "transcript", Tool: "shell"},
+			evidencefacts.Assertion{Absent: "obsolete"},
+			"$ export --exclude obsolete\nclean\n[exit 0]\n", "$ export\nobsolete\n[exit 0]\n"},
+		{"footer excluded", contract.SurfaceCLI, contract.EvidenceItem{Kind: contract.EvidenceLog, Subkind: "transcript", Tool: "shell"},
+			evidencefacts.Assertion{Contains: "[exit 0]"},
+			"$ export\n[exit 0]\n[exit 0]\n", "$ export\nclean\n[exit 0]\n"},
 		{"worker completion", contract.SurfaceCLI, contract.EvidenceItem{Kind: contract.EvidenceLog, Subkind: "transcript", Tool: "shell"},
 			evidencefacts.Assertion{Contains: "job 7 completed"},
-			"job 7 completed", "job 7 queued\njob 8 completed"},
+			"$ jobs\njob 7 completed\n[exit 0]\n", "$ jobs\njob 7 queued\njob 8 completed\n[exit 0]\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.item.ID = "ev-0001"

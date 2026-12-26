@@ -179,6 +179,17 @@ func TestProofRequiresObservedOutput(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := recordedProof(t, tc.surface, tc.want, tc.raw)
+			if tc.want.Kind == evidencefacts.TranscriptKind {
+				if p.items[1].Outcome != "fail" {
+					t.Fatal("transcript metadata passed the live check")
+				}
+				p.items[1].Outcome = "pass"
+				p.set(1, strings.Replace(p.data["ev-0002"], `"outcome":"fail"`, `"outcome":"pass"`, 1))
+				if ok, err := p.verify(tc.want); ok || err == nil {
+					t.Fatalf("expected inconsistent transcript check, got %v, %v", ok, err)
+				}
+				return
+			}
 			if p.items[1].Outcome != "pass" {
 				t.Fatal("fixture needs a passing check")
 			}

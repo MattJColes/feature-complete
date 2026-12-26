@@ -219,15 +219,9 @@ func observedOutput(it contract.EvidenceItem, data []byte, a Assertion, expected
 			return false, fmt.Errorf("incomplete browser property")
 		}
 	case TranscriptKind:
-		// The shell tool records the command and exit code around stdout.
-		command, body, found := bytes.Cut(data, []byte("\n"))
-		end := bytes.LastIndex(body, []byte("\n[exit "))
-		if !found || !bytes.HasPrefix(command, []byte("$ ")) || end < 0 || !bytes.HasSuffix(body, []byte("]\n")) {
-			return false, fmt.Errorf("incomplete shell transcript")
-		}
-		exit, err := strconv.Atoi(string(body[end+len("\n[exit ") : len(body)-2]))
-		if err != nil || exit < 0 || exit > 255 {
-			return false, fmt.Errorf("invalid shell exit")
+		_, exit, err := transcriptOutput(data)
+		if err != nil {
+			return false, err
 		}
 		wantExit := 0
 		if expected != nil {
@@ -236,9 +230,21 @@ func observedOutput(it contract.EvidenceItem, data []byte, a Assertion, expected
 		if exit != wantExit {
 			return false, nil
 		}
-		if a.Contains != "" && !bytes.Contains(body[:end], []byte(a.Contains)) {
-			return false, nil
-		}
 	}
 	return a.Absent == "" || !bytes.Contains(data, []byte(redact.Placeholder)), nil
+}
+
+// The shell tool escapes newlines in the command. Only the last exit
+// marker is metadata, since the program can print its own markers.
+func transcriptOutput(data []byte) ([]byte, int, error) {
+	command, body, found := bytes.Cut(data, []byte("\n"))
+	end := bytes.LastIndex(body, []byte("\n[exit "))
+	if !found || !bytes.HasPrefix(command, []byte("$ ")) || end < 0 || !bytes.HasSuffix(body, []byte("]\n")) {
+		return nil, 0, fmt.Errorf("incomplete shell transcript")
+	}
+	exit, err := strconv.Atoi(string(body[end+len("\n[exit ") : len(body)-2]))
+	if err != nil || exit < 0 || exit > 255 {
+		return nil, 0, fmt.Errorf("invalid shell exit")
+	}
+	return body[:end], exit, nil
 }
