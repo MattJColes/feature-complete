@@ -200,7 +200,7 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 				results = append(results, model.ToolResult{CallID: tc.ID, Content: problem, IsError: true})
 				continue
 			}
-			r, err := toolCall(ctx, cfg, env, turn, i+1, tc)
+			r, err := toolCall(ctx, cfg, env, turn, i+1, tc, len(out.Interrupted) > 0)
 			if err != nil {
 				return Outcome{}, err
 			}
@@ -387,17 +387,23 @@ type callResult struct {
 
 // toolCall is one recorded tool call, in the tool's replay class. An unsafe
 // call a crash cut off comes back as interrupted and is not repeated.
-func toolCall(ctx context.Context, cfg Config, env *tools.Env, turn, n int, tc model.ToolCall) (callResult, error) {
+func toolCall(ctx context.Context, cfg Config, env *tools.Env, turn, n int, tc model.ToolCall, interrupted bool) (callResult, error) {
 	tool, ok := cfg.Tools[tc.Name]
 	if !ok {
 		return callResult{Result: tools.Result{Content: fmt.Sprintf("there is no tool %q", tc.Name), IsError: true}}, nil
 	}
 	call := tools.Call{Key: fmt.Sprintf("t%02d-c%d", turn, n), Input: tc.Input}
-	raw, err := cfg.Runtime.Step(ctx, fmt.Sprintf("turn-%02d/call-%d/%s", turn, n, tc.Name), tool.Class(tc.Input),
+	class := tool.Class(tc.Input)
+	raw, err := cfg.Runtime.Step(ctx, fmt.Sprintf("turn-%02d/call-%d/%s", turn, n, tc.Name), class,
 		func(ctx context.Context) ([]byte, runtime.Usage, error) {
 			// Guard fresh calls inside the step so older recorded results still replay.
 			if proposalOnly(turn, cfg.MaxTurns) {
 				b, err := json.Marshal(tools.Result{Content: "only propose is available", IsError: true})
+				return b, runtime.Usage{}, err
+			}
+			// A model retry is a new durable step, even for the same effect.
+			if interrupted && class == runtime.Unsafe {
+				b, err := json.Marshal(tools.Result{Content: "An earlier call was interrupted. Only safe observations, checks and a proposal are allowed for the rest of this attempt.", IsError: true})
 				return b, runtime.Usage{}, err
 			}
 			r, err := tool.Call(ctx, env, call)
@@ -410,7 +416,7 @@ func toolCall(ctx context.Context, cfg Config, env *tools.Env, turn, n int, tc m
 	if errors.Is(err, runtime.ErrInterrupted) {
 		return callResult{
 			Result: tools.Result{
-				Content: "interrupted: this call began before the runner crashed and was not repeated. Its effect is unknown; check the app's state before you go on.",
+				Content: "interrupted: this call began before the runner crashed and was not repeated. Its effect is unknown. Use only safe observations and checks, then propose.",
 				IsError: true,
 			},
 			interrupted: true,

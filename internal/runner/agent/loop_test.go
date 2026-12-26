@@ -578,3 +578,31 @@ func TestRepeatedToolErrorsOfferRecoveryWithoutClaimingProof(t *testing.T) {
 		}
 	}
 }
+
+func TestInterruptedAttemptAllowsObservationsButNoFurtherUnsafeCalls(t *testing.T) {
+	app := newVoidApp(t)
+	submit := use("http", `{"method":"POST","url":"/api/invoices/7/void"}`)
+	cfg, env, m, rt := setup(t, app.srv.URL,
+		[]model.ToolCall{submit, submit},
+		[]model.ToolCall{use("http", `{"url":"/api/invoices/7"}`)},
+		[]model.ToolCall{submit},
+		[]model.ToolCall{use("propose", `{"status":"unverified","evidence_ids":[],"reasoning":"Unknown submit outcome."}`)},
+	)
+	rt.interrupt = "turn-01/call-1/http"
+	out, err := agent.Loop(t.Context(), cfg, env, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := app.posts.Load(); got != 0 {
+		t.Errorf("the interrupted operation was retried %d times", got)
+	}
+	if len(out.Items) != 1 || out.Items[0].Subkind != "exchange" || len(out.Interrupted) != 1 || out.Proposal.Status != contract.StatusUnverified {
+		t.Fatalf("want only the follow-up observation, got %+v", out)
+	}
+	for _, msg := range []model.Message{m.sent[1].Messages[2], m.sent[3].Messages[6]} {
+		blocked := msg.ToolResults[len(msg.ToolResults)-1]
+		if !blocked.IsError || !strings.Contains(blocked.Content, "interrupted") {
+			t.Errorf("missing reason for refusing unsafe call: %+v", blocked)
+		}
+	}
+}

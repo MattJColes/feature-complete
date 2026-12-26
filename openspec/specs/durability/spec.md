@@ -92,6 +92,11 @@ SHALL see `interrupted` and a warning.
 - **WHEN** the runner is killed after `submit_form` recorded its intent and before its result
 - **THEN** on resume the form is not submitted again and the agent sees `interrupted`
 
+#### Scenario: the model asks to submit again
+- **WHEN** an unsafe call was interrupted and the model requests another unsafe call in the same attempt
+- **THEN** the agent refuses it without dispatch, including in the same batch
+- **AND** safe observations, checks and a proposal remain available
+
 ### Requirement: A stale sandbox restarts the attempt
 
 An attempt SHALL be abandoned on resume when its sandbox epoch is older than
