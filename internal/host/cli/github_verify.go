@@ -228,7 +228,7 @@ func prepareCIState(dir string) error {
 }
 
 func newGithubCommentCmd() *cobra.Command {
-	return &cobra.Command{Use: "comment", Short: "Handle a writer's /fc verify comment", Long: "Read a new issue_comment event on a pull request. Check write access and dispatch verification on the default branch.", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+	return &cobra.Command{Use: "comment", Short: "Handle /fc verify or check the format of /fc criteria", Long: "Read a new issue_comment event on a pull request. Check write access. Only /fc verify starts a run on the default branch. The /fc criteria command checks syntax only.", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		if os.Getenv("GITHUB_EVENT_NAME") != "issue_comment" {
 			return fmt.Errorf("github comment requires an issue_comment event")
 		}

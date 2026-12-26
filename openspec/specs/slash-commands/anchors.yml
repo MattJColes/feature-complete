@@ -5,3 +5,10 @@ slash-commands.write:
     kind: method_declaration
     has: { field: name, regex: '^HasRepoWrite$' }
   files: [internal/host/github/*.go]
+
+slash-commands.criteria-syntax:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: '^ValidCriteria$' }
+  files: [internal/host/slash/command.go]

@@ -2989,6 +2989,11 @@ If GitHub cannot confirm that access, the job dispatches nothing.
 A successful reply names the commit. The job runs even without a label
 or matching path and bypasses the initial change filter.
 
+Only `/fc verify` starts a run. The GitHub comment handler checks the
+format of a writer's `/fc criteria` list on an open pull request. It
+cannot yet reuse earlier evidence, so it leaves the previous report
+unchanged. It never treats a correction as approval to run a fork.
+
 If the head moves before checkout, review the new commit and comment
 again. If the job reports `sandbox_unavailable`, check that Docker lists
 `runsc`. See [Harden Runners for Public Repos](harden-runners-for-public-repos.md).
@@ -5787,13 +5792,13 @@ Boot the current commit with the base manifest. Connect one VNC viewer to the pr
 
 ## `fcx github comment`
 
-Handle a writer's /fc verify comment.
+Handle /fc verify or check the format of /fc criteria.
 
 ```text
 fcx github comment
 ```
 
-Read a new issue_comment event on a pull request. Check write access and dispatch verification on the default branch.
+Read a new issue_comment event on a pull request. Check write access. Only /fc verify starts a run on the default branch. The /fc criteria command checks syntax only.
 
 ## `fcx github post`
 
@@ -7984,8 +7989,9 @@ the maintainer's call.
    and a model credential, and needs gVisor or an ephemeral VM runner
    ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 2. **Does the [criteria](../reference/glossary.md#criterion) comment block the run?** **Default:** no. The run
-   goes on with the posted criteria. An author's `/fc criteria` edit reruns
-   only the criteria it changes.
+   goes on with the posted criteria. The GitHub comment handler checks
+   the format of `/fc criteria`. Selective reruns need a verified prior run
+   and remain unavailable.
 3. **Private GitHub repos and inline media.** **Default:** artifact only, no
    inline media. GitHub CLI 2.107.0 lists `--attach` in both `gh pr comment
    --help` and `gh issue comment --help`. The private repository upload

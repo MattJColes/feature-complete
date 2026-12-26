@@ -20,7 +20,7 @@ const (
 type commentFixture struct {
 	t                   *testing.T
 	permission          string
-	fork                bool
+	fork, closed        bool
 	mu                  sync.Mutex
 	checked, dispatched int
 	replies             []string
@@ -55,7 +55,11 @@ func (f *commentFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if f.fork {
 			repo = "contributor/app"
 		}
-		fmt.Fprintf(w, `{"number":7,"state":"open","base":{"ref":"release","repo":{"full_name":"acme/app"}},"head":{"sha":%q,"ref":"contributor-branch","repo":{"full_name":%q,"fork":%t}}}`, commentHead, repo, f.fork)
+		state := "open"
+		if f.closed {
+			state = "closed"
+		}
+		fmt.Fprintf(w, `{"number":7,"state":%q,"base":{"ref":"release","repo":{"full_name":"acme/app"}},"head":{"sha":%q,"ref":"contributor-branch","repo":{"full_name":%q,"fork":%t}}}`, state, commentHead, repo, f.fork)
 	case "POST /actions/workflows/fc-verify.yml/dispatches":
 		f.dispatched++
 		var payload struct {
@@ -71,6 +75,12 @@ func (f *commentFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.t.Errorf("unexpected dispatch: %+v after %d permission checks", payload, f.checked)
 		}
 		w.WriteHeader(http.StatusNoContent)
+	case "GET /issues/7/comments":
+		var replies []map[string]any
+		for i, body := range f.replies {
+			replies = append(replies, map[string]any{"id": i + 1, "body": body, "user": map[string]string{"login": "github-actions[bot]"}})
+		}
+		_ = json.NewEncoder(w).Encode(replies)
 	case "POST /issues/7/comments":
 		var payload struct{ Body string }
 		if err := json.Unmarshal(raw, &payload); err != nil {
@@ -99,25 +109,7 @@ func TestGitHubCommentOnlyDispatchesNewCommandsFromWriters(t *testing.T) {
 		"fork opt-in":         {"created", "admin", true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			root := t.TempDir()
-			t.Chdir(root)
-			event := filepath.Join(root, "event.json")
-			writeFile(t, event, fmt.Sprintf(`{
- "action":%q,"repository":{"full_name":"acme/app","default_branch":"trunk"},
- "issue":{"number":7,"pull_request":{"url":"https://api.github.com/repos/acme/app/pulls/7"}},
- "comment":{"id":42,"body":"/fc verify","user":{"login":"reviewer","type":"User"}},
- "sender":{"login":"reviewer"}
- }`, tc.action))
-			t.Setenv("GITHUB_EVENT_NAME", "issue_comment")
-			t.Setenv("GITHUB_EVENT_PATH", event)
-			t.Setenv("GITHUB_REPOSITORY", "acme/app")
-			t.Setenv("GITHUB_TOKEN", commentToken)
-			t.Setenv("GH_TOKEN", "")
-			f := &commentFixture{t: t, permission: tc.permission, fork: tc.fork}
-			server := httptest.NewTLSServer(f)
-			previous := http.DefaultTransport
-			http.DefaultTransport = fixtureTransport{server}
-			t.Cleanup(func() { http.DefaultTransport = previous; server.Close() })
+			f := setupComment(t, tc.action, "/fc verify", tc.permission, tc.fork, false)
 			out := fcx(t, "github", "comment")
 			f.mu.Lock()
 			defer f.mu.Unlock()
@@ -147,6 +139,71 @@ func TestGitHubCommentOnlyDispatchesNewCommandsFromWriters(t *testing.T) {
 			}
 			if f.dispatched != 1 || len(f.replies) != 1 || strings.TrimSpace(f.replies[0]) == "" {
 				t.Errorf("dispatches %d, replies %q", f.dispatched, f.replies)
+			}
+		})
+	}
+}
+
+func setupComment(t *testing.T, action, body, permission string, fork, closed bool) *commentFixture {
+	t.Helper()
+	root := t.TempDir()
+	t.Chdir(root)
+	event := filepath.Join(root, "event.json")
+	writeFile(t, event, fmt.Sprintf(`{
+ "action":%q,"repository":{"full_name":"acme/app","default_branch":"trunk"},
+ "issue":{"number":7,"pull_request":{"url":"https://api.github.com/repos/acme/app/pulls/7"}},
+ "comment":{"id":42,"body":%q,"user":{"login":"reviewer","type":"User"}},
+ "sender":{"login":"reviewer"}
+ }`, action, body))
+	t.Setenv("GITHUB_EVENT_NAME", "issue_comment")
+	t.Setenv("GITHUB_EVENT_PATH", event)
+	t.Setenv("GITHUB_REPOSITORY", "acme/app")
+	t.Setenv("GITHUB_TOKEN", commentToken)
+	t.Setenv("GH_TOKEN", "")
+	f := &commentFixture{t: t, permission: permission, fork: fork, closed: closed}
+	server := httptest.NewTLSServer(f)
+	previous := http.DefaultTransport
+	http.DefaultTransport = fixtureTransport{server}
+	t.Cleanup(func() { http.DefaultTransport = previous; server.Close() })
+	return f
+}
+
+func TestGitHubCriteriaCommentNeverDispatchesWithoutPriorEvidence(t *testing.T) {
+	const edit = "/fc criteria\n1. [api] Given private-input | When I export | Then CSV downloads"
+	for _, tc := range []struct {
+		name, action, permission, body, reply string
+		closed                                bool
+	}{
+		{"writer", "created", "write", edit, "unavailable", false},
+		{"bad list", "created", "write", edit + "\n3. [ui] Given home | When I click | Then I see orders", "1. [api] Given", false},
+		{"reader", "created", "read", edit, "write access", false},
+		{"closed reader", "created", "read", edit, "write access", true},
+		{"permission failure", "created", "unavailable", edit, "", false},
+		{"edit", "edited", "write", edit, "", false},
+		{"deleted", "deleted", "write", edit, "", false},
+		{"closed", "created", "write", edit, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setupComment(t, tc.action, tc.body, tc.permission, false, tc.closed)
+			for range 2 {
+				out := fcx(t, "github", "comment")
+				if (out.code != 0) != (tc.closed && tc.permission == "write") || strings.Contains(out.stdout+out.stderr, "private-input") {
+					t.Fatalf("exit %d, stdout %q stderr %q", out.code, out.stdout, out.stderr)
+				}
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if f.dispatched != 0 || (tc.action == "created") != (f.checked > 0) {
+				t.Fatalf("permission checks %d, dispatches %d", f.checked, f.dispatched)
+			}
+			if tc.reply == "" {
+				if len(f.replies) != 0 {
+					t.Errorf("unexpected replies %q", f.replies)
+				}
+				return
+			}
+			if len(f.replies) != 1 || !strings.Contains(f.replies[0], tc.reply) || strings.Contains(f.replies[0], "private-input") {
+				t.Errorf("want one %q reply without user text, got %q", tc.reply, f.replies)
 			}
 		})
 	}
