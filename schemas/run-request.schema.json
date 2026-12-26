@@ -224,7 +224,7 @@
       }
     },
     "rerun": {
-      "description": "Rerun only these criterion numbers, keeping earlier results for the rest.",
+      "description": "Reserved for selective replay. The runner refuses this field until prior evidence can be verified.",
       "type": "array",
       "items": {
         "type": "integer",
