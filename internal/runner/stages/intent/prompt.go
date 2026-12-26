@@ -235,6 +235,20 @@ func criteriaPrompt(in inputs, m *contract.Manifest) string {
 	return b.String()
 }
 
+// The retry starts a new conversation. Carry only the validated citations
+// that keepsPromises requires, including every occurrence of a shared quote.
+func sourcePrompt(in inputs, m *contract.Manifest, criteria []contract.Criterion, redact func(string) string) string {
+	var quotes strings.Builder
+	quotes.WriteString("\n\nPreviously cited words, one entry per stated criterion:\n")
+	for _, c := range criteria {
+		if c.Source == "stated" {
+			fmt.Fprintf(&quotes, "%q\n", redact(c.Quote))
+		}
+	}
+	in.intent += quotes.String()
+	return criteriaPrompt(in, m)
+}
+
 func manifestRoles(m *contract.Manifest) []string {
 	if m.Auth == nil {
 		return nil
@@ -254,4 +268,4 @@ const conversionCorrection = `
 The proposal paired empty JSON with XML attributes. Keep the conversion criterion and use a matching input and result grounded in the change. Never copy attributes from another example.`
 
 const sourceCorrection = `
-The proposal included unsupported assumptions. Keep each stated promise with its exact quote. Include only assumptions supported by a changed line in diff_line or an ID from LEADS in lead.`
+A citation was missing or unsupported. Keep each stated promise with its exact quote. The end of INTENT lists the previously cited words. Preserve every occurrence, even when several behaviours share a quote. Include only assumptions supported by a complete changed line in diff_line or an ID from LEADS in lead.`

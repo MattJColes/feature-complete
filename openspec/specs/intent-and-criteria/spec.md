@@ -73,6 +73,7 @@ is never parsed.
 #### Scenario: a generated assumption about an unchanged control
 - **WHEN** a generated assumption cites neither an added or removed line from the supplied diff nor a supplied runtime lead
 - **THEN** the runner asks once for corrected criteria and stops before boot with `no_criteria_attempted` if the assumption still lacks support
+- **AND** the retry repeats each validated quote inside redacted INTENT data and stops before boot if any occurrence is lost
 
 #### Scenario: a description that states several behaviours
 - **WHEN** one sentence of the description states a sort order, its default and an error for an unknown value
