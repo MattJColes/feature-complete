@@ -1,6 +1,6 @@
 # feature-complete: full documentation
 
-> feature-complete proves a pull request works by running it. It restates what the pull request says it does as Given/When/Then acceptance criteria, boots the app from the pull request head in a sandbox with no secrets, drives each criterion through a real browser, HTTP and a shell, audits the tests with a revert check and runs a scoped security probe. It posts an evidence-backed verdict to GitHub, GitLab, Gitea, Azure DevOps or the terminal.
+> feature-complete proves a pull request works by running it. It restates what the pull request says it does as Given/When/Then acceptance criteria, boots the app from the pull request head in a sandbox with no secrets, drives each criterion through a real browser, HTTP and a shell, audits the tests with a revert check and counts sweep responses with redaction matches. It posts an evidence-backed verdict to GitHub, GitLab, Gitea, Azure DevOps or the terminal.
 
 Source: https://feature-complete.coles.codes/ (generated from the docs/ tree).
 
@@ -2895,8 +2895,9 @@ commit starts a new run. Look for `resumed` in the summary.
 ## Choose the Posting Account
 
 The Action defaults to `post-identity: github-token`. Comments come
-from `github-actions[bot]`. Keep that setting while the GitHub App is
-unregistered and the identity service runs only in local tests.
+from `github-actions[bot]`. Keep that setting for 1.0. Private repositories
+keep media in the workflow artifact. The GitHub App and private attachments
+are deferred. The identity service has only run in local tests.
 
 The optional `github-app` mode needs an installation of the
 `feature-complete` App and a hosted identity service. Give only the
@@ -3341,7 +3342,9 @@ The examples on this page come from a sample run with made-up data.
     stopped before it.
 
 8. **Check what the [security probe](../reference/glossary.md#security-probe) covered.**
-   If the report has a Security line, read the route count and the list of
+   The current runner only counts responses with redaction matches.
+   Read `probe_tool_missing` below. Zero matches cannot establish that the app is secure.
+   If a result supplies a Security line, read the route count and the list of
    excluded paths. Each skipped check gives a reason and, where known, a
    route. A check that did not run tells you nothing about that route.
    Only confirmed findings count as hits. With the probe off, the line
@@ -6015,6 +6018,9 @@ The schema is published at [`https://feature-complete.coles.codes/schemas/v1/man
 | `tests.mutation.max_mutants` | integer | no | `40` | The most mutants one run tries. A default to tune, not measured. |
 | `tests.mutation.timeout` | duration | no | `"300s"` | How long the mutation check may run. A default to tune, not measured. |
 | `tests.mutation.lgtmaybe_author` | string | no | `"lgtmaybe[bot]"` | The login whose lgtmaybe summary carries the risk level. |
+| `security` | object | no |  | Passive reporting only. Zero matches cannot establish that the app is secure. |
+| `security.level` | `off` / `baseline` / `standard` | no | `"baseline"` | baseline and standard count redaction matches in sweep responses. off skips the count and warning. No security probe runs. |
+| `security.exclude_paths` | list of string | no | `[]` | Path globs excluded from the count only. Evidence is still redacted. |
 | `budget` | object | no |  | Hard limits for one run. Defaults to tune. |
 | `budget.max_minutes` | integer | no | `25` | Wall-clock limit for the whole run. |
 | `budget.max_usd` | number | no | `5` | Model spend limit: the cost the provider reported, or an estimate from token counts. Enforced, never posted. |
@@ -7983,8 +7989,8 @@ the maintainer's call.
 3. **Private GitHub repos and inline media.** **Default:** artifact only, no
    inline media. GitHub CLI 2.107.0 lists `--attach` in both `gh pr comment
    --help` and `gh issue comment --help`. The private repository upload
-   with an installation token awaits App registration. If it works,
-   attachments become the default. Who pays for a bucket store: the user,
+   with an installation token is deferred beyond 1.0. Keep media in the
+   workflow artifact until access and playback are verified. Who pays for a bucket store: the user,
    in their own cloud account ([0008](0008-evidence-stores.md)).
 4. **Gate for `partially_verified`.** **Default:** fail (exit 1, check
    `failure`), because an unverified criterion should not merge unseen.
@@ -8026,7 +8032,8 @@ the maintainer's call.
     App and broker audience (`https://feature-complete.coles.codes/github-app-identity`),
     modelled on lgtmaybe's. Local tests verify the signed audience,
     repository, owner and default branch. App registration and hosting
-    are deferred. Confirm the author on a real pull request after both.
+    are deferred beyond 1.0. Use `github-token` for 1.0. Confirm the App
+    author on a real pull request after registration and hosting.
 
 17. **Playwright server container.** The spike proved the Linux host
     shortcut, not `BrowserType.Connect` to a `run-server` container on the
@@ -8845,9 +8852,9 @@ again before upload. Both binaries share one fixture test.
 
 ## Consequences
 
-- Private GitHub repos get no inline media by default. A Phase 2 task tests
-  `gh --attach` with an App installation token. If it works, it becomes the
-  private default, because it keeps GitHub's own access control.
+- For 1.0, private GitHub repos keep media in the workflow artifact.
+  Task 40.2 is deferred. Before changing the default, test `gh --attach`
+  with an App installation token and check access with and without permission.
 - Capability links are a deliberate trade, stated in the docs and gated by an
   explicit setting.
 
@@ -9311,8 +9318,15 @@ written, so nothing unindexed ships in the bundle.
 
 # 0013: Security Probe Tooling
 
-- **Status:** accepted
+- **Status:** accepted design, implementation deferred beyond 1.0
 - **Date:** 2026-12-14
+
+## 1.0 scope
+
+Both `baseline` and `standard` only [count responses with redaction matches](../how-to/write-a-manifest.md#configure-the-redaction-count).
+The warning `probe_tool_missing` means no scan ran. With `off`, the sweep
+omits both the count and warning. Evidence [redaction](../reference/glossary.md#redaction) always applies.
+The checks below and their benchmark comparisons remain unavailable.
 
 ## Context
 

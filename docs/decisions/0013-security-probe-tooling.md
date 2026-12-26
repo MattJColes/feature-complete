@@ -1,11 +1,18 @@
 ---
-description: How the security probe stays scoped to changed routes and the sandbox host, using native Go checks for baseline and ZAP plus nuclei for standard.
+description: Planned security checks on changed routes. Only the passive redaction count is available for 1.0.
 ---
 
 # 0013: Security Probe Tooling
 
-- **Status:** accepted
+- **Status:** accepted design, implementation deferred beyond 1.0
 - **Date:** 2026-12-14
+
+## 1.0 scope
+
+Both `baseline` and `standard` only [count responses with redaction matches](../how-to/write-a-manifest.md#configure-the-redaction-count).
+The warning `probe_tool_missing` means no scan ran. With `off`, the sweep
+omits both the count and warning. Evidence [redaction](../reference/glossary.md#redaction) always applies.
+The checks below and their benchmark comparisons remain unavailable.
 
 ## Context
 

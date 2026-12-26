@@ -450,6 +450,17 @@ func TestPassiveCoverageOnlyCountsInScopeResponses(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if !slices.ContainsFunc(out.Items, func(item contract.EvidenceItem) bool {
+				return item.Kind == contract.EvidenceNetwork && item.Redaction == contract.RedactionApplied
+			}) {
+				t.Fatal("missing redacted exchange")
+			}
+			for _, item := range out.Items {
+				_, data, err := deps.Evidence.Read(item.ID)
+				if err != nil || strings.Contains(string(data), "internal") {
+					t.Fatalf("unredacted %s or read error: %v", item.ID, err)
+				}
+			}
 			if tc.want == "" {
 				if len(out.Warnings) != 0 {
 					t.Fatal(out.Warnings)
@@ -457,14 +468,9 @@ func TestPassiveCoverageOnlyCountsInScopeResponses(t *testing.T) {
 				return
 			}
 			if len(out.Warnings) != 1 || out.Warnings[0].Code != "probe_tool_missing" ||
+				!strings.Contains(out.Warnings[0].Message, "security probe is unavailable") ||
 				!strings.Contains(out.Warnings[0].Message, tc.want) || strings.Contains(out.Warnings[0].Message, "internal") {
 				t.Fatalf("coverage: %+v", out.Warnings)
-			}
-			for _, item := range out.Items {
-				_, data, err := deps.Evidence.Read(item.ID)
-				if err != nil || strings.Contains(string(data), "internal") {
-					t.Fatalf("unredacted %s or read error: %v", item.ID, err)
-				}
 			}
 		})
 	}

@@ -41,7 +41,7 @@ SUMMARY = (
     "what the pull request says it does as Given/When/Then acceptance criteria, "
     "boots the app from the pull request head in a sandbox with no secrets, "
     "drives each criterion through a real browser, HTTP and a shell, audits "
-    "the tests with a revert check and runs a scoped security probe. It posts "
+    "the tests with a revert check and counts sweep responses with redaction matches. It posts "
     "an evidence-backed verdict to GitHub, GitLab, Gitea, Azure DevOps or the "
     "terminal."
 )

@@ -97,9 +97,9 @@ again before upload. Both binaries share one fixture test.
 
 ## Consequences
 
-- Private GitHub repos get no inline media by default. A Phase 2 task tests
-  `gh --attach` with an App installation token. If it works, it becomes the
-  private default, because it keeps GitHub's own access control.
+- For 1.0, private GitHub repos keep media in the workflow artifact.
+  Task 40.2 is deferred. Before changing the default, test `gh --attach`
+  with an App installation token and check access with and without permission.
 - Capability links are a deliberate trade, stated in the docs and gated by an
   explicit setting.
 
