@@ -55,18 +55,19 @@ The examples on this page come from a sample run with made-up data.
 
     ```text
     Criteria
-      1  verified    A CSV of every invoice they can see downloads
-      2  failed      The CSV holds only March 2026 invoices - check failed
-      3  verified    Invoices from every account are returned
-      4  unverified  The response is 403 - model unverified
+      1  verified    A CSV of every invoice they can see downloads (stated)
+      2  failed      The CSV holds only March 2026 invoices (stated) - check failed
+      3  verified    Invoices from every account are returned (stated)
+      4  unverified  The response is 403 (stated) - model unverified
       5  verified    An empty state reads 'No invoices yet' (assumed)
     ```
 
     Each row is a number, a status and the criterion's Then clause. The
-    status is `verified`, `failed` or `unverified`. `(assumed)` marks an
-    [assumed criterion](../reference/glossary.md#assumed-criterion): one
-    your change did not state, but which it implies. It counts like any
-    other. The words after the dash are the reason code:
+    status is `verified`, `failed` or `unverified`. A `(stated)` criterion
+    quotes the pull request or a commit. An
+    [assumed criterion](../reference/glossary.md#assumed-criterion) comes
+    from the diff or a review lead. Both count. Check that each assumption
+    follows from your change. The words after the dash are the reason code:
 
     | Reason code | Status | What it means |
     |---|---|---|
@@ -212,7 +213,7 @@ The examples on this page come from a sample run with made-up data.
     | `probe_tool_missing` | Read the counts. For example, `Responses checked: 2. Redaction matches: 1.` means one of two responses contained text to hide. The security probe did not run. [Check which paths count](write-a-manifest.md#configure-the-redaction-count) |
     | `config_changed` | Your branch edits the manifest or Feature Map, and the run used the base branch's copy. Add `--use-head-manifest` to try your edit |
     | `budget_exhausted` | The run hit a limit and skipped the criteria it names. See [Set a budget](set-a-budget.md) |
-    | `criterion_dropped` | A criterion was on a surface your manifest turns off, so it was dropped |
+    | `criterion_dropped` | Check the warning for a disabled surface or missing support for a criterion. Name the expected behaviour in the pull request |
     | `infra_not_verified` | The listed infrastructure files got no criteria, because the sandbox cannot deploy them |
     | `interrupted_tool` | A crash cut off a tool call that is not safe to repeat, so it was not run again |
     | `evidence_dropped` | The files it names were over their size cap, so they were left out. See [Evidence was left out](troubleshoot-a-run.md#evidence-was-left-out) |

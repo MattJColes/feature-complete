@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/unified"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
 )
 
@@ -40,16 +41,17 @@ func triage(ctx context.Context, c model.Client, name string, in inputs) (Class,
 
 // proposal is one criterion as the model proposed it.
 type proposal struct {
-	Given   string           `json:"given"`
-	When    string           `json:"when"`
-	Then    string           `json:"then"`
-	Surface contract.Surface `json:"surface"`
-	Risk    string           `json:"risk"`
-	Source  string           `json:"source"`
-	Quote   string           `json:"quote"`
-	Route   string           `json:"route"`
-	Role    string           `json:"role"`
-	Lead    string           `json:"lead"`
+	Given    string           `json:"given"`
+	When     string           `json:"when"`
+	Then     string           `json:"then"`
+	Surface  contract.Surface `json:"surface"`
+	Risk     string           `json:"risk"`
+	Source   string           `json:"source"`
+	Quote    string           `json:"quote"`
+	DiffLine string           `json:"diff_line"`
+	Route    string           `json:"route"`
+	Role     string           `json:"role"`
+	Lead     string           `json:"lead"`
 }
 
 // propose asks the main model for criteria.
@@ -81,9 +83,17 @@ func propose(ctx context.Context, c model.Client, name, system, prompt string) (
 // model. A criterion on a surface the manifest turns off is dropped and named.
 // One from a lead is assumed. One claimed as stated stays stated only when its
 // quote is in the pull request text; otherwise it is assumed. A role the
-// manifest has no test user for is cleared.
-func settle(proposed []proposal, intent string, m *contract.Manifest) ([]contract.Criterion, []contract.Warning) {
+// manifest has no test user for is cleared. A citation establishes provenance,
+// not whether the words justify the assertion.
+func settle(proposed []proposal, in inputs, m *contract.Manifest) ([]contract.Criterion, []contract.Warning, bool) {
+	changed := make(map[string]bool)
+	for line := range unified.Lines(truncate(in.diff, criteriaDiffBytes)) {
+		if (line.Added || line.Deleted) && strings.TrimSpace(line.Raw[1:]) != "" {
+			changed[strings.TrimSpace(line.Raw)] = true
+		}
+	}
 	roles := manifestRoles(m)
+	grounded := true
 	kept := []contract.Criterion{}
 	var dropped []contract.Warning
 	for _, p := range proposed {
@@ -95,8 +105,12 @@ func settle(proposed []proposal, intent string, m *contract.Manifest) ([]contrac
 			Given: p.Given, When: p.When, Then: p.Then,
 			Surface: p.Surface, Risk: p.Risk, Source: "assumed", Route: p.Route,
 		}
-		if p.Lead == "" && p.Source == "stated" && quoted(intent, p.Quote) {
+		if p.Lead != "" {
+			grounded = grounded && slices.Contains(in.leadIDs, p.Lead)
+		} else if p.Source == "stated" && slices.ContainsFunc(in.sources, func(s string) bool { return quoted(s, p.Quote) }) {
 			c.Source, c.Quote = "stated", p.Quote
+		} else if !changed[strings.TrimSpace(p.DiffLine)] {
+			grounded = false
 		}
 		if slices.Contains(roles, p.Role) {
 			c.Role = p.Role
@@ -105,7 +119,7 @@ func settle(proposed []proposal, intent string, m *contract.Manifest) ([]contrac
 		c.ID = fmt.Sprintf("ac-%d", c.Number)
 		kept = append(kept, c)
 	}
-	return kept, dropped
+	return kept, dropped, grounded
 }
 
 // keepAuthorCriteria keeps the criteria the request carries, as the author
@@ -158,7 +172,9 @@ func (o *Outcome) generate(ctx context.Context, c model.Client, name string, in 
 		if err != nil {
 			return nil, err
 		}
-		o.Criteria, dropped = settle(proposed, in.intent, m)
+		var grounded bool
+		previous := o.Criteria
+		o.Criteria, dropped, grounded = settle(proposed, in, m)
 		switch {
 		case !coversResponses(claims, o.Criteria):
 			correction = responseCorrection
@@ -166,12 +182,35 @@ func (o *Outcome) generate(ctx context.Context, c model.Client, name string, in 
 		case !pairedConversion(o.Criteria, correction == conversionCorrection):
 			correction = conversionCorrection
 			reason = "Could not establish a matching JSON input and XML result. Supply a paired example."
+		case !grounded || (correction == sourceCorrection && !keepsPromises(previous, o.Criteria)):
+			correction = sourceCorrection
+			reason = "Could not ground the criteria in the pull request, diff or review leads. Name the affected controls and expected behaviour in the description."
 		default:
 			return dropped, nil
 		}
 	}
 	warning := o.stop(reason)
 	return append(dropped, warning...), nil
+}
+
+// Several behaviours can cite the same sentence. Keep each occurrence.
+func keepsPromises(previous, next []contract.Criterion) bool {
+	quotes := make(map[string]int)
+	for _, c := range next {
+		if c.Source == "stated" {
+			quotes[squash(c.Quote)]++
+		}
+	}
+	for _, c := range previous {
+		if c.Source == "stated" {
+			key := squash(c.Quote)
+			quotes[key]--
+			if quotes[key] < 0 {
+				return false
+			}
+		}
+	}
+	return len(next) > 0
 }
 
 var emptyObject = regexp.MustCompile(`(?:^|[\s\x60'"])[{]\s*[}](?:$|[\s\x60'".,])`)

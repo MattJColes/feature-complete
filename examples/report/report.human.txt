@@ -7,10 +7,10 @@ Outside calls
   Fake file changed in this PR: fc/fakes/payments.test.yml
 
 Criteria
-  1  verified    A CSV of every invoice they can see downloads
-  2  failed      The CSV holds only March 2026 invoices - check failed
-  3  verified    Invoices from every account are returned
-  4  unverified  The response is 403 - model unverified
+  1  verified    A CSV of every invoice they can see downloads (stated)
+  2  failed      The CSV holds only March 2026 invoices (stated) - check failed
+  3  verified    Invoices from every account are returned (stated)
+  4  unverified  The response is 403 (stated) - model unverified
   5  verified    An empty state reads 'No invoices yet' (assumed)
 
 Findings

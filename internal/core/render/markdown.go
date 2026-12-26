@@ -247,8 +247,8 @@ func location(f contract.Finding) string {
 
 func resultCell(c contract.CriterionResult) string {
 	s := comment.Prose(string(c.Status))
-	if c.Criterion.Source == "assumed" {
-		s += " (assumed)"
+	if c.Criterion.Source != "" {
+		s += " (" + comment.Prose(c.Criterion.Source) + ")"
 	}
 	if c.ReasonCode != "" && c.ReasonCode != "ok" {
 		s += " - " + words(c.ReasonCode)

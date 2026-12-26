@@ -41,19 +41,23 @@ const twoCriteria = `{"criteria": [
 	{"given": "a member", "when": "they export", "then": "the reply is CSV", "surface": "api", "risk": "medium",
 	 "source": "stated", "quote": "export their invoices as CSV", "route": "/api/invoices/export", "role": "member"},
 	{"given": "two invoices", "when": "they export March", "then": "only March is listed", "surface": "api", "risk": "high",
-	 "source": "assumed", "route": "/api/invoices/export", "role": "member"}]}`
+	 "source": "assumed", "diff_line":"+export(month)", "route": "/api/invoices/export", "role": "member"}]}`
 
 // criteriaRequest is the example request with no Feature Map and a body
 // the scripted criteria can quote.
 func criteriaRequest(t *testing.T, edit func(r map[string]any)) (path, dir string) {
 	t.Helper()
-	return request(t, func(r map[string]any) {
+	path, dir = request(t, func(r map[string]any) {
 		delete(r, "feature_map_path")
 		r["change"].(map[string]any)["body"] = "Members can export their invoices as CSV."
 		if edit != nil {
 			edit(r)
 		}
 	})
+	if err := os.WriteFile(filepath.Join(dir, "change.diff"), []byte("--- a/export.go\n+++ b/export.go\n@@ -0,0 +1 @@\n+export(month)\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path, dir
 }
 
 func scriptedDeps(m model.Client) runDeps {

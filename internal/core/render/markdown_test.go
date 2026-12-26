@@ -100,9 +100,9 @@ func TestTheMarkdownFollowsTheFixedShape(t *testing.T) {
 	order := []string{
 		"## feature-complete: failed (3 of 5 criteria verified)",
 		"| # | Criterion | Result | Evidence |",
-		"| 1 | A CSV of every invoice they can see downloads | verified | video, photo, trace, request log, log, check |",
-		"| 2 | The CSV holds only March 2026 invoices | failed - check failed | video, photo, trace, request log, log, failed check |",
-		"| 4 | The response is 403 | unverified - model unverified | request log |",
+		"| 1 | A CSV of every invoice they can see downloads | verified (stated) | video, photo, trace, request log, log, check |",
+		"| 2 | The CSV holds only March 2026 invoices | failed (stated) - check failed | video, photo, trace, request log, log, failed check |",
+		"| 4 | The response is 403 | unverified (stated) - model unverified | request log |",
 		"| 5 | ",
 		"verified (assumed)",
 		"**Tests:**",

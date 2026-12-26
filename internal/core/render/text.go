@@ -54,8 +54,8 @@ func Agent(r contract.Result, idx contract.EvidenceIndex) string {
 	for _, c := range r.Criteria {
 		k := c.Criterion
 		fmt.Fprintf(&b, "criterion %d: %s (%s %s)", k.Number, c.Status, plain(c.Rule), plainWords(c.ReasonCode))
-		if k.Source == "assumed" {
-			b.WriteString(", assumed")
+		if k.Source != "" {
+			b.WriteString(", " + plain(k.Source))
 		}
 		fmt.Fprintf(&b, ". Given %s, when %s, then %s.", plain(k.Given), plain(k.When), plain(k.Then))
 		if c.Reasoning != "" {
@@ -117,8 +117,8 @@ func Human(r contract.Result, idx contract.EvidenceIndex, o HumanOptions) string
 		b.WriteString("\nCriteria\n")
 		for _, c := range r.Criteria {
 			line := plain(capitalise(c.Criterion.Then))
-			if c.Criterion.Source == "assumed" {
-				line += " (assumed)"
+			if c.Criterion.Source != "" {
+				line += " (" + plain(c.Criterion.Source) + ")"
 			}
 			if c.ReasonCode != "" && c.ReasonCode != "ok" {
 				line += " - " + plainWords(c.ReasonCode)
