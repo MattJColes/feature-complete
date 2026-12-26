@@ -19,6 +19,7 @@ import (
 	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
 	"github.com/MattJColes/feature-complete/internal/core/render"
 	"github.com/MattJColes/feature-complete/internal/core/verdict"
+	"github.com/MattJColes/feature-complete/internal/host/artifact"
 	"github.com/MattJColes/feature-complete/internal/host/config"
 	"github.com/MattJColes/feature-complete/internal/host/forge"
 	"github.com/MattJColes/feature-complete/internal/host/launch"
@@ -239,6 +240,8 @@ func (r *run) finished() (*contract.Result, error) {
 	return res, nil
 }
 
+const preserveRun = "preserve the saved run and use --output with a new folder"
+
 // checkLast starts the run again when the run folder holds this run key's
 // request for another base, model, manifest or budget. The run key names
 // the head, not the base, the flags or the settings. The same head against another base is another
@@ -247,23 +250,26 @@ func (r *run) finished() (*contract.Result, error) {
 // it is another run:
 // neither its result nor its resume state fits. req is the request this run
 // would send, or empty with the reason fcx ends it not_runnable itself. A
-// request that is missing or unreadable says nothing about the last run.
+// missing request cannot establish which inputs produced a saved run.
 func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 	raw, err := os.ReadFile(filepath.Join(r.dir, requestFile))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil
+		return r.checkRequestless()
 	}
 	if err != nil {
 		return fmt.Errorf("read %s: %w", requestFile, err)
 	}
 	var last contract.Request
 	if err := json.Unmarshal(raw, &last); err != nil {
-		return nil //nolint:nilerr // a broken request is rewritten, not reported
+		return fmt.Errorf("invalid %s, %s: %w", requestFile, preserveRun, err)
+	}
+	if last.RunKey == "" {
+		return fmt.Errorf("%s has no run key, %s", requestFile, preserveRun)
 	}
 	// An explicit --output may point at a different key. Preserve older evidence there too.
 	if last.ContractVersion != "" {
 		if err := contract.CheckVersion(last.ContractVersion); err != nil {
-			return fmt.Errorf("preserve the saved run and use --output with a new folder: %w", err)
+			return fmt.Errorf("%s: %w", preserveRun, err)
 		}
 	}
 	if last.RunKey != r.key {
@@ -304,6 +310,32 @@ func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 	fmt.Fprintf(r.progress, "fcx: the last run in %s used %s; running it again\n",
 		relative(wd, r.dir), strings.Join(differs, " and "))
 	return r.discard()
+}
+
+// A host refusal writes a result and an empty evidence index without ever
+// launching a runner. Only that case can retry without a saved request.
+func (r *run) checkRequestless() error {
+	for _, name := range []string{stateDir(), launch.ResultFile, evidenceDir} {
+		_, err := os.Lstat(filepath.Join(r.dir, name))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("inspect %s: %w", name, err)
+		}
+		if name == stateDir() {
+			return fmt.Errorf("cannot verify saved state without %s, %s", requestFile, preserveRun)
+		}
+		saved, err := artifact.OpenRun(r.dir)
+		if err != nil {
+			return fmt.Errorf("%s: %w", preserveRun, err)
+		}
+		if saved.Result.RunKey != r.key || saved.Result.Verdict != contract.VerdictNotRunnable || len(saved.Index.Items) != 0 {
+			return fmt.Errorf("missing %s for the saved result, %s", requestFile, preserveRun)
+		}
+		return nil
+	}
+	return nil
 }
 
 // riskLevel is the level a request carries; one from before contract 4.3
