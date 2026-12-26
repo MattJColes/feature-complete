@@ -30,8 +30,8 @@ string from the result. In CI only the post job's render is published.
 ### Requirement: The Markdown summary follows a fixed shape
 
 `report.md` SHALL start with `## feature-complete: <verdict> (<n> of <m>
-criteria verified)`, then any reason, the criteria table, any inline
-evidence, the tests line, a security line if supplied, the runtime line,
+criteria verified)`, then a reason or partial guidance when relevant, the criteria table, inline
+evidence if any, tests, security if supplied, runtime,
 the warnings, the findings collapsed, where to find `report.html`, the model
 and rule IDs, and a hidden `fc-run` marker. It MUST NOT show a cost, and MUST
 fit the host's comment limit, dropping the least severe findings first.

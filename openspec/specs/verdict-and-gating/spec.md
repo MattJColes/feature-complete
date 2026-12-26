@@ -40,11 +40,15 @@ SHALL need a `log` transcript.
 The rules SHALL apply C1 (not attempted), C2 (a failed check: `failed`, or
 `unverified` with `check_disputed` when the model proposed `verified`), C3 and C4
 (proposed failed with or without evidence), C5 (verified without sufficient
-evidence), C6 (runtime errors in the window), C7 (verified) and C8
+interaction or outcome evidence), C6 (runtime errors in the window), C7 (verified) and C8
 (anything else) in that order, and record the rule and reason code on each
 criterion. No rule MAY turn `unverified` into `verified`.
 
 <!-- anchor: verdict-and-gating.criterion-rules -->
+
+#### Scenario: interaction without the expected result
+- **WHEN** a verified proposal has surface evidence but lacks a passing check for the expected result
+- **THEN** C5 returns `unverified` with reason `missing_outcome_check`
 
 #### Scenario: a failed check disputes a verified claim
 - **WHEN** the model proposes `verified` and a valid check item has `outcome: fail`
@@ -107,6 +111,10 @@ neutral pass for `partially_verified`. The check run SHALL be named
 `feature-complete` so branch protection can require it.
 
 <!-- anchor: verdict-and-gating.gate -->
+
+#### Scenario: a partial report
+- **WHEN** the verdict is `partially_verified`
+- **THEN** the terminal, agent, Markdown and HTML reports name the partial policy, distinguish unverified criteria from failures and explain how to retry in a new folder
 
 #### Scenario: not runnable on GitHub
 - **WHEN** the verdict is `not_runnable`

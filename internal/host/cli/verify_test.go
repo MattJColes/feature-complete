@@ -211,29 +211,83 @@ func readSeen(t *testing.T, dir string) seenFile {
 }
 
 func TestVerifyExitsWithTheGate(t *testing.T) {
-	for verdict, want := range map[string]int{
-		"verified": 0, "not_applicable": 0, "failed": 1, "partially_verified": 1, "not_runnable": 2,
-	} {
-		t.Run(verdict, func(t *testing.T) {
-			root := repo(t, manifestYAML, "fake: "+verdict, "")
+	for _, policy := range []string{"fail", "pass"} {
+		partial := contract.Gate{ExitCode: 1, CheckConclusion: "failure", CommitStatus: "failure"}
+		if policy == "pass" {
+			partial = contract.Gate{ExitCode: 0, CheckConclusion: "neutral", CommitStatus: "success"}
+		}
+		manifest := manifestYAML + "gate:\n  partial: " + policy + "\n"
+		for mode, want := range map[string]contract.Gate{
+			"verified":           {ExitCode: 0, CheckConclusion: "success", CommitStatus: "success"},
+			"not_applicable":     {ExitCode: 0, CheckConclusion: "neutral", CommitStatus: "success"},
+			"failed":             {ExitCode: 1, CheckConclusion: "failure", CommitStatus: "failure"},
+			"partially_verified": partial,
+			"not_runnable":       {ExitCode: 2, CheckConclusion: "action_required", CommitStatus: "error"},
+		} {
+			t.Run(policy+"/"+mode, func(t *testing.T) {
+				root := repo(t, manifest, "fake: "+mode, "")
+				out := fcx(t, "verify")
+				dir := runDir(t, root)
+				r := readResult(t, dir)
+				if out.code != want.ExitCode || r.Gate != want || string(r.Verdict) != mode {
+					t.Fatalf("exit %d, verdict %s, gate %+v, want %s %+v\n%s", out.code, r.Verdict, r.Gate, mode, want, out.stderr)
+				}
+				reports := map[string]string{"terminal": out.stdout, "agent": render.Agent(r, readIndexFile(t, dir))}
+				for _, name := range []string{"report.md", "report.html"} {
+					raw, err := os.ReadFile(filepath.Join(dir, name))
+					if err != nil {
+						t.Fatal(err)
+					}
+					reports[name] = string(raw)
+				}
+				headlines := map[string]string{
+					"terminal":    "feature-complete: " + mode + " (",
+					"agent":       "feature-complete ran this change: " + mode + ",",
+					"report.md":   "## feature-complete: " + mode + " (",
+					"report.html": `<h1>feature-complete: <span class="badge ` + mode + `">` + mode + "</span>",
+				}
+				var expected []string
+				if mode == "partially_verified" {
+					expected = append(expected, "unverified", "gate.partial: "+policy, "fcx verify --output")
+				}
+				for name, report := range reports {
+					for _, s := range append(expected, headlines[name]) {
+						if !strings.Contains(report, s) {
+							t.Errorf("%s missing %q", name, s)
+						}
+					}
+				}
+			})
+		}
+		t.Run(policy+"/process error", func(t *testing.T) {
+			root := repo(t, manifest, "fake: crash once", "")
 			out := fcx(t, "verify")
-			if out.code != want {
-				t.Fatalf("exit %d, want %d\nstdout:\n%s\nstderr:\n%s", out.code, want, out.stdout, out.stderr)
+			if out.code != 3 || !strings.Contains(out.stderr, "fc-runner crashed") {
+				t.Fatalf("exit %d, stderr %s", out.code, out.stderr)
 			}
-			if r := readResult(t, runDir(t, root)); string(r.Verdict) != verdict {
-				t.Errorf("verdict %s, want %s", r.Verdict, verdict)
-			}
-			if !strings.Contains(out.stdout, "feature-complete: "+verdict) {
-				t.Errorf("the summary does not name the verdict:\n%s", out.stdout)
+			dir := runDir(t, root)
+			for _, name := range []string{"run-result.json", "report.md", "report.html"} {
+				if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+					t.Errorf("crash left %s: %v", name, err)
+				}
 			}
 		})
 	}
 }
 
-func TestPartialPassesWhenTheManifestSaysSo(t *testing.T) {
-	repo(t, manifestYAML+"gate:\n  partial: pass\n", "fake: partially_verified", "")
-	if out := fcx(t, "verify"); out.code != 0 {
-		t.Fatalf("exit %d, want 0 with gate.partial pass\n%s", out.code, out.stderr)
+func TestPartialDefaultsToFailureAndCanRetryInANewFolder(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: partially_verified", "")
+	if out := fcx(t, "verify"); out.code != 1 {
+		t.Fatalf("exit %d, stderr %s", out.code, out.stderr)
+	}
+	dir := runDir(t, root)
+	if out := fcx(t, "verify", "--output", ".fc/retry"); out.code != 1 || strings.Contains(out.stderr, "reusing") {
+		t.Fatalf("retry exit %d, stderr %s", out.code, out.stderr)
+	}
+	for _, path := range []string{dir, ".fc/retry"} {
+		if r := readResult(t, path); r.Verdict != contract.VerdictPartiallyVerified || r.VerdictRule != "V6" {
+			t.Errorf("%s got %s by %s", path, r.Verdict, r.VerdictRule)
+		}
 	}
 }
 
@@ -1063,5 +1117,15 @@ func TestVerifyPreservesAnEarlierContractRun(t *testing.T) {
 	}
 	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(old, after) {
 		t.Fatal("replaced an older run")
+	}
+
+	writeFile(t, filepath.Join(root, "another.txt"), "new head")
+	gitIn(t, root, "add", "another.txt")
+	gitIn(t, root, "commit", "-m", "test: change the head")
+	if o := fcx(t, "verify", "--output", filepath.Dir(path)); o.code != 3 || !strings.Contains(o.stderr, "--output") {
+		t.Errorf("different head, exit %d: %s", o.code, o.stderr)
+	}
+	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(old, after) {
+		t.Fatal("overwrote an older run for another key")
 	}
 }

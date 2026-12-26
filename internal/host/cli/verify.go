@@ -260,6 +260,7 @@ func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 	if err := json.Unmarshal(raw, &last); err != nil {
 		return nil //nolint:nilerr // a broken request is rewritten, not reported
 	}
+	// An explicit --output may point at a different key. Preserve older evidence there too.
 	if last.ContractVersion != "" {
 		if err := contract.CheckVersion(last.ContractVersion); err != nil {
 			return fmt.Errorf("preserve the saved run and use --output with a new folder: %w", err)

@@ -55,7 +55,7 @@ type htmlView struct {
 	Verified, Total                  int
 	Repo, PRTitle, Head, Model, Rule string
 	Number, RulesVersion, Exit       int
-	Reason                           string
+	Reason, Partial                  string
 	Outside                          []string
 	Warnings                         []contract.Warning
 	Criteria                         []criterionView
@@ -138,6 +138,7 @@ func newHTMLView(r contract.Result, idx contract.EvidenceIndex, o HTMLOptions) h
 		Rule:         r.VerdictRule,
 		RulesVersion: r.RulesVersion,
 		Exit:         r.Gate.ExitCode,
+		Partial:      partialGuidance(r),
 		Outside:      outsideLines(r.OutsideCalls),
 		Warnings:     r.Warnings,
 		RunKey:       r.RunKey,

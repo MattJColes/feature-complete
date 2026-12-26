@@ -2811,6 +2811,39 @@ The base manifest and [Feature Map](../reference/glossary.md#feature-map) contro
 the head produce a `config_changed` warning. Keep model credentials out
 of fork jobs. A fork pull request produces `no_model_credentials`.
 
+## Try the Check Before You Require It
+
+Keep the `feature-complete` check optional during the trial. To allow
+incomplete runs, set this in the base manifest:
+
+```yaml
+gate:
+  partial: pass
+```
+
+A partial run exits 0 and posts a neutral check. It leaves at least one
+[criterion](../reference/glossary.md#criterion) unverified. Open the
+[report](read-a-report.md) and review each gap. A failed criterion still
+fails the job. A tool error still exits 3. Keep the post job running on
+failures so reviewers can tell the difference.
+
+To block partial runs, change the base manifest back to the default:
+
+```yaml
+gate:
+  partial: fail
+```
+
+Try a new pull request after the change lands. A partial run now exits 1
+and posts a failure. Check the [other outcomes](../reference/exit-codes.md#github-checks)
+too. Before requiring `feature-complete`, confirm every pull request that
+needs it triggers verification and receives a check. A skipped trigger
+leaves no check. Only an administrator should make the check required
+after the team agrees.
+
+To roll back, make the check optional first. Restore `partial: pass` on the
+base branch and test a fresh change. Keep the earlier reports for comparison.
+
 ## Keep the Result
 
 Use a new output directory. Upload only `fc-out/` as `fc-result`, including
@@ -6230,7 +6263,7 @@ verdict are on [Verdict rules](verdict-rules.md).
 | Code | Meaning | Verdicts |
 |---|---|---|
 | 0 | Pass | `verified`, `not_applicable`, and `partially_verified` when `gate.partial` is `pass` |
-| 1 | The change failed | `failed`, and `partially_verified` when `gate.partial` is `fail` (the default) |
+| 1 | The gate blocked the run | `failed`, and `partially_verified` when `gate.partial` is `fail` (the default) |
 | 2 | The change could not be run | `not_runnable` |
 | 3 | `fcx` or `fc-runner` itself failed, the run was interrupted, or the command was used wrongly | None. Code 3 is never a verdict |
 
@@ -6254,9 +6287,10 @@ At least one of these is true:
 - a confirmed [finding](glossary.md#finding) is at or above `gate.fail_on`, which defaults to `high`;
 - the run is `partially_verified`, and `gate.partial` is `fail`, the default.
 
-The default for `gate.partial` is `fail` because "some of it is proven" is
-not a pass. Open `report.html` in the run folder to see which criterion or
-finding caused it, then fix the change.
+A partial result leaves a question open. Read the reasons in `report.html`
+before changing the code. Suggested test fixes are advice. Only the rules
+above can block the run. After you address a gap, keep the old evidence
+and try a new folder with `fcx verify --output .fc/retry`.
 
 ## Code 2
 
@@ -8860,7 +8894,7 @@ again before upload. Both binaries share one fixture test.
 
 <!-- Source: https://feature-complete.coles.codes/decisions/0009-verdict-rules/ -->
 
-# 0009: Verdict Rules, Version 1
+# 0009: Verdict Rules, Version 3
 
 - **Status:** accepted
 - **Date:** 2026-12-14

@@ -38,6 +38,9 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 <header><div class="wrap">
 <h1>feature-complete: <span class="badge {{badge .Verdict}}">{{.Verdict}}</span> <span style="font-weight:400;color:var(--muted)">{{.Verified}} of {{.Total}} criteria verified</span></h1>
 <div class="meta">{{if .Repo}}{{.Repo}}{{if .Number}} #{{.Number}}{{end}}{{if .PRTitle}}, "{{.PRTitle}}"{{end}} · {{end}}{{if .Head}}head <code>{{.Head}}</code> · {{end}}{{if .Model}}model <code>{{.Model}}</code> · {{end}}rules v{{.RulesVersion}}, rule {{.Rule}} · exit {{.Exit}}</div>
+{{- if .Partial}}
+<p class="reason">{{.Partial}}</p>
+{{- end}}
 {{- if .Reason}}
 <p class="reason"><b>Reason:</b> {{.Reason}}.</p>
 {{- end}}

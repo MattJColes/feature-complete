@@ -2,7 +2,7 @@
 description: The exact rules that turn proposed criterion results and recorded evidence into the final verdict, version 3.
 ---
 
-# 0009: Verdict Rules, Version 1
+# 0009: Verdict Rules, Version 3
 
 - **Status:** accepted
 - **Date:** 2026-12-14
