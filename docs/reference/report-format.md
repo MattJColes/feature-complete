@@ -55,7 +55,7 @@ The summary has a fixed shape, in this order:
 
 1. A heading: `## feature-complete: <verdict> (<n> of <m> criteria verified)`.
 2. For a `not_runnable` or `not_applicable` run, a `**Reason:**` line, such as `boot failed`.
-3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(assumed)` for an [assumed criterion](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
+3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(stated)` or [`(assumed)`](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
 4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), the [forward check](glossary.md#forward-check) when the change edited or deleted tests, and any criterion no new test covers. It also gives the [mutation check](glossary.md#mutation-check) score, or the reason the check was skipped. It reads `not run.` when there was no test audit.
 5. A Security line when the result has a `security` summary. It shows the
    [security probe](glossary.md#security-probe) level, confirmed hits and
@@ -128,10 +128,10 @@ The page has these parts, in order:
 feature-complete: failed (3 of 5 criteria verified)
 
 Criteria
-  1  verified    A CSV of every invoice they can see downloads
-  2  failed      The CSV holds only March 2026 invoices - check failed
-  3  verified    Invoices from every account are returned
-  4  unverified  The response is 403 - model unverified
+  1  verified    A CSV of every invoice they can see downloads (stated)
+  2  failed      The CSV holds only March 2026 invoices (stated) - check failed
+  3  verified    Invoices from every account are returned (stated)
+  4  unverified  The response is 403 (stated) - model unverified
   5  verified    An empty state reads 'No invoices yet' (assumed)
 
 Findings
@@ -171,7 +171,7 @@ criterion and one finding:
 feature-complete ran this change: failed, 3 of 5 criteria verified (rules v2, rule V4, exit 1).
 Act as the developer: fix each criterion that is not verified and each confirmed finding below, then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.
 
-criterion 2: failed (C2 check failed). Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: Filtered to March 2026 the list held 4 invoices, but Export CSV still reported 'Exported 24 invoices'. The check for 'Exported 4 invoices' failed, so the export ignores the filter. Evidence: evidence/ac-2/a1/t02-c1-snapshot.txt, evidence/ac-2/a1/t05-c1-snapshot.txt, evidence/ac-2/a1/t05-c2-photo.png, evidence/ac-2/a1/t06-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip, evidence/ac-2/a1/network.har.zip
+criterion 2: failed (C2 check failed), stated. Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: Filtered to March 2026 the list held 4 invoices, but Export CSV still reported 'Exported 24 invoices'. The check for 'Exported 4 invoices' failed, so the export ignores the filter. Evidence: evidence/ac-2/a1/t02-c1-snapshot.txt, evidence/ac-2/a1/t05-c1-snapshot.txt, evidence/ac-2/a1/t05-c2-photo.png, evidence/ac-2/a1/t06-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip, evidence/ac-2/a1/network.har.zip
 finding f-1: medium accessibility, confirmed, at GET /invoices. Accessibility: button-name on GET /invoices. Buttons must have discernible text. Elements: - .icon See https://dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI Evidence: evidence/sweep/invoices/axe.json
 
 2 criteria not verified, 2 findings.

@@ -190,6 +190,9 @@ records and three planned attempts, for a projected US$24.5315.
 
 ## Scoring
 
+See the [1.0 candidate registration](scoring-registration.md) for fixed inputs,
+review rules and additional release thresholds.
+
 Set a pilot target of at most one false failure per ten correct changes.
 Require all ten heads to be adjudicated with evidence and at least ten
 correct, completed cases. A smaller denominator leaves this gate open.

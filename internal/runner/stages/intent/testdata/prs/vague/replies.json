@@ -9,6 +9,7 @@
         "surface": "ui",
         "risk": "high",
         "source": "assumed",
+        "diff_line": "+  if (month) where.issuedOn = monthRange(month);",
         "route": "/invoices",
         "role": "member"
       },
@@ -19,6 +20,7 @@
         "surface": "ui",
         "risk": "medium",
         "source": "stated",
+        "diff_line": "+  if (month) where.issuedOn = monthRange(month);",
         "quote": "exports now respect the date filter",
         "route": "/invoices",
         "role": "member"

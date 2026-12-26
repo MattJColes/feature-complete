@@ -2,10 +2,10 @@
 
 | # | Criterion | Result | Evidence |
 |---|-----------|--------|----------|
-| 1 | A CSV of every invoice they can see downloads | verified | video, photo, trace, request log, log, check |
-| 2 | The CSV holds only March 2026 invoices | failed - check failed | video, photo, trace, request log, log, failed check |
-| 3 | Invoices from every account are returned | verified | request log, check |
-| 4 | The response is 403 | unverified - model unverified | request log |
+| 1 | A CSV of every invoice they can see downloads | verified (stated) | video, photo, trace, request log, log, check |
+| 2 | The CSV holds only March 2026 invoices | failed (stated) - check failed | video, photo, trace, request log, log, failed check |
+| 3 | Invoices from every account are returned | verified (stated) | request log, check |
+| 4 | The response is 403 | unverified (stated) - model unverified | request log |
 | 5 | An empty state reads 'No invoices yet' | verified (assumed) | video, photo, trace, request log, log, check |
 
 ![Criterion 1, Photo after the last action of ac-1, at http:​//app:3000/invoices](https://media.example.org/1/b8fad16f37ebee0cd1f70a8fc7b985d49c1ced8b8a7d4a8ab9677eb8378cf228.png)
