@@ -180,6 +180,8 @@ account ownership and finish the settings below under #285.
 
 ## Final acceptance
 
+See the [load registration, support policy and withdrawal drill](release-rehearsal.md).
+
 Run this checklist after all planned features are implemented. Add any new
 complex, paid or human-led checks here as they arise. Record the candidate
 revision, environment, result and evidence link for each check. Leave

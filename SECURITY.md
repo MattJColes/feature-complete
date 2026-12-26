@@ -16,5 +16,4 @@ that shows it. You will get a reply within a week.
 
 ## Supported Versions
 
-Nothing is released yet. Once releases start, only the latest minor version
-gets security fixes.
+Only the latest minor version gets security fixes.
