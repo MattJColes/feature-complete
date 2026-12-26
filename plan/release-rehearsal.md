@@ -105,3 +105,145 @@ version and contract 4.5.
 No release was published. Candidate installation, archives, provenance,
 image, hosted Action, cask and application checks remain open in
 [#284](https://github.com/MattJColes/feature-complete/issues/284).
+
+## Distribution preflight, 26 December 2026
+
+**Passed for offline version selection only.** [#284](https://github.com/MattJColes/feature-complete/issues/284)
+remains open. We copied the config, manifest and changelog at
+[69ea5c7](https://github.com/MattJColes/feature-complete/commit/69ea5c784cddcbb56dda440560f85e48c974cf6d391804dfbcec70057334f870)
+into a temporary directory without a Git remote. We used macOS 27.3.1
+arm64, Node 24.24.0, npm 11.21.3 and cached release-please 17.13.1.
+The [workflow](../.github/workflows/release-please.yml) pins an Action.
+We did not execute that Action or establish its bundled library version.
+
+Both trials used the real Go release configuration and a synthetic feature
+and chore after v0.25.0. Only the chore footer changed. Each trial produced
+one proposed PR, changed only the manifest and changelog in memory, and
+included the feature and correct comparison link. There were zero candidate
+tags before a simulated merge and one at its exact SHA afterwards.
+
+| Footer | Proposed PR | Candidate tag | Local elapsed |
+| --- | --- | --- | --- |
+| None | `chore(main): release 0.26.0` | `v0.26.0` | 14.6 ms |
+| `Release-As: 1.0.0` | `chore(main): release 1.0.0` | `v1.0.0` | 5.6 ms |
+
+The on-disk manifest kept SHA-256
+`7ebe9d0fd6bc0aecaeff4f7ac59535525c013d85fa9a6927f4b5dd79a55f3bd7`.
+The proposed 1.0.0 manifest had SHA-256
+`2ae8018fa540b531f79940118826b9846a44a8e9db05eab71caa9923fdd04c56`.
+The proposed changelog had SHA-256
+`06764743b4dd875e60f2b5b308ebdf0a296c0ec4b257b8c718996cba5b248f25`
+and includes the run date. These hashes identify synthetic text only.
+No release PR, tag, image or package was created.
+
+<details>
+<summary>Repeat the offline check</summary>
+
+Start at the repository root with the same packages cached. Use a new
+temporary directory. Save the JavaScript below as `drill.cjs` there.
+The in-memory GitHub source has no write methods. Keep the synthetic
+footer out of real commits. Merging a real release PR starts publication.
+
+```bash
+work=$(mktemp -d)
+git archive 69ea5c784cddcbb56dda440560f85e48c974cf6d391804dfbcec70057334f870 \
+  release-please-config.json .release-please-manifest.json CHANGELOG.md | tar -x -C "$work"
+cd "$work" || exit 1
+env -i PATH="$PATH" HOME="$PWD" npm --offline --cache="$HOME/.npm" install \
+  --ignore-scripts --no-fund --no-audit --no-save --no-package-lock release-please@17.13.1
+shasum -a 256 release-please-config.json .release-please-manifest.json CHANGELOG.md
+env -i PATH="$PATH" HOME="$PWD" TZ=UTC node --permission --allow-fs-read=. drill.cjs
+shasum -a 256 release-please-config.json .release-please-manifest.json CHANGELOG.md
+```
+
+```js
+const assert = require('node:assert/strict')
+const {readFileSync} = require('node:fs')
+const {createHash} = require('node:crypto')
+const {Manifest} = require('release-please')
+const read = path => readFileSync(path, 'utf8')
+const digest = text => createHash('sha256').update(text).digest('hex')
+
+async function trial(footer, want) {
+  const start = performance.now()
+  let merged
+  const source = {
+    repository: {owner: 'MattJColes', repo: 'feature-complete'},
+    getFileJson: async path => JSON.parse(read(path)),
+    async *releaseIterator() {
+      yield {tagName: 'v0.25.0', sha: 'a'.repeat(40)}
+    },
+    async *mergeCommitIterator() {
+      yield {sha: 'c'.repeat(40), files: [], message: 'chore: prepare stable release' + footer}
+      yield {sha: 'b'.repeat(40), files: ['main.go'], message: 'feat: synthetic feature'}
+      const message = 'chore(main): release 0.25.0'
+      yield {sha: 'a'.repeat(40), message, files: ['CHANGELOG.md'],
+        pullRequest: {number: 1, title: message, body: '', labels: []}}
+    },
+    async *pullRequestIterator() {
+      if (merged) yield merged
+    }
+  }
+  const manifest = await Manifest.fromManifest(source, 'main')
+  const proposals = await manifest.buildPullRequests()
+  assert.equal(proposals.length, 1)
+  const [pr] = proposals
+  const files = Object.fromEntries(pr.updates.map(u => [u.path, u.updater.updateContent(read(u.path))]))
+  const path = '.release-please-manifest.json'
+  assert.deepEqual(Object.keys(files).sort(), [path, 'CHANGELOG.md'])
+  assert.equal(JSON.parse(files[path])['.'], want)
+  assert.ok(files['CHANGELOG.md'].includes('compare/v0.25.0...v' + want))
+  assert.ok(files['CHANGELOG.md'].includes('synthetic feature'))
+  assert.equal((await manifest.buildReleases()).length, 0)
+  merged = {number: 2, title: pr.title.toString(), body: pr.body.toString(),
+    headBranchName: pr.headRefName, baseBranchName: 'main', labels: pr.labels,
+    sha: 'd'.repeat(40), files: Object.keys(files)}
+  const candidates = await manifest.buildReleases()
+  assert.equal(candidates.length, 1)
+  assert.equal(candidates[0].tag.toString(), 'v' + want)
+  assert.equal(candidates[0].sha, merged.sha)
+  console.log(merged.title, candidates[0].tag.toString(), digest(files[path]),
+    digest(files['CHANGELOG.md']), (performance.now() - start).toFixed(1), 'ms')
+}
+
+trial('', '0.26.0').then(() => trial('\n\nRelease-As: 1.0.0', '1.0.0'))
+```
+
+</details>
+
+Ten [workflow tests](../tests/test_release_workflows.py) and both Go
+[configuration tests](../tests/release_test.go) for binary targets and
+image/cask settings passed. They exercise local fixtures only.
+
+### Candidate install and rollback still to run
+
+Wait for [#271](https://github.com/MattJColes/feature-complete/issues/271)
+and one checksummed candidate. Record the host, revision, SHA-256,
+start and end times, commands, redacted logs and every skip on #284.
+Keep Linux amd64 and preview macOS or arm64 results separate.
+Use staged artifacts before approval. If the publish workflow alone
+can supply a proof, mark it blocked and check it after authorised
+publication. Do not merge a release PR to run this trial.
+
+1. Keep the signed provenance, checksums and both versions of each archive.
+   Record the image index and platform digests, Action commit, tap commit
+   and cask file before switching. Check the browser and mutation tool
+   pins. Save v0.25.0 config, reports and run directories unchanged.
+2. In clean hosts, verify archive hashes with `shasum -a 256 -c checksums.txt`
+   against the full downloaded set and verify archive and image attestations
+   against the release workflow. Check both version commands, then run
+   init, doctor and verify on an isolated fixture. Repeat via Homebrew on
+   macOS. Upgrade the old install with the saved config, run in fresh
+   directories and require clear rejection of incompatible artifacts.
+3. Stop new jobs. Restore the prior checksummed binary pair together and
+   pin the prior image by digest. Restore every Action step to the recorded
+   v0.25.0 commit. [action.sh](../action.sh) reads the bundled manifest
+   and uses a version tag, so verify the resolved digest independently.
+   Stop if it differs. Never redirect the v1 alias to a v0 release.
+4. On the test Mac restore the saved cask at its original tap commit in
+   an isolated local tap. If the saved tap is named local/rollback, run
+   `HOMEBREW_NO_AUTO_UPDATE=1 brew reinstall --cask local/rollback/feature-complete`.
+   Check both commands resolve to the restored install. Repeat the smoke
+   checks, open the old reports and resume only with the original pair.
+   Keep the candidate's runs separate. Use the
+   [withdrawal procedure](#support-and-withdrawal) for a published fault.
