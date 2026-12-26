@@ -16,3 +16,31 @@ Once code lands:
 - Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 [AGENTS.md](AGENTS.md) has the rules that coding agents and humans both follow.
+
+## Run the Docker suite
+
+From a clean checkout on Linux or a Mac with Docker running, install Go
+as specified in `go.mod`, FFmpeg (including ffprobe) and Chrome or Chromium.
+On a Mac, share the checkout and temporary directory with Docker Desktop.
+Use a local Docker socket. Run this from the repository root.
+
+```sh
+FC_REQUIRE_DOCKER=1 FC_REQUIRE_FFMPEG=1 FC_REQUIRE_BROWSER=1 \
+  go test -race -p 2 -parallel 2 -count=1 -timeout 30m -v ./...
+```
+
+Limit both packages and parallel tests within each package to two. This
+reduces contention for Docker subnets. Each sandbox can use three networks. If Docker
+reports exhausted address pools, check `docker network ls` and retry with
+`-p 1` after other runs finish. A network creation failure precedes gateway
+startup. For a gateway timeout, repeat the boot and crawl on its own.
+
+```sh
+FC_REQUIRE_DOCKER=1 go test -race -count=1 -v ./internal/runner/live \
+  -run '^TestMapInitDraftsTheInvoicesAppWithoutSubmittingAnything$'
+```
+
+Record the revision, OS, architecture, Docker version, failures and skips
+on [#271](https://github.com/MattJColes/feature-complete/issues/271).
+Compare `docker network ls` and `docker ps -a` before and after teardown.
+Hosted macOS CI skips Docker. It cannot replace a Mac run with Docker.

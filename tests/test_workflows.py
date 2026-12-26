@@ -231,5 +231,5 @@ def test_ci_isolates_linux_integration_tests_and_runs_the_full_suite() -> None:
     assert 'mapfile -t args <<< "$packages"' in script
     assert 'set -- "${args[@]}"' in script
     assert "*) exit 1" in script
-    assert 'go test -race -timeout 30m "$@"' in script
+    assert 'go test -race -p 2 -parallel 2 -timeout 30m "$@"' in script
     assert "go" in workflow["jobs"]["check"]["needs"]
