@@ -10,7 +10,7 @@ says what leaves your machine, what is
 
 ## What Leaves Your Machine
 
-A run talks to the outside world in two places:
+A local check can contact these services:
 
 - **Your model provider.** `fc-runner` sends it redacted text and a few
   photos, listed below. With ollama or another model you host, this stays on
@@ -18,9 +18,13 @@ A run talks to the outside world in two places:
 - **The build's package hosts.** While your images build, the build may
   reach the hosts you list in `egress.build`, such as a package registry.
   Docker also pulls the images the run needs.
+- **Your code host.** A remote pull request lookup reads the change from
+  its host. CI can upload reports and post comments and checks.
+- **A remote Docker engine**, if configured, can read the shared checkout,
+  model credentials, run state and evidence. Use only a [trusted host](../how-to/run-on-a-mac.md#use-a-remote-docker-engine).
 
-Nothing else leaves. `fcx` posts nothing anywhere, and neither program sends
-usage telemetry. Reports and evidence stay on your disk.
+A local `fcx verify` on your branch keeps reports on disk by default.
+Neither program sends usage telemetry.
 
 A build script can reach every host you list in `egress.build`, not only to
 download. So list only the registries the build needs.
@@ -32,7 +36,7 @@ through it. Every block is redacted, then wrapped as untrusted data
 ([Security model](security-model.md#prompt-injection)). The model may
 receive:
 
-- **Your description:** the commit messages on your branch.
+- **Your description:** commit messages or the pull request title and body.
 - **The diff** and the list of changed files. Infrastructure files appear by
   name only.
 - **The [Feature Map](../reference/glossary.md#feature-map)**, read from the
@@ -60,15 +64,16 @@ The [gateway](../reference/glossary.md#gateway) records requests and
 responses as network evidence. It hides secret headers and redacts bodies
 before writing them. Use only test data in [fake files](../how-to/fake-outside-calls.md).
 
-## What Never Leaves
+## Who Gets Credentials
 
-- **Model credentials** stay in `fc-runner` and never enter a container.
-- **Every other credential in your shell** stays with `fcx`. The runner never
-  receives it ([Security model](security-model.md)).
+- **Model credentials** reach `fc-runner` and its provider. They stay out
+  of app containers.
+- **Code host and storage credentials** belong to `fcx`. The runner never
+  receives them ([Security model](security-model.md)).
 - **Test users' passwords** are read inside the sandbox, treated as secrets
   by redaction, and kept out of every log and evidence file.
-- **Cost figures** stay in `run-result.json` for budgets. The reports never
-  show them ([Trust and cost](trust-and-cost.md)).
+- **Usage and cost figures** can appear in `run-result.json`, including
+  uploaded results. Posted summaries omit costs ([Trust and cost](trust-and-cost.md)).
 
 ## Fake Data Only
 
@@ -141,6 +146,28 @@ attempt, the criterion and excerpts from matching source and seed files.
 It looks at changed files first. Set `dependencies.synthesise: false`
 to prevent these calls. Check [drafts](../how-to/fake-outside-calls.md)
 for sensitive data before sharing them.
+
+## CI Access and Retention
+
+In [GitHub Actions](../how-to/verify-pull-requests-in-github-actions.md),
+give the verify job read access to contents and pull requests.
+Only that job needs the model key. For the default artifact path,
+the separate post job reads actions and contents. It writes checks,
+issues and pull requests. Keep the post job on the default branch.
+
+The example workflows retain `fc-result` and `fc-report` for 14 days.
+Set `retention-days` on both uploads. The verify job can also cache
+resume state and evidence. Artifact expiry leaves caches, downloads,
+comments and logs on their own schedules. For early removal, delete
+both artifacts and the matching cache, then check copied reports and
+posted links separately.
+
+[GitLab](../how-to/verify-merge-requests-in-gitlab.md) uses separate
+read and post tokens. Its uploads can be visible to anyone with a link.
+Select artifact storage before running a private check.
+
+If sensitive data appears, stop sharing, restrict access and rotate
+affected credentials. [Report suspected exposure privately](https://github.com/MattJColes/feature-complete/security/advisories/new).
 
 ## Who Can Open a Link
 

@@ -17,8 +17,7 @@ You use three commands: `fcx doctor`, `fcx verify` and `fcx report`.
 
 - A Linux machine with Docker running.
 - `fcx` and `fc-runner` installed, and the browser image pulled. Follow
-  [Install the CLI](../how-to/install-the-cli.md). Keep the
-  `feature-complete` clone it makes: the sample app is inside it.
+  [Install the CLI](../how-to/install-the-cli.md).
 - git.
 - An Anthropic API key. feature-complete sends the change and what it sees
   in the app to a model, which writes the checks and drives the app. This
@@ -30,13 +29,15 @@ You use three commands: `fcx doctor`, `fcx verify` and `fcx report`.
 ### 1. Set Up the Sample App
 
 The invoices app is a small Go web app with a login form, a JSON API and
-seeded test users. Copy it out of the clone into a repository of its own.
-Run this from the folder that holds your `feature-complete` clone:
+seeded test users. In an empty folder, get the sample and its matching
+change. Ignore local reports before you commit anything.
 
 ```bash
+git clone --depth 1 --branch v0.25.0 https://github.com/MattJColes/feature-complete.git
 cp -R feature-complete/testdata/apps/invoices invoices
 cd invoices
 git init -b main
+echo '.fc/' >> .gitignore
 ```
 
 ### 2. Read the Manifest
@@ -96,10 +97,14 @@ checked.
 
 ### 4. Set Your Model Key
 
-Export the key in the shell you run `fcx` from:
+Verification makes billable calls. [Set a budget](../how-to/set-a-budget.md)
+and [check what leaves your machine](../explanation/data-and-privacy.md).
+In Bash, read the key without saving it in shell history:
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...
+read -rs -p 'Anthropic API key: ' ANTHROPIC_API_KEY
+echo
+export ANTHROPIC_API_KEY
 ```
 
 `fcx` hands model credentials to `fc-runner` and nothing else. The app's
@@ -220,8 +225,8 @@ Check the exit code:
 echo $?
 ```
 
-It prints `1`, because the change failed. 0 means verified, 2 means the
-change could not be run, and 3 means `fcx` itself broke. See
+This example exits 1. A partial result also exits 1 by default.
+Read the verdict before deciding whether the change failed. See
 [Exit codes](../reference/exit-codes.md).
 
 The sample app comes with a
@@ -264,7 +269,8 @@ The three lines below the criteria cover more than the change's claims:
   change's new tests without the change, to see whether they would catch
   its removal. Here the new test cannot compile without the change, so the
   check could not judge it.
-- There is no **Security** line: `fcx` runs no security checks yet.
+- The warning `probe_tool_missing` reports a passive count of responses
+  with [redaction](../reference/glossary.md#redaction) matches. No active check ran.
 - **Runtime** is the [baseline sweep](../reference/glossary.md#baseline-sweep).
   It found no errors.
 

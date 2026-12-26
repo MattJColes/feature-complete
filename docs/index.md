@@ -7,10 +7,11 @@ description: feature-complete checks that a change works by running it. It turns
 </h1>
 
 !!! note "Before 1.0"
-    `fcx` runs on your own machine today, against a branch in a git
-    repository. Running in CI and posting results to a pull request come
-    next. Until 1.0, a minor release may change commands and the manifest.
-    [Install fcx](how-to/install-the-cli.md) to get started.
+    [Install fcx](how-to/install-the-cli.md) on your own machine or
+    [check a pull request in GitHub Actions](how-to/verify-pull-requests-in-github-actions.md).
+    Start with an optional check. [GitLab](how-to/verify-merge-requests-in-gitlab.md)
+    is in preview. See [release targets](explanation/what-it-works-with.md#release-targets)
+    before choosing a setup. Until 1.0, minor releases may change commands and the manifest.
 
 feature-complete checks that a change does what it says, by running it.
 Point `fcx verify` at your branch. It reads what your commits say the change
@@ -36,16 +37,16 @@ the right kind.
 flowchart LR
     change["Your branch<br/>commits and diff"] --> intent["Intent<br/>Given / When / Then"]
     intent --> boot["Boot<br/>sandbox, no secrets"]
-    boot --> exercise["Exercise<br/>browser, HTTP, shell"]
-    exercise --> sweep["Sweep<br/>errors, a11y, visual"]
-    sweep --> audit["Test audit<br/>revert check"]
+    boot --> sweep["Sweep<br/>errors, a11y, visual"]
+    sweep --> exercise["Exercise<br/>browser, HTTP, shell"]
+    exercise --> audit["Test audit<br/>revert check"]
     audit --> verdict["Verdict<br/>rules over evidence"]
     verdict --> report["Report<br/>terminal, HTML, Markdown"]
 ```
 
-It works with any model provider you already use: Anthropic, OpenAI,
-OpenRouter, z.ai, Amazon Bedrock, Google Vertex AI, Azure OpenAI, a local
-model through Ollama, or any OpenAI-compatible server.
+[Choose a model](how-to/choose-a-model.md) that can use the tools your app needs.
+Review [what the model sees](explanation/data-and-privacy.md)
+and [set a budget](how-to/set-a-budget.md) before running verification.
 
 Its sister tool is [lgtmaybe](https://lgtmaybe.coles.codes/), which reviews
 the diff. feature-complete runs it. See
@@ -77,14 +78,13 @@ repository:
 
 ```bash
 fcx init      # draft .feature-complete.yml from your compose file
-fcx doctor    # check your setup and boot the app once
-fcx verify    # verify the change on your current branch
 ```
 
 `fcx init` marks each line it guessed, and drafts a Dockerfile, marked TODO,
 when your repository has none. Fix those, as
 [Write a manifest](how-to/write-a-manifest.md) explains, before you run
-`fcx doctor`.
+`fcx doctor`. Commit the manifest on the base branch. On your change
+branch, run `fcx verify` and open the printed report path.
 
 ## Sample Report
 
@@ -104,10 +104,17 @@ the base branch with the change, then watch the Save button in action.
 
 ## Verdicts
 
-| Verdict | Means | Exit code |
-|---|---|---|
-| `verified` | Every criterion has the evidence it needs | 0 |
-| `partially_verified` | Nothing failed, but some criteria are unproven | 1 by default |
-| `failed` | A criterion failed, or a confirmed finding is at or above the gate | 1 |
-| `not_runnable` | The app could not be booted or driven. The reason is named | 2 |
-| `not_applicable` | A docs-only, config-only, infrastructure-only or library-internal change. Nothing to run | 0 |
+| Verdict | Means | Exit code | Next step |
+|---|---|---|---|
+| `verified` | Every criterion has the evidence it needs | 0 | Open the proof and check it matches the promise. |
+| `partially_verified` | Nothing failed, but some criteria are unproven | 1 by default | Read the unresolved criteria and check missing proof by hand. |
+| `failed` | A criterion failed, or a confirmed finding is at or above the gate | 1 | Reproduce the failure from the cited evidence. |
+| `not_runnable` | The app could not be booted or driven. The reason is named | 2 | Fix the named cause and retry. |
+| `not_applicable` | A docs-only, config-only, infrastructure-only or library-internal change. Nothing to run | 0 | Check that the change really has no behaviour to test. |
+
+See [exit codes](reference/exit-codes.md) for what to do next.
+Exit 3 means the command failed or stopped before a trustworthy result.
+For local Docker problems, [start with doctor](how-to/troubleshoot-a-run.md).
+On a [Mac](how-to/run-on-a-mac.md#troubleshooting), check the shared folders.
+After a [remote disconnect](how-to/run-on-a-mac.md#use-a-remote-docker-engine),
+confirm the previous runner has stopped before retrying.

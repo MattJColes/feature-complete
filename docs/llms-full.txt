@@ -13,10 +13,11 @@ Source: https://feature-complete.coles.codes/ (generated from the docs/ tree).
 </h1>
 
 !!! note "Before 1.0"
-    `fcx` runs on your own machine today, against a branch in a git
-    repository. Running in CI and posting results to a pull request come
-    next. Until 1.0, a minor release may change commands and the manifest.
-    [Install fcx](how-to/install-the-cli.md) to get started.
+    [Install fcx](how-to/install-the-cli.md) on your own machine or
+    [check a pull request in GitHub Actions](how-to/verify-pull-requests-in-github-actions.md).
+    Start with an optional check. [GitLab](how-to/verify-merge-requests-in-gitlab.md)
+    is in preview. See [release targets](explanation/what-it-works-with.md#release-targets)
+    before choosing a setup. Until 1.0, minor releases may change commands and the manifest.
 
 feature-complete checks that a change does what it says, by running it.
 Point `fcx verify` at your branch. It reads what your commits say the change
@@ -42,16 +43,16 @@ the right kind.
 flowchart LR
     change["Your branch<br/>commits and diff"] --> intent["Intent<br/>Given / When / Then"]
     intent --> boot["Boot<br/>sandbox, no secrets"]
-    boot --> exercise["Exercise<br/>browser, HTTP, shell"]
-    exercise --> sweep["Sweep<br/>errors, a11y, visual"]
-    sweep --> audit["Test audit<br/>revert check"]
+    boot --> sweep["Sweep<br/>errors, a11y, visual"]
+    sweep --> exercise["Exercise<br/>browser, HTTP, shell"]
+    exercise --> audit["Test audit<br/>revert check"]
     audit --> verdict["Verdict<br/>rules over evidence"]
     verdict --> report["Report<br/>terminal, HTML, Markdown"]
 ```
 
-It works with any model provider you already use: Anthropic, OpenAI,
-OpenRouter, z.ai, Amazon Bedrock, Google Vertex AI, Azure OpenAI, a local
-model through Ollama, or any OpenAI-compatible server.
+[Choose a model](how-to/choose-a-model.md) that can use the tools your app needs.
+Review [what the model sees](explanation/data-and-privacy.md)
+and [set a budget](how-to/set-a-budget.md) before running verification.
 
 Its sister tool is [lgtmaybe](https://lgtmaybe.coles.codes/), which reviews
 the diff. feature-complete runs it. See
@@ -83,14 +84,13 @@ repository:
 
 ```bash
 fcx init      # draft .feature-complete.yml from your compose file
-fcx doctor    # check your setup and boot the app once
-fcx verify    # verify the change on your current branch
 ```
 
 `fcx init` marks each line it guessed, and drafts a Dockerfile, marked TODO,
 when your repository has none. Fix those, as
 [Write a manifest](how-to/write-a-manifest.md) explains, before you run
-`fcx doctor`.
+`fcx doctor`. Commit the manifest on the base branch. On your change
+branch, run `fcx verify` and open the printed report path.
 
 ## Sample Report
 
@@ -110,13 +110,20 @@ See the [Changelog](https://feature-complete.coles.codes/changelog/) for every r
 
 ## Verdicts
 
-| Verdict | Means | Exit code |
-|---|---|---|
-| `verified` | Every criterion has the evidence it needs | 0 |
-| `partially_verified` | Nothing failed, but some criteria are unproven | 1 by default |
-| `failed` | A criterion failed, or a confirmed finding is at or above the gate | 1 |
-| `not_runnable` | The app could not be booted or driven. The reason is named | 2 |
-| `not_applicable` | A docs-only, config-only, infrastructure-only or library-internal change. Nothing to run | 0 |
+| Verdict | Means | Exit code | Next step |
+|---|---|---|---|
+| `verified` | Every criterion has the evidence it needs | 0 | Open the proof and check it matches the promise. |
+| `partially_verified` | Nothing failed, but some criteria are unproven | 1 by default | Read the unresolved criteria and check missing proof by hand. |
+| `failed` | A criterion failed, or a confirmed finding is at or above the gate | 1 | Reproduce the failure from the cited evidence. |
+| `not_runnable` | The app could not be booted or driven. The reason is named | 2 | Fix the named cause and retry. |
+| `not_applicable` | A docs-only, config-only, infrastructure-only or library-internal change. Nothing to run | 0 | Check that the change really has no behaviour to test. |
+
+See [exit codes](reference/exit-codes.md) for what to do next.
+Exit 3 means the command failed or stopped before a trustworthy result.
+For local Docker problems, [start with doctor](how-to/troubleshoot-a-run.md).
+On a [Mac](how-to/run-on-a-mac.md#troubleshooting), check the shared folders.
+After a [remote disconnect](how-to/run-on-a-mac.md#use-a-remote-docker-engine),
+confirm the previous runner has stopped before retrying.
 
 ---
 
@@ -172,7 +179,7 @@ newest one. Then carry on from step 4 below, and read
    zip, but a run needs Linux or macOS.
 
     ```bash
-    VERSION=0.1.0
+    VERSION=0.25.0
     ARCHIVE=feature-complete_${VERSION}_linux_amd64.tar.gz
     BASE=https://github.com/MattJColes/feature-complete/releases/download/v${VERSION}
     curl -fsSLO "$BASE/$ARCHIVE"
@@ -214,8 +221,8 @@ newest one. Then carry on from step 4 below, and read
     A release prints its version:
 
     ```text
-    fcx 0.1.0
-    contract 2.0
+    fcx 0.25.0
+    contract 4.5
     ```
 
 5. **Pull the browser image.** `fc-runner` drives a browser that runs in a
@@ -308,6 +315,25 @@ On a machine with no internet access, copy a driver folder over and set
 - `fcx doctor --no-boot` passes the `fc-runner`, `container runtime`,
   `ffmpeg` and `browser image` checks. A `warn` on `browser image`, or on
   `fc-runner` on a Mac, only means the first run will pull that image.
+
+## Upgrade or Roll Back
+
+Keep the original archive, checksums, image digest and Action commit.
+Back up your run folders before upgrading. Use the download and checksum
+steps above to install the new pair together. Pin both CI workflows to
+the same release commit. Check both versions and run `fcx doctor`.
+Start a fresh run on the new release.
+
+If versions differ or proof is missing, pause the rollout. Restore the
+previous checked pair, image and workflow pins. Use the original tools
+to resume saved runs. Check a known change and open its report before
+resuming wider use.
+
+Only the latest minor release gets security fixes. For help, open an
+[issue](https://github.com/MattJColes/feature-complete/issues/new)
+with versions and a synthetic example. [Report suspected vulnerabilities
+privately](https://github.com/MattJColes/feature-complete/security/advisories/new).
+Keep logs, recordings and private code out of public reports.
 
 ## Related
 
@@ -589,8 +615,7 @@ You use three commands: `fcx doctor`, `fcx verify` and `fcx report`.
 
 - A Linux machine with Docker running.
 - `fcx` and `fc-runner` installed, and the browser image pulled. Follow
-  [Install the CLI](../how-to/install-the-cli.md). Keep the
-  `feature-complete` clone it makes: the sample app is inside it.
+  [Install the CLI](../how-to/install-the-cli.md).
 - git.
 - An Anthropic API key. feature-complete sends the change and what it sees
   in the app to a model, which writes the checks and drives the app. This
@@ -602,13 +627,15 @@ You use three commands: `fcx doctor`, `fcx verify` and `fcx report`.
 ### 1. Set Up the Sample App
 
 The invoices app is a small Go web app with a login form, a JSON API and
-seeded test users. Copy it out of the clone into a repository of its own.
-Run this from the folder that holds your `feature-complete` clone:
+seeded test users. In an empty folder, get the sample and its matching
+change. Ignore local reports before you commit anything.
 
 ```bash
+git clone --depth 1 --branch v0.25.0 https://github.com/MattJColes/feature-complete.git
 cp -R feature-complete/testdata/apps/invoices invoices
 cd invoices
 git init -b main
+echo '.fc/' >> .gitignore
 ```
 
 ### 2. Read the Manifest
@@ -668,10 +695,14 @@ checked.
 
 ### 4. Set Your Model Key
 
-Export the key in the shell you run `fcx` from:
+Verification makes billable calls. [Set a budget](../how-to/set-a-budget.md)
+and [check what leaves your machine](../explanation/data-and-privacy.md).
+In Bash, read the key without saving it in shell history:
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...
+read -rs -p 'Anthropic API key: ' ANTHROPIC_API_KEY
+echo
+export ANTHROPIC_API_KEY
 ```
 
 `fcx` hands model credentials to `fc-runner` and nothing else. The app's
@@ -792,8 +823,8 @@ Check the exit code:
 echo $?
 ```
 
-It prints `1`, because the change failed. 0 means verified, 2 means the
-change could not be run, and 3 means `fcx` itself broke. See
+This example exits 1. A partial result also exits 1 by default.
+Read the verdict before deciding whether the change failed. See
 [Exit codes](../reference/exit-codes.md).
 
 The sample app comes with a
@@ -836,7 +867,8 @@ The three lines below the criteria cover more than the change's claims:
   change's new tests without the change, to see whether they would catch
   its removal. Here the new test cannot compile without the change, so the
   check could not judge it.
-- There is no **Security** line: `fcx` runs no security checks yet.
+- The warning `probe_tool_missing` reports a passive count of responses
+  with [redaction](../reference/glossary.md#redaction) matches. No active check ran.
 - **Runtime** is the [baseline sweep](../reference/glossary.md#baseline-sweep).
   It found no errors.
 
@@ -4431,6 +4463,17 @@ when the change can run in the [sandbox](../reference/glossary.md#sandbox)
 and someone could watch it work. This page helps you decide whether your
 project fits before you write a [manifest](../reference/glossary.md#manifest).
 
+## Release Targets
+
+The team is still testing these combinations for 1.0. None has passed
+release acceptance yet. Start with an optional check.
+
+| Status | Setup |
+| --- | --- |
+| Target | Linux amd64, local Docker, serial browser and HTTP checks. Use the CLI or same-repository [GitHub Actions](../how-to/verify-pull-requests-in-github-actions.md) with the default token. Keep reports local or in GitHub artifacts. Use an Anthropic key and `claude-sonnet-5-5` for both model roles. |
+| Preview | macOS, arm64, remote Docker, parallel runs, CLI and worker apps, interactive drive, mutation and suggested fixes. Also [GitLab](../how-to/verify-merge-requests-in-gitlab.md), other code hosts, external stores, other models and keyless access. |
+| Deferred | Windows, hosted runners, fork opt-in, GitHub App identity, private attachments and active security checks. |
+
 ## The Short Version
 
 | Project | Fit | Why |
@@ -4441,7 +4484,7 @@ project fits before you write a [manifest](../reference/glossary.md#manifest).
 | Static site or docs site | Yes, if served | Serve it over HTTP and the browser can check it |
 | Worker or queue behind a web app or API | Yes | Criteria drive it through the app, and its logs are evidence |
 | CLI tool with no server | Yes | Name the service in `surfaces.cli.container` |
-| Worker, queue consumer or batch job on its own | No | There is no page or endpoint to drive |
+| Worker, queue consumer or batch job on its own | Preview | Provide a CLI to submit a job and check its completed effect. A receipt alone proves only submission. |
 | Library or SDK on its own | No | There is no app to boot. Its own tests are the proof |
 | Mobile or desktop app | No | The sandbox runs Linux containers and a Chromium browser |
 | Infrastructure as code (CDK, Terraform and the like) | No | The sandbox cannot deploy it |
@@ -4947,7 +4990,7 @@ fired, so you can see why it ended where it did.
 
 ## How the Post Job Checks a Verdict
 
-The planned GitHub post job checks the result independently before it can
+The GitHub post job checks the result independently before it can
 publish anything. It starts with the recorded [attempt](../reference/glossary.md#attempt)
 window. It measures the evidence files and reads page errors, request logs
 and HTTP statuses again. A server error can overturn a passing proposal
@@ -5104,7 +5147,7 @@ user with no capabilities.
 
 ## The Post Job
 
-The planned GitHub post job holds a write token. Its input comes from a
+The GitHub post job holds a write token. Its input comes from a
 different job that runs the change. Even a passing run could hand over a
 forged file. The [artifact validator](../decisions/0003-fork-safety-inverts-lgtmaybe.md)
 checks the downloaded folder before any report can be posted.
@@ -5315,7 +5358,7 @@ says what leaves your machine, what is
 
 ## What Leaves Your Machine
 
-A run talks to the outside world in two places:
+A local check can contact these services:
 
 - **Your model provider.** `fc-runner` sends it redacted text and a few
   photos, listed below. With ollama or another model you host, this stays on
@@ -5323,9 +5366,13 @@ A run talks to the outside world in two places:
 - **The build's package hosts.** While your images build, the build may
   reach the hosts you list in `egress.build`, such as a package registry.
   Docker also pulls the images the run needs.
+- **Your code host.** A remote pull request lookup reads the change from
+  its host. CI can upload reports and post comments and checks.
+- **A remote Docker engine**, if configured, can read the shared checkout,
+  model credentials, run state and evidence. Use only a [trusted host](../how-to/run-on-a-mac.md#use-a-remote-docker-engine).
 
-Nothing else leaves. `fcx` posts nothing anywhere, and neither program sends
-usage telemetry. Reports and evidence stay on your disk.
+A local `fcx verify` on your branch keeps reports on disk by default.
+Neither program sends usage telemetry.
 
 A build script can reach every host you list in `egress.build`, not only to
 download. So list only the registries the build needs.
@@ -5337,7 +5384,7 @@ through it. Every block is redacted, then wrapped as untrusted data
 ([Security model](security-model.md#prompt-injection)). The model may
 receive:
 
-- **Your description:** the commit messages on your branch.
+- **Your description:** commit messages or the pull request title and body.
 - **The diff** and the list of changed files. Infrastructure files appear by
   name only.
 - **The [Feature Map](../reference/glossary.md#feature-map)**, read from the
@@ -5365,15 +5412,16 @@ The [gateway](../reference/glossary.md#gateway) records requests and
 responses as network evidence. It hides secret headers and redacts bodies
 before writing them. Use only test data in [fake files](../how-to/fake-outside-calls.md).
 
-## What Never Leaves
+## Who Gets Credentials
 
-- **Model credentials** stay in `fc-runner` and never enter a container.
-- **Every other credential in your shell** stays with `fcx`. The runner never
-  receives it ([Security model](security-model.md)).
+- **Model credentials** reach `fc-runner` and its provider. They stay out
+  of app containers.
+- **Code host and storage credentials** belong to `fcx`. The runner never
+  receives them ([Security model](security-model.md)).
 - **Test users' passwords** are read inside the sandbox, treated as secrets
   by redaction, and kept out of every log and evidence file.
-- **Cost figures** stay in `run-result.json` for budgets. The reports never
-  show them ([Trust and cost](trust-and-cost.md)).
+- **Usage and cost figures** can appear in `run-result.json`, including
+  uploaded results. Posted summaries omit costs ([Trust and cost](trust-and-cost.md)).
 
 ## Fake Data Only
 
@@ -5446,6 +5494,28 @@ attempt, the criterion and excerpts from matching source and seed files.
 It looks at changed files first. Set `dependencies.synthesise: false`
 to prevent these calls. Check [drafts](../how-to/fake-outside-calls.md)
 for sensitive data before sharing them.
+
+## CI Access and Retention
+
+In [GitHub Actions](../how-to/verify-pull-requests-in-github-actions.md),
+give the verify job read access to contents and pull requests.
+Only that job needs the model key. For the default artifact path,
+the separate post job reads actions and contents. It writes checks,
+issues and pull requests. Keep the post job on the default branch.
+
+The example workflows retain `fc-result` and `fc-report` for 14 days.
+Set `retention-days` on both uploads. The verify job can also cache
+resume state and evidence. Artifact expiry leaves caches, downloads,
+comments and logs on their own schedules. For early removal, delete
+both artifacts and the matching cache, then check copied reports and
+posted links separately.
+
+[GitLab](../how-to/verify-merge-requests-in-gitlab.md) uses separate
+read and post tokens. Its uploads can be visible to anyone with a link.
+Select artifact storage before running a private check.
+
+If sensitive data appears, stop sharing, restrict access and rotate
+affected credentials. [Report suspected exposure privately](https://github.com/MattJColes/feature-complete/security/advisories/new).
 
 ## Who Can Open a Link
 
@@ -6076,7 +6146,7 @@ its check fail and still proposed `verified`, the rules cannot tell which one
 is right. The criterion ends `unverified` with `check_disputed`, never
 `verified`.
 
-The runner and the planned post job use the same readers. They read page
+The runner and the post job use the same readers. They read page
 errors from the Playwright trace and HTTP statuses from the HAR and
 recorded exchanges. Only server errors from the sandbox count in a HAR.
 The [run contract](run-contract.md#versioning) records the attempt window.
