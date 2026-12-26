@@ -35,6 +35,20 @@ gVisor on the runner.
 - **WHEN** a maintainer comments `/fc verify` on a fork's pull request
 - **THEN** a `workflow_dispatch` run starts with a read-only token, a model credential and `sandbox.runtime: runsc`
 
+### Requirement: Check correction syntax before accepting an edit
+
+The GitHub comment handler SHALL check a writer's `/fc criteria` list on an open pull request. It MUST require consecutive numbers from 1, one surface and three non-empty clauses per line. It MUST leave the run unchanged when the host cannot verify the prior evidence. Replies MUST NOT quote the list.
+
+<!-- anchor: slash-commands.criteria-syntax -->
+
+#### Scenario: a malformed second row
+- **WHEN** a writer posts a valid first row and skips to number 3
+- **THEN** the reply shows the expected format and no workflow starts
+
+#### Scenario: no verified parent
+- **WHEN** the list is well formed but the host cannot verify the earlier run
+- **THEN** the reply explains that selective replay is unavailable and no workflow starts
+
 ### Requirement: /fc criteria replaces the criteria
 
 `/fc criteria` followed by a numbered list SHALL replace the run's criteria

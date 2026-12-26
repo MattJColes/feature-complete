@@ -1,7 +1,7 @@
 ## Host intake
 
-- [ ] Reproduce ignored edits and verify the created-event and writer gate.
-- [ ] Validate the numbered list on an open PR. Explain rejected input without repeating it. Leave dispatch disabled.
+- [x] Reproduce ignored edits and verify the created-event and writer gate.
+- [x] Validate the numbered list on an open PR. Explain rejected input without repeating it. Leave dispatch disabled.
 
 ## Selective replay
 

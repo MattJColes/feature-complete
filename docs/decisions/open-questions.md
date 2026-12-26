@@ -42,8 +42,9 @@ the maintainer's call.
    and a model credential, and needs gVisor or an ephemeral VM runner
    ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 2. **Does the [criteria](../reference/glossary.md#criterion) comment block the run?** **Default:** no. The run
-   goes on with the posted criteria. An author's `/fc criteria` edit reruns
-   only the criteria it changes.
+   goes on with the posted criteria. The GitHub comment handler checks
+   the format of `/fc criteria`. Selective reruns need a verified prior run
+   and remain unavailable.
 3. **Private GitHub repos and inline media.** **Default:** artifact only, no
    inline media. GitHub CLI 2.107.0 lists `--attach` in both `gh pr comment
    --help` and `gh issue comment --help`. The private repository upload
