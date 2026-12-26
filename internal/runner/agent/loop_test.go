@@ -551,3 +551,30 @@ func TestCLIWorkerNeedsCompletionEvidence(t *testing.T) {
 		t.Errorf("invented app URL: %s", opening)
 	}
 }
+
+func TestRepeatedToolErrorsOfferRecoveryWithoutClaimingProof(t *testing.T) {
+	a := newVoidApp(t)
+	cfg, env, m, _ := setup(t, a.srv.URL,
+		[]model.ToolCall{use("check", "{}")},
+		[]model.ToolCall{use("browser", "{}")},
+		[]model.ToolCall{use("browser", "{}")},
+		[]model.ToolCall{use("check", "{}")},
+		[]model.ToolCall{use("check", "{}")},
+		[]model.ToolCall{use("propose", `{"status":"unverified","evidence_ids":[],"reasoning":"missing observation"}`)},
+	)
+	cfg.MaxTurns = 6
+	out, err := agent.Loop(t.Context(), cfg, env, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Turns != cfg.MaxTurns || out.Proposal.Status != contract.StatusUnverified || len(out.Items) != 0 {
+		t.Fatalf("unexpected proof or budget: %+v", out)
+	}
+	for i, req := range m.sent[1:] {
+		result := req.Messages[len(req.Messages)-1].ToolResults[0]
+		if !result.IsError || strings.Contains(result.Content, "Check the evidence ID") != (i == 3) ||
+			strings.Contains(result.Content, "including any language change") != (i == 2) {
+			t.Errorf("turn %d: %+v", i+1, result)
+		}
+	}
+}
