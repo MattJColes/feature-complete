@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
+	"github.com/MattJColes/feature-complete/tests/testimage"
 )
 
 // dockerSocket is where the image test finds the host's Docker.
@@ -110,39 +110,7 @@ func requireDocker(t *testing.T) {
 	t.Skipf("Docker is not usable at %s: %v", dockerSocket, err)
 }
 
-// buildImage builds both binaries for this machine's Linux architecture into
-// GoReleaser's context layout and builds the image from the Dockerfile.
-func buildImage(t *testing.T) string {
-	t.Helper()
-	root := repoRootDir(t)
-	ctxDir := t.TempDir()
-	platform := filepath.Join(ctxDir, "linux", runtime.GOARCH)
-	for _, cmd := range []string{"fcx", "fc-runner"} {
-		build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-o", filepath.Join(platform, cmd), "./cmd/"+cmd)
-		build.Dir = root
-		build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+runtime.GOARCH)
-		if out, err := build.CombinedOutput(); err != nil {
-			t.Fatalf("build %s: %v\n%s", cmd, err, out)
-		}
-	}
-	raw, err := os.ReadFile(filepath.Join(root, "Dockerfile"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(ctxDir, "Dockerfile"), raw, 0o600); err != nil { //nolint:gosec // a temp folder this test made
-		t.Fatal(err)
-	}
-	image := "fc-imagetest:" + randomID(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Minute)
-	defer cancel()
-	out, err := dockerOut(ctx, "build", "--platform", "linux/"+runtime.GOARCH,
-		"--label", "dev.feature-complete.test=image", "-t", image, ctxDir)
-	if err != nil {
-		t.Fatalf("build the image: %v\n%s", err, out)
-	}
-	t.Cleanup(func() { cleanupDocker(t, "image", "rm", "-f", image) })
-	return image
-}
+func buildImage(t *testing.T) string { t.Helper(); return testimage.Build(t, repoRootDir(t)) }
 
 func pullBrowserImage(t *testing.T) {
 	t.Helper()

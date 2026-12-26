@@ -7,12 +7,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/core/buildinfo"
 	"github.com/MattJColes/feature-complete/internal/host/config"
+	"github.com/MattJColes/feature-complete/tests/testimage"
 )
 
 func repoRoot(t *testing.T) string {
@@ -207,6 +209,9 @@ func TestDoctorPassesOnTheInvoicesApp(t *testing.T) {
 	readyMachine(t)
 	// Use the platform default: the native Mac binary cannot serve as a Linux helper.
 	t.Setenv("FC_RUNNER", "")
+	if runtime.GOOS == "darwin" {
+		t.Setenv("FC_RUNNER_IMAGE", testimage.Build(t, repoRoot(t)))
+	}
 	t.Chdir(filepath.Join(repoRoot(t), "testdata", "apps", "invoices"))
 	out := t.TempDir()
 	code, stdout, stderr := runFC(t, "doctor", "--output", out)
