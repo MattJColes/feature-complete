@@ -76,6 +76,9 @@ type ChangedFile struct {
 	Deletions *int   `json:"deletions,omitempty"`
 }
 
+// StateDatabase is the recovery database under Workspace.StateDir.
+const StateDatabase = "fc-runner.db"
+
 // Workspace holds the run's directories.
 type Workspace struct {
 	Dir         string `json:"dir"`

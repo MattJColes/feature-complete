@@ -124,6 +124,10 @@ that limit on stderr and `fcx` SHALL show that line.
 - **THEN** the host refuses recovery before launch and keeps the saved work
 - **AND** diagnostics and the digest file contain no pull request text
 
+#### Scenario: incomplete recovery state
+- **WHEN** a retry restores evidence or SQLite sidecars without a regular, non-empty `fc-runner.db`
+- **THEN** verification stops before runner launch and keeps the restored files
+
 #### Scenario: another workflow at the same head
 - **WHEN** a new GitHub workflow run verifies the same pull request and commit
 - **THEN** it starts fresh and cannot restore the earlier workflow's saved state

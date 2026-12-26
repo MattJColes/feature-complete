@@ -250,6 +250,9 @@ func TestBrowserLockedAndRecorded(t *testing.T) {
 				t.Fatal("ambiguous text clicked")
 			}
 		})
+		t.Run("recorded UI checks", func(t *testing.T) {
+			testRecordedUIChecks(t, a, page)
+		})
 		t.Run("autofocus before interaction", func(t *testing.T) {
 			testAutofocus(t, a, page)
 		})

@@ -104,6 +104,11 @@ stdout, stderr and exit code.
 
 <!-- anchor: exercise-and-evidence.exchange -->
 
+#### Scenario: a command names the text it should omit
+- **WHEN** a command excludes a word and the word appears only in its arguments
+- **THEN** the absence check passes on complete output and ignores the command and recorded exit marker
+- **AND** a truncated transcript cannot prove absence
+
 #### Scenario: a 403 check
 - **WHEN** the agent calls `GET /api/invoices/export` as an outsider
 - **THEN** the exchange item shows status 403 and the `authorization` header as `[REDACTED]`

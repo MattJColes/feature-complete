@@ -111,7 +111,7 @@ func main() {
 	runs, _ := os.ReadFile(filepath.Join(dir, "runs"))
 	switch {
 	case mode == "ci crash":
-		state := filepath.Join(dir, req.Workspace.StateDir, "db-wal")
+		state := filepath.Join(dir, req.Workspace.StateDir, "fc-runner.db")
 		evidence := filepath.Join(dir, req.Workspace.EvidenceDir, "first.txt")
 		if _, err := os.Stat(state); os.IsNotExist(err) {
 			for _, path := range []string{state, evidence} {
