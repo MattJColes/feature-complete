@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/evidencefacts"
 	"github.com/MattJColes/feature-complete/internal/core/injection"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
@@ -200,13 +201,6 @@ func needTarget(t Target, do func() error) error {
 	return do()
 }
 
-type observation struct {
-	Role     string  `json:"role,omitempty"`
-	Name     string  `json:"name,omitempty"`
-	Property string  `json:"property"`
-	Value    *string `json:"value"`
-}
-
 func inspect(ctx context.Context, env *Env, call Call, t Target, property string) (Result, error) {
 	if !slices.Contains(strings.Fields(properties), property) {
 		return failed("inspect needs a supported property"), nil
@@ -225,7 +219,7 @@ func inspect(ctx context.Context, env *Env, call Call, t Target, property string
 	if value != nil && env.redact(*value) != *value {
 		return failed("cannot check a redacted property"), nil
 	}
-	data, err := json.Marshal(observation{Role: env.redact(t.Role), Name: env.redact(t.Name), Property: property, Value: value})
+	data, err := json.Marshal(evidencefacts.Observation{Role: env.redact(t.Role), Name: env.redact(t.Name), Property: property, Value: value})
 	if err != nil {
 		return Result{}, fmt.Errorf("browser: encode inspection: %w", err)
 	}
@@ -238,15 +232,13 @@ func inspect(ctx context.Context, env *Env, call Call, t Target, property string
 	return Result{Content: note + "\n" + injection.Wrap(injection.Page, shown) + cut, Items: kept(item)}, nil
 }
 
-const pageURLPrefix = "Page URL: "
-
 func snapshot(ctx context.Context, env *Env, call Call) (Result, error) {
 	text, err := env.Page.Snapshot(ctx)
 	if err != nil {
 		return failed("snapshot failed: %s", env.redact(err.Error())), nil
 	}
 	pageURL := env.redact(env.Page.URL())
-	text = pageURLPrefix + pageURL + "\n" + text
+	text = evidencefacts.PageURLPrefix + pageURL + "\n" + text
 	meta := env.meta(contract.EvidenceLog, "aria_snapshot", "text/plain", "browser",
 		"Accessibility snapshot of "+pageURL)
 	item, note, err := env.record(ctx, env.rel(call, "snapshot.txt"), []byte(text), meta, "the snapshot")
