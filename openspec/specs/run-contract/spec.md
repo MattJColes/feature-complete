@@ -20,7 +20,7 @@ token or store credential; model credentials travel only as environment.
 
 #### Scenario: a request is written
 - **WHEN** `fcx verify` starts a run
-- **THEN** the run directory holds a schema-valid `run-request.json` with `rules_version` 1
+- **THEN** the run directory holds a schema-valid `run-request.json` with `rules_version` 3
 
 #### Scenario: a token in the environment
 - **WHEN** `GITHUB_TOKEN` is set in `fcx`'s environment
@@ -211,3 +211,21 @@ fc-runner SHALL accept an optional integer `manifest.parallelism` from 1 to 4, d
 #### Scenario: shared replies override the requested limit
 - **WHEN** the manifest sets parallelism to 2, omits `dependencies.synthesise` and the runner has a draft client
 - **THEN** the runner boots one app and runs the criteria serially
+
+### Requirement: Contract 5.0 binds assertions to observations
+
+Contract 5.0 MUST require rules 3 and a criterion expectation fixed before exercise. The expectation SHALL name the observation kind, comparison and operand, or explicitly mark an unsupported Then. A check SHALL reference its target by evidence ID. Both sides MUST resolve the same unique target within the criterion and attempt and replay the comparison over the recorded bytes.
+
+<!-- anchor: run-contract.replay-assertion -->
+
+#### Scenario: A pass points to another attempt
+- **WHEN** a check references a matching observation from an earlier attempt
+- **THEN** the observation cannot support verification
+
+#### Scenario: A claimed pass disagrees with the saved observation
+- **WHEN** replay contradicts the recorded outcome
+- **THEN** the host rejects the inconsistent artifact
+
+#### Scenario: An older consumer receives new proof
+- **WHEN** a 4.x host reads a 5.0 result
+- **THEN** it rejects the major version and posts no verified result

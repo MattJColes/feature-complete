@@ -1,10 +1,10 @@
 ---
-description: The verdict rules, version 2, that turn the model's proposals and the recorded evidence into each criterion's status, the run's verdict and the exit code.
+description: The verdict rules, version 3, that turn the model's proposals and the recorded evidence into each criterion's status, the run's verdict and the exit code.
 ---
 
 # Verdict Rules
 
-Rules version `2`. These rules decide every [verdict](glossary.md#verdict).
+Rules version `3`. These rules decide every [verdict](glossary.md#verdict).
 For each [criterion](glossary.md#criterion), the model proposes a status:
 `verified`, `failed` or `unverified`. The rules then look at the recorded
 [evidence](glossary.md#evidence) and decide. They can move a criterion away
@@ -32,7 +32,7 @@ out. Evidence from an earlier attempt does not count, even if it looks good.
 
 ## Sufficient Evidence per Surface
 
-A criterion has sufficient evidence when its valid items include the kinds
+A criterion needs the following kinds of evidence for the interaction that
 its [surface](glossary.md#surface) needs.
 
 | Surface | Required evidence |
@@ -47,7 +47,17 @@ trace still counts. A photo over its cap is dropped too. The attempt
 carries on, but without that photo the criterion cannot end `verified`.
 Without ffmpeg there is no video at all. The trace still counts then too,
 and the result warns `evidence_dropped`. The rules do not change: a photo
-and a trace with an action are still enough.
+and a trace with an action still show the interaction.
+
+Rules v3 also require a passing check of the expected result. Intake fixes
+the observation and comparison before exercise. The runner and post job
+replay the same check on the saved observation from the same attempt.
+HTTP proof must match the app origin, method, path and query. Body checks
+need a successful response. A status alone cannot prove body contents. A command must
+produce the expected output and exit with the expected code (zero by default).
+A queue receipt alone cannot prove a job finished. If the tools cannot check the promise,
+keep it unverified. Inspect the missing observation and retry with a
+criterion that names a result the tools can measure.
 
 ## Criterion Rules
 
@@ -60,7 +70,7 @@ The rules run in order. The first one that matches decides.
 | C2 | A valid `check` item has `outcome: fail`, and the model proposed anything else | `failed` | `check_failed` |
 | C3 | Proposed `failed`, with at least one valid evidence item | `failed` | `model_failed` |
 | C4 | Proposed `failed`, with no valid evidence | `unverified` | `no_evidence` |
-| C5 | Proposed `verified`, without sufficient evidence | `unverified` | `no_evidence` |
+| C5 | Proposed `verified` without interaction or outcome proof | `unverified` | `no_evidence` for missing interaction, else `missing_outcome_check` |
 | C6 | Proposed `verified`, but the last attempt saw a runtime error | `unverified` | `runtime_errors` |
 | C7 | Proposed `verified`, with sufficient evidence | `verified` | `ok` |
 | C8 | Anything else, including no proposal | `unverified` | `model_unverified` |

@@ -64,3 +64,10 @@ verdict-and-gating.mutation-score:
     kind: function_declaration
     has: { field: name, regex: '^checkMutation$' }
   files: [internal/host/artifact/mutation.go]
+
+verdict-and-gating.outcome-proof:
+  language: go
+  rule:
+    kind: function_declaration
+    has: { field: name, regex: ^observedOutput$ }
+  files: [internal/core/evidencefacts/outcome.go]

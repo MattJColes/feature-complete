@@ -68,7 +68,9 @@ func (Shell) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	if err != nil && exit <= 0 {
 		return failed("the command could not run: %s", env.redact(err.Error())), nil
 	}
-	transcript := fmt.Sprintf("$ %s\n%s\n[exit %d]\n", strings.Join(in.Command, " "), out, exit)
+	// Keep the command on one line so arguments cannot become recorded output.
+	command := strings.NewReplacer("\r", "\\r", "\n", "\\n").Replace(strings.Join(in.Command, " "))
+	transcript := fmt.Sprintf("$ %s\n%s\n[exit %d]\n", command, out, exit)
 	meta := env.meta(contract.EvidenceLog, "transcript", "text/plain", "shell",
 		fmt.Sprintf("%s in %s exited %d", in.Command[0], in.Service, exit))
 	item, note, werr := env.record(ctx, env.rel(call, "shell.txt"), []byte(transcript), meta, "the transcript")

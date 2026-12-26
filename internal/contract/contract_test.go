@@ -264,8 +264,8 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 	}
 	result := readExample(t, "report/report.json")
 
-	if err := v.Validate(KindResult, withField(t, result, addFields("4.6"))); err != nil {
-		t.Errorf("a 4.6 result with new optional fields was refused: %v", err)
+	if err := v.Validate(KindResult, withField(t, result, addFields("5.1"))); err != nil {
+		t.Errorf("a 5.1 result with new optional fields was refused: %v", err)
 	}
 	if err := v.Validate(KindResult, withField(t, result, addFields(Version))); err == nil {
 		t.Errorf("a %s result with unknown fields was accepted", Version)
@@ -273,11 +273,11 @@ func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 
 	// A newer minor still gets every rule the known schema has.
 	broken := withField(t, result, func(d map[string]any) {
-		d["contract_version"] = "4.6"
+		d["contract_version"] = "5.1"
 		d["verdict"] = "probably_fine"
 	})
 	if err := v.Validate(KindResult, broken); err == nil {
-		t.Error("a 4.6 result with an unknown verdict was accepted")
+		t.Error("a 5.1 result with an unknown verdict was accepted")
 	}
 }
 
@@ -330,8 +330,8 @@ func TestResultCarriesOutsideCalls(t *testing.T) {
 	if err := v.Validate(KindResult, bad); err == nil {
 		t.Error("an unknown answer source was accepted")
 	}
-	if !strings.HasPrefix(Version, "4.") {
-		t.Errorf("Version is %s; provider answers change the contract's major", Version)
+	if !strings.HasPrefix(Version, "5.") {
+		t.Errorf("Version is %s; outcome checks change the contract's major", Version)
 	}
 }
 
@@ -386,13 +386,14 @@ func TestCheckVersion(t *testing.T) {
 		wantErr   bool
 		wantMajor bool // the error is a *VersionError
 	}{
-		{"4.0", false, false},
-		{"4.4", false, false},
-		{"4.10", false, false},
+		{"5.0", false, false},
+		{"5.4", false, false},
+		{"5.10", false, false},
 		{"1.2", true, true},
 		{"2.0", true, true},
 		{"3.0", true, true},
-		{"5.0", true, true},
+		{"4.5", true, true},
+		{"6.0", true, true},
 		{"2", true, false},
 		{"2.", true, false},
 		{".1", true, false},
@@ -480,13 +481,13 @@ func TestTriageWorkGoesToTheTriageModel(t *testing.T) {
 func TestAttemptWindowsRoundTripAndRemainOptional(t *testing.T) {
 	v := newValidator(t)
 	sample := readExample(t, "report/report.json")
-	for _, version := range []string{"4.0", "4.1"} {
+	for _, version := range []string{"5.0", "5.1"} {
 		raw := withField(t, sample, func(d map[string]any) {
 			d["contract_version"] = version
 			for _, entry := range d["criteria"].([]any) {
 				c := entry.(map[string]any)
 				delete(c, "attempt_windows")
-				if version == "4.1" {
+				if version == "5.1" {
 					c["attempt_windows"] = []any{map[string]any{"number": 1, "started_at": "2026-12-14T09:05:30Z", "finished_at": "2026-12-14T09:06:15Z"}}
 				}
 			}
@@ -499,7 +500,7 @@ func TestAttemptWindowsRoundTripAndRemainOptional(t *testing.T) {
 			t.Fatal(err)
 		}
 		w := r.Criteria[0].AttemptWindows
-		if version == "4.1" && (len(w) != 1 || w[0].Number != 1 || !w[0].StartedAt.Before(w[0].FinishedAt)) {
+		if version == "5.1" && (len(w) != 1 || w[0].Number != 1 || !w[0].StartedAt.Before(w[0].FinishedAt)) {
 			t.Fatalf("windows: %+v", w)
 		}
 		out, err := json.Marshal(r)
@@ -509,7 +510,7 @@ func TestAttemptWindowsRoundTripAndRemainOptional(t *testing.T) {
 		if err := v.Validate(KindResult, out); err != nil {
 			t.Fatal(err)
 		}
-		if version == "4.0" && bytes.Contains(out, []byte("attempt_windows")) {
+		if version == "5.0" && bytes.Contains(out, []byte("attempt_windows")) {
 			t.Fatal("invented windows for an old result")
 		}
 	}
@@ -519,7 +520,7 @@ func TestForwardCheckRoundTripsAndRemainsOptional(t *testing.T) {
 	v := newValidator(t)
 	sample := readExample(t, "report/report.json")
 	raw := withField(t, sample, func(d map[string]any) {
-		d["contract_version"] = "4.2"
+		d["contract_version"] = Version
 		d["tests"].(map[string]any)["forward_check"] = map[string]any{
 			"ran": true, "changed_tests": 2, "deleted_tests": 1,
 			"edited_to_pass":       []any{"total_test.go::TestTotalSums"},
@@ -560,7 +561,7 @@ func TestForwardCheckRoundTripsAndRemainsOptional(t *testing.T) {
 }
 
 // Contract 4.3 adds the request's risk level and the result's mutation
-// summary. Both are optional, so a 4.2 document still loads.
+// summary. Both are optional, so a document without them still loads.
 func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {
 	v := newValidator(t)
 	request := withField(t, readExample(t, "contract/run-request.json"), func(d map[string]any) {
@@ -643,18 +644,18 @@ func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {
 	}
 
 	old := withField(t, readExample(t, "report/report.json"), func(d map[string]any) {
-		d["contract_version"] = "4.2"
+		d["contract_version"] = Version
 		delete(d["tests"].(map[string]any), "mutation")
 	})
 	if err := v.Validate(KindResult, old); err != nil {
-		t.Fatalf("a 4.2 result was refused: %v", err)
+		t.Fatalf("a result without mutation was refused: %v", err)
 	}
 	var oldResult Result
 	if err := json.Unmarshal(old, &oldResult); err != nil {
 		t.Fatal(err)
 	}
 	if oldResult.Tests == nil {
-		t.Fatal("a 4.2 result lost its tests object")
+		t.Fatal("a result without mutation lost its tests object")
 	}
 	if oldResult.Tests.Mutation != nil {
 		t.Fatal("invented a mutation summary for an old result")
@@ -663,7 +664,7 @@ func TestRiskAndMutationRoundTripAndRemainOptional(t *testing.T) {
 
 func TestSecurityReporting43(t *testing.T) {
 	raw := withField(t, readExample(t, "report/report.json"), func(d map[string]any) {
-		d["contract_version"] = "4.3"
+		d["contract_version"] = Version
 		d["security"] = map[string]any{"level": "baseline"}
 	})
 	if err := newValidator(t).Validate(KindResult, raw); err != nil {
@@ -674,7 +675,7 @@ func TestSecurityReporting43(t *testing.T) {
 		t.Fatal(err)
 	}
 	if diff := cmp.Diff(&Security{Level: "baseline"}, r.Security); diff != "" {
-		t.Errorf("4.3 summary (-want +got):\n%s", diff)
+		t.Errorf("security summary (-want +got):\n%s", diff)
 	}
 }
 
@@ -700,6 +701,35 @@ func TestRequestBoundsParallelism(t *testing.T) {
 		raw := withField(t, request, func(doc map[string]any) { doc["manifest"].(map[string]any)["parallelism"] = tc.value })
 		if err := v.Validate(KindRequest, raw); (err == nil) != tc.valid {
 			t.Errorf("parallelism %#v: %v", tc.value, err)
+		}
+	}
+}
+
+func TestExpectedObservation(t *testing.T) {
+	v := newValidator(t)
+	for _, tc := range []struct {
+		expected string
+		valid    bool
+	}{
+		{`{"kind":"exchange","contains":"paid"}`, false},
+		{`{"kind":"exchange","method":"GET","path":"//other","contains":"paid"}`, false},
+		{`{"kind":"exchange","method":"GET","path":"/invoice","contains":"paid"}`, true},
+		{`{"kind":"browser_property","equals":"true"}`, false},
+		{`{"kind":"exchange","path":"/invoice","method":"GET","status":200}`, true},
+		{`{"kind":"unsupported"}`, true},
+		{`{"kind":"exchange"}`, false},
+		{`{"kind":"exchange","contains":""}`, false},
+		{`{"kind":"exchange","status":800}`, false},
+		{`{"kind":"exchange","evidence_id":"ev-0001","contains":"paid"}`, false},
+		{`{"kind":"transcript","status":200}`, false},
+		{`{"kind":"transcript","contains":"timeout","exit_code":124}`, true},
+		{`{"kind":"transcript","contains":"timeout","exit_code":256}`, false},
+		{`{"kind":"transcript","contains":"timeout","absent":"pass"}`, false},
+		{`{"kind":"unsupported","contains":"paid"}`, false},
+	} {
+		data := []byte(`{"id":"ac-1","number":1,"given":"an invoice","when":"read","then":"paid","risk":"high","surface":"api","source":"assumed","expected":` + tc.expected + `}`)
+		if err := v.Validate(KindCriterion, data); (err == nil) != tc.valid {
+			t.Errorf("expected %s: %v", tc.expected, err)
 		}
 	}
 }

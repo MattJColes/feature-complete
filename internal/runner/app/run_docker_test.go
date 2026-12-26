@@ -177,7 +177,8 @@ func invoicesRequest(t *testing.T, manifestName string, edit func(*contract.Mani
 		r["criteria"] = []map[string]any{{
 			"id": "ac-1", "number": 1, "given": "invoices 1 and 2 exist", "when": "a client calls GET /invoices/total",
 			"then": "the reply is 200 with the sum of both", "surface": "api", "risk": "medium", "source": "stated",
-			"route": "GET /invoices/total", "quote": "Members can export their invoices as CSV",
+			"expected": map[string]string{"kind": "unsupported"},
+			"route":    "GET /invoices/total", "quote": "Members can export their invoices as CSV",
 		}}
 	})
 	copyDir(t, sandboxtest.InvoicesDir(t), filepath.Join(dir, "head"))

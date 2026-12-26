@@ -41,17 +41,18 @@ func triage(ctx context.Context, c model.Client, name string, in inputs) (Class,
 
 // proposal is one criterion as the model proposed it.
 type proposal struct {
-	Given    string           `json:"given"`
-	When     string           `json:"when"`
-	Then     string           `json:"then"`
-	Surface  contract.Surface `json:"surface"`
-	Risk     string           `json:"risk"`
-	Source   string           `json:"source"`
-	Quote    string           `json:"quote"`
-	DiffLine string           `json:"diff_line"`
-	Route    string           `json:"route"`
-	Role     string           `json:"role"`
-	Lead     string           `json:"lead"`
+	Expected *contract.Expectation `json:"expected"`
+	Given    string                `json:"given"`
+	When     string                `json:"when"`
+	Then     string                `json:"then"`
+	Surface  contract.Surface      `json:"surface"`
+	Risk     string                `json:"risk"`
+	Source   string                `json:"source"`
+	Quote    string                `json:"quote"`
+	DiffLine string                `json:"diff_line"`
+	Route    string                `json:"route"`
+	Role     string                `json:"role"`
+	Lead     string                `json:"lead"`
 }
 
 // propose asks the main model for criteria.
@@ -102,8 +103,11 @@ func settle(proposed []proposal, in inputs, m *contract.Manifest) ([]contract.Cr
 			continue
 		}
 		c := contract.Criterion{
-			Given: p.Given, When: p.When, Then: p.Then,
+			Expected: p.Expected, Given: p.Given, When: p.When, Then: p.Then,
 			Surface: p.Surface, Risk: p.Risk, Source: "assumed", Route: p.Route,
+		}
+		if c.Expected == nil {
+			c.Expected = &contract.Expectation{Kind: "unsupported"}
 		}
 		if p.Lead != "" {
 			grounded = grounded && slices.Contains(in.leadIDs, p.Lead)

@@ -211,7 +211,7 @@ func TestCriterionRules(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			in := CriterionInput{Criterion: criterion(contract.SurfaceUI), Proposed: c.proposed, Attempts: c.attempts}
+			in := CriterionInput{Criterion: criterion(contract.SurfaceUI), Proposed: c.proposed, Attempts: c.attempts, OutcomeProven: true}
 			if got := CriterionRule(in, index(c.items...)); got != c.want {
 				t.Errorf("CriterionRule = %+v, want %+v", got, c.want)
 			}
@@ -357,5 +357,23 @@ func TestGate(t *testing.T) {
 	}
 	if _, err := Gate(contract.VerdictVerified, "sometimes"); err == nil {
 		t.Error("Gate accepted an unknown gate.partial")
+	}
+}
+
+func TestInteractionAloneCannotVerifyAnOutcome(t *testing.T) {
+	log := item("l", contract.EvidenceLog)
+	log.Subkind = "transcript"
+	for _, tc := range []struct {
+		surface contract.Surface
+		items   []contract.EvidenceItem
+	}{
+		{contract.SurfaceUI, []contract.EvidenceItem{photo("p"), video("v")}},
+		{contract.SurfaceAPI, []contract.EvidenceItem{network("n")}},
+		{contract.SurfaceCLI, []contract.EvidenceItem{log}},
+	} {
+		in := CriterionInput{Criterion: criterion(tc.surface), Proposed: contract.StatusVerified, Attempts: window()}
+		if got := CriterionRule(in, index(append(tc.items, check("other", "pass"))...)); got.Rule != C5 || got.ReasonCode != "missing_outcome_check" || got.Status != contract.StatusUnverified {
+			t.Errorf("%s: %+v", tc.surface, got)
+		}
 	}
 }

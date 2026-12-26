@@ -49,7 +49,7 @@ type exportModel struct {
 var evidenceID = regexp.MustCompile(`ev-[0-9]{4,}`)
 
 // loopTurn is one scripted exercise turn: a tool and its input. "{{ev}}"
-// becomes the evidence ID the previous tool recorded and "{{all}}" every ID
+// becomes the last observation ID (even across consecutive checks) and "{{all}}" every ID
 // recorded in the attempt.
 type loopTurn struct{ tool, input string }
 
@@ -64,7 +64,8 @@ func exerciseScript(criterion string) []loopTurn {
 		return []loopTurn{
 			post("Acme", "2026-01-10"),
 			{"http", `{"url": "/api/invoices/export"}`},
-			{"check", `{"evidence_id": "{{ev}}", "status": 200, "contains": "Acme,500,2026-01-10"}`},
+			{"check", `{"evidence_id": "{{ev}}", "status": 200}`},
+			{"check", `{"evidence_id": "{{ev}}", "contains": "Acme,500,2026-01-10"}`},
 			{"propose", `{"status": "verified", "evidence_ids": {{all}}, "reasoning": "The export answered CSV with the new invoice."}`},
 		}
 	case "ac-2":
@@ -74,7 +75,8 @@ func exerciseScript(criterion string) []loopTurn {
 			post("Acme", "2026-01-10"),
 			post("Birch", "2026-03-15"),
 			{"http", `{"url": "/api/invoices/export?from=2026-03-01&to=2026-03-31"}`},
-			{"check", `{"evidence_id": "{{ev}}", "status": 200, "contains": "Birch", "absent": "2026-01-10"}`},
+			{"check", `{"evidence_id": "{{ev}}", "status": 200, "contains": "Birch"}`},
+			{"check", `{"evidence_id": "{{ev}}", "absent": "2026-01-10"}`},
 			{"propose", `{"status": "failed", "evidence_ids": {{all}}, "reasoning": "The March export still lists the January invoice."}`},
 		}
 	}
@@ -114,9 +116,11 @@ func (m *exportModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		input = `{"criteria": [
 			{"given": "a member with an invoice", "when": "they call GET /api/invoices/export",
+			 "expected": {"kind":"exchange","method":"GET","path":"/api/invoices/export","contains":"Acme,500,2026-01-10"},
 			 "then": "the reply is CSV with a row for the invoice", "surface": "api", "risk": "medium",
 			 "source": "stated", "quote": "Members can export their invoices as CSV", "route": "/api/invoices/export", "role": "member"},
 			{"given": "invoices dated in January and March", "when": "a member exports with from=2026-03-01 and to=2026-03-31",
+			 "expected": {"kind":"exchange","method":"GET","path":"/api/invoices/export?from=2026-03-01&to=2026-03-31","absent":"2026-01-10"},
 			 "then": "the CSV lists only the March invoice", "surface": "api", "risk": "high",
 			 "source": "stated", "quote": "to export only the invoices dated in that range", "route": "/api/invoices/export", "role": "member"}]}`
 	case "synthesised_answer":
@@ -168,16 +172,21 @@ func (m *exportModel) exercise(req anthropicRequest) (string, string) {
 		return "", ""
 	}
 	var all []string
-	for _, msg := range req.Messages[1:] {
+	var observation string
+	for i, msg := range req.Messages[1:] {
 		if msg.Role == "user" {
-			all = append(all, evidenceID.FindAllString(string(msg.Content), -1)...)
+			ids := evidenceID.FindAllString(string(msg.Content), -1)
+			all = append(all, ids...)
+			if script[i/2].tool != "check" {
+				observation = ""
+				if len(ids) > 0 {
+					observation = ids[len(ids)-1]
+				}
+			}
 		}
 	}
 	step := script[turn]
-	input := step.input
-	if len(all) > 0 {
-		input = strings.ReplaceAll(input, "{{ev}}", all[len(all)-1])
-	}
+	input := strings.ReplaceAll(step.input, "{{ev}}", observation)
 	ids, _ := json.Marshal(all)
 	input = strings.ReplaceAll(input, "{{all}}", string(ids))
 	return step.tool, input
@@ -399,8 +408,8 @@ func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
 			checks = append(checks, it.Outcome)
 		}
 	}
-	if !slices.Equal(checks, []string{"pass", "fail"}) {
-		t.Errorf("ac-2 checks %v, want no invoice from ac-1 followed by the failed filter check", checks)
+	if !slices.Equal(checks, []string{"pass", "pass", "fail"}) {
+		t.Errorf("ac-2 checks %v, want no invoice from ac-1, the March invoice and a failed January exclusion", checks)
 	}
 
 	html, err := os.ReadFile(filepath.Join(dir, "report.html"))

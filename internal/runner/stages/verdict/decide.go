@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/evidencefacts"
 	"github.com/MattJColes/feature-complete/internal/core/redact"
 	rules "github.com/MattJColes/feature-complete/internal/core/verdict"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
@@ -102,7 +103,7 @@ func Decide(in Input) (contract.Result, error) {
 	warnings := slices.Clone(in.Warnings)
 	var notAttempted, noVideo []string
 	for _, cr := range runs {
-		res, err := decideCriterion(root, lock, idx, cr, in.Redact)
+		res, err := decideCriterion(root, lock, idx, cr, m.App.BaseURL, in.Redact)
 		if err != nil {
 			return contract.Result{}, err
 		}
@@ -195,10 +196,11 @@ func Decide(in Input) (contract.Result, error) {
 }
 
 // decideCriterion gathers one criterion's facts and applies C1 to C8.
-func decideCriterion(root *os.Root, lock *browser.Lock, idx rules.Index, cr CriterionRun, redactFn func(string) string) (contract.CriterionResult, error) {
+func decideCriterion(root *os.Root, lock *browser.Lock, idx rules.Index, cr CriterionRun, baseURL string, redactFn func(string) string) (contract.CriterionResult, error) {
 	c := cr.Criterion
 	res := contract.CriterionResult{Criterion: c, EvidenceIDs: []string{}}
 	var attempts []rules.Attempt
+	var proven bool
 	if a := cr.Attempt; a != nil {
 		var mine []contract.EvidenceItem
 		for _, it := range idx.Items {
@@ -213,7 +215,8 @@ func decideCriterion(root *os.Root, lock *browser.Lock, idx rules.Index, cr Crit
 		}
 		attempts = []rules.Attempt{{Number: a.Number, Start: a.Start, End: a.End}}
 		// Inspect every file above, but only valid evidence can affect C6.
-		for _, it := range rules.ValidEvidence(c, attempts, idx) {
+		valid := rules.ValidEvidence(c, attempts, idx)
+		for _, it := range valid {
 			res.EvidenceIDs = append(res.EvidenceIDs, it.ID)
 			if errs[it.ID] {
 				attempts[0].RuntimeErrors = true
@@ -223,8 +226,12 @@ func decideCriterion(root *os.Root, lock *browser.Lock, idx rules.Index, cr Crit
 		res.Reasoning = redactWith(redactFn, a.Reasoning)
 		res.Attempts = max(a.Count, 1)
 		res.AttemptWindows = []contract.AttemptWindow{{Number: a.Number, StartedAt: a.Start, FinishedAt: a.End}}
+		proven, err = evidencefacts.VerifyOutcome(root, c, res.AttemptWindows[0], baseURL, valid)
+		if err != nil {
+			return res, fmt.Errorf("verdict: %s attempt %d: verify outcome: %w", c.ID, a.Number, err)
+		}
 	}
-	out := rules.CriterionRule(rules.CriterionInput{Criterion: c, Proposed: res.ProposedStatus, Attempts: attempts}, idx)
+	out := rules.CriterionRule(rules.CriterionInput{Criterion: c, Proposed: res.ProposedStatus, Attempts: attempts, OutcomeProven: proven}, idx)
 	res.Status, res.Rule, res.ReasonCode = out.Status, string(out.Rule), out.ReasonCode
 	return res, nil
 }

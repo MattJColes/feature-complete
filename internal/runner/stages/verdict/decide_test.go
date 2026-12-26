@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	rules "github.com/MattJColes/feature-complete/internal/core/verdict"
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/runtime"
@@ -47,10 +48,22 @@ func newRun(t *testing.T) *run {
 }
 
 func criterion(n int, s contract.Surface) contract.Criterion {
+	expected := &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api/invoices", Status: new(200)}
+	if s == contract.SurfaceUI {
+		expected = &contract.Expectation{Kind: "aria_snapshot", Contains: "Ready"}
+	}
 	return contract.Criterion{
 		ID: fmt.Sprintf("ac-%d", n), Number: n, Given: "a member", When: "they act", Then: "it works",
-		Surface: s, Risk: "medium", Source: "stated", Quote: "It works.",
+		Surface: s, Risk: "medium", Source: "stated", Quote: "It works.", Expected: expected,
 	}
+}
+
+func (r *run) checkedExchange(c contract.Criterion, attempt int) (contract.EvidenceItem, contract.EvidenceItem) {
+	r.t.Helper()
+	ex := r.exchange(c, attempt, *c.Expected.Status)
+	body := fmt.Sprintf(`{"of":%q,"asserted":{"evidence_id":%q,"status":%d},"outcome":"pass","detail":["matched"]}`, ex.ID, ex.ID, *c.Expected.Status)
+	check := r.write(c, attempt, "status.json", []byte(body), capture.Meta{Kind: contract.EvidenceCheck, MediaType: "application/json", Tool: "check", Outcome: "pass"})
+	return ex, check
 }
 
 func (r *run) write(c contract.Criterion, attempt int, name string, data []byte, meta capture.Meta) contract.EvidenceItem {
@@ -117,7 +130,8 @@ func (r *run) ui(c contract.Criterion, attempt int, pageErrors []string, statuse
 	har := r.write(c, attempt, "network.har.zip", zipOf(r.t, map[string]string{
 		"har.har": `{"log":{"entries":[` + strings.Join(entries, ",") + `]}}`,
 	}), capture.Meta{Kind: contract.EvidenceNetwork, Subkind: "har", MediaType: "application/zip", Tool: "browser"})
-	return []contract.EvidenceItem{photo, trace, har}
+	snapshot := r.write(c, attempt, "snapshot.txt", []byte("Page URL: http://app:3000/\n- text: Ready"), capture.Meta{Kind: contract.EvidenceLog, Subkind: "aria_snapshot", MediaType: "text/plain", Tool: "browser"})
+	return []contract.EvidenceItem{photo, trace, har, snapshot, r.contains(c, snapshot, "Ready")}
 }
 
 // attempted is a criterion whose attempt ran from start until now.
@@ -169,7 +183,7 @@ func TestEveryCriterionVerifiedWithEvidenceVerifiesTheRun(t *testing.T) {
 	r := newRun(t)
 	start := time.Now().UTC()
 	api, ui := criterion(1, contract.SurfaceAPI), criterion(2, contract.SurfaceUI)
-	ex := r.exchange(api, 1, 200)
+	ex, check := r.checkedExchange(api, 1)
 	uiItems := r.ui(ui, 1, nil, 200, 404)
 	in := r.input(attempted(api, start, contract.StatusVerified), attempted(ui, start, contract.StatusVerified))
 	in.Tests = &contract.Tests{Command: "go test ./...", Outcome: "passed"}
@@ -185,8 +199,8 @@ func TestEveryCriterionVerifiedWithEvidenceVerifiesTheRun(t *testing.T) {
 	if res.Gate != (contract.Gate{ExitCode: 0, CheckConclusion: "success", CommitStatus: "success"}) {
 		t.Errorf("gate %+v", res.Gate)
 	}
-	if !slices.Equal(res.Criteria[0].EvidenceIDs, []string{ex.ID}) {
-		t.Errorf("ac-1 evidence %v, want %s", res.Criteria[0].EvidenceIDs, ex.ID)
+	if !slices.Equal(res.Criteria[0].EvidenceIDs, []string{ex.ID, check.ID}) {
+		t.Errorf("ac-1 evidence %v, want %s and %s", res.Criteria[0].EvidenceIDs, ex.ID, check.ID)
 	}
 	if len(res.Criteria[1].EvidenceIDs) != len(uiItems) {
 		t.Errorf("ac-2 evidence %v, want its %d items", res.Criteria[1].EvidenceIDs, len(uiItems))
@@ -195,7 +209,7 @@ func TestEveryCriterionVerifiedWithEvidenceVerifiesTheRun(t *testing.T) {
 	if c.ProposedStatus != contract.StatusVerified || c.Attempts != 1 || c.Reasoning != "The model says so." {
 		t.Errorf("ac-1 %+v", c)
 	}
-	if res.ContractVersion != contract.Version || res.RulesVersion != 2 || res.RunKey != r.req.RunKey ||
+	if res.ContractVersion != contract.Version || res.RulesVersion != rules.RulesVersion || res.RunKey != r.req.RunKey ||
 		res.RunnerVersion != "0.1.0-test" || res.EvidenceIndex != "evidence/evidence.json" {
 		t.Errorf("envelope %+v", res)
 	}
@@ -210,12 +224,58 @@ func TestEveryCriterionVerifiedWithEvidenceVerifiesTheRun(t *testing.T) {
 	}
 }
 
+func TestDecideReplaysTheOutcomeCheck(t *testing.T) {
+	for _, tc := range []struct {
+		name, expected, asserted, rule string
+	}{
+		{"matched", "{}", "{}", "C7"},
+		{"another endpoint", "{}", "{}", "C5"},
+		{"no check", "{}", "", "C5"},
+		{"wrong comparison", "{}", "{", "C5"},
+		{"claimed pass on wrong response", "missing", "missing", "error"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRun(t)
+			start := time.Now().UTC()
+			c := criterion(1, contract.SurfaceAPI)
+			c.Expected = &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api/invoices", Contains: tc.expected}
+			target := r.exchange(c, 1, 200)
+			if tc.name == "another endpoint" {
+				c.Expected.Path = "/health"
+			}
+			if tc.asserted != "" {
+				r.contains(c, target, tc.asserted)
+			}
+			result, err := verdict.Decide(r.input(attempted(c, start, contract.StatusVerified)))
+			if tc.rule == "error" {
+				if err == nil || !strings.Contains(err.Error(), "disagrees with its target") {
+					t.Fatalf("inconsistent check: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := result.Criteria[0]
+			if got.Rule != tc.rule || (tc.rule == "C5" && (got.ReasonCode != "missing_outcome_check" || got.Status != contract.StatusUnverified)) {
+				t.Fatalf("wanted %s, got %+v", tc.rule, got)
+			}
+		})
+	}
+}
+
+func (r *run) contains(c contract.Criterion, target contract.EvidenceItem, text string) contract.EvidenceItem {
+	r.t.Helper()
+	body := fmt.Sprintf(`{"of":%q,"asserted":{"evidence_id":%q,"contains":%q},"outcome":"pass","detail":["matched"]}`, target.ID, target.ID, text)
+	return r.write(c, target.Attempt, target.ID+"-check.json", []byte(body), capture.Meta{Kind: contract.EvidenceCheck, MediaType: "application/json", Tool: "check", Outcome: "pass"})
+}
+
 func TestRuntimeErrorsInTheAttemptStopVerified(t *testing.T) {
 	cases := []struct {
 		name   string
 		record func(r *run, c contract.Criterion)
 	}{
-		{"a 500 from an http call", func(r *run, c contract.Criterion) { r.exchange(c, 1, 200); r.exchange(c, 1, 503) }},
+		{"a 500 from an http call", func(r *run, c contract.Criterion) { r.checkedExchange(c, 1); r.exchange(c, 1, 503) }},
 		{"a 500 in the page's requests", func(r *run, c contract.Criterion) { r.ui(c, 1, nil, 200, 500) }},
 		{"an uncaught page error", func(r *run, c contract.Criterion) { r.ui(c, 1, []string{"x is undefined"}, 200) }},
 	}
@@ -244,15 +304,15 @@ func TestServerErrorOutsideAttemptWindowDoesNotCount(t *testing.T) {
 	r := newRun(t)
 	c := criterion(1, contract.SurfaceAPI)
 	r.exchange(c, 1, 503)
-	ok := r.exchange(c, 1, 200)
+	ok, check := r.checkedExchange(c, 1)
 	in := r.input(attempted(c, ok.CapturedAt, contract.StatusVerified))
 	in.Index.Items[0].CapturedAt = ok.CapturedAt.Add(-time.Second)
 	res := decide(t, in)
 	if got := statuses(res); got != "ac-1:verified/C7/ok" {
 		t.Errorf("criteria %s", got)
 	}
-	if !slices.Equal(res.Criteria[0].EvidenceIDs, []string{ok.ID}) {
-		t.Errorf("evidence %v, want only the 200", res.Criteria[0].EvidenceIDs)
+	if !slices.Equal(res.Criteria[0].EvidenceIDs, []string{ok.ID, check.ID}) {
+		t.Errorf("evidence %v, want only the 200 and its check", res.Criteria[0].EvidenceIDs)
 	}
 }
 
@@ -260,7 +320,8 @@ func TestA404IsNotARuntimeError(t *testing.T) {
 	r := newRun(t)
 	start := time.Now().UTC()
 	c := criterion(1, contract.SurfaceAPI)
-	r.exchange(c, 1, 404)
+	c.Expected.Status = new(404)
+	r.checkedExchange(c, 1)
 	if got := statuses(decide(t, r.input(attempted(c, start, contract.StatusVerified)))); got != "ac-1:verified/C7/ok" {
 		t.Errorf("criteria %s", got)
 	}
@@ -272,14 +333,14 @@ func TestOnlyTheStandingAttemptsErrorsCount(t *testing.T) {
 	c := criterion(1, contract.SurfaceAPI)
 	r.exchange(c, 1, 500)
 	start := time.Now().UTC()
-	r.exchange(c, 2, 200)
+	r.checkedExchange(c, 2)
 	run := attempted(c, start, contract.StatusVerified)
 	run.Attempt.Number, run.Attempt.Count = 2, 2
 	res := decide(t, r.input(run))
 	if got := statuses(res); got != "ac-1:verified/C7/ok" {
 		t.Errorf("criteria %s", got)
 	}
-	if res.Criteria[0].Attempts != 2 || len(res.Criteria[0].EvidenceIDs) != 1 {
+	if res.Criteria[0].Attempts != 2 || len(res.Criteria[0].EvidenceIDs) != 2 {
 		t.Errorf("attempts %d, evidence %v", res.Criteria[0].Attempts, res.Criteria[0].EvidenceIDs)
 	}
 }
@@ -289,7 +350,7 @@ func TestAnotherCriterionsErrorsDoNotCount(t *testing.T) {
 	start := time.Now().UTC()
 	a, b := criterion(1, contract.SurfaceAPI), criterion(2, contract.SurfaceAPI)
 	r.exchange(a, 1, 500)
-	r.exchange(b, 1, 200)
+	r.checkedExchange(b, 1)
 	res := decide(t, r.input(attempted(a, start, contract.StatusFailed), attempted(b, start, contract.StatusVerified)))
 	if got := statuses(res); got != "ac-1:failed/C3/model_failed ac-2:verified/C7/ok" {
 		t.Errorf("criteria %s", got)
@@ -351,8 +412,8 @@ func TestADisputedCheckLeavesTheRunUnverified(t *testing.T) {
 	r := newRun(t)
 	start := time.Now().UTC()
 	c := criterion(1, contract.SurfaceAPI)
-	r.exchange(c, 1, 200)
-	r.write(c, 1, "check.json", []byte(`{"outcome":"fail"}`), capture.Meta{
+	target, _ := r.checkedExchange(c, 1)
+	r.write(c, 1, "check.json", []byte(fmt.Sprintf(`{"of":%q,"asserted":{"evidence_id":%q,"status":404},"outcome":"fail","detail":["wrong status"]}`, target.ID, target.ID)), capture.Meta{
 		Kind: contract.EvidenceCheck, MediaType: "application/json", Tool: "check", Outcome: "fail",
 	})
 	res := decide(t, r.input(attempted(c, start, contract.StatusVerified)))
@@ -374,7 +435,7 @@ func TestCriteriaTheBudgetNeverReachedAreNotAttempted(t *testing.T) {
 			runs = append(runs, verdict.CriterionRun{Criterion: c})
 			continue
 		}
-		r.exchange(c, 1, 200)
+		r.checkedExchange(c, 1)
 		runs = append(runs, attempted(c, start, contract.StatusVerified))
 	}
 	slices.Reverse(runs) // the result lists criteria by number whatever the order
@@ -435,7 +496,7 @@ func TestFindingsAreNumberedAcrossStagesAndConfirmedHighFails(t *testing.T) {
 	r := newRun(t)
 	start := time.Now().UTC()
 	c := criterion(1, contract.SurfaceAPI)
-	r.exchange(c, 1, 200)
+	r.checkedExchange(c, 1)
 	in := r.input(attempted(c, start, contract.StatusVerified))
 	in.Findings = []contract.Finding{
 		{ID: "f-1", Severity: contract.SeverityLow, Title: "a", Body: "a", Category: "accessibility", Source: "sweep",
@@ -521,7 +582,7 @@ func TestAUIAttemptWithoutVideoStillVerifiesAndIsWarned(t *testing.T) {
 	run1.Attempt.NoVideo, run2.Attempt.NoVideo = true, true
 	res := decide(t, r.input(run1, run2))
 	if got := statuses(res); got != "ac-1:verified/C7/ok ac-2:verified/C7/ok" {
-		t.Errorf("a photo and a trace are enough for a ui criterion without its video: %s", got)
+		t.Errorf("a photo, trace and checked outcome verify a ui criterion without its video: %s", got)
 	}
 	want := []contract.Warning{{Code: "evidence_dropped", Message: "ffmpeg is not installed, so the attempts at ac-1 and ac-2 " +
 		"have no MP4 video or preview. Their photos, trace and HAR are still evidence."}}
@@ -549,7 +610,7 @@ func TestEvidenceThatIsGoneDoesNotCount(t *testing.T) {
 	start := time.Now().UTC()
 	c := criterion(1, contract.SurfaceUI)
 	items := r.ui(c, 1, nil, 500)
-	for _, it := range items[1:] { // the trace and the HAR
+	for _, it := range items[1:] { // keep only the photo
 		if err := os.Remove(filepath.Join(r.dir, filepath.FromSlash(it.Path))); err != nil {
 			t.Fatal(err)
 		}
@@ -703,7 +764,7 @@ func TestSuggestionCannotChangeTheVerdict(t *testing.T) {
 	r := newRun(t)
 	start := time.Now().UTC()
 	c := criterion(1, contract.SurfaceAPI)
-	r.exchange(c, 1, 200)
+	r.checkedExchange(c, 1)
 	in := r.input(attempted(c, start, contract.StatusVerified))
 	in.Findings = []contract.Finding{{Title: "Test", Body: "Test", Path: "total_test.go", Line: 1, Severity: contract.SeverityMedium, Category: "tests", Source: "test_audit", Confirmed: true, EvidenceIDs: []string{"ev-0001"}}}
 	before := decide(t, in)

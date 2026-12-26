@@ -44,7 +44,7 @@ func checkedReport(b *artifact.Bundle, key string, m *contract.Manifest) (*artif
 	if b.Result.RunKey != key {
 		return nil, fmt.Errorf("artifact does not match the pull request head")
 	}
-	gate := artifact.Gate{FailOn: m.FailOn(), Partial: verdict.Partial(m.Partial())}
+	gate := artifact.Gate{BaseURL: m.App.BaseURL, FailOn: m.FailOn(), Partial: verdict.Partial(m.Partial())}
 	if m.App.BaseURL != "" {
 		lock, err := origin.NewLock(m.App.BaseURL, m.App.ExtraOrigins)
 		if err != nil {
