@@ -107,7 +107,12 @@ def test_verify_restores_same_head_and_saves_every_attempt(workflow: str) -> Non
 
 
 @pytest.mark.parametrize(
-    "workflow", ["examples/github/post.yml", ".github/workflows/action-e2e-post.yml"]
+    "workflow",
+    [
+        "examples/github/post.yml",
+        ".github/workflows/action-e2e-post.yml",
+        ".github/workflows/fc-post.yml",
+    ],
 )
 def test_post_never_restores_or_saves_pull_request_state(workflow: str) -> None:
     jobs = yaml.safe_load((_ROOT / workflow).read_text())["jobs"]
@@ -292,3 +297,31 @@ def test_docker_acceptance_is_manual_and_runs_one_trusted_suite() -> None:
     assert "|| status=$?" in script
     assert 'diff -u "$RUNNER_TEMP/$kind.before" "$RUNNER_TEMP/$kind.after"' in script
     assert 'exit "$status"' in script
+
+
+def test_recovery_proof_requires_a_fresh_dispatch_then_restores_only_its_attempt() -> None:
+    source = (_ROOT / ".github/workflows/cache-recovery.yml").read_text()
+    workflow = yaml.safe_load(source)
+    assert workflow[True] == {"workflow_dispatch": None}
+    assert workflow["permissions"] == {"contents": "read"}
+    assert "secrets." not in source
+    (job,) = workflow["jobs"].values()
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    (checkout,) = _steps_using_checkout(job)
+    assert checkout["with"]["ref"] == "${{ github.sha }}"
+    restore, save = [
+        step for step in job["steps"] if step.get("uses", "").startswith("actions/cache/")
+    ]
+    verify = yaml.safe_load((_ROOT / ".github/workflows/fc-verify.yml").read_text())
+    production = [
+        step
+        for step in verify["jobs"]["verify"]["steps"]
+        if step.get("uses", "").startswith("actions/cache/")
+    ]
+    for proof, live in zip((restore, save), production, strict=True):
+        assert proof["uses"] == live["uses"]
+        assert proof["with"]["path"] == live["with"]["path"]
+    prefix = "fc-proof-v1-${{ github.sha }}-${{ github.run_id }}-"
+    assert restore["with"]["restore-keys"].strip() == prefix
+    assert restore["with"]["key"] == save["with"]["key"] == prefix + "${{ github.run_attempt }}"
+    assert save["if"] == "github.run_attempt == 1"

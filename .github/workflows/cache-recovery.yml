@@ -1,0 +1,67 @@
+# Dispatch once, then re-run all jobs on that run. Only the fake runner's
+# interrupted state and evidence cross attempts. Dispatch again to test a miss.
+name: Cache recovery proof
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recovery:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Look for earlier attempts of this run
+        id: state
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .fc-verify/.fc/state/
+            .fc-verify/evidence/
+          key: fc-proof-v1-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            fc-proof-v1-${{ github.sha }}-${{ github.run_id }}-
+      - name: Require a fresh workspace and stage the synthetic crash
+        if: github.run_attempt == 1
+        env:
+          MATCH: ${{ steps.state.outputs.cache-matched-key }}
+          FC_SAVE_CACHE_TO: ${{ github.workspace }}/.fc-verify
+        run: |
+          test -z "$MATCH"
+          test ! -e "$FC_SAVE_CACHE_TO"
+          go test -race -count=1 -v ./internal/host/cli -run '^TestGitHubVerifyRestoresOnlyTheWorkflowCache$'
+          test -s "$FC_SAVE_CACHE_TO/.fc/state/fcx-inputs-v1.sha256"
+          test -s "$FC_SAVE_CACHE_TO/.fc/state/fc-runner.db"
+          test -s "$FC_SAVE_CACHE_TO/evidence/first.txt"
+      - name: Save the synthetic state and evidence
+        if: github.run_attempt == 1
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .fc-verify/.fc/state/
+            .fc-verify/evidence/
+          key: fc-proof-v1-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Resume unchanged inputs and refuse edited titles and descriptions
+        if: github.run_attempt > 1
+        shell: bash
+        env:
+          MATCH: ${{ steps.state.outputs.cache-matched-key }}
+          FC_RESTORE_CACHE_FROM: ${{ github.workspace }}/.fc-verify
+        run: |
+          test "$MATCH" = "fc-proof-v1-$GITHUB_SHA-$GITHUB_RUN_ID-1"
+          go test -race -count=1 -v ./internal/host/cli -run '^TestGitHubVerify(RestoresOnlyTheWorkflowCache|RefusesInterruptedCacheAfterTextEdit)$' | tee "$RUNNER_TEMP/recovery.log"
+          grep -Fq -- '--- PASS: TestGitHubVerifyRestoresOnlyTheWorkflowCache (' "$RUNNER_TEMP/recovery.log"
+          for edit in title description; do
+            grep -Fq -- "--- PASS: TestGitHubVerifyRefusesInterruptedCacheAfterTextEdit/$edit (" "$RUNNER_TEMP/recovery.log"
+          done
