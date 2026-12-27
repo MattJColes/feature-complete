@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -539,5 +540,62 @@ func TestContextRejectsIncompleteComparison(t *testing.T) {
 	})
 	if _, err := g.PRContext(t.Context()); err == nil {
 		t.Fatal("accepted an empty diff for a changed file")
+	}
+}
+
+func TestClaimCorrectionConcurrentDeliveries(t *testing.T) {
+	var calls atomic.Int32
+	g := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
+		var reaction struct{ Content string }
+		if r.Method != http.MethodPost || r.URL.Path != "/issues/comments/14/reactions" ||
+			json.NewDecoder(r.Body).Decode(&reaction) != nil || reaction.Content != "eyes" {
+			t.Errorf("unexpected reaction: %s %s %+v", r.Method, r.URL.Path, reaction)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if calls.Add(1) == 1 {
+			w.WriteHeader(http.StatusCreated)
+		} else {
+			w.WriteHeader(http.StatusOK)
+		}
+	})
+	var winners atomic.Int32
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() {
+			won, err := g.ClaimCorrection(t.Context(), 14)
+			if err != nil {
+				t.Error(err)
+			}
+			if won {
+				winners.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if calls.Load() != 2 || winners.Load() != 1 {
+		t.Fatalf("received %d claims and %d winners", calls.Load(), winners.Load())
+	}
+}
+
+func TestClaimCorrectionFailsClosedWithoutRetry(t *testing.T) {
+	for _, status := range []int{201, 202, 204, 403, 429, 500} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			var calls atomic.Int32
+			g := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
+				calls.Add(1)
+				w.Header().Set("Retry-After", "0")
+				if status == 201 {
+					w.Header().Set("Content-Length", "4") // truncated response
+				}
+				w.WriteHeader(status)
+			})
+			if won, err := g.ClaimCorrection(t.Context(), 0); won || err == nil || calls.Load() != 0 {
+				t.Fatalf("invalid ID: won=%v err=%v calls=%d", won, err, calls.Load())
+			}
+			if won, err := g.ClaimCorrection(t.Context(), 14); won || err == nil || calls.Load() != 1 {
+				t.Fatalf("won=%v err=%v calls=%d", won, err, calls.Load())
+			}
+		})
 	}
 }

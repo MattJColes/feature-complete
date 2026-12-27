@@ -90,17 +90,22 @@ func rateLimit(_ context.Context, resp *http.Response, err error) (bool, error) 
 const jsonType = "application/vnd.github+json"
 
 func (g *Gateway) request(ctx context.Context, method, path, accept string, payload any) ([]byte, string, error) {
+	data, links, _, err := g.requestWithRetries(ctx, method, path, accept, payload, 1)
+	return data, links, err
+}
+
+func (g *Gateway) requestWithRetries(ctx context.Context, method, path, accept string, payload any, retries int) ([]byte, string, int, error) {
 	var body io.Reader
 	if payload != nil {
 		data, err := json.Marshal(payload)
 		if err != nil {
-			return nil, "", fmt.Errorf("encode request: %w", err)
+			return nil, "", 0, fmt.Errorf("encode request: %w", err)
 		}
 		body = strings.NewReader(string(data))
 	}
 	req, err := retryablehttp.NewRequestWithContext(ctx, method, g.endpoint(path), body)
 	if err != nil {
-		return nil, "", fmt.Errorf("prepare GitHub request: %w", err)
+		return nil, "", 0, fmt.Errorf("prepare GitHub request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+g.opts.Token)
 	req.Header.Set("Accept", accept)
@@ -110,7 +115,7 @@ func (g *Gateway) request(ctx context.Context, method, path, accept string, payl
 	client := retryablehttp.NewClient()
 	client.Logger = nil
 	client.HTTPClient = g.client
-	client.RetryMax = 1
+	client.RetryMax = retries
 	client.CheckRetry = rateLimit
 	client.Backoff = func(_, _ time.Duration, _ int, r *http.Response) time.Duration {
 		seconds, _ := strconv.Atoi(r.Header.Get("Retry-After"))
@@ -118,24 +123,24 @@ func (g *Gateway) request(ctx context.Context, method, path, accept string, payl
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, "", fmt.Errorf("GitHub %s: %w", method, err)
+		return nil, "", 0, fmt.Errorf("GitHub %s: %w", method, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound && accept == rawFile {
-		return nil, "", os.ErrNotExist
+		return nil, "", 0, os.ErrNotExist
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, "", fmt.Errorf("GitHub %s %s: HTTP %d", method, path, resp.StatusCode)
+		return nil, "", 0, fmt.Errorf("GitHub %s %s: HTTP %d", method, path, resp.StatusCode)
 	}
 	const limit = 32 << 20
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, "", fmt.Errorf("read GitHub response: %w", err)
+		return nil, "", 0, fmt.Errorf("read GitHub response: %w", err)
 	}
 	if len(data) > limit {
-		return nil, "", fmt.Errorf("GitHub response exceeds %d bytes", limit)
+		return nil, "", 0, fmt.Errorf("GitHub response exceeds %d bytes", limit)
 	}
-	return data, resp.Header.Get("Link"), nil
+	return data, resp.Header.Get("Link"), resp.StatusCode, nil
 }
 
 func (g *Gateway) write(ctx context.Context, method, path string, body any) error {
@@ -193,4 +198,26 @@ func pages[T any](ctx context.Context, g *Gateway, path string) ([]T, error) {
 		target = path + "?" + u.RawQuery
 	}
 	return nil, fmt.Errorf("too many GitHub pages for %s", path)
+}
+
+// ClaimCorrection returns true only for the delivery that creates the
+// bot's reaction. A reaction can be removed, so the workflow must also
+// check its delivery history and validate the receipt independently.
+func (g *Gateway) ClaimCorrection(ctx context.Context, commentID int64) (bool, error) {
+	if commentID <= 0 {
+		return false, fmt.Errorf("invalid correction comment ID")
+	}
+	path := fmt.Sprintf("/issues/comments/%d/reactions", commentID)
+	_, _, status, err := g.requestWithRetries(ctx, http.MethodPost, path, jsonType, map[string]string{"content": "eyes"}, 0)
+	if err != nil {
+		return false, err
+	}
+	switch status {
+	case http.StatusCreated:
+		return true, nil
+	case http.StatusOK:
+		return false, nil
+	default:
+		return false, fmt.Errorf("unexpected correction reaction status %d", status)
+	}
 }
