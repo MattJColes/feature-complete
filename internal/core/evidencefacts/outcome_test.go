@@ -280,3 +280,38 @@ func TestTranscriptAbsenceRequiresUnredactedOutputOnly(t *testing.T) {
 		})
 	}
 }
+
+func TestRedactionCannotSupplyAnObservedSubstring(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		surface contract.Surface
+		kind    evidencefacts.ObservationKind
+		raw     string
+		proven  bool
+	}{
+		{"marker", contract.SurfaceCLI, "transcript", "$ export\n[REDACTED]\n[exit 0]\n", false},
+		{"page", contract.SurfaceUI, "aria_snapshot", `- text: "[REDACTED]"`, false},
+		{"separate match", contract.SurfaceCLI, "transcript", "$ export\n[REDACTED] RED\n[exit 0]\n", true},
+		{"response", contract.SurfaceAPI, "exchange", strings.Replace(paid, "settled", "[REDACTED]", 1), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := evidencefacts.Expectation{Kind: tc.kind, Assertion: evidencefacts.Assertion{Contains: "RED"}}
+			p := recordedProof(t, tc.surface, want, tc.raw)
+			if p.items[1].Outcome != "pass" {
+				t.Fatal("a marker match must be inconclusive, not a failed check")
+			}
+			if ok, err := p.verify(want); err != nil || ok != tc.proven {
+				t.Fatalf("proven = %t, %v, want %t", ok, err, tc.proven)
+			}
+		})
+	}
+}
+
+func TestRedactedHeaderCannotSupplyAnObservedSubstring(t *testing.T) {
+	want := evidencefacts.Expectation{Kind: "exchange", Assertion: evidencefacts.Assertion{Header: &evidencefacts.Header{Name: "x-value", Contains: "RED"}}}
+	raw := strings.Replace(paid, `"status":`, `"headers":{"x-value":"[REDACTED]"},"status":`, 1)
+	p := recordedProof(t, contract.SurfaceAPI, want, raw)
+	if ok, err := p.verify(want); err != nil || ok || p.items[1].Outcome != "pass" {
+		t.Fatalf("expected insufficient header proof, got %t, %v", ok, err)
+	}
+}

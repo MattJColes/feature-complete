@@ -118,7 +118,12 @@ func (want Expectation) Verify(c contract.Criterion, window contract.AttemptWind
 		expected := want.Assertion
 		expected.EvidenceID = target.ID
 		if observed && target.Subkind == string(want.Kind) && !expected.redacted() && reflect.DeepEqual(expected, record.Asserted) {
-			proven = true
+			// A match in a marker is inconclusive, not a failed live check.
+			visible, err := expected.evaluate(target, data, c.Surface, baseURL, containsVisible)
+			if err != nil {
+				return false, fmt.Errorf("replay visible output %s: %w", it.ID, err)
+			}
+			proven = proven || visible.Outcome == "pass"
 		}
 	}
 	return proven, nil

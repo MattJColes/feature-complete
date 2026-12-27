@@ -199,3 +199,8 @@ Under rules 3, C5 SHALL require a valid passing check of the expected result and
 #### Scenario: Worker completion
 - **WHEN** the Then requires a completed job
 - **THEN** submission alone cannot verify it and a check on the observed downstream effect can supply outcome proof
+
+#### Scenario: A redaction marker contains the expected text
+- **WHEN** the only match for `RED` comes from `[REDACTED]`
+- **THEN** the check cannot prove the outcome
+- **AND** a separate match entirely in visible output can still supply proof
