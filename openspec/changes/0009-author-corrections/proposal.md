@@ -49,3 +49,44 @@ Roll out the host, runner and workflows together. A rollback restores the
 original pair and its saved results. Never resume a corrected run on the
 old pair. Keep delivery unavailable until an approved source, the new
 contract, cancellation, duplicate delivery and parity tests all pass.
+
+## Proposed receipt and migration
+
+The host-only comparison on contract 5 is a rehearsal. It cannot issue a
+receipt. Do not upgrade saved results in place. Start with a fresh full
+run on the matching contract 6 pair. Keep the old report readable on its
+original pair. A missing or unsupported version requires a new full run
+with the writer's consent.
+
+At intake, trusted code records the repository ID, pull request number,
+base tip, merge base, head, effective input digest, tool versions and
+rules version before verification. Check that record again at post time.
+A later lookup cannot establish what the earlier run saw. Only a trusted
+default-branch post job can publish the parent. Locate the immutable
+artifact by ID and verify its workflow ID, path, repository, SHA, run,
+attempt and expiry against GitHub. A reusable post step in a verification
+run cannot serve as this source.
+
+Bind the exact result and evidence index by hashing their two binary
+SHA-256 sums in that order. Validate the size and SHA-256 of every file
+against the index before use. Bind the parent and intake records to the
+created comment ID, writer ID, original text digest, complete corrected
+list and selected numbers. Pass a reference to the trusted workflow.
+Keep the original comment out of the receipt.
+
+Reserve a parent atomically before dispatch. Keep the comment identity
+and attempt with the reservation. A retry of that delivery reads its
+recorded state even after the parent advances. A different comment on
+the same parent cannot replace an active reservation. Recheck the current
+parent and live inputs before publication. On cancellation or refusal
+preserve the published pointer and report. Reconcile an interrupted
+publication against the receipt before retrying it. An Actions concurrency
+group alone cannot provide this record.
+
+For each retained criterion the post job checks its identity, expectation,
+standing window, proposal and cited evidence against the validated parent.
+Carry forward the original source run, bounds and expiry for that row.
+Only this authenticated match permits a window before the child started.
+New attempts must lie inside the child run. Recompute statuses from proof
+and account for new usage separately. Never extend an earlier expiry by
+copying the files into a new report.

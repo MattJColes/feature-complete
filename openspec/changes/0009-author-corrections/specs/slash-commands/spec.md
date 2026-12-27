@@ -38,3 +38,13 @@ A new `/fc criteria` comment from a verified writer on an open pull request SHAL
 - **AND** it excludes the edited criteria's old attempts and keeps only evidence cited by unchanged criteria
 - **AND** a different title, description, base tip, diff, feature map, effective configuration or tool version prevents reuse
 - **AND** the key alone does not reserve a run or authorise publication
+
+#### Scenario: Edit an already corrected run
+- **WHEN** a second edit retains a window older than its immediate parent
+- **THEN** reuse requires an authenticated match to the original source run and its unexpired evidence
+- **AND** a missing source, changed window, altered file or unsupported contract leaves the prior report unchanged
+
+#### Scenario: Two deliveries race
+- **WHEN** two deliveries try to reserve the same published parent
+- **THEN** a duplicate returns the recorded attempt and a competing comment cannot start against the reserved parent
+- **AND** cancellation leaves the prior report in place and replaying the cancelled delivery starts no new attempt
