@@ -25,3 +25,9 @@ A new `/fc criteria` comment from a verified writer on an open pull request SHAL
 #### Scenario: the author adds a criterion
 - **WHEN** the author posts `/fc criteria` with a sixth criterion
 - **THEN** criterion 6 is exercised and 1 to 5 keep their results
+
+#### Scenario: The writer or post source changes
+- **WHEN** the host checks an edit before replay or publication
+- **THEN** GitHub must still report the same unedited comment, user ID, write access and open same-repository pull request at the same base tip and head
+- **AND** the prior artifact must still belong to the approved successful default-branch post run and attempt and be unexpired
+- **AND** passing these checks alone cannot authorise dispatch or establish the artifact contents
