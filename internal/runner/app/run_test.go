@@ -286,3 +286,19 @@ func TestAnOversizedRequestIsRefused(t *testing.T) {
 		t.Errorf("readRequest: %v, want it refused for size", err)
 	}
 }
+
+func TestReadCorrectionBindsReplayState(t *testing.T) {
+	path, _ := request(t, func(raw map[string]any) {
+		hash := strings.Repeat("1", 64)
+		raw["criteria"] = []any{map[string]any{"number": 1, "id": "ac-1", "given": "a cart", "when": "I pay", "then": "paid", "surface": "api", "risk": "medium", "source": "assumed", "edited_by_author": true, "expected": map[string]any{"kind": "unsupported"}}}
+		raw["rerun"] = []int{1}
+		raw["correction"] = map[string]any{"key": hash, "parent_digest": hash, "input_digest": hash, "comment_digest": hash, "comment_id": 1, "writer_id": 2, "repository_id": 3, "artifact_id": 4, "expires_at": "2099-01-01T00:00:00Z", "retained": []any{}, "items": []any{}}
+	})
+	req, err := readRequest(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(req.Workspace.StateDir, strings.Repeat("1", 64)) {
+		t.Fatal("shared correction journal")
+	}
+}

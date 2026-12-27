@@ -55,7 +55,7 @@ func (g *Gateway) PRContext(ctx context.Context) (*forge.PRContext, error) {
 	if _, err := forge.PRRunKey(*ref, comparison.Base.SHA); err != nil {
 		return nil, fmt.Errorf("invalid merge base: %w", err)
 	}
-	result := &forge.PRContext{Forge: ref, Title: pr.Title, Body: pr.Body, Base: contract.Revision{Ref: pr.Base.Ref, SHA: comparison.Base.SHA}, Head: contract.Revision{Ref: pr.Head.Ref, SHA: pr.Head.SHA}}
+	result := &forge.PRContext{BaseTip: pr.Base.SHA, Forge: ref, Title: pr.Title, Body: pr.Body, Base: contract.Revision{Ref: pr.Base.Ref, SHA: comparison.Base.SHA}, Head: contract.Revision{Ref: pr.Head.Ref, SHA: pr.Head.SHA}}
 	commits, err := pages[struct {
 		SHA    string
 		Commit struct{ Message string }

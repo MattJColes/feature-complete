@@ -21,6 +21,7 @@ type correctionRun struct {
 	Branch                          string    `json:"head_branch"`
 	SHA                             string    `json:"head_sha"`
 	Started                         time.Time `json:"run_started_at"`
+	Updated                         time.Time `json:"updated_at"`
 	Repository                      struct {
 		ID   int64
 		Name string `json:"full_name"`

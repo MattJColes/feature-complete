@@ -17,6 +17,7 @@ import (
 // CorrectionParent describes the private download from the trusted post
 // job. Both digests must come from that job, never the verification upload.
 type CorrectionParent struct {
+	Record                         *artifact.Lineage
 	Origin                         PostSource
 	Dir, BundleDigest, InputDigest string
 	Gate                           artifact.Gate
@@ -25,6 +26,7 @@ type CorrectionParent struct {
 // CorrectionPlan is host-only. Its criteria are untrusted intent. The key
 // identifies a retry but does not claim it or authorise a dispatch.
 type CorrectionPlan struct {
+	receipt  contract.Correction
 	Key      string
 	Criteria []contract.Criterion
 	Numbers  []int
@@ -51,7 +53,15 @@ func (g *Gateway) PrepareCorrection(ctx context.Context, e CommentEvent, in Corr
 	if digest != parent.InputDigest || o.Head != in.Request.Head.SHA {
 		return nil, fmt.Errorf("correction inputs changed")
 	}
-	b, err := artifact.OpenParent(parent.Dir, parent.Gate, in.Request.RunKey, parent.BundleDigest)
+	var b *artifact.Bundle
+	if parent.Record == nil {
+		b, err = artifact.OpenParent(parent.Dir, parent.Gate, in.Request.RunKey, parent.BundleDigest)
+	} else {
+		if parent.Record.SourceID != o.PostRun {
+			return nil, fmt.Errorf("different parent post run")
+		}
+		b, err = artifact.OpenRecordedParent(parent.Dir, parent.Gate, in.Request.RunKey, parent.BundleDigest, parent.Record, now)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("open correction parent: %w", err)
 	}
@@ -101,5 +111,26 @@ func (g *Gateway) PrepareCorrection(ctx context.Context, e CommentEvent, in Corr
 		return nil, fmt.Errorf("encode correction identity: %w", err)
 	}
 	plan.Key = fmt.Sprintf("%x", sha256.Sum256(raw))
+	plan.receipt = contract.Correction{Key: plan.Key, ParentDigest: b.Digest(), InputDigest: digest, CommentDigest: o.Body, CommentID: o.CommentID, WriterID: o.WriterID, RepositoryID: o.RepositoryID, ArtifactID: o.ArtifactID, Retained: append([]contract.CriterionResult{}, plan.Retained...), Items: append([]contract.EvidenceItem{}, plan.Items...)}
 	return plan, nil
+}
+
+// Request creates the runner input only after the host rechecks the source.
+// Selected checks must be derived again before exercise.
+func (p *CorrectionPlan) Request(req contract.Request, expires, now time.Time) (contract.Request, error) {
+	receipt := p.receipt
+	receipt.ExpiresAt = expires
+	req.Correction = &receipt
+	req.Rerun = slices.Clone(p.Numbers)
+	req.Criteria = slices.Clone(p.Criteria)
+	for _, n := range req.Rerun {
+		if n <= 0 || n > len(req.Criteria) {
+			return contract.Request{}, fmt.Errorf("invalid correction selection")
+		}
+		req.Criteria[n-1].Expected = &contract.Expectation{Kind: "unsupported"}
+	}
+	if err := req.ValidateCorrection(now); err != nil {
+		return contract.Request{}, fmt.Errorf("prepare correction request: %w", err)
+	}
+	return req, nil
 }

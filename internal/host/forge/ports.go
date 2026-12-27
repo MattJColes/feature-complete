@@ -13,6 +13,7 @@ import (
 // PRContext is a pull request as the forge reports it, or a local change as
 // git reports it. Every text field is untrusted.
 type PRContext struct {
+	BaseTip string // Original base branch tip, distinct from the merge base.
 	// Forge locates the pull request. It is nil for a local change.
 	Forge *contract.ForgeRef
 	// Base is the commit the change is measured from: the merge base with

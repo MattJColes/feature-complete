@@ -12,3 +12,10 @@ slash-commands.criteria-syntax:
     kind: function_declaration
     has: { field: name, regex: '^ValidCriteria$' }
   files: [internal/host/slash/command.go]
+
+slash-commands.correction:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^PrepareCorrection$' }
+  files: [internal/host/github/prepare.go]

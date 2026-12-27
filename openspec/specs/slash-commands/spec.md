@@ -51,14 +51,22 @@ The GitHub comment handler SHALL check a writer's `/fc criteria` list on an open
 
 ### Requirement: /fc criteria replaces the criteria
 
-`/fc criteria` followed by a numbered list SHALL replace the run's criteria
-with the parsed list, marking changed ones `edited_by_author`, and rerun only
-changed or new criteria. A list that cannot be parsed SHALL get a reply with
-the expected format and change nothing.
+An opted-in GitHub correction MUST bind a verified writer and a new comment to the latest checked report for the same open pull request. Both branches MUST belong to the repository. The host SHALL reject stale, expired, ambiguous or altered inputs. The runner MUST derive fresh checks for edited and added rows only. Both sides MUST recheck combined proof.
 
-#### Scenario: the author adds a criterion
-- **WHEN** the author posts `/fc criteria` with a sixth criterion
-- **THEN** criterion 6 is verified and 1 to 5 keep their results
+<!-- anchor: slash-commands.correction -->
+
+#### Scenario: Edit one of three claims
+- **WHEN** a writer posts the full numbered list after a trusted parent completed and changes only number 2
+- **THEN** the runner exercises only number 2 and preserves the other attempts and hashes
+- **AND** the host rechecks all three and marks the author edit in the report
+
+#### Scenario: Stale or duplicate delivery
+- **WHEN** the comment predates the latest report, a delivery repeats or the parent no longer matches
+- **THEN** no new attempt starts and the existing report remains unchanged
+
+#### Scenario: Disabled trial
+- **WHEN** a writer posts a correction without the trial enabled
+- **THEN** the normal handler only checks syntax and cannot authorise a new run
 
 ### Requirement: /fc rerun reruns named criteria
 
