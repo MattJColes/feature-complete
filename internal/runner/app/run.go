@@ -229,6 +229,12 @@ func readRequest(path string) (contract.Request, error) {
 	}
 	// Validate refuses a request from another contract major first.
 	if err := v.Validate(contract.KindRequest, raw); err != nil {
+		var selection struct {
+			Rerun json.RawMessage `json:"rerun"`
+		}
+		if json.Unmarshal(raw, &selection) == nil && selection.Rerun != nil {
+			return contract.Request{}, fmt.Errorf("selective rerun requires verified prior evidence: %w", err)
+		}
 		return contract.Request{}, fmt.Errorf("the run request is not valid: %w", err)
 	}
 	var req contract.Request
