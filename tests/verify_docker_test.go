@@ -2,6 +2,7 @@ package tests
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -18,7 +19,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/host/cli"
@@ -133,7 +133,10 @@ func (m *exportModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "judge_visual_change":
 		input = `{"explained": true, "criteria": ["ac-1"], "reasoning": "The export is new."}`
 	case "":
-		name, input = m.exercise(req)
+		name, input = m.exercise(r.Context(), req)
+		if r.Context().Err() != nil {
+			return
+		}
 	}
 	m.mu.Lock()
 	m.calls = append(m.calls, req.Model+"/"+name)
@@ -158,7 +161,7 @@ func (m *exportModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // exercise answers a turn of a criterion's tool loop. The criterion comes
 // from the opening message and the turn from the conversation's length, so
 // a retried attempt follows the same script.
-func (m *exportModel) exercise(req anthropicRequest) (string, string) {
+func (m *exportModel) exercise(ctx context.Context, req anthropicRequest) (string, string) {
 	if len(req.Messages) == 0 {
 		return "", ""
 	}
@@ -184,14 +187,14 @@ func (m *exportModel) exercise(req anthropicRequest) (string, string) {
 		case opening[1] == "ac-1" && turn == 1:
 			select {
 			case m.afterFirst <- struct{}{}:
-			case <-time.After(15 * time.Second):
-				m.t.Error("second criterion never started alongside first")
+			case <-ctx.Done():
+				return "", ""
 			}
 		case opening[1] == "ac-2" && turn == 0:
 			select {
 			case <-m.afterFirst:
-			case <-time.After(15 * time.Second):
-				m.t.Error("first criterion did not reach its second turn")
+			case <-ctx.Done():
+				return "", ""
 			}
 		}
 	}
@@ -496,6 +499,14 @@ func checkPairIsolation(t *testing.T, res contract.Result, idx contract.Evidence
 		t.Fatalf("missing standing attempts: %v %v", first.AttemptWindows, second.AttemptWindows)
 	}
 	a, b := first.AttemptWindows[0], second.AttemptWindows[0]
+	for _, w := range []contract.AttemptWindow{a, b} {
+		if w.StartedAt.IsZero() || !w.StartedAt.Before(w.FinishedAt) {
+			t.Fatalf("empty or reversed attempt window: %+v", w)
+		}
+	}
+	if !parallel && b.StartedAt.Before(a.FinishedAt) {
+		t.Fatalf("serial attempts ran out of order: %v %v", a, b)
+	}
 	if overlap := a.StartedAt.Before(b.FinishedAt) && b.StartedAt.Before(a.FinishedAt); overlap != parallel {
 		t.Errorf("attempt overlap = %t, want %t: %v %v", overlap, parallel, a, b)
 	}
@@ -551,5 +562,18 @@ func TestVerifyAChangeWhoseTestsFailStillGetsAVerdict(t *testing.T) {
 		t.Errorf("the suite finding points at %s:%d, want broken_test.go:5", suite.Path, suite.Line)
 	case !strings.Contains(suite.Body, "TestExportRoundsPence"):
 		t.Errorf("the suite finding does not name the failing test: %q", suite.Body)
+	}
+}
+
+func TestCancelledParallelModelRequestStopsWaiting(t *testing.T) {
+	m := exportModel{t: t, afterFirst: make(chan struct{})}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var req anthropicRequest
+	if err := json.Unmarshal([]byte(`{"messages":[{"role":"user","content":"Criterion ac-2"}]}`), &req); err != nil {
+		t.Fatal(err)
+	}
+	if tool, _ := m.exercise(ctx, req); tool != "" {
+		t.Fatalf("cancelled request ran %s", tool)
 	}
 }
