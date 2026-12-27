@@ -42,6 +42,9 @@ type Stage struct {
 
 // Options change how the stage runs.
 type Options struct {
+	// CorrectionNumbers selects author edits for fresh outcome checks. The
+	// caller supplies the full corrected list after checking its provenance.
+	CorrectionNumbers []int
 	// Force runs a change intake would skip, as `/fc verify` asks.
 	Force bool
 }
@@ -85,6 +88,10 @@ func Run(ctx context.Context, s Stage, req contract.Request, opts Options) (Outc
 	}
 	if s.Model == nil || s.Events == nil {
 		return Outcome{}, errors.New("intent: the stage needs a model client and an event emitter")
+	}
+
+	if len(opts.CorrectionNumbers) > 0 {
+		return correct(ctx, s, req, opts.CorrectionNumbers)
 	}
 
 	intake := Classify(req.Change.Files)
@@ -144,10 +151,14 @@ func Run(ctx context.Context, s Stage, req contract.Request, opts Options) (Outc
 		return out, nil
 	}
 
+	return emitCriteria(ctx, s.Events, out)
+}
+
+func emitCriteria(ctx context.Context, events Emitter, out Outcome) (Outcome, error) {
 	if err := validate(out.Criteria); err != nil {
 		return Outcome{}, err
 	}
-	if err := s.Events.Emit(ctx, &contract.CriteriaProposed{Criteria: out.Criteria}); err != nil {
+	if err := events.Emit(ctx, &contract.CriteriaProposed{Criteria: out.Criteria}); err != nil {
 		return Outcome{}, fmt.Errorf("emit criteria_proposed: %w", err)
 	}
 	return out, nil
