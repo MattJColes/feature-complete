@@ -4,10 +4,14 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/host/forge"
@@ -84,7 +88,8 @@ func TestReceiptWorkflowRequiresCreatedWriterEvent(t *testing.T) {
 	}
 }
 
-func TestPostJobBindsResultBeforeIssuingAnotherReceipt(t *testing.T) {
+func checkedJob(t *testing.T) *correctionJob {
+	t.Helper()
 	root, err := filepath.Abs("../../../examples")
 	if err != nil {
 		t.Fatal(err)
@@ -106,9 +111,15 @@ func TestPostJobBindsResultBeforeIssuingAnotherReceipt(t *testing.T) {
 	}
 	in := correctionIntake{pr: &forge.PRContext{Forge: req.Forge, Head: req.Head}, inputs: github.CorrectionInputs{Request: req, RunnerVersion: "0.1.0"}, digest: strings.Repeat("a", 64)}
 	job := correctionJob{correctionIntake: &in, event: &correctionEvent{id: 12}, request: req}
+	job.event.Repository.FullName = req.Forge.Repo
 	if _, err := job.check(true); err != nil {
 		t.Fatal(err)
 	}
+	return &job
+}
+
+func TestPostJobBindsResultBeforeIssuingAnotherReceipt(t *testing.T) {
+	in := checkedJob(t)
 	record, err := loadRecord("fc-checked/receipt.json", 12, in.digest)
 	if err != nil || record.SourceID != 12 {
 		t.Fatalf("record: %v", err)
@@ -166,5 +177,43 @@ func TestWorkflowDispatchBindsParentBeforeRunnerStarts(t *testing.T) {
 	}
 	if _, err := os.Stat("fc-out/run-result.json"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCorrectionReconcilePhaseOnlyReadsAnAlreadyPublishedReport(t *testing.T) {
+	j := checkedJob(t)
+	req := j.request
+	t.Setenv("FC_BINDING", j.digest)
+	report, err := j.check(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link, body := j.summary(report.report)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + strings.TrimPrefix(r.URL.Path, "/repos/"+req.Forge.Repo) {
+		case "GET /pulls/482":
+			fmt.Fprintf(w, `{"number":482,"state":"open","title":%q,"body":%q,"base":{"ref":%q,"repo":{"full_name":%q}},"head":{"ref":%q,"sha":%q,"repo":{"full_name":%q}}}`, req.Change.Title, req.Change.Body, req.Base.Ref, req.Forge.Repo, req.Head.Ref, req.Head.SHA, req.Forge.Repo)
+		case "GET /commits/" + req.Head.SHA + "/check-runs":
+			fmt.Fprintf(w, `{"check_runs":[{"id":17,"name":"feature-complete","head_sha":%q,"status":"completed","app":{"slug":"github-actions"},"conclusion":%q,"details_url":%q,"output":{"title":"feature-complete","summary":%q}}]}`, req.Head.SHA, report.conclusion, link, body)
+		case "GET /issues/482/comments":
+			fmt.Fprintf(w, `[{"id":3,"body":%q,"user":{"login":"github-actions[bot]"}}]`, body+"\n\n<!-- fc-summary -->")
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(403)
+		}
+	}))
+	previous := http.DefaultTransport
+	http.DefaultTransport = fixtureTransport{server}
+	t.Cleanup(func() { http.DefaultTransport = previous; server.Close() })
+	g, err := github.New(forge.PRLocator{Kind: "github", Host: "github.com", Repo: req.Forge.Repo, Number: req.Forge.Number}, github.Options{Token: "fc-fixture-token", Login: "github-actions[bot]"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := j.handle(t.Context(), "reconcile", io.Discard, g, j.event, github.PostSource{}, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GITHUB_EVENT_NAME", "issue_comment")
+	if got := fcx(t, "github", "correction", "reconcile"); got.code == 0 || !strings.Contains(got.stderr, "internal recovery") {
+		t.Fatalf("recovery exposed through the CLI: %v", got)
 	}
 }

@@ -1,13 +1,16 @@
 package github
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/host/forge"
 )
 
 const edit = "/fc criteria\n1. [api] Given a cart | When I pay | Then paid"
@@ -104,6 +107,62 @@ func TestCorrectionPublication(t *testing.T) {
 			})
 			if err := g.CheckPublishedSummary(t.Context(), SummaryDigest("exact")); (err == nil) != tc.ok {
 				t.Fatalf("summary check: %v", err)
+			}
+		})
+	}
+}
+
+func TestCorrectionReconcilesInterruptedPublication(t *testing.T) {
+	check := forge.CheckRun{HeadSHA: testHead, Title: "feature-complete", Summary: "corrected", Conclusion: "failure", DetailsURL: "https://github.com/acme/app/actions/runs/15#artifacts"}
+	for _, tc := range []struct {
+		name, prior, summary, from, to string
+		writes                         int
+		ok                             bool
+	}{
+		{"interrupt after check", "original", "original", "", "", 1, true},
+		{"interrupt after comment", "original", "corrected", "", "", 0, true},
+		{"different visible report", "original", "newer", "", "", 0, false},
+		{"no prior receipt", "", "original", "", "", 0, false},
+		{"different check", "original", "original", "corrected", "old", 0, false},
+		{"another head", "original", "original", testHead, testBase, 0, false},
+		{"another run", "original", "original", "runs/15", "runs/16", 0, false},
+		{"other app", "original", "original", "github-actions", "other-app", 0, false},
+		{"wrong verdict", "original", "original", "failure", "success", 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var writes atomic.Int32
+			summary := tc.summary
+			g := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
+				switch r.Method + " " + r.URL.Path {
+				case "GET /commits/" + testHead + "/check-runs":
+					run := fmt.Sprintf(`{"check_runs":[{"id":17,"name":"feature-complete","head_sha":%q,"status":"completed","app":{"slug":"github-actions"},"conclusion":"failure","details_url":%q,"output":{"title":"feature-complete","summary":"corrected"}}]}`, testHead, check.DetailsURL)
+					fmt.Fprint(w, strings.Replace(run, tc.from, tc.to, 1))
+				case "GET /issues/7/comments":
+					fmt.Fprintf(w, `[{"id":42,"body":%q,"user":{"login":"tester"}}]`, summary+"\n\n"+testMarker)
+				case "PATCH /issues/comments/42":
+					writes.Add(1)
+					var got posted
+					if err := json.NewDecoder(r.Body).Decode(&got); err != nil || got.Body != "corrected\n\n"+testMarker {
+						t.Error("wrong recovery payload")
+					}
+					summary = "corrected"
+					w.WriteHeader(http.StatusBadGateway) // the write succeeded but the reply was lost
+				default:
+					t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+					w.WriteHeader(400)
+				}
+			})
+			prior := ""
+			if tc.prior != "" {
+				prior = SummaryDigest(tc.prior)
+			}
+			for range 2 {
+				if err := g.ReconcileCorrection(t.Context(), check, prior); (err == nil) != tc.ok {
+					t.Fatalf("reconcile: %v", err)
+				}
+			}
+			if int(writes.Load()) != tc.writes {
+				t.Fatalf("got %d writes", writes.Load())
 			}
 		})
 	}

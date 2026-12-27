@@ -64,6 +64,11 @@ An opted-in GitHub correction MUST bind a verified writer and a new comment to t
 - **WHEN** the comment predates the latest report, a delivery repeats or the parent no longer matches
 - **THEN** no new attempt starts and the existing report remains unchanged
 
+#### Scenario: Interrupted correction publication
+- **WHEN** the check was accepted but the summary write lost its response
+- **THEN** the job MUST revalidate the receipt, approvals and matching completed check before accepting the new summary or updating the original comment by ID
+- **AND** a different or missing summary prevents recovery without starting verification again
+
 #### Scenario: Disabled trial
 - **WHEN** a writer posts a correction without the trial enabled
 - **THEN** the normal handler only checks syntax and cannot authorise a new run

@@ -86,6 +86,9 @@ func newCorrectionCmd() *cobra.Command {
 		if kind != "issue_comment" && kind != "workflow_dispatch" {
 			return fmt.Errorf("unexpected correction event")
 		}
+		if args[0] == "reconcile" {
+			return fmt.Errorf("internal recovery requires an accepted check")
+		}
 		return runCorrectionJob(cmd.Context(), args[0], cmd.OutOrStdout())
 	}}
 }
