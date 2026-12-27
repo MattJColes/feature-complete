@@ -216,9 +216,9 @@ fc-runner SHALL accept an optional integer `manifest.parallelism` from 1 to 4, d
 - **WHEN** the manifest sets parallelism to 2, omits `dependencies.synthesise` and the runner has a draft client
 - **THEN** the runner boots one app and runs the criteria serially
 
-### Requirement: Contract 5.0 binds assertions to observations
+### Requirement: Contract 6.0 binds assertions to observations
 
-Contract 5.0 MUST require rules 3 and a criterion expectation fixed before exercise. The expectation SHALL name the observation kind, comparison and operand, or explicitly mark an unsupported Then. A check SHALL reference its target by evidence ID. Both sides MUST resolve the same unique target within the criterion and attempt and replay the comparison over the recorded bytes.
+Contract 6.0 MUST require rules 3 and a criterion expectation fixed before exercise. The expectation SHALL name the observation kind, comparison and operand, or explicitly mark an unsupported Then. A check SHALL reference its target by evidence ID. Both sides MUST resolve the same unique target within the criterion and attempt and replay the comparison over the recorded bytes.
 
 <!-- anchor: run-contract.replay-assertion -->
 
@@ -231,5 +231,24 @@ Contract 5.0 MUST require rules 3 and a criterion expectation fixed before exerc
 - **THEN** the host rejects the inconsistent artifact
 
 #### Scenario: An older consumer receives new proof
-- **WHEN** a 4.x host reads a 5.0 result
+- **WHEN** a 5.x host reads a 6.0 result
 - **THEN** it rejects the major version and posts no verified result
+
+### Requirement: Selective requests pair edits with retained evidence
+
+Contract 6.0 MUST pair a non-empty sorted `rerun` list with an unexpired `correction` receipt for a same-repository GitHub CI request. Each numbered criterion SHALL appear once, either marked for a fresh check or preserved with its result, standing attempt and cited evidence. The receipt MUST carry the comment digest without its raw body.
+
+<!-- anchor: run-contract.correction -->
+
+#### Scenario: The author changes one criterion
+- **WHEN** only criterion 2 changes in a three-criterion request
+- **THEN** only 2 appears in `rerun` and its expectation starts as `unsupported`
+- **AND** the receipt retains the earlier results and cited items for 1 and 3
+
+#### Scenario: A receipt reuses the wrong attempt
+- **WHEN** a retained item falls outside its standing attempt window or names a different attempt
+- **THEN** correction validation rejects the request
+
+#### Scenario: A previous major sends a receipt
+- **WHEN** a 5.x request carries a correction receipt
+- **THEN** the reader rejects the major before using any prior evidence

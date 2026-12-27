@@ -7421,7 +7421,7 @@ One JSON object. The main fields:
 
 | Field | What it holds |
 |---|---|
-| `contract_version` | `MAJOR.MINOR`, currently `5.0` |
+| `contract_version` | `MAJOR.MINOR`, currently `6.0` |
 | `rules_version` | The [verdict](glossary.md#verdict) rules the runner must apply, currently `3` |
 | `run_key` | The [run key](glossary.md#run-key) that names this run |
 | `mode` | `local` for a worktree, `ci` for a pull request |
@@ -7433,11 +7433,35 @@ One JSON object. The main fields:
 | `config_changed` | True when the pull request edits the manifest or [Feature Map](glossary.md#feature-map). The run uses the base copy and warns |
 | `feature_map_path` | The base Feature Map copied into the workspace |
 | `criteria` | Criteria to use instead of generating them, from `/fc criteria` or an earlier run |
-| `rerun` | Criterion numbers to run again, keeping earlier results for the rest |
+| `rerun` | Sorted numbers of the criteria to check afresh. Requires `correction` |
+| `correction` | The host receipt, retained results and evidence index entries for the other criteria |
 | `leads` | lgtmaybe findings to check at runtime. Untrusted hints |
 | `risk` | lgtmaybe's risk level for the head and where `fcx` read it. Absent means `unknown` |
 | `model` | The model choice after flags. Never credentials |
 | `budget`, `sandbox` | Limits and sandbox settings for this run |
+
+### Correction receipts
+
+Contract 6.0 reserves selective runs for GitHub pull requests within one
+repository. The schema alone grants no permission to run. The host still
+needs to check the writer, the comment and the source of the earlier run.
+Dispatch stays off until those checks and replay work together.
+
+Send the full list in `criteria`. Mark each changed or added entry with
+`edited_by_author: true`. Set its expectation to `unsupported` until the
+runner derives a fresh check. List its number in `rerun` once.
+
+The receipt carries the repository, artifact, comment and writer IDs,
+an expiry time and a replay key. It includes SHA-256 digests of the
+original comment, effective inputs and parent bundle. It omits the raw
+comment. The parent digest hashes the two binary SHA-256 sums of the
+exact result and evidence index bytes, in that order.
+
+Each unchanged criterion needs its original result in `retained` and
+the entries it cites in `items`. Each item must match the criterion,
+attempt and time window. Send empty lists if every criterion changed.
+The receipt holds no files. Check the files against the index and
+replay the verdict rules before relying on a result.
 
 ## Event Stream
 
@@ -7445,7 +7469,7 @@ One JSON object. The main fields:
 stderr, never stdout. Each event has an envelope:
 
 ```json
-{"contract_version": "5.0", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
+{"contract_version": "6.0", "run_key": "fc/1/...", "seq": 3, "ts": "2026-12-14T09:00:51Z", "type": "stage_finished", "data": {}}
 ```
 
 `seq` goes up by one per event. After a resume it carries on from the last
@@ -7548,6 +7572,13 @@ version. Any other change bumps the major version. Each side refuses input
 with a different major, naming both versions. Within one major, unknown fields
 are ignored, so `fcx` 2.0 accepts a result written as 2.4. Version 2.0 added
 the `check_disputed` reason code, which a 1.x reader would refuse.
+
+Version 6.0 pairs `rerun` with a correction receipt. A 5.x reader could
+ignore the receipt, so the two versions cannot share a run. Export old
+reports and finish saved runs on the original pair. Upgrade the host,
+runner and post workflow together. Start with a new full run. To roll
+back, restore the old pair, workflow and saved runs. Never resume a
+6.0 run with a 5.x runner.
 
 Version 3.0 adds `outside_calls` and two warning codes. `dependency_refused`
 names hosts the [gateway](glossary.md#gateway) could not answer.
