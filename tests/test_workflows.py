@@ -65,7 +65,12 @@ def test_the_ci_gate_needs_every_job() -> None:
 
 
 @pytest.mark.parametrize(
-    "workflow", ["examples/github/verify.yml", ".github/workflows/action-e2e.yml"]
+    "workflow",
+    [
+        "examples/github/verify.yml",
+        ".github/workflows/fc-verify.yml",
+        ".github/workflows/action-e2e.yml",
+    ],
 )
 def test_verify_restores_same_head_and_saves_every_attempt(workflow: str) -> None:
     steps = yaml.safe_load((_ROOT / workflow).read_text())["jobs"]["verify"]["steps"]
@@ -83,19 +88,21 @@ def test_verify_restores_same_head_and_saves_every_attempt(workflow: str) -> Non
             ".fc-verify/evidence",
         }
 
-    # A rerun needs the newest previous attempt, never a different head.
+    # A retry can only recover an earlier attempt of this workflow run.
     (prefix,) = restore["with"]["restore-keys"].strip().splitlines()
+    assert prefix.startswith("fc-state-v1-${{ github.event_name }}-")
     if "workflow_dispatch" in yaml.safe_load((_ROOT / workflow).read_text())[True]:
         assert prefix.endswith(
             "${{ inputs.pr || github.event.pull_request.number }}-"
             "${{ inputs.head_sha || github.event.pull_request.head.sha }}-"
+            "${{ github.run_id }}-"
         )
-        assert "${{ github.event_name }}" in prefix
     else:
         assert prefix.endswith(
             "${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-"
+            "${{ github.run_id }}-"
         )
-    key = prefix + "${{ github.run_id }}-${{ github.run_attempt }}"
+    key = prefix + "${{ github.run_attempt }}"
     assert restore["with"]["key"] == save["with"]["key"] == key
 
 

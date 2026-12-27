@@ -52,9 +52,9 @@ jobs:
           path: |
             .fc-verify/.fc/state/
             .fc-verify/evidence/
-          key: fc-state-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: fc-state-v1-${{ github.event_name }}-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            fc-state-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-
+            fc-state-v1-${{ github.event_name }}-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-
 
       - name: Verify the invoices change with the base Action
         # Leave the job time to save SQLite and evidence after cancellation.
@@ -71,7 +71,7 @@ jobs:
           path: |
             .fc-verify/.fc/state/
             .fc-verify/evidence/
-          key: fc-state-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: fc-state-v1-${{ github.event_name }}-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload result
         if: always()

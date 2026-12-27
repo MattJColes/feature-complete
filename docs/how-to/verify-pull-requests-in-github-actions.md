@@ -150,10 +150,15 @@ the verify workflow or a local action also blocks the [verdict](../reference/glo
 ## Re-run a Verify Job
 
 Choose **Re-run failed jobs** in Actions. The verify job restores the
-newest cache for that pull request and head commit. It saves the SQLite
-files in `.fc-verify/.fc/state/` and the files in `.fc-verify/evidence/`
-together on each attempt. Only the verify job uses the cache. Keep it out
-of the artifact.
+last save for the same workflow run, pull request and head commit.
+It saves `.fc-verify/.fc/state/` and `.fc-verify/evidence/` together
+on each attempt. Only the verify job uses the cache. Keep it out of
+the artifact.
+
+Before the runner starts, `fcx` checks a digest of the run inputs.
+If the title or description changed, or the digest is missing or invalid,
+the retry stops and keeps the old files. Start a new workflow run to
+check the current change. A new run starts fresh even at the same commit.
 
 Set the verify step timeout below the job timeout. That gives the save
 step time to run after a crash or timeout. If the runner disappears,
