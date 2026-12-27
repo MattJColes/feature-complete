@@ -25,6 +25,7 @@ const (
 type Bundle struct {
 	local  bool
 	dir    string
+	digest [sha256.Size]byte
 	Result contract.Result
 	Index  contract.EvidenceIndex
 }
@@ -33,6 +34,49 @@ type Bundle struct {
 // uses it. No other process should be writing the directory.
 func Open(dir string) (*Bundle, error) {
 	return open(dir, evidencelimits.DefaultCaps().Bundle)
+}
+
+// Digest binds the original result and index, in order, by hashing their
+// concatenated binary SHA-256 sums. The index pins each evidence file.
+// It excludes rendered reports and does not authenticate the source.
+func (b *Bundle) Digest() string {
+	return hex.EncodeToString(b.digest[:])
+}
+
+// OpenParent checks a private directory as for Open, then replays the
+// standing attempts. The caller must authenticate the prior post job,
+// enforce expiry, and supply its digest, the current head's forge run key
+// and the base gate. Replay does not establish that inputs are unchanged
+// or make the original text and reports safe to publish.
+func OpenParent(dir string, gate Gate, runKey, digest string) (*Bundle, error) {
+	b, err := Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	r := b.Result
+	if r.RunKey != runKey || b.Digest() != digest {
+		return nil, fmt.Errorf("correction parent run key or digest mismatch")
+	}
+	if r.ContractVersion != contract.Version {
+		return nil, fmt.Errorf("unsupported correction parent contract %s", r.ContractVersion)
+	}
+	if len(r.Criteria) == 0 || len(b.Index.Dropped) != 0 || r.Verdict == contract.VerdictNotRunnable || r.Verdict == contract.VerdictNotApplicable {
+		return nil, fmt.Errorf("incomplete correction parent")
+	}
+	if _, err := Recheck(b, gate); err != nil {
+		return nil, fmt.Errorf("recheck correction parent: %w", err)
+	}
+	for _, c := range r.Criteria {
+		if c.Attempts == 0 || len(c.EvidenceIDs) == 0 {
+			return nil, fmt.Errorf("missing correction parent attempt or evidence for %s", c.Criterion.ID)
+		}
+		// Recheck requires exactly one standing window for attempted rows.
+		w := c.AttemptWindows[0]
+		if w.StartedAt.Before(r.StartedAt) || w.FinishedAt.After(r.FinishedAt) {
+			return nil, fmt.Errorf("attempt outside correction parent run for %s", c.Criterion.ID)
+		}
+	}
+	return b, nil
 }
 
 func open(dir string, limit int64) (*Bundle, error) {
@@ -67,10 +111,12 @@ func inspect(dir string, limit int64, local bool) (*Bundle, error) {
 		return nil, fmt.Errorf("load artifact schemas: %w", err)
 	}
 	b := Bundle{dir: dir, local: local}
-	if err := document(root, files, v, resultName, contract.KindResult, &b.Result); err != nil {
+	resultSum, err := document(root, files, v, resultName, contract.KindResult, &b.Result)
+	if err != nil {
 		return nil, err
 	}
-	if err := document(root, files, v, indexName, contract.KindEvidenceIndex, &b.Index); err != nil {
+	indexSum, err := document(root, files, v, indexName, contract.KindEvidenceIndex, &b.Index)
+	if err != nil {
 		return nil, err
 	}
 	if b.Result.RunKey != b.Index.RunKey {
@@ -79,6 +125,7 @@ func inspect(dir string, limit int64, local bool) (*Bundle, error) {
 	if err := checkItems(root, files, b.Index.Items); err != nil {
 		return nil, err
 	}
+	b.digest = sha256.Sum256(append(resultSum[:], indexSum[:]...))
 	return &b, nil
 }
 
@@ -146,17 +193,17 @@ func read(root *os.Root, files map[string]int64, name string, limit int64) ([]by
 	return raw, nil
 }
 
-func document(root *os.Root, files map[string]int64, v *contract.Validator, name string, kind contract.Kind, dst any) error {
+func document(root *os.Root, files map[string]int64, v *contract.Validator, name string, kind contract.Kind, dst any) ([sha256.Size]byte, error) {
 	// A separate parsing budget bounds the memory needed for JSON trees.
 	const documentCap = 16 << 20
 	raw, err := read(root, files, name, documentCap)
 	if err != nil {
-		return err
+		return [sha256.Size]byte{}, err
 	}
 	if err := decode(v, kind, raw, dst); err != nil {
-		return fmt.Errorf("%s: %w", name, err)
+		return [sha256.Size]byte{}, fmt.Errorf("%s: %w", name, err)
 	}
-	return nil
+	return sha256.Sum256(raw), nil
 }
 
 func decode(v *contract.Validator, kind contract.Kind, raw []byte, dst any) error {
