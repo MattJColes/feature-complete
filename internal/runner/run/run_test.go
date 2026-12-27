@@ -1451,7 +1451,7 @@ func TestMalformedIntentRetainsUsageAndStopsBeforeBoot(t *testing.T) {
 	}
 	const diagnostic = "The intent reply failed its schema twice. Check the model and retry verification."
 	if !slices.ContainsFunc(saved.Warnings, func(w contract.Warning) bool {
-		return w.Code == "criterion_dropped" && w.Message == diagnostic
+		return w.Code == "intent_schema_failed" && w.Message == diagnostic
 	}) || strings.Contains(fmt.Sprint(saved), "private reply text") {
 		t.Fatalf("missing or unsafe diagnostic: %+v", saved.Warnings)
 	}

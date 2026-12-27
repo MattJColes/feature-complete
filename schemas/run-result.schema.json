@@ -428,6 +428,7 @@
             "base_photos_missing",
             "feature_map_invalid",
             "criterion_dropped",
+            "intent_schema_failed",
             "infra_not_verified",
             "store_fallback",
             "dependency_refused",

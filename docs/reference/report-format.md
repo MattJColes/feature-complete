@@ -269,6 +269,7 @@ not do, or did differently.
 | `feature_map_missing` | There is no Feature Map, so the agent had no routes, roles or gotchas to go on | Run `fcx map init` to draft one. See [Write a Feature Map](../how-to/write-a-feature-map.md) |
 | `feature_map_invalid` | An entry in the Feature Map breaks its format. The run still used the map | Run `fcx map lint` and fix each problem it prints |
 | `criterion_dropped` | A criterion was dropped because its surface is turned off in the manifest | Turn the surface on under `surfaces` in the [manifest](manifest.md), or ignore it |
+| `intent_schema_failed` | The intent reply failed its schema twice | Check the model and retry verification |
 | `infra_not_verified` | Infrastructure files got no criteria, because the [sandbox](glossary.md#sandbox) cannot deploy them | Review those files yourself |
 | `base_photos_missing` | The base build did not boot, or could not show a page or answer a request. So the sweep skipped the checks that needed it. The message says how many and why. A 5xx it could not check stays a confirmed finding, and a page it could not compare finds no change | See [The base build did not boot](../how-to/troubleshoot-a-run.md#the-base-build-did-not-boot) |
 | `budget_exhausted` | The run hit its time, spend or turn budget and started no more work. The message names the criteria it skipped | See [Set a budget](../how-to/set-a-budget.md) |
