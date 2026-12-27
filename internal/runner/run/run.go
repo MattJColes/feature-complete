@@ -90,6 +90,7 @@ type Evidence interface {
 
 // Deps is what a run needs.
 type Deps struct {
+	Selection     *Selection
 	Request       contract.Request
 	Stages        Stages
 	Events        *Stream
@@ -242,9 +243,17 @@ func (r *Runner) workflow(ctx context.Context, _ []byte) ([]byte, error) {
 		return nil, err
 	}
 	if s.in.Reason == "" {
+		var kept []verdict.CriterionRun
+		if r.d.Selection != nil {
+			kept, err = r.selectExercise(s)
+			if err != nil {
+				return nil, err
+			}
+		}
 		if err := r.runtimeStages(ctx, s, b, started); err != nil {
 			return nil, err
 		}
+		s.in.Criteria = append(s.in.Criteria, kept...)
 	}
 	return r.verdictStage(ctx, s, started)
 }
@@ -316,7 +325,7 @@ func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, s
 	if err := r.emit(ctx, &contract.StageStarted{Stage: contract.StageBoot}); err != nil {
 		return err
 	}
-	sessions, err := r.bootSessions(ctx, len(s.criteria))
+	sessions, err := r.bootSessions(ctx, len(s.in.Criteria))
 	defer func() {
 		r.setSessions(nil, nil)
 		for _, app := range sessions {
@@ -349,7 +358,7 @@ func (r *Runner) runtimeStages(ctx context.Context, s *state, b budget.Budget, s
 	if err := r.sweepStage(ctx, s, session); err != nil {
 		return err
 	}
-	r.setSessions(s.criteria, sessions)
+	r.setSessions(s.in.Criteria, sessions)
 	if err := r.exerciseStage(ctx, s, b, started, len(sessions)); err != nil {
 		return err
 	}
@@ -855,14 +864,14 @@ type appSlot struct {
 	epoch int
 }
 
-func (r *Runner) setSessions(criteria []contract.Criterion, sessions []Session) {
+func (r *Runner) setSessions(criteria []verdict.CriterionRun, sessions []Session) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.sessions = make(map[string]appSlot, len(criteria))
 	// Filtered author criteria can have gaps in their numbers.
 	for i, c := range criteria {
 		slot := i % len(sessions)
-		r.sessions[c.ID] = appSlot{app: sessions[slot], epoch: slot + 1}
+		r.sessions[c.Criterion.ID] = appSlot{app: sessions[slot], epoch: slot + 1}
 	}
 }
 
