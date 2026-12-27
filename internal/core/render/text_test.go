@@ -218,3 +218,18 @@ func TestPartialPassStillExplainsWhatIsUnknown(t *testing.T) {
 		}
 	}
 }
+
+func TestReportsIdentifyOnlyAuthorEditedCriteria(t *testing.T) {
+	r, idx := sample(t)
+	r.Criteria[0].Criterion.EditedByAuthor = new(false)
+	r.Criteria[4].Criterion.EditedByAuthor = new(true)
+	for name, report := range map[string]string{
+		"markdown": Markdown(r, idx, MarkdownOptions{}),
+		"agent":    Agent(r, idx),
+		"human":    Human(r, idx, HumanOptions{}),
+	} {
+		if strings.Count(report, "edited by author") != 1 || !strings.Contains(report, "assumed, edited by author") {
+			t.Errorf("%s: expected only the assumed criterion to show the author edit", name)
+		}
+	}
+}
