@@ -111,6 +111,14 @@ func TestPrepareCorrectionBindsOriginalEvidenceAndInputs(t *testing.T) {
 	if err != nil || different.Key == plan.Key {
 		t.Fatalf("lost exact comment identity: %v", err)
 	}
+	o.Body = body + "\n6. [cli] Given a file | When I export | Then a CSV downloads"
+	if p, err := prepare(); err == nil || p != nil {
+		t.Fatal("accepted a disabled surface")
+	}
+	o.Body = strings.Replace(o.Body, "6. [cli]", "6. [api]", 1)
+	if p, err := prepare(); err != nil || !slices.Equal(p.Numbers, []int{6}) {
+		t.Fatalf("enabled addition: %v", err)
+	}
 	o.Body = body
 	if p, err := prepare(); err == nil || p != nil {
 		t.Fatal("accepted no-op")

@@ -69,6 +69,11 @@ func (g *Gateway) PrepareCorrection(ctx context.Context, e CommentEvent, in Corr
 	if !ok || len(numbers) == 0 {
 		return nil, fmt.Errorf("expected a complete, changed criteria list")
 	}
+	for _, c := range criteria {
+		if !in.Request.Manifest.SurfaceOn(c.Surface) {
+			return nil, fmt.Errorf("correction criterion %d uses a disabled surface", c.Number)
+		}
+	}
 	plan := &CorrectionPlan{Criteria: criteria, Numbers: numbers}
 	cited := make(map[string]bool)
 	for _, r := range b.Result.Criteria {

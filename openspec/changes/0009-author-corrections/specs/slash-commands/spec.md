@@ -48,3 +48,7 @@ A new `/fc criteria` comment from a verified writer on an open pull request SHAL
 - **WHEN** two deliveries try to reserve the same published parent
 - **THEN** a duplicate returns the recorded attempt and a competing comment cannot start against the reserved parent
 - **AND** cancellation leaves the prior report in place and replaying the cancelled delivery starts no new attempt
+
+#### Scenario: An edit targets a disabled surface
+- **WHEN** the list includes a surface that the base manifest disables
+- **THEN** the host rejects the whole correction before the runner can drop a row
