@@ -33,7 +33,7 @@ func correct(ctx context.Context, s Stage, req contract.Request, numbers []int) 
 		c.Quote = ""
 		// JSON escapes can split a secret before the writer recognises it.
 		// A redacted edit cannot be echoed exactly, so stop before sending it.
-		for _, field := range []string{c.Given, c.When, c.Then, c.Route, c.Role} {
+		for _, field := range []string{c.ID, c.Given, c.When, c.Then, string(c.Surface), c.Risk, c.Source, c.Route, c.Role} {
 			if s.Evidence.Redact(field) != field {
 				return out, fmt.Errorf("intent: correction %d requires redaction", c.Number)
 			}
@@ -48,7 +48,11 @@ func correct(ctx context.Context, s Stage, req contract.Request, numbers []int) 
 	if err != nil {
 		return out, fmt.Errorf("intent: encode corrections: %w", err)
 	}
-	prompt := injection.Wrap(injection.Intent, s.Evidence.Redact(string(raw)))
+	payload := string(raw)
+	if s.Evidence.Redact(payload) != payload {
+		return out, errors.New("intent: correction payload requires redaction")
+	}
+	prompt := injection.Wrap(injection.Intent, payload)
 	replies, usage, err := propose(ctx, s.Model, req.Model.Model, correctionSystem, prompt)
 	out.spent(req.Model.Model, usage)
 	if err != nil {

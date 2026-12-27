@@ -2,6 +2,7 @@ package intent_test
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
+	"github.com/MattJColes/feature-complete/internal/runner/model"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/intent"
 )
 
@@ -37,7 +39,7 @@ func TestCorrectionDerivesOnlyTheSelectedObservation(t *testing.T) {
 		t.Fatalf("calls %d, spend %+v", len(m.sent), out.Spend)
 	}
 	prompt := userText(m.sent[0])
-	if !strings.Contains(prompt, "===INTENT_START===") || !strings.Contains(prompt, "includes paid") || strings.Contains(prompt, "retained") || strings.Contains(prompt, "stale") {
+	if !strings.Contains(prompt, "===INTENT_START===") || !strings.Contains(prompt, "includes paid") || strings.Contains(prompt, "retained") || strings.Contains(prompt, "stale") || strings.Contains(prompt, "prior quote") {
 		t.Fatalf("unexpected correction prompt %q", prompt)
 	}
 }
@@ -104,27 +106,6 @@ func TestCorrectionProtectsUntrustedText(t *testing.T) {
 	}
 }
 
-func TestCorrectionRedactsBeforeJSONEncoding(t *testing.T) {
-	req := correctionRequest(t)
-	const secret = "private<&>pass"
-	w, err := capture.NewWriter(t.TempDir(), req.RunKey, []string{secret}, capture.DefaultCaps())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer w.Close()
-	req.Criteria[1].Given = secret
-	m, ev := &scripted{replies: []json.RawMessage{json.RawMessage(correctionReply)}}, &events{}
-	_, err = intent.Run(t.Context(), intent.Stage{Model: m, Events: ev, Evidence: w}, req, intent.Options{CorrectionNumbers: []int{2}})
-	if err == nil || len(ev.got) > 0 {
-		t.Fatalf("got %v and %v", err, ev.got)
-	}
-	for _, call := range m.sent {
-		if strings.Contains(userText(call), "private") {
-			t.Fatal("escaped secret reached model")
-		}
-	}
-}
-
 func TestSeveralCorrectionsShareOneSchemaRetry(t *testing.T) {
 	req := correctionRequest(t)
 	req.Criteria[0].Expected = nil
@@ -133,7 +114,49 @@ func TestSeveralCorrectionsShareOneSchemaRetry(t *testing.T) {
 	reply := strings.Replace(correctionReply, "[", "["+first+",", 1)
 	m := &scripted{replies: []json.RawMessage{json.RawMessage(`{}`), json.RawMessage(reply)}}
 	out, ev := run(t, req, m, intent.Options{CorrectionNumbers: []int{2, 1}})
+	// Selection is a set. Both prompts and replies follow criterion numbers.
+	for _, call := range m.sent {
+		prompt := userText(call)
+		one, two := strings.Index(prompt, `"number":1`), strings.Index(prompt, `"number":2`)
+		if one < 0 || two <= one {
+			t.Fatal("expected criteria 1 then 2 in the correction prompt")
+		}
+	}
 	if len(ev.got) != 1 || out.Spend.ModelCalls != 2 || out.Usage.InputTokens != 200 || out.Criteria[0].Expected.Contains != "ready" || out.Criteria[1].Expected.Contains != "paid" {
 		t.Fatalf("wrong criteria or retry spend: %+v", out)
+	}
+}
+
+func TestCorrectionRedactsBeforeJSONEncoding(t *testing.T) {
+	for name, secret := range map[string]string{
+		"escaped":     "private<&>pass",
+		"metadata":    "ac-2",
+		"encoded row": `"given":"orders"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			req := correctionRequest(t)
+			w, err := capture.NewWriter(t.TempDir(), req.RunKey, []string{secret}, capture.DefaultCaps())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer w.Close()
+			if name == "escaped" {
+				req.Criteria[1].Given = secret
+			}
+			m, ev := &scripted{}, &events{}
+			_, err = intent.Run(t.Context(), intent.Stage{Model: m, Events: ev, Evidence: w}, req, intent.Options{CorrectionNumbers: []int{2}})
+			if err == nil || !strings.Contains(err.Error(), "requires redaction") || len(ev.got) != 0 || len(m.sent) != 0 {
+				t.Fatalf("error %v, events %d, calls %d", err, len(ev.got), len(m.sent))
+			}
+		})
+	}
+}
+
+func TestCorrectionRejectsUnknownObservationAfterOneSchemaRetry(t *testing.T) {
+	reply := json.RawMessage(strings.Replace(correctionReply, `"exchange"`, `"unknown"`, 1))
+	m, ev := &scripted{replies: []json.RawMessage{reply, reply}}, &events{}
+	out, err := intent.Run(t.Context(), intent.Stage{Model: m, Events: ev}, correctionRequest(t), intent.Options{CorrectionNumbers: []int{2}})
+	if !errors.Is(err, model.ErrSchema) || len(ev.got) != 0 || len(out.Criteria) != 0 || out.Spend.ModelCalls != 2 {
+		t.Fatalf("error %v, events %d, spend %+v", err, len(ev.got), out.Spend)
 	}
 }
