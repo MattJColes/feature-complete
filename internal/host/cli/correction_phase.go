@@ -106,7 +106,14 @@ func (i *correctionIntake) handle(ctx context.Context, phase string, out io.Writ
 		// exact receipt before accepting it, never repeat a blind POST.
 		writeErr := g.PostSummary(ctx, forge.Summary{HeadSHA: head, Body: body})
 		if err := g.CheckPublishedSummary(ctx, github.SummaryDigest(body)); err != nil {
-			return errors.Join(writeErr, err)
+			// Only this uncertain summary write can enter recovery. Start
+			// from the event again so approvals and evidence are rechecked.
+			if ctx.Err() != nil {
+				return errors.Join(writeErr, err, ctx.Err())
+			}
+			if recoveryErr := runCorrectionJob(ctx, "reconcile", out); recoveryErr != nil {
+				return errors.Join(writeErr, err, recoveryErr)
+			}
 		}
 		return nil
 	default:

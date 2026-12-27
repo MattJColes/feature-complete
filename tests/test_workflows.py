@@ -420,9 +420,7 @@ def test_corrections_bind_artifacts_to_the_approved_run() -> None:
     for upload in (result, checked["with"], report["with"]):
         assert upload["retention-days"] == "${{ needs.intake.outputs.days }}"
         assert upload["if-no-files-found"] == "error"
-    assert publish["run"].strip() == (
-        "./fcx github correction publish || ./fcx github correction reconcile"
-    )
+    assert publish["run"] == "./fcx github correction publish"
     assert publish["env"] == check["env"]
     assert publish["env"]["FC_BINDING"] == "${{ needs.intake.outputs.binding }}"
 

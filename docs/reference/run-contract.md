@@ -134,7 +134,8 @@ two fresh jobs and a synthetic artifact. It posts no result.
 
 The post job updates the check before the summary. It reads the summary
 back and compares it to the receipt. A missing, replaced or duplicate
-summary blocks reuse. If publication fails, the same job checks once for
+summary blocks reuse. If the summary cannot be confirmed after an accepted
+check, the same job looks once for
 an exact, completed GitHub Actions check on this head and run. It can
 accept a matching summary or update the unchanged parent comment by ID.
 It never creates a second comment or repeats verification. If the job

@@ -228,4 +228,4 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           FC_PARENT_ID: ${{ needs.intake.outputs.artifact }}
           FC_BINDING: ${{ needs.intake.outputs.binding }}
-        run: ./fcx github correction publish || ./fcx github correction reconcile
+        run: ./fcx github correction publish
