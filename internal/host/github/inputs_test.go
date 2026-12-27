@@ -87,7 +87,7 @@ func TestCorrectionInputDigestRejectsUnboundRequests(t *testing.T) {
 		"stale key":       func(i *CorrectionInputs) { i.Request.Head.SHA = testHead },
 		"restart key":     func(i *CorrectionInputs) { i.Request.RunKey += "/r/1" },
 		"base":            func(i *CorrectionInputs) { i.Request.Base.SHA = "main" },
-		"contract":        func(i *CorrectionInputs) { i.Request.ContractVersion = "5.1" },
+		"contract":        func(i *CorrectionInputs) { i.Request.ContractVersion = "6.1" },
 		"rules":           func(i *CorrectionInputs) { i.Request.RulesVersion++ },
 		"missing host":    func(i *CorrectionInputs) { i.HostVersion = "" },
 		"missing runner":  func(i *CorrectionInputs) { i.RunnerVersion = " " },
