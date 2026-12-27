@@ -11,10 +11,12 @@ import (
 	"image/png"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -70,23 +72,25 @@ func startMinIO(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	endpoint := "http://" + strings.TrimSpace(string(addr))
-	client := &http.Client{Timeout: time.Second}
-	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"/minio/health/ready", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if resp, err := client.Do(req); err == nil {
-			_ = resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				return endpoint
-			}
-		}
-		time.Sleep(100 * time.Millisecond)
+	return "http://" + strings.TrimSpace(string(addr))
+}
+
+func waitForMinIO(ctx context.Context, endpoint, region string) (*s3.Client, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	sdk, err := config.LoadDefaultConfig(ctx, config.WithRegion(region), config.WithHTTPClient(&http.Client{Timeout: 10 * time.Second}))
+	if err != nil {
+		return nil, fmt.Errorf("configure MinIO: %w", err)
 	}
-	t.Fatal("MinIO never became ready")
-	return ""
+	client := s3.NewFromConfig(sdk, func(o *s3.Options) { o.BaseEndpoint = aws.String(endpoint); o.UsePathStyle = true })
+	// The health endpoint can return 200 while S3 still reports ServerNotInitialized.
+	// Use SDK backoff for this read only, keeping the normal retry policy for writes.
+	if _, err := client.ListBuckets(ctx, &s3.ListBucketsInput{}, func(o *s3.Options) {
+		o.RetryMaxAttempts = 10
+	}); err != nil {
+		return nil, fmt.Errorf("wait for MinIO bucket API: %w", err)
+	}
+	return client, nil
 }
 
 func anonymousGet(ctx context.Context, t *testing.T, location string, want int) []byte {
@@ -117,11 +121,10 @@ func TestMinIOEvidence(t *testing.T) {
 	cfg := contract.StoreConfig{Kind: "s3", Region: "us-east-1", Bucket: bucket, Endpoint: endpoint, PublicBaseURL: endpoint + "/" + bucket, Prefix: "fc", TTLDays: new(30)}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	sdk, err := config.LoadDefaultConfig(ctx, config.WithRegion(cfg.Region), config.WithHTTPClient(&http.Client{Timeout: 10 * time.Second}))
+	client, err := waitForMinIO(ctx, endpoint, cfg.Region)
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := s3.NewFromConfig(sdk, func(o *s3.Options) { o.BaseEndpoint = aws.String(endpoint); o.UsePathStyle = true })
 	if _, err := client.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String(bucket)}); err != nil {
 		t.Fatal(err)
 	}
@@ -168,4 +171,54 @@ func TestMinIOEvidence(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestMinIOWaitsForTheBucketAPI(t *testing.T) {
+	t.Setenv("AWS_ACCESS_KEY_ID", rand.Text())
+	t.Setenv("AWS_SECRET_ACCESS_KEY", rand.Text())
+	t.Setenv("AWS_SESSION_TOKEN", "")
+	var reads atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/minio/health/ready" {
+			return
+		}
+		if r.Method != http.MethodGet || r.URL.Path != "/" {
+			t.Errorf("unexpected readiness request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if reads.Add(1) <= 3 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			fmt.Fprint(w, "<Error><Code>XMinioServerNotInitialized</Code></Error>")
+			return
+		}
+		fmt.Fprint(w, "<ListAllMyBucketsResult><Buckets/></ListAllMyBucketsResult>")
+	}))
+	defer server.Close()
+	if _, err := waitForMinIO(t.Context(), server.URL, "us-east-1"); err != nil {
+		t.Fatal(err)
+	}
+	if reads.Load() != 4 {
+		t.Fatalf("got %d bucket reads, want three 503s followed by success", reads.Load())
+	}
+}
+
+func TestMinIOStopsOnDeniedBucketReads(t *testing.T) {
+	t.Setenv("AWS_ACCESS_KEY_ID", rand.Text())
+	t.Setenv("AWS_SECRET_ACCESS_KEY", rand.Text())
+	t.Setenv("AWS_SESSION_TOKEN", "")
+	var reads atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		reads.Add(1)
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprint(w, "<Error><Code>AccessDenied</Code></Error>")
+	}))
+	defer server.Close()
+	client, err := waitForMinIO(t.Context(), server.URL, "us-east-1")
+	if client != nil || err == nil || !strings.Contains(err.Error(), "AccessDenied") {
+		t.Fatalf("expected a denied readiness check and no client, got %v", err)
+	}
+	if reads.Load() != 1 {
+		t.Fatalf("got %d reads, want one", reads.Load())
+	}
 }
