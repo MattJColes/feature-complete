@@ -267,12 +267,17 @@ func (r *run) checkLast(wd string, req contract.Request, reason string) error {
 		return fmt.Errorf("%s has no run key, %s", requestFile, preserveRun)
 	}
 	// An explicit --output may point at a different key. Preserve older evidence there too.
-	if last.ContractVersion != "" {
-		if err := contract.CheckVersion(last.ContractVersion); err != nil {
-			return fmt.Errorf("%s: %w", preserveRun, err)
-		}
+	if err := contract.CheckVersion(last.ContractVersion); err != nil {
+		return fmt.Errorf("%s: %w", preserveRun, err)
 	}
 	if last.RunKey != r.key {
+		saved, err := artifact.OpenRun(r.dir)
+		if err != nil {
+			return fmt.Errorf("%s: %w", preserveRun, err)
+		}
+		if saved.Result.RunKey != last.RunKey {
+			return fmt.Errorf("saved request and result have different run keys, %s", preserveRun)
+		}
 		return nil
 	}
 	now := contract.Request{Base: r.pr.Base, ManifestSource: config.SourceBase}

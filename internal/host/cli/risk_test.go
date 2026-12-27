@@ -86,7 +86,7 @@ func checkRiskReuse(t *testing.T, lastRisk *contract.Risk) {
 	t.Helper()
 	dir := t.TempDir()
 	model := &contract.ModelChoice{Provider: "anthropic", Model: "claude-sonnet-5-5"}
-	last := contract.Request{RunKey: "fc/1/k", Base: contract.Revision{SHA: "base"}, ManifestSource: "base", Model: model,
+	last := contract.Request{ContractVersion: contract.Version, RunKey: "fc/1/k", Base: contract.Revision{SHA: "base"}, ManifestSource: "base", Model: model,
 		Risk: lastRisk}
 	raw, err := json.Marshal(last)
 	if err != nil {

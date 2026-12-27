@@ -1156,7 +1156,7 @@ func TestVerifyPreservesAnEarlierRequestlessResult(t *testing.T) {
 }
 
 func TestVerifyRequiresTheSavedRequestToReuseAResult(t *testing.T) {
-	for _, broken := range []string{"missing", "truncated", "empty"} {
+	for _, broken := range []string{"missing", "truncated", "empty", "wrong key", "unversioned"} {
 		t.Run(broken, func(t *testing.T) {
 			root := repo(t, manifestYAML, "fake: verified", "")
 			if out := fcx(t, "verify"); out.code != 0 {
@@ -1173,6 +1173,18 @@ func TestVerifyRequiresTheSavedRequestToReuseAResult(t *testing.T) {
 				writeFile(t, request, "{")
 			case "empty":
 				writeFile(t, request, "{}")
+			case "wrong key", "unversioned":
+				req := readRequest(t, dir)
+				if broken == "wrong key" {
+					req.RunKey += "other"
+				} else {
+					req.ContractVersion = ""
+				}
+				raw, err := json.Marshal(req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, request, string(raw))
 			}
 			out := fcx(t, "verify", "--model", "different")
 			if out.code != 3 || !strings.Contains(out.stderr, "--output") || strings.Contains(out.stderr, "reusing") {
