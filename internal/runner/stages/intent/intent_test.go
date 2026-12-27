@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -864,12 +865,17 @@ func TestExpectationFixedAtIntake(t *testing.T) {
 // commit text. These are scripted proposals, not captured provider replies.
 func TestDemoSourceCorrectionReceivesTheQuotesItMustKeep(t *testing.T) {
 	for _, tc := range []struct {
-		change, file, quote, line string
+		change, file, quote, line, given string
+		expected                         contract.Expectation
 	}{
-		{"invoices-changes/export", "export.go", "Members can export their invoices as CSV", "+\tw.Header().Set(\"Content-Type\", \"text/csv\")"},
-		{"notes-changes/search", "notes/store.py", "Search only ever looks at the signed-in user's own notes.", "+    query = select(notes).where(notes.c.user_id == user_id)"},
-		{"shop-changes/sort-products", "app/api/products/route.ts", "`GET /api/products?sort=cheapest` answers 400.", "+    return NextResponse.json({ error: parsed.error }, { status: 400 });"},
-		{"shop-changes/discount-codes", "app/api/cart/discount/route.ts", "An unknown code answers 400.", "+    return form ? seeOther(\"/cart?code=invalid\") : fail(400, `${code} is not a discount code`, form);"},
+		{"invoices-changes/export", "export.go", "Members can export their invoices as CSV", "+\tw.Header().Set(\"Content-Type\", \"text/csv\")", "the sample invoices",
+			contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api/invoices/export", Contains: "id,customer,amount_cents,date"}},
+		{"notes-changes/search", "notes/store.py", "Search only ever looks at the signed-in user's own notes.", "+    query = select(notes).where(notes.c.user_id == user_id)", "Alice signed in with the sample notes",
+			contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api/notes?q=garden", Absent: "Garden"}},
+		{"shop-changes/sort-products", "app/api/products/route.ts", "`GET /api/products?sort=cheapest` answers 400.", "+    return NextResponse.json({ error: parsed.error }, { status: 400 });", "the sample products",
+			contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api/products?sort=cheapest", Status: new(400)}},
+		{"shop-changes/discount-codes", "app/api/cart/discount/route.ts", "An unknown code answers 400.", "+    return form ? seeOther(\"/cart?code=invalid\") : fail(400, `${code} is not a discount code`, form);", "a cart and an unknown discount code",
+			contract.Expectation{Kind: "exchange", Method: "POST", Path: "/api/cart/discount", Status: new(400)}},
 	} {
 		t.Run(tc.change, func(t *testing.T) {
 			dir := filepath.Join("..", "..", "..", "..", "testdata", "apps", tc.change)
@@ -885,10 +891,10 @@ func TestDemoSourceCorrectionReceivesTheQuotesItMustKeep(t *testing.T) {
 			req.Change.Files = []contract.ChangedFile{{Path: tc.file, Status: "modified"}}
 			req.FeatureMapPath = ""
 			copyFile(t, filepath.Join(dir, "change.diff"), filepath.Join(req.Workspace.Dir, req.Change.DiffPath))
-			stated := map[string]string{"given": "the sample data", "when": req.Change.Title, "then": tc.quote, "surface": "api", "risk": "medium", "source": "stated", "quote": tc.quote}
+			stated := map[string]any{"expected": tc.expected, "given": tc.given, "when": req.Change.Title, "then": tc.quote, "surface": "api", "risk": "medium", "source": "stated", "quote": tc.quote}
 			reply := func(line string) json.RawMessage {
 				t.Helper()
-				assumed := map[string]string{"given": "the sample data", "when": req.Change.Title, "then": tc.quote, "surface": "api", "risk": "medium", "source": "assumed", "diff_line": line}
+				assumed := map[string]any{"expected": tc.expected, "given": tc.given, "when": req.Change.Title, "then": tc.quote, "surface": "api", "risk": "medium", "source": "assumed", "diff_line": line}
 				b, err := json.Marshal(map[string]any{"criteria": []any{stated, assumed}})
 				if err != nil {
 					t.Fatal(err)
@@ -905,6 +911,11 @@ func TestDemoSourceCorrectionReceivesTheQuotesItMustKeep(t *testing.T) {
 			out, ev := run(t, req, m, intent.Options{})
 			if len(m.sent) != 3 || len(ev.got) != 1 || out.Skip || len(out.Criteria) != 2 || out.Criteria[0].Source != "stated" || out.Criteria[1].Source != "assumed" {
 				t.Fatalf("calls %d, events %d, outcome %+v", len(m.sent), len(ev.got), out)
+			}
+			for _, c := range out.Criteria {
+				if !reflect.DeepEqual(c.Expected, &tc.expected) {
+					t.Errorf("%s correction expected %+v, want %+v", c.Source, c.Expected, tc.expected)
+				}
 			}
 			first, retry := userText(m.sent[1]), userText(m.sent[2])
 			if strings.Count(retry, tc.quote) != strings.Count(first, tc.quote)+1 || strings.Contains(retry, "unsupported invented line") || strings.Contains(m.sent[2].System, tc.quote) {
