@@ -168,15 +168,19 @@ original binaries to resume saved runs. Export reports before upgrading,
 start fresh runs on the new version and retain old reports for rollback.
 Preview modes carry no stability promise.
 
-### Repository checks on 26 December 2026
+### Repository checks on 27 December 2026
 
-At `9e6e9a3`, the GitHub branch protection API listed only `check` as
-required on `main`. It returned no pull request review rule, and the branch
-rules endpoint returned no rules. Confirm PR-only enforcement and add
-`commitlint` with the repository admin under #286. Private vulnerability
-reporting was enabled. Pages had the custom domain and HTTPS enforcement,
-and the docs root returned HTTP 200. The About fields were empty. Verify
-account ownership and finish the settings below under #285.
+The maintainer chose PR-only changes to `main` with zero required approvals.
+GitHub requires `check` and `commitlint` from GitHub Actions, including for
+admins. The product verdict remains advisory. Force pushes and branch
+deletion are disabled. Private vulnerability reporting is enabled.
+[Protection evidence and recovery work](https://github.com/MattJColes/feature-complete/issues/286).
+
+The repository About section now lists the description, homepage and five
+topics. The custom domain points to Pages. HTTP redirects to HTTPS, the
+docs root returns 200 and Pages enforces HTTPS. The Pages API did not
+confirm account-level domain verification. Keep that check open under
+[#285](https://github.com/MattJColes/feature-complete/issues/285).
 
 ## Final acceptance
 
@@ -189,9 +193,9 @@ blocked or unrun checks open. A green PR alone cannot close these gates.
 
 ### Account settings and decisions
 
-- [ ] Repo description, homepage and topics (Settings, About)
+- [x] Repo description, homepage and topics (Settings, About)
 - [x] Private vulnerability reporting enabled. Verified through the GitHub repository API on 24 December 2026.
-- [ ] Branch protection on `main`: PRs only, require the `check` status
+- [x] Branch protection on `main`: PRs only, require the `check` status
       (from `ci.yml`) and `commitlint`
 - [ ] Docs domain ([steps](../docs/how-to/set-up-the-docs-domain.md)):
       `CNAME` record for `feature-complete` on `coles.codes`,
