@@ -238,14 +238,32 @@ func TestGitHubVerifyResumesAfterCrash(t *testing.T) {
 	}
 }
 
-func TestGitHubVerifyRestoresOnlyTheWorkflowCache(t *testing.T) {
-	prepareGitHubVerify(t, verifyEvent{label: "verify", mode: "ci crash"})
-	t.Setenv("GITHUB_RUN_ID", "42")
-	t.Setenv("GITHUB_RUN_ATTEMPT", "1")
+// Recreate the same fixture commits on a fresh machine. In a hosted retry
+// every case gets its own copy of the same interrupted cache.
+func interruptedVerify(t *testing.T) verifyCheckout {
+	t.Helper()
+	t.Setenv("GIT_AUTHOR_DATE", "2026-01-01T00:00:00Z")
+	t.Setenv("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
+	pr := prepareGitHubVerify(t, verifyEvent{label: "verify", mode: "ci crash"})
+	if source := os.Getenv("FC_RESTORE_CACHE_FROM"); source != "" {
+		copyVerifyCache(t, source, ".fc-verify")
+		return pr
+	}
 	if out := runGitHubVerify(t); out.code == 0 {
 		t.Fatal("expected a crash")
 	}
 	restoreVerifyCache(t)
+	return pr
+}
+
+func TestGitHubVerifyRestoresOnlyTheWorkflowCache(t *testing.T) {
+	if os.Getenv("GITHUB_RUN_ID") == "" {
+		t.Setenv("GITHUB_RUN_ID", "42")
+	}
+	if os.Getenv("FC_RESTORE_CACHE_FROM") == "" {
+		t.Setenv("GITHUB_RUN_ATTEMPT", "1")
+	}
+	interruptedVerify(t)
 	raw, err := os.ReadFile(".fc-verify/.fc/state/fcx-inputs-v1.sha256")
 	if err != nil {
 		t.Fatal(err)
@@ -253,7 +271,12 @@ func TestGitHubVerifyRestoresOnlyTheWorkflowCache(t *testing.T) {
 	if sum, err := hex.DecodeString(string(raw)); err != nil || len(sum) != 32 {
 		t.Fatal("cache metadata must be a SHA-256 digest alone")
 	}
-	t.Setenv("GITHUB_RUN_ATTEMPT", "2")
+	if dest := os.Getenv("FC_SAVE_CACHE_TO"); dest != "" {
+		copyVerifyCache(t, ".fc-verify", dest)
+	}
+	if os.Getenv("FC_RESTORE_CACHE_FROM") == "" {
+		t.Setenv("GITHUB_RUN_ATTEMPT", "2")
+	}
 	if out := runGitHubVerify(t); out.code != 0 || !strings.Contains(out.stderr, "resumed after a crash") {
 		t.Fatalf("retry %d: %s", out.code, out.stderr)
 	}
@@ -329,8 +352,13 @@ func restoreVerifyCache(t *testing.T) {
 	if err := os.Rename(".fc-verify", "previous"); err != nil {
 		t.Fatal(err)
 	}
+	copyVerifyCache(t, "previous", ".fc-verify")
+}
+
+func copyVerifyCache(t *testing.T, from, to string) {
+	t.Helper()
 	for _, name := range []string{".fc/state", "evidence"} {
-		if err := os.CopyFS(filepath.Join(".fc-verify", name), os.DirFS(filepath.Join("previous", name))); err != nil {
+		if err := os.CopyFS(filepath.Join(to, name), os.DirFS(filepath.Join(from, name))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -342,11 +370,7 @@ func TestGitHubVerifyRefusesInterruptedCacheAfterTextEdit(t *testing.T) {
 		{"title", "fake: private edit", "the invoice is ready"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			pr := prepareGitHubVerify(t, verifyEvent{label: "verify", mode: "ci crash"})
-			if out := runGitHubVerify(t); out.code == 0 {
-				t.Fatal("expected a crash")
-			}
-			restoreVerifyCache(t)
+			pr := interruptedVerify(t)
 			pr.editText(tc.title, tc.body)
 			out := runGitHubVerify(t)
 			if out.code == 0 || !strings.Contains(out.stderr, "cached") || strings.Contains(out.stderr, "private edit") {
