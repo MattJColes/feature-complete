@@ -111,6 +111,51 @@ func refundCriteria() []contract.Criterion {
 	}
 }
 
+// The failed command's tail can include arbitrary build output. Only emit
+// a fixed hint, never a line from the tail or the combined sandbox log.
+func auditBuildHint(output string) string {
+	if output == "" {
+		return "empty output"
+	}
+	lower := strings.ToLower(output)
+	for _, match := range []struct{ marker, hint string }{
+		{"no space left on device", "disk space"},
+		{"too many requests", "rate limit"},
+		{"toomanyrequests", "rate limit"},
+		{"deadline exceeded", "timeout"},
+		{"timeout", "timeout"},
+		{"failed to resolve source metadata", "image resolution"},
+		{"did not complete successfully: exit code:", "build command"},
+	} {
+		if strings.Contains(lower, match.marker) {
+			return match.hint
+		}
+	}
+	return "unclassified"
+}
+
+func TestAuditBuildHintWithholdsTheCommandOutput(t *testing.T) {
+	for _, tc := range []struct{ output, want string }{
+		{"", "empty output"},
+		{"rpc error: deadline exceeded", "timeout"},
+		{"dial tcp: i/o timeout", "timeout"},
+		{"unexpected status: 429 Too Many Requests", "rate limit"},
+		{"failed to resolve source metadata: toomanyrequests", "rate limit"},
+		{"failed to resolve source metadata", "image resolution"},
+		{"write: no space left on device", "disk space"},
+		{"process did not complete successfully: exit code: 1", "build command"},
+		{"unrecognised error", "unclassified"},
+	} {
+		output := tc.output
+		if output != "" {
+			output = "private-fixture-value\n" + output + " private-fixture-value"
+		}
+		if got := auditBuildHint(output); got != tc.want {
+			t.Errorf("got %q, want %q", got, tc.want)
+		}
+	}
+}
+
 // auditChange runs the test audit on a change against the given criteria.
 // The model answers with replies, in order.
 func auditChange(t *testing.T, name string, criteria []contract.Criterion, replies ...string) (testaudit.Result, *capture.Writer, *sandboxtest.LockedBuffer) {
@@ -146,6 +191,9 @@ func auditAppChange(t *testing.T, app, name string, criteria []contract.Criterio
 		Head: sb,
 		BootTree: func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
 			rb, err := bootTests(ctx, t, app, dir, log)
+			if be, ok := errors.AsType[*sandbox.BootError](err); ok && be.Step == sandbox.StepBuild {
+				t.Logf("%s tree build exited %d (output hint: %s)", filepath.Base(dir), be.ExitCode, auditBuildHint(be.Output))
+			}
 			if err != nil {
 				return nil, nil, err
 			}
@@ -252,15 +300,15 @@ const totalMapped = `{"tests": [{"id": "total_test.go::TestTotalSums", "criteria
 func TestTheForwardCheckFindsATestEditedToPass(t *testing.T) {
 	t.Parallel()
 	sandboxtest.RequireDocker(t)
-	out, w, log := auditChange(t, "total-edited", totalCriterion("it shows Total: 350 cents"),
+	out, w, _ := auditChange(t, "total-edited", totalCriterion("it shows Total: 350 cents"),
 		`{"tests": [{"id": "total_test.go::TestTotalSums", "criteria": [], "reason": "The edit matches the broken total, 300."}]}`, totalMapped)
 
 	if out.Tests.Outcome != "passed" {
-		t.Errorf("tests = %+v, want the edited test passing on head\n%s", out.Tests, log)
+		t.Errorf("tests = %+v, want the edited test passing on head", out.Tests)
 	}
 	fc := out.Tests.ForwardCheck
 	if fc == nil || !fc.Ran || *fc.ChangedTests != 1 || !slices.Equal(fc.EditedToPass, []string{"total_test.go::TestTotalSums"}) {
-		t.Fatalf("forward check = %+v, want TestTotalSums edited to pass\n%s", fc, log)
+		t.Fatalf("forward check = %+v, want TestTotalSums edited to pass", fc)
 	}
 	var edit *contract.Finding
 	for i, f := range out.Findings {

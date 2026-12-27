@@ -81,7 +81,7 @@ func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (_ r
 		judged, usage, err := sweep.Judge(ctx, sweep.JudgeDeps{
 			Model: s.st.o.Model, ModelName: s.st.o.Request.Model.Triage(), Criteria: criteria, Evidence: s.st.o.Evidence,
 		}, changes)
-		spend = budget.Cost(s.st.o.Request.Model.Triage(), usage, len(changes))
+		spend = budget.Cost(s.st.o.Request.Model.Triage(), usage)
 		if err != nil {
 			return run.SweepOutcome{Usage: spend}, fmt.Errorf("live: %w", err)
 		}

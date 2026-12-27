@@ -87,7 +87,10 @@ func (c *anthropicClient) Complete(ctx context.Context, req Request) (Response, 
 	if err != nil {
 		return Response{}, err
 	}
-	msg, err := c.client.Messages.New(ctx, params)
+	ctx, cancel := context.WithTimeout(ctx, completionTimeout)
+	defer cancel()
+	// A timed-out generation can already have been billed.
+	msg, err := c.client.Messages.New(ctx, params, option.WithMaxRetries(0))
 	if err != nil {
 		return Response{}, apiError(c.provider, err)
 	}

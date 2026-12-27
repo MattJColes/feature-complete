@@ -109,7 +109,7 @@ fired, so you can see why it ended where it did.
 
 ## How the Post Job Checks a Verdict
 
-The planned GitHub post job checks the result independently before it can
+The GitHub post job checks the result independently before it can
 publish anything. It starts with the recorded [attempt](../reference/glossary.md#attempt)
 window. It measures the evidence files and reads page errors, request logs
 and HTTP statuses again. A server error can overturn a passing proposal

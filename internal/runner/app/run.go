@@ -235,6 +235,9 @@ func readRequest(path string) (contract.Request, error) {
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return contract.Request{}, fmt.Errorf("decode the run request: %w", err)
 	}
+	if req.Rerun != nil {
+		return contract.Request{}, fmt.Errorf("selective rerun requires verified prior evidence")
+	}
 	for name, p := range map[string]string{
 		"head_dir": req.Workspace.HeadDir, "base_dir": req.Workspace.BaseDir,
 		"evidence_dir": req.Workspace.EvidenceDir, "state_dir": req.Workspace.StateDir,

@@ -69,7 +69,7 @@ func TestAChangeACriterionExplainsRaisesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(findings) != 0 || usage.InputTokens != 10 {
+	if len(findings) != 0 || usage.Calls != 1 || usage.InputTokens != 10 {
 		t.Errorf("findings %+v, usage %+v", findings, usage)
 	}
 
@@ -169,13 +169,13 @@ func TestAChangeWithAPhotoLeftOutIsNotJudged(t *testing.T) {
 	ch, w := changeOf(t)
 	ch.Diff = contract.EvidenceItem{}
 	m := &judgeModel{}
-	findings, _, err := sweep.Judge(t.Context(), sweep.JudgeDeps{Model: m, ModelName: "triage", Criteria: judgeCriteria(), Evidence: w},
+	findings, usage, err := sweep.Judge(t.Context(), sweep.JudgeDeps{Model: m, ModelName: "triage", Criteria: judgeCriteria(), Evidence: w},
 		[]sweep.Change{ch})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.requests) != 0 {
-		t.Errorf("the model was asked about a change it cannot see")
+	if len(m.requests) != 0 || usage.Calls != 0 {
+		t.Errorf("skipped a visual, got %d requests and %d counted calls", len(m.requests), usage.Calls)
 	}
 	if len(findings) != 1 {
 		t.Fatalf("findings = %+v", findings)

@@ -84,13 +84,17 @@ func (g *Gateway) PRContext(ctx context.Context) (*forge.PRContext, error) {
 	if err != nil {
 		return nil, err
 	}
-	// GitHub serves these pages by PR number. Reject mixed revisions if
-	// either branch moved while we read them.
-	var current struct{ Head, Base revision }
+	// The title and description can change without either branch moving.
+	// Compare the original base tip here, even if the merge base is unchanged.
+	var current struct {
+		Title, Body string
+		Head, Base  revision
+	}
 	if err := g.get(ctx, g.pull(), &current); err != nil {
 		return nil, err
 	}
-	if current.Head.SHA != pr.Head.SHA || current.Base.SHA != pr.Base.SHA {
+	if current.Head.SHA != pr.Head.SHA || current.Base.SHA != pr.Base.SHA ||
+		current.Title != pr.Title || current.Body != pr.Body {
 		return nil, fmt.Errorf("pull request changed while reading context")
 	}
 	result.Diff = string(diff)

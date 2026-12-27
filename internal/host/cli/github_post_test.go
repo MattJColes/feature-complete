@@ -25,8 +25,8 @@ const (
 )
 
 type postEvent struct {
-	fork, absent, wrongKey    bool
-	file, conclusion, partial string
+	fork, absent, wrongKey, loseCheckReply bool
+	file, conclusion, partial              string
 }
 
 type postFixture struct {
@@ -168,6 +168,10 @@ func (f *postFixture) write(w http.ResponseWriter, r *http.Request, path string)
 		}
 		body["id"] = 1
 		f.checks = append(f.checks, body)
+		if f.event.loseCheckReply {
+			// The forge committed the check before the connection dropped.
+			panic(http.ErrAbortHandler)
+		}
 	case "PATCH /check-runs/1":
 		body["id"] = 1
 		body["head_sha"] = postHead
@@ -225,6 +229,30 @@ func TestGitHubPostRechecksAndUpdatesOneSummaryPerHead(t *testing.T) {
 				t.Errorf("missing fresh report: %v", err)
 			}
 		})
+	}
+}
+
+func TestGitHubPostRecoversAfterLosingTheCheckReply(t *testing.T) {
+	f := setupPost(t, postEvent{loseCheckReply: true})
+	runPost(t, 3)
+	f.mu.Lock()
+	checks, comments, inline := len(f.checks), len(f.comments), len(f.inline)
+	f.mu.Unlock()
+	if checks != 1 || comments != 1 || inline != 0 {
+		t.Fatalf("interrupted delivery: checks=%d summaries=%d inline=%d", checks, comments, inline)
+	}
+
+	t.Setenv("GITHUB_RUN_ID", "889")
+	runPost(t, 0)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.checks) != 1 || len(f.comments) != 1 || len(f.inline) != 1 {
+		t.Fatalf("retried delivery: checks=%d summaries=%d inline=%d", len(f.checks), len(f.comments), len(f.inline))
+	}
+	const link = "https://github.com/acme/ledgerly/actions/runs/889#artifacts"
+	body, _ := f.comments[0]["body"].(string)
+	if f.checks[0]["head_sha"] != postHead || f.checks[0]["details_url"] != link || !strings.Contains(body, link) {
+		t.Error("retry did not refresh the check and summary for the same head")
 	}
 }
 

@@ -68,7 +68,7 @@ func TestStaleHeadNeverWrites(t *testing.T) {
 }
 
 func TestCommitStatusRetry(t *testing.T) {
-	for conclusion, state := range map[string]string{"success": "success", "neutral": "skipped", "failure": "failed"} {
+	for conclusion, state := range map[string]string{"success": "success", "neutral": "skipped", "failure": "failed", "action_required": "failed"} {
 		t.Run(conclusion, func(t *testing.T) {
 			posts := 0
 			g := fixture(t, func(w http.ResponseWriter, r *http.Request) {

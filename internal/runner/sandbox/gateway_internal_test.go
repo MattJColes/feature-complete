@@ -1,6 +1,8 @@
 package sandbox
 
 import (
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +16,50 @@ import (
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/gateway"
 )
+
+func TestGatewayTimeoutReportsOnlyObservedState(t *testing.T) {
+	for _, tc := range []struct {
+		name, state, logs, want string
+		exit                    int
+	}{
+		{"running and bound", "running", "fc-gateway: listening on [::]:3128\nprivate", "running, reported listening", 0},
+		{"IPv4", "running", "fc-gateway: listening on 0.0.0.0:3128\n", "running, reported listening", 0},
+		{"no readiness message", "running", "private", "running, no listening message", 0},
+		{"truncated logs", "running", "fc-gateway: listening on [::]:3128\n" + strings.Repeat("private", 1000), "logs unavailable", 0},
+		{"container exited", "exited", "private", "container exited", 0},
+		{"unrecognised state", "private", "private", "state unavailable", 0},
+		{"inspection failed", "private", "private", "state unavailable", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, d := newFakeDocker(t,
+				rule{pattern: "inspect --format {{.State.Status}} fc-abcdef12-gateway", output: tc.state, code: tc.exit},
+				rule{pattern: "logs --tail 10 fc-abcdef12-gateway", output: tc.logs},
+			)
+			sb := withGateway(t, d)
+			err := sb.waitGateway(t.Context(), "192.168.97.2:3128", 0)
+			if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "private") {
+				t.Fatalf("wanted timeout with %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestGatewayReadyDoesNotStartDiagnostics(t *testing.T) {
+	f, d := newFakeDocker(t)
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	if err := withGateway(t, d).waitGateway(t.Context(), srv.Listener.Addr().String(), gatewayWait); err != nil || len(f.calls()) != 0 {
+		t.Fatalf("wanted a successful probe without extra commands, got %v and %v", err, f.calls())
+	}
+}
+
+func TestGatewayCancellationDoesNotStartDiagnostics(t *testing.T) {
+	f, d := newFakeDocker(t)
+	err := withGateway(t, d).waitGateway(cancelled(), "192.168.97.2:3128", gatewayWait)
+	if !errors.Is(err, context.Canceled) || len(f.calls()) != 0 {
+		t.Fatalf("wanted cancellation without extra commands, got %v and %v", err, f.calls())
+	}
+}
 
 // withGateway is a booted sandbox whose gateway and CA volume are up.
 func withGateway(t *testing.T, d *dockerCLI) *Sandbox {

@@ -162,7 +162,7 @@ func squash(s string) string {
 
 // generate gives the model one chance to correct an off-topic proposal.
 // Check the criteria left after disabled surfaces have been removed.
-func (o *Outcome) generate(ctx context.Context, c model.Client, name string, in inputs, m *contract.Manifest) ([]contract.Warning, error) {
+func (o *Outcome) generate(ctx context.Context, s Stage, name string, in inputs, m *contract.Manifest) ([]contract.Warning, error) {
 	claims := responseClaim.FindAllStringSubmatch(in.intent, -1)
 	if len(claims) > 0 && !m.SurfaceOn(contract.SurfaceAPI) {
 		return o.stop("The change names an API response but surfaces.api is off."), nil
@@ -171,7 +171,10 @@ func (o *Outcome) generate(ctx context.Context, c model.Client, name string, in 
 	var dropped []contract.Warning
 	var correction, reason string
 	for range 2 {
-		proposed, usage, err := propose(ctx, c, name, criteriaSystem+correction, prompt)
+		if correction == sourceCorrection {
+			prompt = sourcePrompt(in, m, o.Criteria, s.Evidence.Redact)
+		}
+		proposed, usage, err := propose(ctx, s.Model, name, criteriaSystem+correction, prompt)
 		o.spent(name, usage)
 		if err != nil {
 			return nil, err
@@ -186,9 +189,11 @@ func (o *Outcome) generate(ctx context.Context, c model.Client, name string, in 
 		case !pairedConversion(o.Criteria, correction == conversionCorrection):
 			correction = conversionCorrection
 			reason = "Could not establish a matching JSON input and XML result. Supply a paired example."
-		case !grounded || (correction == sourceCorrection && !keepsPromises(previous, o.Criteria)):
+		case correction == sourceCorrection && !keepsPromises(previous, o.Criteria):
+			reason = "The correction was empty or dropped a stated quote. Supply criteria covering each stated behaviour."
+		case !grounded:
 			correction = sourceCorrection
-			reason = "Could not ground the criteria in the pull request, diff or review leads. Name the affected controls and expected behaviour in the description."
+			reason = "A criterion still lacked an exact quote, a changed diff line or a supplied review lead. Name the affected controls and expected behaviour in the description."
 		default:
 			return dropped, nil
 		}

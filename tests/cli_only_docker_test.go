@@ -4,12 +4,38 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/sandbox/sandboxtest"
 )
+
+func TestGreetChangesUsePinnedShellImage(t *testing.T) {
+	// Validate the actual patched trees without pulling images or running
+	// fixture code. The Docker cases below check commands and transcripts.
+	pinned := regexp.MustCompile(`^FROM busybox:[^@ ]+@sha256:[0-9a-f]{64}$`)
+	for _, name := range []string{"welcome", "worker"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			copyTree(t, sandboxtest.AppDir(t, "greet"), dir)
+			gitRun(t, dir, "apply", filepath.Join(sandboxtest.AppDir(t, "greet-changes"), name, "change.diff"))
+			data, err := os.ReadFile(filepath.Join(dir, "Dockerfile"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			base, _, _ := strings.Cut(string(data), "\n")
+			if !pinned.MatchString(base) {
+				t.Errorf("want a pinned BusyBox image for the shell fixture, got %q", base)
+			}
+			if !strings.Contains(string(data), "\nUSER 65532:65532\n") {
+				t.Error("missing numeric fixture user 65532:65532")
+			}
+		})
+	}
+}
 
 func TestCLIWithoutWebEndpoints(t *testing.T) {
 	run := verifyFixture(t, exportOptions{}, fixtureChange{

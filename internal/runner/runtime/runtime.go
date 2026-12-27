@@ -31,8 +31,8 @@ const MaxRecoveryAttempts = 5
 
 // Usage is model spend recorded by steps. It is summed from recorded
 // outputs, so a resumed run still counts what it spent before the crash.
-// UnpricedCalls counts model calls with no reported cost and no known
-// price; their spend is not in CostUSD.
+// UnpricedCalls counts attempts without a usable cost or estimate, including
+// failed requests with no usage report. Their spend is not in CostUSD.
 type Usage struct {
 	InputTokens   int64   `json:"input_tokens,omitempty"`
 	OutputTokens  int64   `json:"output_tokens,omitempty"`

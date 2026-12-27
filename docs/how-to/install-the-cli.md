@@ -52,7 +52,7 @@ newest one. Then carry on from step 4 below, and read
    zip, but a run needs Linux or macOS.
 
     ```bash
-    VERSION=0.1.0
+    VERSION=0.25.0
     ARCHIVE=feature-complete_${VERSION}_linux_amd64.tar.gz
     BASE=https://github.com/MattJColes/feature-complete/releases/download/v${VERSION}
     curl -fsSLO "$BASE/$ARCHIVE"
@@ -94,8 +94,8 @@ newest one. Then carry on from step 4 below, and read
     A release prints its version:
 
     ```text
-    fcx 0.1.0
-    contract 2.0
+    fcx 0.25.0
+    contract 4.5
     ```
 
 5. **Pull the browser image.** `fc-runner` drives a browser that runs in a
@@ -188,6 +188,25 @@ On a machine with no internet access, copy a driver folder over and set
 - `fcx doctor --no-boot` passes the `fc-runner`, `container runtime`,
   `ffmpeg` and `browser image` checks. A `warn` on `browser image`, or on
   `fc-runner` on a Mac, only means the first run will pull that image.
+
+## Upgrade or Roll Back
+
+Keep the original archive, checksums, image digest and Action commit.
+Back up your run folders before upgrading. Use the download and checksum
+steps above to install the new pair together. Pin both CI workflows to
+the same release commit. Check both versions and run `fcx doctor`.
+Start a fresh run on the new release.
+
+If versions differ or proof is missing, pause the rollout. Restore the
+previous checked pair, image and workflow pins. Use the original tools
+to resume saved runs. Check a known change and open its report before
+resuming wider use.
+
+Only the latest minor release gets security fixes. For help, open an
+[issue](https://github.com/MattJColes/feature-complete/issues/new)
+with versions and a synthetic example. [Report suspected vulnerabilities
+privately](https://github.com/MattJColes/feature-complete/security/advisories/new).
+Keep logs, recordings and private code out of public reports.
 
 ## Related
 

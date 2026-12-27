@@ -93,14 +93,13 @@ func (l Limit) Reached(ctx context.Context, rt runtime.Runtime, step string) (co
 	return used, stop, nil
 }
 
-// UnpricedWarning is what the operator is told when a model call had no
-// reported cost and no known price, or "" when every call was priced.
+// UnpricedWarning reports incomplete accounting to the operator.
 // max_usd counts only priced spend, so it cannot hold such a model.
 func UnpricedWarning(spent runtime.Usage) string {
 	if spent.UnpricedCalls == 0 {
 		return ""
 	}
-	return "a model call had no known price and its provider reported no cost, " +
+	return "a model call had no known price or no usage report after an error, " +
 		"so budget.max_usd does not count it and cannot stop the run; " +
 		"budget.max_minutes and budget.max_turns still apply, " +
 		"and run-result.json leaves out usage.estimated_usd"

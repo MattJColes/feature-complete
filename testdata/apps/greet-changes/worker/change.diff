@@ -1,14 +1,12 @@
 diff --git a/Dockerfile b/Dockerfile
-index 6647a6a..51186c1 100644
+index f4b4cf6..814b637 100644
 --- a/Dockerfile
 +++ b/Dockerfile
-@@ -1,5 +1,7 @@
- FROM postgres:17.12-alpine3.23
+@@ -2,4 +2,6 @@
  COPY greet.sh /greet.sh
--USER postgres
 +COPY jobs.sh /jobs.sh
 +RUN mkdir /queue && chown 65532:65532 /queue
-+USER 65532:65532
+ USER 65532:65532
  ENTRYPOINT []
  CMD ["sleep", "3600"]
 diff --git a/compose.yaml b/compose.yaml

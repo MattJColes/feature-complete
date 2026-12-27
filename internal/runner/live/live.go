@@ -90,7 +90,7 @@ func New(o Options) *Stages {
 func (s *Stages) Intent(ctx context.Context, events intent.Emitter) (intent.Outcome, error) {
 	out, err := intent.Run(ctx, intent.Stage{Model: s.o.Model, Events: events, Evidence: s.o.Evidence}, s.o.Request, intent.Options{Force: s.o.ForceVerify})
 	if err != nil {
-		return intent.Outcome{}, fmt.Errorf("live: %w", err)
+		return out, fmt.Errorf("live: %w", err)
 	}
 	return out, nil
 }

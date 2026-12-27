@@ -107,10 +107,8 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 		return Result{}, err
 	}
 	var usage model.Usage
-	calls := 0
 	asked, explained := map[string][]string{}, true
 	if len(edited) > 0 {
-		calls++
 		var explainUsage model.Usage
 		asked, explainUsage, err = Explain(ctx, mapDeps, deps.BaseDir, edited)
 		usage = usage.Add(explainUsage)
@@ -120,7 +118,7 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 			// checked.
 			explained = false
 		case err != nil:
-			return Result{Usage: usage, Spend: budget.Cost(deps.ModelName, usage, calls)}, err
+			return Result{Usage: usage, Spend: budget.Cost(deps.ModelName, usage)}, err
 		}
 	}
 	if fwd.Ran || fwd.SkippedReason != noForwardTargets {
@@ -132,10 +130,7 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 	refs := Refs(news, selected)
 	mapping, weak, mapUsage, err := Map(ctx, mapDeps, refs)
 	usage = usage.Add(mapUsage)
-	if len(refs) > 0 {
-		calls++ // Map asks the model only when there are tests to map
-	}
-	spend := budget.Cost(deps.ModelName, usage, calls)
+	spend := budget.Cost(deps.ModelName, usage)
 	mappingFailed := errors.Is(err, model.ErrSchema)
 	switch {
 	case errors.Is(err, model.ErrSchema):

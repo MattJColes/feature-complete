@@ -126,7 +126,7 @@ func (g *Gateway) sticky(ctx context.Context, marker, body, sha string) error {
 // SetCheckRun maps gate conclusions to GitLab commit states, skipping a
 // matching status already delivered by the same account.
 func (g *Gateway) SetCheckRun(ctx context.Context, c forge.CheckRun) error {
-	state := map[string]string{"success": "success", "failure": "failed", "neutral": "skipped"}[c.Conclusion]
+	state := map[string]string{"success": "success", "failure": "failed", "action_required": "failed", "neutral": "skipped"}[c.Conclusion]
 	if state == "" {
 		return fmt.Errorf("unknown gate conclusion")
 	}
