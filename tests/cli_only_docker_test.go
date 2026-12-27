@@ -38,23 +38,65 @@ func TestGreetChangesUsePinnedShellImage(t *testing.T) {
 }
 
 func TestCLIWithoutWebEndpoints(t *testing.T) {
-	run := verifyFixture(t, exportOptions{}, fixtureChange{
-		app: "greet", change: "welcome", message: "Welcome people by name",
-		model: &exportModel{t: t, criteria: `{"criteria":[{"given":"a name","when":"the user runs greet.sh Alice","then":"the greeting includes Alice","expected":{"kind":"transcript","contains":"Welcome, Alice"},"surface":"cli","risk":"medium","source":"stated","quote":"Welcome people by name"}]}`,
-			turns: []loopTurn{
-				{"shell", `{"service":"tool","command":["sh","/greet.sh","Alice"]}`},
-				{"check", `{"evidence_id":"{{ev}}","contains":"Welcome, Alice"}`},
-				{"propose", `{"status":"verified","evidence_ids":{{all}},"reasoning":"The greeting names Alice."}`},
-			}},
-	})
-	result := run.result(t)
-	if len(result.Criteria) != 1 || result.Criteria[0].Status != contract.StatusVerified {
-		t.Fatalf("want a verified command, got %+v", result.Criteria)
+	checkGreetPair(t, "welcome", "Welcome people by name")
+}
+
+func TestWorkerReportsCompletionDuplicateAndTimeout(t *testing.T) {
+	checkGreetPair(t, "worker", "Greet once and report a missing job")
+}
+
+func checkGreetPair(t *testing.T, change, message string) {
+	t.Helper()
+	for _, mode := range []string{"serial", "parallel"} {
+		t.Run(mode, func(t *testing.T) {
+			m := &exportModel{t: t, byCriterion: map[string][]loopTurn{}}
+			var criteria []string
+			var expected [][]transcript
+			for i, name := range []string{"Alice", "Bob"} {
+				id := fmt.Sprintf("ac-%d", i+1)
+				steps, want := greetScript(name, change == "worker")
+				m.byCriterion[id] = steps
+				expected = append(expected, want)
+				criteria = append(criteria, fmt.Sprintf(`{"given":"a fresh %s sandbox for %s","when":%q,"then":%q,"expected":{"kind":"transcript","contains":%q},"surface":"cli","risk":"medium","source":"stated","quote":%q}`, change, name, message, want[0].line, want[0].line, message))
+			}
+			m.criteria = `{"criteria":[` + strings.Join(criteria, ",") + `]}`
+			opts := exportOptions{disableSynthesis: true, parallel: mode == "parallel"}
+			run := verifyFixture(t, opts, fixtureChange{app: "greet", change: change, message: message, model: m})
+			res := run.result(t)
+			var idx contract.EvidenceIndex
+			readJSON(t, filepath.Join(run.dir, "evidence", "evidence.json"), &idx)
+			checkPairIsolation(t, res, idx, opts.parallel)
+			if res.Verdict != contract.VerdictVerified || res.Sweep != nil || res.Gate.ExitCode != 0 {
+				t.Fatalf("unexpected CLI result: %s, sweep %+v, exit %d", res.Verdict, res.Sweep, res.Gate.ExitCode)
+			}
+			for i, row := range res.Criteria {
+				if row.Status != contract.StatusVerified {
+					t.Fatalf("unverified command: %+v", row)
+				}
+				checkTranscripts(t, run, idx, row, expected[i]...)
+			}
+		})
 	}
-	if result.Sweep != nil || result.Gate.ExitCode != 0 {
-		t.Fatalf("unexpected sweep or exit: %+v, %d", result.Sweep, result.Gate.ExitCode)
+}
+
+func greetScript(name string, worker bool) ([]loopTurn, []transcript) {
+	var steps []loopTurn
+	var want []transcript
+	command := func(argv, line string, exit int) {
+		steps = append(steps, loopTurn{"shell", `{"service":"tool","command":[` + argv + `]}`}, loopTurn{"check", fmt.Sprintf(`{"evidence_id":"{{ev}}","contains":%q}`, line)})
+		want = append(want, transcript{line, exit})
 	}
-	checkTranscripts(t, run, transcript{"Welcome, Alice", 0})
+	if worker {
+		const deliver = `"sh","/jobs.sh","deliver"`
+		command(deliver, "job 7 completed: Welcome, Alice (effects=1)", 0)
+		command(deliver, "job 7 duplicate: Welcome, Alice (effects=1)", 0)
+		command(`"sh","/jobs.sh","wait"`, "job 8 timed out", 124)
+		// Count effects from the queue volume independently of the worker's reply.
+		command(`"wc","-l","/queue/result"`, "1 /queue/result", 0)
+	}
+	command(fmt.Sprintf(`"sh","/greet.sh",%q`, name), "Welcome, "+name, 0)
+	steps = append(steps, loopTurn{"propose", `{"status":"verified","evidence_ids":{{all}},"reasoning":"The commands returned the expected transcripts."}`})
+	return steps, want
 }
 
 type transcript struct {
@@ -62,17 +104,14 @@ type transcript struct {
 	exit int
 }
 
-func checkTranscripts(t *testing.T, run *exportRun, want ...transcript) {
+func checkTranscripts(t *testing.T, run *exportRun, idx contract.EvidenceIndex, row contract.CriterionResult, want ...transcript) {
 	t.Helper()
-	result := run.result(t)
-	var idx contract.EvidenceIndex
-	readJSON(t, filepath.Join(run.dir, "evidence", "evidence.json"), &idx)
 	var transcripts int
 	for _, item := range idx.Items {
-		if item.Stage != contract.StageExercise || item.Kind == contract.EvidenceCheck {
+		if item.CriterionID != row.Criterion.ID || item.Stage != contract.StageExercise || item.Kind == contract.EvidenceCheck {
 			continue
 		}
-		if item.Kind != contract.EvidenceLog || item.Subkind != "transcript" || !slices.Contains(result.Criteria[0].EvidenceIDs, item.ID) {
+		if item.Kind != contract.EvidenceLog || item.Subkind != "transcript" || !slices.Contains(row.EvidenceIDs, item.ID) {
 			t.Fatalf("expected a cited CLI transcript, got %+v", item)
 		}
 		raw, err := os.ReadFile(filepath.Join(run.dir, "evidence", item.Path))
@@ -92,25 +131,4 @@ func checkTranscripts(t *testing.T, run *exportRun, want ...transcript) {
 	if transcripts != len(want) {
 		t.Fatalf("got %d transcripts, want %d", transcripts, len(want))
 	}
-}
-
-func TestWorkerReportsCompletionDuplicateAndTimeout(t *testing.T) {
-	deliver := loopTurn{"shell", `{"service":"tool","command":["sh","/jobs.sh","deliver"]}`}
-	run := verifyFixture(t, exportOptions{}, fixtureChange{
-		app: "greet", change: "worker", message: "Greet once and report a missing job",
-		model: &exportModel{t: t, criteria: `{"criteria":[{"given":"a greeting worker","when":"job 7 arrives twice and job 8 is missing","then":"job 7 completes once and job 8 times out","expected":{"kind":"transcript","contains":"job 7 completed: Welcome, Alice (effects=1)"},"surface":"cli","risk":"medium","source":"stated","quote":"Greet once and report a missing job"}]}`,
-			turns: []loopTurn{
-				deliver,
-				{"check", `{"evidence_id":"{{ev}}","contains":"job 7 completed: Welcome, Alice (effects=1)"}`},
-				deliver,
-				{"check", `{"evidence_id":"{{ev}}","contains":"job 7 duplicate: Welcome, Alice (effects=1)"}`},
-				{"shell", `{"service":"tool","command":["sh","/jobs.sh","wait"]}`},
-				{"check", `{"evidence_id":"{{ev}}","contains":"job 8 timed out"}`},
-				{"propose", `{"status":"verified","evidence_ids":{{all}},"reasoning":"One completion, one duplicate and the expected timeout."}`},
-			}},
-	})
-	if got := run.result(t); got.Verdict != contract.VerdictVerified {
-		t.Fatalf("worker: %+v", got.Criteria)
-	}
-	checkTranscripts(t, run, transcript{"job 7 completed: Welcome, Alice (effects=1)", 0}, transcript{"job 7 duplicate: Welcome, Alice (effects=1)", 0}, transcript{"job 8 timed out", 124})
 }
