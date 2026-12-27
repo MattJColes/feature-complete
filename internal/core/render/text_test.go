@@ -233,3 +233,12 @@ func TestReportsIdentifyOnlyAuthorEditedCriteria(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthorEditWithoutASourceHasNoLeadingComma(t *testing.T) {
+	r, idx := sample(t)
+	r.Criteria[0].Criterion.Source = ""
+	r.Criteria[0].Criterion.EditedByAuthor = new(true)
+	if !strings.Contains(Markdown(r, idx, MarkdownOptions{}), "unverified (edited by author) - missing outcome check") {
+		t.Fatal("expected the author edit alone in the result cell")
+	}
+}
