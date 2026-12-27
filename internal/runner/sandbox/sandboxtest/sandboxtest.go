@@ -22,6 +22,7 @@ import (
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
+	"github.com/MattJColes/feature-complete/tests/testimage"
 )
 
 // RequireDocker skips without a Docker daemon, unless FC_REQUIRE_DOCKER=1
@@ -187,17 +188,11 @@ func MutationToolsRef(t *testing.T) string {
 			t.Fatalf("docker %s: %v\n%s", strings.Join(args, " "), err, out)
 		}
 	}
-	digests, err := Docker(t, "image", "inspect", "--format", "{{range .RepoDigests}}{{println .}}{{end}}", repo+":test")
-	if err != nil {
-		t.Fatal(err)
+	ref := testimage.MutationRef(t, hostPort)
+	if out, err := Docker(t, "image", "rm", repo+":test"); err != nil {
+		t.Fatalf("remove registry tag: %v\n%s", err, out)
 	}
-	for _, d := range strings.Fields(digests) {
-		if strings.HasPrefix(d, repo+"@") {
-			return d
-		}
-	}
-	t.Fatalf("no digest for %s after the push", repo)
-	return ""
+	return ref
 }
 
 // waitForRegistry waits until the registry at hostPort answers, since
