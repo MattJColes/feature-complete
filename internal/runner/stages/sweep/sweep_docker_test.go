@@ -121,8 +121,8 @@ func TestTheSweepFindsTheHeadVariantsSeededProblems(t *testing.T) {
 	}
 	out, err := sweep.Run(t.Context(), sweep.Deps{
 		Browser: b, State: head.state,
-		Client: &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}},
-		Logs:   sb.Logs, Evidence: w, BaseURL: head.base, Lock: head.lock, Viewports: m.ViewportList(),
+		Client:   &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}},
+		LogStart: sb.LogStart, Logs: sb.Logs, Evidence: w, BaseURL: head.base, Lock: head.lock, Viewports: m.ViewportList(),
 	}, paths)
 	if err != nil {
 		t.Fatalf("Run: %v\n%s", err, log)

@@ -115,6 +115,8 @@ type Deps struct {
 	State *playwright.StorageState
 	// Client reaches the app, such as one dialling through the sandbox.
 	Client *http.Client
+	// LogStart reads the clock that timestamps the app logs.
+	LogStart func(context.Context) (time.Time, error)
 	// Logs returns the app's server log since a time.
 	Logs      func(ctx context.Context, since time.Time) (string, error)
 	Evidence  *capture.Writer
@@ -205,7 +207,10 @@ func Run(ctx context.Context, deps Deps, paths []string) (Outcome, error) {
 
 // route sweeps one path.
 func (s *sweeper) route(ctx context.Context, p, target string) error {
-	since := time.Now()
+	since, err := s.deps.LogStart(ctx)
+	if err != nil {
+		return fmt.Errorf("sweep %s: start server log window: %w", p, err)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return fmt.Errorf("sweep %s: %w", p, err)

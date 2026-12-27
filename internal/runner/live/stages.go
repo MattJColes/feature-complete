@@ -53,7 +53,7 @@ func (s *session) Sweep(ctx context.Context, criteria []contract.Criterion) (_ r
 	}
 	out, err := sweep.Run(ctx, sweep.Deps{
 		Security: security,
-		Browser:  s.br, State: s.states[s.firstUI], Client: s.client, Logs: s.sb.Logs,
+		Browser:  s.br, State: s.states[s.firstUI], Client: s.client, LogStart: s.sb.LogStart, Logs: s.sb.Logs,
 		Evidence: s.st.o.Evidence, BaseURL: s.base, Lock: s.lock, Viewports: s.st.viewports(),
 	}, sweep.Routes(diff, criteria))
 	if err != nil {
