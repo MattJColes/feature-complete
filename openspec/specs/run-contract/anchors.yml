@@ -64,3 +64,10 @@ run-contract.replay-assertion:
     kind: function_declaration
     has: { field: name, regex: ^VerifyOutcome$ }
   files: [internal/core/evidencefacts/outcome.go]
+
+run-contract.correction:
+  language: go
+  rule:
+    kind: method_declaration
+    has: { field: name, regex: '^ValidateCorrection$' }
+  files: [internal/contract/correction.go]

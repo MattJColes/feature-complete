@@ -26,6 +26,7 @@ type Request struct {
 	FeatureMapPath string      `json:"feature_map_path,omitempty"`
 	Criteria       []Criterion `json:"criteria,omitzero"`
 	Rerun          []int       `json:"rerun,omitzero"`
+	Correction     *Correction `json:"correction,omitempty"`
 	Leads          []Finding   `json:"leads,omitzero"`
 	// Risk is lgtmaybe's risk level for the head, read by fcx. Added in
 	// 4.3; absent means unknown.

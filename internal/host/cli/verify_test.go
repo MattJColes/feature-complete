@@ -1107,7 +1107,7 @@ func TestVerifyPreservesAnEarlierContractRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := bytes.Replace(raw, []byte(`"5.0"`), []byte(`"4.5"`), 1)
+	old := bytes.Replace(raw, []byte(`"6.0"`), []byte(`"4.5"`), 1)
 	if bytes.Equal(raw, old) {
 		t.Fatal("missing contract version")
 	}

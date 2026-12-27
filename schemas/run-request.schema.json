@@ -224,13 +224,14 @@
       }
     },
     "rerun": {
-      "description": "Reserved for selective replay. The runner refuses this field until prior evidence can be verified.",
+      "description": "Sorted criterion numbers for fresh attempts. Requires a validated correction receipt.",
       "type": "array",
       "items": {
         "type": "integer",
         "minimum": 1
       },
-      "uniqueItems": true
+      "uniqueItems": true,
+      "minItems": 1
     },
     "leads": {
       "description": "lgtmaybe findings (`--format agent`) to check at runtime. Untrusted hints.",
@@ -328,6 +329,66 @@
           "default": "runc"
         }
       }
+    },
+    "correction": {
+      "description": "Host receipt for an author correction. Carries digests and retained results, never the comment body or file contents.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "parent_digest",
+        "input_digest",
+        "comment_digest",
+        "comment_id",
+        "writer_id",
+        "repository_id",
+        "artifact_id",
+        "expires_at",
+        "retained",
+        "items"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/digest"
+        },
+        "parent_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "input_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "comment_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "comment_id": {
+          "$ref": "#/$defs/github_id"
+        },
+        "writer_id": {
+          "$ref": "#/$defs/github_id"
+        },
+        "repository_id": {
+          "$ref": "#/$defs/github_id"
+        },
+        "artifact_id": {
+          "$ref": "#/$defs/github_id"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "retained": {
+          "type": "array",
+          "items": {
+            "$ref": "run-result.schema.json#/$defs/criterion_result"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "evidence.schema.json#/$defs/item"
+          }
+        }
+      }
     }
   },
   "allOf": [
@@ -349,13 +410,63 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "rerun"
+            ]
+          },
+          {
+            "required": [
+              "correction"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "rerun",
+          "correction",
+          "criteria"
+        ],
+        "properties": {
+          "contract_version": {
+            "const": "6.0"
+          },
+          "criteria": {
+            "minItems": 1
+          },
+          "mode": {
+            "const": "ci"
+          },
+          "forge": {
+            "required": [
+              "from_fork"
+            ],
+            "properties": {
+              "kind": {
+                "const": "github"
+              },
+              "host": {
+                "const": "github.com"
+              },
+              "from_fork": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
     "contract_version": {
       "description": "MAJOR.MINOR. A new optional field bumps MINOR; anything else bumps MAJOR.",
       "type": "string",
-      "pattern": "^5\\.[0-9]+$"
+      "pattern": "^6\\.[0-9]+$"
     },
     "run_key": {
       "description": "Durable workflow ID. `fc/1/<forge>/<host>/<repo>/<number>/<head_sha>` or `fc/1/local/<repo_id>/<head_sha>/<worktree_digest>`, with `/r/<n>` appended when a runner version change restarts the run.",
@@ -380,6 +491,15 @@
           "$ref": "#/$defs/sha"
         }
       }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "github_id": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9223372036854775807
     }
   }
 }

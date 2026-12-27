@@ -149,7 +149,7 @@ func changedResult(t *testing.T, pairs ...string) string {
 }
 
 func TestNewerMinorCannotOverrideTheValidatedVerdict(t *testing.T) {
-	dir := changedResult(t, `"contract_version": "5.0"`, `"contract_version": "5.1"`, `"verdict": "failed"`, `"verdict": "failed", "VERDICT": "verified"`)
+	dir := changedResult(t, `"contract_version": "6.0"`, `"contract_version": "6.1"`, `"verdict": "failed"`, `"verdict": "failed", "VERDICT": "verified"`)
 	b, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -227,7 +227,7 @@ func TestOpenParentRequiresReplayableEvidenceEvenWithAMatchingDigest(t *testing.
 		name string
 		edit func(*contract.Result)
 	}{
-		{"other contract", func(r *contract.Result) { r.ContractVersion = "5.1" }},
+		{"other contract", func(r *contract.Result) { r.ContractVersion = "6.1" }},
 		{"different rules", func(r *contract.Result) { r.RulesVersion++ }},
 		{"missing attempts", func(r *contract.Result) { r.Criteria = []contract.CriterionResult{} }},
 		{"unattempted", func(r *contract.Result) { r.Criteria[0].Attempts = 0 }},
