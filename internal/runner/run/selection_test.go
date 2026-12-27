@@ -122,6 +122,9 @@ func TestSelectionRejectsInconsistentInputsBeforeBoot(t *testing.T) {
 		"wrong criterion": func(s *run.Selection) { s.Items[0].CriterionID = "ac-2" },
 		"missing file":    func(s *run.Selection) { s.Items[0].Path += ".missing" },
 		"missing item":    func(s *run.Selection) { s.Items = s.Items[1:] },
+		"missing proof":   func(s *run.Selection) { s.Retained[0].EvidenceIDs = nil; s.Items = nil },
+		"model item":      func(s *run.Selection) { s.Items[0].Source = "model" },
+		"unusable item":   func(s *run.Selection) { s.Items[0].Redaction = contract.RedactionFailed },
 		"duplicate item":  func(s *run.Selection) { s.Items = append(s.Items, s.Items[0]) },
 	} {
 		t.Run(name, func(t *testing.T) {

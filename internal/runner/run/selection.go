@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/stages/verdict"
 )
 
@@ -94,10 +95,14 @@ func (sel *Selection) validateItems() error {
 		items[it.ID] = it
 	}
 	for _, prior := range sel.Retained {
+		if len(prior.EvidenceIDs) == 0 {
+			return fmt.Errorf("selection: missing evidence for %s", prior.Criterion.ID)
+		}
 		w := prior.AttemptWindows[0]
 		for _, id := range prior.EvidenceIDs {
 			it, ok := items[id]
-			if !ok || it.Stage != contract.StageExercise || it.CriterionID != prior.Criterion.ID || it.Attempt != w.Number ||
+			if !ok || it.Source != capture.SourceTool || (it.Redaction != contract.RedactionApplied && it.Redaction != contract.RedactionNotNeeded) ||
+				it.Stage != contract.StageExercise || it.CriterionID != prior.Criterion.ID || it.Attempt != w.Number ||
 				it.CapturedAt.Before(w.StartedAt) || it.CapturedAt.After(w.FinishedAt) {
 				return fmt.Errorf("selection: invalid evidence %q for %s", id, prior.Criterion.ID)
 			}
