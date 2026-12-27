@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/evidencefacts"
 	"github.com/MattJColes/feature-complete/internal/core/featuremap"
 	"github.com/MattJColes/feature-complete/internal/core/verdict"
 )
@@ -146,7 +147,8 @@ func main() {
 	}
 	crit := contract.Criterion{
 		ID: "ac-1", Number: 1, Given: "the app is running", When: "a client calls it", Then: then,
-		Surface: contract.SurfaceAPI, Risk: "medium", Source: "assumed",
+		Expected: &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/", Contains: "ok"},
+		Surface:  contract.SurfaceAPI, Risk: "medium", Source: "assumed",
 	}
 	emit(&contract.CriteriaProposed{Criteria: []contract.Criterion{crit}})
 	if mode == "remote post" {
@@ -178,7 +180,11 @@ func main() {
 	case contract.VerdictNotRunnable, contract.VerdictNotApplicable:
 		status, rule, code = contract.StatusUnverified, "C1", "not_attempted"
 	}
-	evidence := []byte(`{"request":{"method":"GET","url":"/"},"response":{"status":200,"body":"ok"}}` + "\n")
+	evidence, err := json.Marshal(evidencefacts.Exchange{
+		Request:  evidencefacts.ExchangeRequest{Method: "GET", URL: strings.TrimRight(req.Manifest.App.BaseURL, "/") + "/"},
+		Response: evidencefacts.ExchangeResponse{Status: 200, Body: "ok"},
+	})
+	must(err)
 	sum := sha256.Sum256(evidence)
 	evPath := filepath.Join(dir, req.Workspace.EvidenceDir, "ac-1", "a1", "requests.json")
 	must(os.MkdirAll(filepath.Dir(evPath), 0o700))
@@ -196,8 +202,13 @@ func main() {
 			ID: "ev-0001", Kind: contract.EvidenceNetwork, Subkind: "exchange", Path: "ac-1/a1/requests.json",
 			MediaType: "application/json", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(evidence)),
 			CriterionID: "ac-1", Attempt: 1, Stage: contract.StageExercise, CapturedAt: now, Source: "tool",
-			Tool: "http.request", Redaction: contract.RedactionApplied, Alt: "GET / answered 200.", RequestsCompleted: &one,
+			Tool: "http", Redaction: contract.RedactionApplied, Alt: "GET / answered 200.", RequestsCompleted: &one,
 		}},
+	}
+	if v == contract.VerdictVerified {
+		check := []byte(`{"of":"ev-0001","asserted":{"evidence_id":"ev-0001","contains":"ok"},"outcome":"pass","detail":["contains ok: pass"]}`)
+		must(os.WriteFile(filepath.Join(filepath.Dir(evPath), "check.json"), check, 0600))
+		index.Items = append(index.Items, contract.EvidenceItem{ID: "ev-0002", Kind: contract.EvidenceCheck, Path: "ac-1/a1/check.json", MediaType: "application/json", SHA256: fmt.Sprintf("%x", sha256.Sum256(check)), Size: int64(len(check)), CriterionID: "ac-1", Attempt: 1, Stage: contract.StageExercise, CapturedAt: now, Source: "tool", Tool: "check", Redaction: contract.RedactionApplied, Alt: "Check response body", Outcome: "pass"})
 	}
 	res := contract.Result{
 		ContractVersion: contract.Version, RulesVersion: verdict.RulesVersion, RunKey: req.RunKey,
@@ -213,6 +224,8 @@ func main() {
 	switch v {
 	case contract.VerdictVerified:
 		res.VerdictRule = "V5"
+		res.Criteria[0].EvidenceIDs = append(res.Criteria[0].EvidenceIDs, "ev-0002")
+		res.Criteria[0].AttemptWindows = []contract.AttemptWindow{{Number: 1, StartedAt: now, FinishedAt: now}}
 	case contract.VerdictPartiallyVerified:
 		res.VerdictRule = "V6"
 		res.Criteria[0].ProposedStatus = contract.StatusUnverified
@@ -220,9 +233,6 @@ func main() {
 		res.VerdictRule, res.Reason = "V1", "boot_failed"
 	case contract.VerdictNotApplicable:
 		res.VerdictRule, res.Reason = "V2", "docs_only"
-	}
-	if req.Forge != nil && v == contract.VerdictVerified {
-		res.Criteria[0].AttemptWindows = []contract.AttemptWindow{{Number: 1, StartedAt: now, FinishedAt: now}}
 	}
 	writeJSON(filepath.Join(dir, req.Workspace.EvidenceDir, "evidence.json"), index)
 	writeJSON(filepath.Join(dir, "run-result.json"), res)
@@ -258,7 +268,8 @@ func criteria(req contract.Request, mode string) {
 	}
 	emit(&contract.CriteriaProposed{Criteria: []contract.Criterion{{
 		ID: "ac-1", Number: 1, Given: "the app is running", When: "a client calls it", Then: then,
-		Surface: contract.SurfaceAPI, Risk: "medium", Source: "assumed", Route: "/api/thing",
+		Expected: &contract.Expectation{Kind: "exchange", Method: "GET", Path: "/api/thing", Contains: "ok"},
+		Surface:  contract.SurfaceAPI, Risk: "medium", Source: "assumed", Route: "/api/thing",
 	}}})
 	emit(&contract.WarningRaised{Code: "infra_not_verified", Message: "infra/\x1b[31mmain.tf\x1b[0m got no criteria"})
 	emit(&contract.StageFinished{Stage: contract.StageIntent, Outcome: "ok"})

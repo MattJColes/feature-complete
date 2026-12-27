@@ -57,7 +57,7 @@ func TestOutsideCallsAreListedAndRefusalsWarned(t *testing.T) {
 	start := time.Now().UTC()
 	c := criterion(1, contract.SurfaceAPI)
 	boot := r.gateway("boot", contract.StageBoot, "", 0, refused(0, "telemetry.example.com", "POST", "/v1/events"))
-	r.exchange(c, 1, 200)
+	r.checkedExchange(c, 1)
 	attempt := r.gateway("exercise/ac-1/attempt-1", contract.StageExercise, c.ID, 1,
 		faked(1, "api.payments.test", "POST", "/v1/charges"),
 		refused(2, "api.maps.test", "GET", "/geocode"),

@@ -4,6 +4,8 @@
 
 Contract 5.0 MUST require rules 3 and a criterion expectation fixed before exercise. The expectation SHALL name the observation kind, comparison and operand, or explicitly mark an unsupported Then. A check SHALL reference its target by evidence ID. Both sides MUST resolve the same unique target within the criterion and attempt and replay the comparison over the recorded bytes.
 
+<!-- anchor: run-contract.replay-assertion -->
+
 #### Scenario: A pass points to another attempt
 - **WHEN** a check references a matching observation from an earlier attempt
 - **THEN** the observation cannot support verification

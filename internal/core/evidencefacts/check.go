@@ -69,6 +69,10 @@ func (in Assertion) Validate() error {
 // Evaluate checks a recorded observation without performing any tool calls.
 // The caller supplies an authorised target for the criterion and attempt.
 func (in Assertion) Evaluate(item contract.EvidenceItem, data []byte, surface contract.Surface, baseURL string) (CheckRecord, error) {
+	return in.evaluate(item, data, surface, baseURL, strings.Contains)
+}
+
+func (in Assertion) evaluate(item contract.EvidenceItem, data []byte, surface contract.Surface, baseURL string, contains func(string, string) bool) (CheckRecord, error) {
 	if err := in.Validate(); err != nil {
 		return CheckRecord{}, err
 	}
@@ -132,6 +136,12 @@ func (in Assertion) Evaluate(item contract.EvidenceItem, data []byte, surface co
 		}
 	} else if item.Kind != contract.EvidenceLog || item.Subkind != "transcript" {
 		return CheckRecord{}, InvalidAssertion(fmt.Sprintf("cannot search %s for text; use a browser snapshot, HTTP exchange or shell transcript", item.Kind))
+	} else {
+		body, _, err := transcriptOutput(data)
+		if err != nil {
+			return CheckRecord{}, fmt.Errorf("check: read transcript %s: %w", item.ID, err)
+		}
+		text = string(body)
 	}
 
 	var detail []string
@@ -165,7 +175,7 @@ func (in Assertion) Evaluate(item contract.EvidenceItem, data []byte, surface co
 		detail = append(detail, fmt.Sprintf("status %d, want %d: %s", status, *in.Status, word(ok)))
 	}
 	if in.Header != nil {
-		ok, line := checkHeaderOf(headers, *in.Header)
+		ok, line := checkHeaderOf(headers, *in.Header, contains)
 		pass = pass && ok
 		detail = append(detail, line)
 	}
@@ -175,12 +185,12 @@ func (in Assertion) Evaluate(item contract.EvidenceItem, data []byte, surface co
 		detail = append(detail, fmt.Sprintf("empty %t: %s", *in.Empty, word(ok)))
 	}
 	if in.Contains != "" {
-		ok := containsText(text, in.Contains, snapshot && in.Scope != CodeScope)
+		ok := containsText(text, in.Contains, snapshot && in.Scope != CodeScope, contains)
 		pass = pass && ok
 		detail = append(detail, fmt.Sprintf("contains %q: %s", in.Contains, word(ok)))
 	}
 	if in.Absent != "" {
-		ok := !missing && !containsText(text, in.Absent, snapshot && in.Scope != CodeScope)
+		ok := !missing && !containsText(text, in.Absent, snapshot && in.Scope != CodeScope, contains)
 		pass = pass && ok
 		detail = append(detail, fmt.Sprintf("does not contain %q: %s", in.Absent, word(ok)))
 	}
@@ -206,7 +216,7 @@ func expectedPageURL(base, target string) (string, bool) {
 
 // checkHeaderOf matches the named header in any case and, when asked, a
 // substring of its value. It returns the result and its detail line.
-func checkHeaderOf(headers map[string]string, h Header) (bool, string) {
+func checkHeaderOf(headers map[string]string, h Header, contains func(string, string) bool) (bool, string) {
 	value, found := "", false
 	for name, v := range headers {
 		if strings.EqualFold(name, h.Name) {
@@ -217,7 +227,7 @@ func checkHeaderOf(headers map[string]string, h Header) (bool, string) {
 	if h.Contains == "" {
 		return found, fmt.Sprintf("header %q is present: %s", h.Name, word(found))
 	}
-	ok := found && strings.Contains(value, h.Contains)
+	ok := found && contains(value, h.Contains)
 	return ok, fmt.Sprintf("header %q contains %q: %s", h.Name, h.Contains, word(ok))
 }
 
@@ -228,10 +238,20 @@ func word(ok bool) string {
 	return "no"
 }
 
+// A match must come from one visible span, never from the redaction marker.
+func containsVisible(text, want string) bool {
+	for span := range strings.SplitSeq(text, redact.Placeholder) {
+		if strings.Contains(span, want) {
+			return true
+		}
+	}
+	return false
+}
+
 // Playwright quotes role names and values containing punctuation. Match the
 // displayed value too, without unescaping arbitrary page text or URLs.
-func containsText(text, want string, snapshot bool) bool {
-	if strings.Contains(text, want) {
+func containsText(text, want string, snapshot bool, contains func(string, string) bool) bool {
+	if contains(text, want) {
 		return true
 	}
 	if !snapshot {
@@ -246,7 +266,7 @@ func containsText(text, want string, snapshot bool) bool {
 			var fields map[string]*string
 			if yaml.Unmarshal([]byte(row), &fields) == nil {
 				for role, value := range fields {
-					if value != nil && strings.Contains(role+": "+*value, want) {
+					if value != nil && contains(role+": "+*value, want) {
 						return true
 					}
 				}
@@ -258,7 +278,7 @@ func containsText(text, want string, snapshot bool) bool {
 			continue
 		}
 		var displayed string
-		if json.Unmarshal([]byte(value), &displayed) == nil && strings.Contains(displayed, want) {
+		if json.Unmarshal([]byte(value), &displayed) == nil && contains(displayed, want) {
 			return true
 		}
 	}

@@ -1,6 +1,6 @@
 {
-  "contract_version": "4.5",
-  "rules_version": 2,
+  "contract_version": "5.0",
+  "rules_version": 3,
   "run_key": "fc/1/github/github.com/acme/ledgerly/482/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253",
   "runner_version": "0.1.0",
   "started_at": "2026-12-14T09:00:04Z",
@@ -25,6 +25,9 @@
         "given": "a member of Acme on the Invoices page",
         "when": "they choose Export CSV",
         "then": "a CSV of every invoice they can see downloads",
+        "expected": {
+          "kind": "unsupported"
+        },
         "surface": "ui",
         "risk": "medium",
         "source": "stated",
@@ -33,9 +36,9 @@
         "role": "member"
       },
       "proposed_status": "verified",
-      "status": "verified",
-      "rule": "C7",
-      "reason_code": "ok",
+      "status": "unverified",
+      "rule": "C5",
+      "reason_code": "missing_outcome_check",
       "reasoning": "After Export CSV the status read 'Exported 24 invoices to invoices.csv', which matches the 24 invoices the member can see. The check over the snapshot passed.",
       "attempt_windows": [
         {
@@ -62,6 +65,9 @@
         "given": "a member has filtered Invoices to March 2026",
         "when": "they choose Export CSV",
         "then": "the CSV holds only March 2026 invoices",
+        "expected": {
+          "kind": "unsupported"
+        },
         "surface": "ui",
         "risk": "medium",
         "source": "stated",
@@ -101,6 +107,9 @@
         "given": "an admin",
         "when": "they list invoices for all accounts",
         "then": "invoices from every account are returned",
+        "expected": {
+          "kind": "unsupported"
+        },
         "surface": "api",
         "risk": "low",
         "source": "stated",
@@ -109,9 +118,9 @@
         "role": "admin"
       },
       "proposed_status": "verified",
-      "status": "verified",
-      "rule": "C7",
-      "reason_code": "ok",
+      "status": "unverified",
+      "rule": "C5",
+      "reason_code": "missing_outcome_check",
       "reasoning": "The admin's request answered 200 with invoices from both Acme Pty Ltd and Globex, and the check passed.",
       "attempt_windows": [
         {
@@ -133,6 +142,12 @@
         "given": "a signed-in user who belongs to no account",
         "when": "they call the export endpoint",
         "then": "the response is 403",
+        "expected": {
+          "method": "GET",
+          "path": "/api/invoices/export",
+          "kind": "exchange",
+          "status": 403
+        },
         "surface": "api",
         "risk": "high",
         "source": "stated",
@@ -163,6 +178,10 @@
         "given": "a member whose filter matches no invoices",
         "when": "they view Invoices",
         "then": "an empty state reads 'No invoices yet'",
+        "expected": {
+          "kind": "aria_snapshot",
+          "contains": "No invoices yet"
+        },
         "surface": "ui",
         "risk": "low",
         "source": "assumed",

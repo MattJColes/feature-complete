@@ -98,9 +98,9 @@ func TestTheMarkdownFollowsTheFixedShape(t *testing.T) {
 	r, idx := sample(t)
 	md := Markdown(r, idx, MarkdownOptions{})
 	order := []string{
-		"## feature-complete: failed (3 of 5 criteria verified)",
+		"## feature-complete: failed (1 of 5 criteria verified)",
 		"| # | Criterion | Result | Evidence |",
-		"| 1 | A CSV of every invoice they can see downloads | verified (stated) | video, photo, trace, request log, log, check |",
+		"| 1 | A CSV of every invoice they can see downloads | unverified (stated) - missing outcome check | video, photo, trace, request log, log, check |",
 		"| 2 | The CSV holds only March 2026 invoices | failed (stated) - check failed | video, photo, trace, request log, log, failed check |",
 		"| 4 | The response is 403 | unverified (stated) - model unverified | request log |",
 		"| 5 | ",
@@ -109,7 +109,7 @@ func TestTheMarkdownFollowsTheFixedShape(t *testing.T) {
 		"**Runtime:**",
 		"<details><summary>Findings (3)</summary>",
 		"</details>",
-		"Model: `claude-sonnet-5-5`. Rules v2, rule V4.",
+		"Model: `claude-sonnet-5-5`. Rules v3, rule V4.",
 		"<!-- fc-run:" + r.RunKey + " -->",
 	}
 	at := 0
@@ -193,7 +193,7 @@ func TestALongSummaryCutsFindingsFirst(t *testing.T) {
 		t.Fatalf("summary is %d bytes, over the %d limit", len(md), limit)
 	}
 	for _, s := range []string{
-		"| 5 | ", "**Tests:**", "**Runtime:**", "Rules v2, rule V4.", "<!-- fc-run:",
+		"| 5 | ", "**Tests:**", "**Runtime:**", "Rules v3, rule V4.", "<!-- fc-run:",
 		"more findings in the [full report](https://example.test/run/report.html)", "</details>",
 	} {
 		if !strings.Contains(md, s) {

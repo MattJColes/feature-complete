@@ -36,7 +36,7 @@ func TestAgentHasOneLinePerCriterionAndFinding(t *testing.T) {
 		t.Fatalf("%d criterion lines and %d finding lines, want %d and %d:\n%s", len(crit), len(find), len(r.Criteria), len(r.Findings), out)
 	}
 	for _, want := range []struct{ line, has string }{
-		{crit[0], "criterion 1: verified (C7 ok), stated."},
+		{crit[0], "criterion 1: unverified (C5 missing outcome check), stated."},
 		{crit[0], "then split across lines."},
 		{crit[0], "Evidence: evidence/ac-1/a1/t03-c1-snapshot.txt, evidence/ac-1/a1/t04-c1-check.json, evidence/ac-1/a1/final-photo.png, evidence/ac-1/a1/video.mp4, evidence/ac-1/a1/trace.zip, evidence/ac-1/a1/network.har.zip"},
 		{crit[1], "criterion 2: failed (C2 check failed), stated."},

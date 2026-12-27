@@ -24,7 +24,7 @@
       "$ref": "run-request.schema.json#/$defs/contract_version"
     },
     "rules_version": {
-      "const": 2
+      "const": 3
     },
     "run_key": {
       "$ref": "run-request.schema.json#/$defs/run_key"
@@ -428,6 +428,7 @@
             "base_photos_missing",
             "feature_map_invalid",
             "criterion_dropped",
+            "intent_schema_failed",
             "infra_not_verified",
             "store_fallback",
             "dependency_refused",
@@ -490,6 +491,7 @@
             "check_disputed",
             "model_failed",
             "no_evidence",
+            "missing_outcome_check",
             "runtime_errors",
             "ok",
             "model_unverified"

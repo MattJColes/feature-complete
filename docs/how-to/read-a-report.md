@@ -216,6 +216,7 @@ The examples on this page come from a sample run with made-up data.
     | `config_changed` | Your branch edits the manifest or Feature Map, and the run used the base branch's copy. Add `--use-head-manifest` to try your edit |
     | `budget_exhausted` | The run hit a limit and skipped the criteria it names. See [Set a budget](set-a-budget.md) |
     | `criterion_dropped` | Check the warning for a disabled surface or missing support for a criterion. Name the expected behaviour in the pull request |
+    | `intent_schema_failed` | The model returned an invalid intent reply twice. Check the model and retry verification |
     | `infra_not_verified` | The listed infrastructure files got no criteria, because the sandbox cannot deploy them |
     | `interrupted_tool` | A crash cut off a tool call that is not safe to repeat, so it was not run again |
     | `evidence_dropped` | The files it names were over their size cap, so they were left out. See [Evidence was left out](troubleshoot-a-run.md#evidence-was-left-out) |

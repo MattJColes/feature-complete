@@ -344,14 +344,16 @@ func checkAttemptRecovery(t *testing.T, first, second int) {
 	}
 	for i, c := range got.Criteria {
 		want := fmt.Sprintf("ac-%d", i+1)
-		if c.Criterion.ID != want || len(c.EvidenceIDs) != 1 {
-			t.Fatalf("expected %s with one exchange, got %+v", want, c)
+		if c.Criterion.ID != want || len(c.EvidenceIDs) != 2 {
+			t.Fatalf("expected %s with one exchange and its check, got %+v", want, c)
 		}
-		id := c.EvidenceIDs[0]
-		if !slices.ContainsFunc(index.Items, func(item contract.EvidenceItem) bool {
-			return item.ID == id && item.CriterionID == want && item.Attempt == c.Attempts
-		}) {
-			t.Errorf("%s missing from %s attempt %d", id, want, c.Attempts)
+		for j, tool := range []string{"http", "check"} {
+			id := c.EvidenceIDs[j]
+			if !slices.ContainsFunc(index.Items, func(item contract.EvidenceItem) bool {
+				return item.ID == id && item.Tool == tool && item.CriterionID == want && item.Attempt == c.Attempts
+			}) {
+				t.Errorf("%s %s missing from %s attempt %d", tool, id, want, c.Attempts)
+			}
 		}
 	}
 }

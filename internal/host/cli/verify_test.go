@@ -1096,3 +1096,140 @@ func TestVerifyAgentLeads(t *testing.T) {
 		t.Fatalf("leads %+v", leads)
 	}
 }
+
+func TestVerifyPreservesAnEarlierContractRun(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: verified", "")
+	if o := fcx(t, "verify"); o.code != 0 {
+		t.Fatal(o.stderr)
+	}
+	path := filepath.Join(runDir(t, root), requestFile)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := bytes.Replace(raw, []byte(`"5.0"`), []byte(`"4.5"`), 1)
+	if bytes.Equal(raw, old) {
+		t.Fatal("missing contract version")
+	}
+	writeFile(t, path, string(old))
+	if o := fcx(t, "verify"); o.code != 3 || !strings.Contains(o.stderr, "--output") {
+		t.Errorf("exit %d: %s", o.code, o.stderr)
+	}
+	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(old, after) {
+		t.Fatal("replaced an older run")
+	}
+
+	writeFile(t, filepath.Join(root, "another.txt"), "new head")
+	gitIn(t, root, "add", "another.txt")
+	gitIn(t, root, "commit", "-m", "test: change the head")
+	if o := fcx(t, "verify", "--output", filepath.Dir(path)); o.code != 3 || !strings.Contains(o.stderr, "--output") {
+		t.Errorf("different head, exit %d: %s", o.code, o.stderr)
+	}
+	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(old, after) {
+		t.Fatal("overwrote an older run for another key")
+	}
+}
+
+func TestVerifyPreservesAnEarlierRequestlessResult(t *testing.T) {
+	root := repo(t, "", "fake: verified", "")
+	notRunnable(t, root, "no_manifest", fcx(t, "verify"))
+	dir := runDir(t, root)
+	if _, err := os.Stat(filepath.Join(dir, requestFile)); !os.IsNotExist(err) {
+		t.Fatalf("expected a host refusal without a request: %v", err)
+	}
+	path := filepath.Join(dir, "run-result.json")
+	result := readResult(t, dir)
+	result.ContractVersion = "4.5"
+	old, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, string(old))
+
+	out := fcx(t, "verify")
+	if out.code != 3 || !strings.Contains(out.stderr, "4.5") || !strings.Contains(out.stderr, "--output") {
+		t.Errorf("exit %d: %s", out.code, out.stderr)
+	}
+	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(old, after) {
+		t.Fatal("replaced an older host result")
+	}
+}
+
+func TestVerifyRequiresTheSavedRequestToReuseAResult(t *testing.T) {
+	for _, broken := range []string{"missing", "truncated", "empty", "wrong key", "unversioned"} {
+		t.Run(broken, func(t *testing.T) {
+			root := repo(t, manifestYAML, "fake: verified", "")
+			if out := fcx(t, "verify"); out.code != 0 {
+				t.Fatal(out.stderr)
+			}
+			dir := runDir(t, root)
+			request := filepath.Join(dir, requestFile)
+			switch broken {
+			case "missing":
+				if err := os.Rename(request, request+".saved"); err != nil {
+					t.Fatal(err)
+				}
+			case "truncated":
+				writeFile(t, request, "{")
+			case "empty":
+				writeFile(t, request, "{}")
+			case "wrong key", "unversioned":
+				req := readRequest(t, dir)
+				if broken == "wrong key" {
+					req.RunKey += "other"
+				} else {
+					req.ContractVersion = ""
+				}
+				raw, err := json.Marshal(req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, request, string(raw))
+			}
+			out := fcx(t, "verify", "--model", "different")
+			if out.code != 3 || !strings.Contains(out.stderr, "--output") || strings.Contains(out.stderr, "reusing") {
+				t.Errorf("exit %d: %s", out.code, out.stderr)
+			}
+			if runs, err := os.ReadFile(filepath.Join(dir, "runs")); err != nil || string(runs) != "1" {
+				t.Fatal("launched the runner with unverified inputs")
+			}
+		})
+	}
+}
+
+func TestVerifyPreservesInterruptedStateWithoutItsRequest(t *testing.T) {
+	root := repo(t, manifestYAML, "fake: crash once", "")
+	if out := fcx(t, "verify"); out.code != 3 || !strings.Contains(out.stderr, "fc-runner crashed") {
+		t.Fatal(out.stderr)
+	}
+	dir := runDir(t, root)
+	if err := os.Rename(filepath.Join(dir, requestFile), filepath.Join(dir, "lost")); err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Join(dir, stateDir(), "fc-runner.db")
+	writeFile(t, state, "progress")
+
+	if out := fcx(t, "verify"); out.code != 3 || !strings.Contains(out.stderr, "--output") {
+		t.Errorf("exit %d: %s", out.code, out.stderr)
+	}
+	if runs, err := os.ReadFile(filepath.Join(dir, "runs")); err != nil || string(runs) != "1" {
+		t.Fatal("restarted with unverified inputs")
+	}
+	if data, err := os.ReadFile(state); err != nil || string(data) != "progress" {
+		t.Fatal("lost the interrupted state")
+	}
+}
+
+func TestVerifyPreservesUnexpectedFilesInARequestlessRefusal(t *testing.T) {
+	root := repo(t, "", "fake: verified", "")
+	notRunnable(t, root, "no_manifest", fcx(t, "verify"))
+	file := filepath.Join(runDir(t, root), evidenceDir, "unexpected.txt")
+	writeFile(t, file, "saved")
+
+	if out := fcx(t, "verify"); out.code != 3 || !strings.Contains(out.stderr, "--output") {
+		t.Errorf("exit %d: %s", out.code, out.stderr)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "saved" {
+		t.Fatal("discarded unrelated evidence")
+	}
+}

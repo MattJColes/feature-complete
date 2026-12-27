@@ -269,7 +269,7 @@ func (r *Runner) intentStage(ctx context.Context, s *state) error {
 			// The raw validation error can include untrusted model output.
 			const msg = "The intent reply failed its schema twice. Check the model and retry verification."
 			out, err = intent.Outcome{Skip: true, Spend: out.Spend, Reason: "no_criteria_attempted", Stopped: msg,
-				Warnings: append(out.Warnings, contract.Warning{Code: "criterion_dropped", Message: msg})}, nil
+				Warnings: append(out.Warnings, contract.Warning{Code: "intent_schema_failed", Message: msg})}, nil
 		} else if errors.As(err, &reasoned) {
 			out, err = intent.Outcome{Skip: true, Spend: out.Spend, Reason: reasoned.Reason(), Stopped: r.d.Evidence.Redact(err.Error())}, nil
 		}

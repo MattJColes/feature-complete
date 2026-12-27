@@ -1,10 +1,10 @@
-## feature-complete: failed (3 of 5 criteria verified)
+## feature-complete: failed (1 of 5 criteria verified)
 
 | # | Criterion | Result | Evidence |
 |---|-----------|--------|----------|
-| 1 | A CSV of every invoice they can see downloads | verified (stated) | video, photo, trace, request log, log, check |
+| 1 | A CSV of every invoice they can see downloads | unverified (stated) - missing outcome check | video, photo, trace, request log, log, check |
 | 2 | The CSV holds only March 2026 invoices | failed (stated) - check failed | video, photo, trace, request log, log, failed check |
-| 3 | Invoices from every account are returned | verified (stated) | request log, check |
+| 3 | Invoices from every account are returned | unverified (stated) - missing outcome check | request log, check |
 | 4 | The response is 403 | unverified (stated) - model unverified | request log |
 | 5 | An empty state reads 'No invoices yet' | verified (assumed) | video, photo, trace, request log, log, check |
 
@@ -42,6 +42,6 @@
 
 </details>
 
-Evidence: [full report](https://example.org/bundle). Model: `claude-sonnet-5-5`. Rules v2, rule V4.
+Evidence: [full report](https://example.org/bundle). Model: `claude-sonnet-5-5`. Rules v3, rule V4.
 
 <!-- fc-run:fc/1/github/github.com/acme/ledgerly/482/9f3c2a71d4e8b60c5a1f2e3d4c5b6a7980716253 -->

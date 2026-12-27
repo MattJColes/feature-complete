@@ -40,7 +40,7 @@ func TestGreetChangesUsePinnedShellImage(t *testing.T) {
 func TestCLIWithoutWebEndpoints(t *testing.T) {
 	run := verifyFixture(t, exportOptions{}, fixtureChange{
 		app: "greet", change: "welcome", message: "Welcome people by name",
-		model: &exportModel{t: t, criteria: `{"criteria":[{"given":"a name","when":"the user runs greet.sh Alice","then":"the greeting includes Alice","surface":"cli","risk":"medium","source":"stated","quote":"Welcome people by name"}]}`,
+		model: &exportModel{t: t, criteria: `{"criteria":[{"given":"a name","when":"the user runs greet.sh Alice","then":"the greeting includes Alice","expected":{"kind":"transcript","contains":"Welcome, Alice"},"surface":"cli","risk":"medium","source":"stated","quote":"Welcome people by name"}]}`,
 			turns: []loopTurn{
 				{"shell", `{"service":"tool","command":["sh","/greet.sh","Alice"]}`},
 				{"check", `{"evidence_id":"{{ev}}","contains":"Welcome, Alice"}`},
@@ -98,7 +98,7 @@ func TestWorkerReportsCompletionDuplicateAndTimeout(t *testing.T) {
 	deliver := loopTurn{"shell", `{"service":"tool","command":["sh","/jobs.sh","deliver"]}`}
 	run := verifyFixture(t, exportOptions{}, fixtureChange{
 		app: "greet", change: "worker", message: "Greet once and report a missing job",
-		model: &exportModel{t: t, criteria: `{"criteria":[{"given":"a greeting worker","when":"job 7 arrives twice and job 8 is missing","then":"job 7 completes once and job 8 times out","surface":"cli","risk":"medium","source":"stated","quote":"Greet once and report a missing job"}]}`,
+		model: &exportModel{t: t, criteria: `{"criteria":[{"given":"a greeting worker","when":"job 7 arrives twice and job 8 is missing","then":"job 7 completes once and job 8 times out","expected":{"kind":"transcript","contains":"job 7 completed: Welcome, Alice (effects=1)"},"surface":"cli","risk":"medium","source":"stated","quote":"Greet once and report a missing job"}]}`,
 			turns: []loopTurn{
 				deliver,
 				{"check", `{"evidence_id":"{{ev}}","contains":"job 7 completed: Welcome, Alice (effects=1)"}`},

@@ -23,6 +23,7 @@ type Gate struct {
 	FailOn  contract.Severity
 	Partial verdict.Partial
 	Allows  func(string) bool
+	BaseURL string
 }
 
 // Trusted renders the independently checked verdict, never the supplied reports.
@@ -62,10 +63,20 @@ func Recheck(b *Bundle, gate Gate) (*Trusted, error) {
 	if r.RulesVersion != verdict.RulesVersion {
 		return nil, fmt.Errorf("unsupported rules_version %d", r.RulesVersion)
 	}
-	facts, err := measure(b, gate)
+	root, err := os.OpenRoot(b.dir)
+	if err != nil {
+		return nil, fmt.Errorf("open bundle: %w", err)
+	}
+	defer root.Close()
+	facts, err := measure(root, b, gate)
 	if err != nil {
 		return nil, err
 	}
+	evidence, err := root.OpenRoot("evidence")
+	if err != nil {
+		return nil, fmt.Errorf("open evidence: %w", err)
+	}
+	defer evidence.Close()
 	if err := checkProbeFindings(r, facts.probe); err != nil {
 		return nil, fmt.Errorf("runner %s: %w", r.RunnerVersion, err)
 	}
@@ -80,7 +91,7 @@ func Recheck(b *Bundle, gate Gate) (*Trusted, error) {
 			return nil, fmt.Errorf("duplicate criterion %s", id)
 		}
 		seen[id] = true
-		if err := facts.check(cr); err != nil {
+		if err := facts.check(evidence, cr, gate.BaseURL); err != nil {
 			return nil, fmt.Errorf("runner %s, %s: %w", r.RunnerVersion, id, err)
 		}
 		in.Criteria = append(in.Criteria, verdict.Summary{Status: cr.Status, Attempted: cr.Attempts > 0})
@@ -114,13 +125,8 @@ type measured struct {
 	mutationID string
 }
 
-func measure(b *Bundle, gate Gate) (measured, error) {
+func measure(root *os.Root, b *Bundle, gate Gate) (measured, error) {
 	var m measured
-	root, err := os.OpenRoot(b.dir)
-	if err != nil {
-		return m, fmt.Errorf("open evidence: %w", err)
-	}
-	defer root.Close()
 	caps := evidencelimits.DefaultCaps()
 	files, err := inventory(root, caps.Bundle, b.local)
 	if err != nil {
@@ -176,7 +182,7 @@ func measure(b *Bundle, gate Gate) (measured, error) {
 	return m, nil
 }
 
-func (m measured) check(cr contract.CriterionResult) error {
+func (m measured) check(root *os.Root, cr contract.CriterionResult, baseURL string) error {
 	var attempts []verdict.Attempt
 	if cr.Attempts > 0 {
 		if len(cr.AttemptWindows) != 1 {
@@ -191,13 +197,22 @@ func (m measured) check(cr contract.CriterionResult) error {
 		return fmt.Errorf("unexpected attempt_windows")
 	}
 	var ids []string
-	for _, it := range verdict.ValidEvidence(cr.Criterion, attempts, m.index) {
+	valid := verdict.ValidEvidence(cr.Criterion, attempts, m.index)
+	for _, it := range valid {
 		ids = append(ids, it.ID)
 		if m.runtime[it.ID] {
 			attempts[0].RuntimeErrors = true
 		}
 	}
-	out := verdict.CriterionRule(verdict.CriterionInput{Criterion: cr.Criterion, Proposed: cr.ProposedStatus, Attempts: attempts}, m.index)
+	input := verdict.CriterionInput{Criterion: cr.Criterion, Proposed: cr.ProposedStatus, Attempts: attempts}
+	if len(attempts) > 0 {
+		proven, err := evidencefacts.VerifyOutcome(root, cr.Criterion, cr.AttemptWindows[0], baseURL, valid)
+		if err != nil {
+			return fmt.Errorf("verify outcome: %w", err)
+		}
+		input.OutcomeProven = proven
+	}
+	out := verdict.CriterionRule(input, m.index)
 	if out.Status != cr.Status || string(out.Rule) != cr.Rule || out.ReasonCode != cr.ReasonCode {
 		return fmt.Errorf("expected %s by %s (%s)", out.Status, out.Rule, out.ReasonCode)
 	}

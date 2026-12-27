@@ -34,8 +34,8 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 </style></head><body>
 <div class="notice">Sample report. The data and evidence are fake, recorded from a stand-in app to show the report format.</div>
 <header><div class="wrap">
-<h1>feature-complete: <span class="badge failed">failed</span> <span style="font-weight:400;color:var(--muted)">3 of 5 criteria verified</span></h1>
-<div class="meta">acme/ledgerly #482, "Export invoices as CSV" · head <code>9f3c2a71d4e8</code> · model <code>claude-sonnet-5-5</code> · rules v2, rule V4 · exit 1</div>
+<h1>feature-complete: <span class="badge failed">failed</span> <span style="font-weight:400;color:var(--muted)">1 of 5 criteria verified</span></h1>
+<div class="meta">acme/ledgerly #482, "Export invoices as CSV" · head <code>9f3c2a71d4e8</code> · model <code>claude-sonnet-5-5</code> · rules v3, rule V4 · exit 1</div>
 </div></header><main class="wrap">
 <h2>Warnings</h2><div class="card">
 <p style="margin:0 0 6px"><span class="tag">dependency_refused</span> The gateway refused metrics.test.</p>
@@ -43,10 +43,11 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 <h2>Outside calls</h2><ul class="card"><li>payments.test - fake file fc/fakes/payments.test.yml (HTTP 200) [ev-0035]</li><li>metrics.test - refused (HTTP 502) [ev-0035]</li><li>Fake file changed in this PR: fc/fakes/payments.test.yml</li>
 </ul>
 <h2>Criteria</h2><div class="crits" role="list">
-<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-1" data-target="d-ac-1"><div class="num">1</div><div class="gwt"><div><b>Given</b>a member of Acme on the Invoices page</div><div><b>When</b>they choose Export CSV</div><div><b>Then</b>a CSV of every invoice they can see downloads</div><div style="margin-top:4px"><span class="tag">ui</span><span class="tag">risk medium</span><span class="tag">stated</span></div></div><div><span class="badge verified">verified</span><div class="rule">C7 · ok</div></div></div>
+<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-1" data-target="d-ac-1"><div class="num">1</div><div class="gwt"><div><b>Given</b>a member of Acme on the Invoices page</div><div><b>When</b>they choose Export CSV</div><div><b>Then</b>a CSV of every invoice they can see downloads</div><div style="margin-top:4px"><span class="tag">ui</span><span class="tag">risk medium</span><span class="tag">stated</span></div></div><div><span class="badge unverified">unverified</span><div class="rule">C5 · missing_outcome_check</div></div></div>
 <div class="detail" id="d-ac-1">
 <div class="why">From the pull request: "Members can export their invoices as CSV."</div>
 <div class="why">Model proposed <b>verified</b>: After Export CSV the status read &#39;Exported 24 invoices to invoices.csv&#39;, which matches the 24 invoices the member can see. The check over the snapshot passed.</div>
+<div class="why"><b>Why unverified:</b> no passing check proved the expected outcome. Record the effect and check the expected result in the same attempt.</div>
 <div class="media">
 <figure><img loading="lazy" src="evidence/ac-1/a1/final-photo.png" alt="Photo after the last action of ac-1, at http://app:3000/invoices"><figcaption>ev-0007 · photo · desktop</figcaption></figure>
 <figure><video controls preload="metadata" src="evidence/ac-1/a1/video.mp4" aria-label="Recording of attempt 1 of ac-1"></video><figcaption>ev-0008 · Recording of attempt 1 of ac-1</figcaption></figure>
@@ -75,10 +76,11 @@ th{color:var(--muted);font-weight:600}td code{font-size:12px;word-break:break-al
 <tr><td>ev-0020</td><td>network</td><td>Requests of attempt 1 of ac-2</td><td><a href="evidence/ac-2/a1/network.har.zip">ac-2/a1/network.har.zip</a></td></tr>
 </tbody></table>
 </div>
-<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-3" data-target="d-ac-3"><div class="num">3</div><div class="gwt"><div><b>Given</b>an admin</div><div><b>When</b>they list invoices for all accounts</div><div><b>Then</b>invoices from every account are returned</div><div style="margin-top:4px"><span class="tag">api</span><span class="tag">risk low</span><span class="tag">stated</span></div></div><div><span class="badge verified">verified</span><div class="rule">C7 · ok</div></div></div>
+<div class="crit" role="listitem" tabindex="0" aria-expanded="false" aria-controls="d-ac-3" data-target="d-ac-3"><div class="num">3</div><div class="gwt"><div><b>Given</b>an admin</div><div><b>When</b>they list invoices for all accounts</div><div><b>Then</b>invoices from every account are returned</div><div style="margin-top:4px"><span class="tag">api</span><span class="tag">risk low</span><span class="tag">stated</span></div></div><div><span class="badge unverified">unverified</span><div class="rule">C5 · missing_outcome_check</div></div></div>
 <div class="detail" id="d-ac-3">
 <div class="why">From the pull request: "Admins see all accounts&#39; invoices."</div>
 <div class="why">Model proposed <b>verified</b>: The admin&#39;s request answered 200 with invoices from both Acme Pty Ltd and Globex, and the check passed.</div>
+<div class="why"><b>Why unverified:</b> no passing check proved the expected outcome. Record the effect and check the expected result in the same attempt.</div>
 <table><thead><tr><th>ID</th><th>Kind</th><th>What it shows</th><th>File</th></tr></thead><tbody>
 <tr><td>ev-0021</td><td>network</td><td>GET /api/invoices returned 200</td><td><a href="evidence/ac-3/a1/t01-c1-http.json">ac-3/a1/t01-c1-http.json</a></td></tr>
 <tr><td>ev-0022</td><td>check</td><td>Check over ev-0021: pass</td><td><a href="evidence/ac-3/a1/t02-c1-check.json">ac-3/a1/t02-c1-check.json</a></td></tr>
