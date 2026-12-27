@@ -135,6 +135,52 @@ func checkOutput(t *testing.T, stream []byte, dir string) (contract.Result, []co
 	return res, events
 }
 
+// The notes archive demo stopped on truncated proposal JSON. Script just
+// the provider boundary and exercise intent, retry, usage and result writing.
+func TestNotesArchiveTruncatedProposal(t *testing.T) {
+	read := func(name string) []byte {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join("../../../testdata/apps/notes-changes/archive", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	desc := strings.TrimSpace(string(read("description.md")))
+	title, body, _ := strings.Cut(desc, "\n")
+	path, dir := request(t, func(r map[string]any) {
+		delete(r, "feature_map_path")
+		change := r["change"].(map[string]any)
+		change["title"], change["body"] = title, strings.TrimSpace(body)
+		change["commits"].([]any)[0].(map[string]any)["message"] = desc
+		change["files"] = []contract.ChangedFile{{Path: "notes/app.py", Status: "modified"}}
+	})
+	if err := os.WriteFile(filepath.Join(dir, "change.diff"), read("change.diff"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := &replies{by: map[string]string{
+		"classify_change":  `{"class":"runtime","reason":"Adds archive actions."}`,
+		"propose_criteria": `{"criteria":[{"given":"private fixture fragment`,
+	}}
+	var stdout, stderr bytes.Buffer
+	if err := runRequest(t.Context(), path, &stdout, &stderr, scriptedDeps(m)); err != nil {
+		t.Fatal(err)
+	}
+	res, _ := checkOutput(t, stdout.Bytes(), dir)
+	if res.Verdict != contract.VerdictNotRunnable || res.Reason != "no_criteria_attempted" || !slices.ContainsFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "intent_schema_failed" }) {
+		t.Fatalf("unexpected verdict %s (%s), warnings %v", res.Verdict, res.Reason, res.Warnings)
+	}
+	if len(m.calls) != 3 || !strings.HasSuffix(m.calls[0], "/classify_change") || !strings.HasSuffix(m.calls[1], "/propose_criteria") || m.calls[2] != m.calls[1] {
+		t.Fatalf("unexpected intent sequence: %v", m.calls)
+	}
+	if u := res.Usage; u == nil || u.ModelCalls == nil || *u.ModelCalls != 3 || u.InputTokens == nil || *u.InputTokens != 30 || u.OutputTokens == nil || *u.OutputTokens != 15 {
+		t.Fatalf("calls %v usage %+v", m.calls, u)
+	}
+	if strings.Contains(stdout.String()+stderr.String()+fmt.Sprint(res), "private fixture fragment") {
+		t.Fatal("raw model reply escaped")
+	}
+}
+
 func TestRunWithoutModelCredentialsStillWritesAResult(t *testing.T) {
 	path, dir := request(t, nil)
 	var stdout, stderr bytes.Buffer
@@ -284,51 +330,5 @@ func TestAnOversizedRequestIsRefused(t *testing.T) {
 	}
 	if _, err := readRequest(path); err == nil || !strings.Contains(err.Error(), "over") {
 		t.Errorf("readRequest: %v, want it refused for size", err)
-	}
-}
-
-// The notes archive demo stopped on truncated proposal JSON. Script just
-// the provider boundary and exercise intent, retry, usage and result writing.
-func TestNotesArchiveTruncatedProposal(t *testing.T) {
-	read := func(name string) []byte {
-		t.Helper()
-		raw, err := os.ReadFile(filepath.Join("../../../testdata/apps/notes-changes/archive", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return raw
-	}
-	desc := strings.TrimSpace(string(read("description.md")))
-	title, body, _ := strings.Cut(desc, "\n")
-	path, dir := request(t, func(r map[string]any) {
-		delete(r, "feature_map_path")
-		change := r["change"].(map[string]any)
-		change["title"], change["body"] = title, strings.TrimSpace(body)
-		change["commits"].([]any)[0].(map[string]any)["message"] = desc
-		change["files"] = []contract.ChangedFile{{Path: "notes/app.py", Status: "modified"}}
-	})
-	if err := os.WriteFile(filepath.Join(dir, "change.diff"), read("change.diff"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	m := &replies{by: map[string]string{
-		"classify_change":  `{"class":"runtime","reason":"Adds archive actions."}`,
-		"propose_criteria": `{"criteria":[{"given":"private fixture fragment`,
-	}}
-	var stdout, stderr bytes.Buffer
-	if err := runRequest(t.Context(), path, &stdout, &stderr, scriptedDeps(m)); err != nil {
-		t.Fatal(err)
-	}
-	res, _ := checkOutput(t, stdout.Bytes(), dir)
-	if res.Verdict != contract.VerdictNotRunnable || res.Reason != "no_criteria_attempted" || !slices.ContainsFunc(res.Warnings, func(w contract.Warning) bool { return w.Code == "intent_schema_failed" }) {
-		t.Fatalf("unexpected verdict %s (%s), warnings %v", res.Verdict, res.Reason, res.Warnings)
-	}
-	if len(m.calls) != 3 || !strings.HasSuffix(m.calls[0], "/classify_change") || !strings.HasSuffix(m.calls[1], "/propose_criteria") || m.calls[2] != m.calls[1] {
-		t.Fatalf("unexpected intent sequence: %v", m.calls)
-	}
-	if u := res.Usage; u == nil || u.ModelCalls == nil || *u.ModelCalls != 3 || u.InputTokens == nil || *u.InputTokens != 30 || u.OutputTokens == nil || *u.OutputTokens != 15 {
-		t.Fatalf("calls %v usage %+v", m.calls, u)
-	}
-	if strings.Contains(stdout.String()+stderr.String()+fmt.Sprint(res), "private fixture fragment") {
-		t.Fatal("raw model reply escaped")
 	}
 }
