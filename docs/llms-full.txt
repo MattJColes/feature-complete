@@ -6518,7 +6518,7 @@ The summary has a fixed shape, in this order:
 
 1. A heading: `## feature-complete: <verdict> (<n> of <m> criteria verified)`.
 2. For a `not_runnable` or `not_applicable` run, a `**Reason:**` line, such as `boot failed`.
-3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(stated)` or [`(assumed)`](glossary.md#assumed-criterion), and the reason code unless it is `ok`. `Evidence` lists the kinds of valid evidence behind it.
+3. A table of [criteria](glossary.md#criterion), with four columns. `#` is the criterion's number. `Criterion` is its Then clause. `Result` is its status, `(stated)` or [`(assumed)`](glossary.md#assumed-criterion), and the reason code unless it is `ok`. If `edited_by_author` is true, the table and both CLI views add `edited by author` after the source. `Evidence` lists the kinds of valid evidence behind it.
 4. A `**Tests:**` line from the [test audit](glossary.md#test-audit): the test command, its outcome and counts, the [revert check](glossary.md#revert-check), the [forward check](glossary.md#forward-check) when the change edited or deleted tests, and any criterion no new test covers. It also gives the [mutation check](glossary.md#mutation-check) score, or the reason the check was skipped. It reads `not run.` when there was no test audit.
 5. A Security line when the result has a `security` summary. It shows the
    [security probe](glossary.md#security-probe) level, confirmed hits and
