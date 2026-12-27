@@ -171,3 +171,102 @@ func TestPlainTestTranscriptMayStartWithJUnit(t *testing.T) {
 		t.Fatal("rejected JUnit transcript")
 	}
 }
+
+func parentDigest(t *testing.T, dir string) string {
+	t.Helper()
+	h := sha256.New()
+	for _, name := range []string{resultName, indexName} {
+		raw, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(raw)
+		h.Write(sum[:])
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
+}
+
+func TestOpenParentBindsTheHeadAndExactDocuments(t *testing.T) {
+	dir := sampleBundle(t)
+	key := openedSample(t, dir).Result.RunKey
+	digest := parentDigest(t, dir)
+	parent, err := OpenParent(dir, sampleGate(), key, digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parent.Digest() != digest || len(parent.Result.Criteria) != 5 || len(parent.Index.Items) == 0 {
+		t.Fatal("expected the checked parent and its original document digest")
+	}
+	if b, err := OpenParent(dir, sampleGate(), key[:len(key)-1]+"4", digest); err == nil || b != nil {
+		t.Fatal("accepted evidence for a different head")
+	}
+	for _, name := range []string{resultName, indexName} {
+		t.Run(name, func(t *testing.T) {
+			copyDir := sampleBundle(t)
+			root, err := os.OpenRoot(copyDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer root.Close()
+			raw, err := root.ReadFile(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := root.WriteFile(name, append(raw, '\n'), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if b, err := OpenParent(copyDir, sampleGate(), key, digest); err == nil || b != nil {
+				t.Fatal("accepted re-encoded documents against the original digest")
+			}
+		})
+	}
+}
+
+func TestOpenParentRequiresReplayableEvidenceEvenWithAMatchingDigest(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		edit func(*contract.Result)
+	}{
+		{"other contract", func(r *contract.Result) { r.ContractVersion = "5.1" }},
+		{"different rules", func(r *contract.Result) { r.RulesVersion++ }},
+		{"missing attempts", func(r *contract.Result) { r.Criteria = []contract.CriterionResult{} }},
+		{"unattempted", func(r *contract.Result) { r.Criteria[0].Attempts = 0 }},
+		{"missing window", func(r *contract.Result) { r.Criteria[0].AttemptWindows = nil }},
+		{"outside run", func(r *contract.Result) { r.Criteria[0].AttemptWindows[0].StartedAt = r.StartedAt.Add(-1) }},
+		{"missing evidence", func(r *contract.Result) { r.Criteria[0].EvidenceIDs = []string{} }},
+		{"invented verdict", func(r *contract.Result) { r.Verdict = contract.VerdictVerified }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := sampleBundle(t)
+			r := openedSample(t, dir).Result
+			tc.edit(&r)
+			raw, err := json.Marshal(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, resultName), raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if b, err := OpenParent(dir, sampleGate(), r.RunKey, parentDigest(t, dir)); err == nil || b != nil {
+				t.Fatal("accepted an invalid correction parent")
+			}
+		})
+	}
+}
+
+func TestOpenParentRejectsDroppedEvidence(t *testing.T) {
+	dir := sampleBundle(t)
+	index := openedSample(t, dir).Index
+	index.Dropped = []contract.DroppedEvidence{{Path: "video.mp4", Size: 1025, Cap: 1024}}
+	raw, err := json.Marshal(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, indexName), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	parent := openedSample(t, dir)
+	if b, err := OpenParent(dir, sampleGate(), index.RunKey, parent.Digest()); err == nil || b != nil {
+		t.Fatal("accepted a correction parent with dropped evidence")
+	}
+}
