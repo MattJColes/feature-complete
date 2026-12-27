@@ -44,6 +44,26 @@ HTTP are 1.0 targets. Other combinations are preview.
    On a miss preserve redacted diagnostics, stop that arm and link a blocker.
    Report the failed denominator and any skips alongside timing ranges.
 
+### Check the scripted fixtures before qualification
+
+Run from a clean checkout with Docker and the test images available.
+
+```sh
+FC_REQUIRE_DOCKER=1 go test -race -count=1 -v -timeout 30m ./tests \
+  -run '^Test(VerifyACSVExportThatIgnoresItsFilter|CLIWithoutWebEndpoints|WorkerReportsCompletionDuplicateAndTimeout)$'
+```
+
+Each test runs serially and then with two slots. The local model fixture
+waits after the first command in one slot and before the first command in
+the other. The model request deadline bounds the wait. Check the attempt
+windows, ordered results and evidence ownership. The worker test also reads
+the queue file to count effects. Keep the failed invoice date check as a
+negative control.
+
+This smoke test covers one pair per workload. It does not measure host
+peaks, exercise the browser, simulate interruption or replace the registered
+18 runs. Keep the results separate from the qualification record.
+
 ## Support and withdrawal
 
 MattJColes owns triage, patches and rollback for the latest minor release.

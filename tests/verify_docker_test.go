@@ -2,6 +2,7 @@ package tests
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -38,8 +39,10 @@ const (
 // export change: triage, criteria, one tool loop per criterion, the test
 // audit and any visual judgement.
 type exportModel struct {
-	criteria string
-	turns    []loopTurn
+	criteria    string
+	turns       []loopTurn
+	byCriterion map[string][]loopTurn
+	afterFirst  chan struct{}
 
 	t     *testing.T
 	mu    sync.Mutex
@@ -130,7 +133,10 @@ func (m *exportModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "judge_visual_change":
 		input = `{"explained": true, "criteria": ["ac-1"], "reasoning": "The export is new."}`
 	case "":
-		name, input = m.exercise(req)
+		name, input = m.exercise(r.Context(), req)
+		if r.Context().Err() != nil {
+			return
+		}
 	}
 	m.mu.Lock()
 	m.calls = append(m.calls, req.Model+"/"+name)
@@ -155,7 +161,7 @@ func (m *exportModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // exercise answers a turn of a criterion's tool loop. The criterion comes
 // from the opening message and the turn from the conversation's length, so
 // a retried attempt follows the same script.
-func (m *exportModel) exercise(req anthropicRequest) (string, string) {
+func (m *exportModel) exercise(ctx context.Context, req anthropicRequest) (string, string) {
 	if len(req.Messages) == 0 {
 		return "", ""
 	}
@@ -164,12 +170,33 @@ func (m *exportModel) exercise(req anthropicRequest) (string, string) {
 		return "", ""
 	}
 	script := m.turns
-	if script == nil {
+	if m.byCriterion != nil {
+		script = m.byCriterion[opening[1]]
+	}
+	if m.byCriterion == nil && script == nil {
 		script = exerciseScript(opening[1])
 	}
 	turn := len(req.Messages) / 2 // user, then assistant and user per turn
 	if turn >= len(script) {
 		return "", ""
+	}
+	// Rendezvous after ac-1 writes and before ac-2 reads. A shared
+	// sandbox would expose the first criterion's state to the second.
+	if m.afterFirst != nil {
+		switch {
+		case opening[1] == "ac-1" && turn == 1:
+			select {
+			case m.afterFirst <- struct{}{}:
+			case <-ctx.Done():
+				return "", ""
+			}
+		case opening[1] == "ac-2" && turn == 0:
+			select {
+			case <-m.afterFirst:
+			case <-ctx.Done():
+				return "", ""
+			}
+		}
 	}
 	var all []string
 	var observation string
@@ -243,7 +270,12 @@ type exportRun struct {
 // fcx exits 1.
 func verifyExport(t *testing.T, extra map[string]string) *exportRun {
 	t.Helper()
-	return verifyFixture(t, exportOptions{extra: extra}, fixtureChange{
+	return verifyInvoices(t, exportOptions{extra: extra})
+}
+
+func verifyInvoices(t *testing.T, o exportOptions) *exportRun {
+	t.Helper()
+	return verifyFixture(t, o, fixtureChange{
 		app: "invoices", change: "export", message: exportTitle + "\n\n" + exportBody,
 		model: &exportModel{t: t}, exit: 1,
 	})
@@ -252,6 +284,7 @@ func verifyExport(t *testing.T, extra map[string]string) *exportRun {
 // exportOptions vary the export run.
 type exportOptions struct {
 	disableSynthesis bool
+	parallel         bool
 	// extra are files committed with the change.
 	extra map[string]string
 }
@@ -270,6 +303,9 @@ func verifyFixture(t *testing.T, o exportOptions, fixture fixtureChange) *export
 		t.Fatal(err)
 	}
 	r := &exportRun{model: fixture.model}
+	if o.parallel {
+		r.model.afterFirst = make(chan struct{})
+	}
 	srv := httptest.NewUnstartedServer(r.model)
 	modelURL := ""
 	if mode.Container() {
@@ -301,6 +337,9 @@ func verifyFixture(t *testing.T, o exportOptions, fixture fixtureChange) *export
 	manifest, err := os.ReadFile(filepath.Join(app, ".feature-complete.yml"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if o.parallel {
+		manifest = append(manifest, "parallelism: 2\n"...)
 	}
 	if o.disableSynthesis {
 		manifest = append(manifest, "dependencies: {synthesise: false}\n"...)
@@ -366,20 +405,25 @@ func (r *exportRun) result(t *testing.T) contract.Result {
 // promises, so the run fails on that criterion, exits 1 and links evidence
 // that exists.
 func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
-	r := verifyExport(t, nil)
+	t.Run("serial", func(t *testing.T) { checkInvoiceIsolation(t, false) })
+	t.Run("parallel", func(t *testing.T) { checkInvoiceIsolation(t, true) })
+}
+
+func checkInvoiceIsolation(t *testing.T, parallel bool) {
+	t.Helper()
+	r := verifyInvoices(t, exportOptions{disableSynthesis: true, parallel: parallel})
 	dir, model, stderr := r.dir, r.model, &r.stderr
 	res := r.result(t)
 	if res.Verdict != contract.VerdictFailed || res.Gate.ExitCode != 1 {
 		t.Errorf("verdict %s, exit code %d, want failed and 1", res.Verdict, res.Gate.ExitCode)
 	}
-	byID := map[string]contract.CriterionResult{}
-	for _, c := range res.Criteria {
-		byID[c.Criterion.ID] = c
+	var idx contract.EvidenceIndex
+	readJSON(t, filepath.Join(dir, "evidence", "evidence.json"), &idx)
+	checkPairIsolation(t, res, idx, parallel)
+	first, filter := res.Criteria[0], res.Criteria[1]
+	if first.Status != contract.StatusVerified {
+		t.Errorf("ac-1 is %s by %s (%s), want verified", first.Status, first.Rule, first.ReasonCode)
 	}
-	if c := byID["ac-1"]; c.Status != contract.StatusVerified {
-		t.Errorf("ac-1 is %s by %s (%s), want verified", c.Status, c.Rule, c.ReasonCode)
-	}
-	filter := byID["ac-2"]
 	if filter.Status != contract.StatusFailed || filter.Rule != "C2" {
 		t.Errorf("ac-2 is %s by %s (%s), want failed by C2", filter.Status, filter.Rule, filter.ReasonCode)
 	}
@@ -394,14 +438,6 @@ func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
 		t.Errorf("tests %+v, revert check %+v, want a passing suite and a revert check that ran the test", tests, tests.RevertCheck)
 	}
 
-	raw, err := os.ReadFile(filepath.Join(dir, "evidence", "evidence.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var idx contract.EvidenceIndex
-	if err := json.Unmarshal(raw, &idx); err != nil {
-		t.Fatal(err)
-	}
 	var checks []string
 	for _, it := range idx.Items {
 		if it.CriterionID == "ac-2" && it.Kind == contract.EvidenceCheck {
@@ -453,6 +489,44 @@ func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
 	model.mu.Unlock()
 }
 
+func checkPairIsolation(t *testing.T, res contract.Result, idx contract.EvidenceIndex, parallel bool) {
+	t.Helper()
+	if len(res.Criteria) != 2 || res.Criteria[0].Criterion.ID != "ac-1" || res.Criteria[1].Criterion.ID != "ac-2" {
+		t.Fatalf("expected ac-1 then ac-2, got %+v", res.Criteria)
+	}
+	first, second := res.Criteria[0], res.Criteria[1]
+	if len(first.AttemptWindows) != 1 || len(second.AttemptWindows) != 1 {
+		t.Fatalf("missing standing attempts: %v %v", first.AttemptWindows, second.AttemptWindows)
+	}
+	a, b := first.AttemptWindows[0], second.AttemptWindows[0]
+	for _, w := range []contract.AttemptWindow{a, b} {
+		if w.StartedAt.IsZero() || !w.StartedAt.Before(w.FinishedAt) {
+			t.Fatalf("empty or reversed attempt window: %+v", w)
+		}
+	}
+	if !parallel && b.StartedAt.Before(a.FinishedAt) {
+		t.Fatalf("serial attempts ran out of order: %v %v", a, b)
+	}
+	if overlap := a.StartedAt.Before(b.FinishedAt) && b.StartedAt.Before(a.FinishedAt); overlap != parallel {
+		t.Errorf("attempt overlap = %t, want %t: %v %v", overlap, parallel, a, b)
+	}
+
+	owners := make(map[string]string)
+	for _, it := range idx.Items {
+		owners[it.ID] = it.CriterionID
+	}
+	for _, c := range res.Criteria {
+		if len(c.EvidenceIDs) == 0 {
+			t.Errorf("no evidence for %s", c.Criterion.ID)
+		}
+		for _, id := range c.EvidenceIDs {
+			if owners[id] != c.Criterion.ID {
+				t.Errorf("%s cited %s owned by %q", c.Criterion.ID, id, owners[id])
+			}
+		}
+	}
+}
+
 // brokenTest is a test the change adds that fails on the head build.
 const brokenTest = `package main
 
@@ -488,5 +562,18 @@ func TestVerifyAChangeWhoseTestsFailStillGetsAVerdict(t *testing.T) {
 		t.Errorf("the suite finding points at %s:%d, want broken_test.go:5", suite.Path, suite.Line)
 	case !strings.Contains(suite.Body, "TestExportRoundsPence"):
 		t.Errorf("the suite finding does not name the failing test: %q", suite.Body)
+	}
+}
+
+func TestCancelledParallelModelRequestStopsWaiting(t *testing.T) {
+	m := exportModel{t: t, afterFirst: make(chan struct{})}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var req anthropicRequest
+	if err := json.Unmarshal([]byte(`{"messages":[{"role":"user","content":"Criterion ac-2"}]}`), &req); err != nil {
+		t.Fatal(err)
+	}
+	if tool, _ := m.exercise(ctx, req); tool != "" {
+		t.Fatalf("cancelled request ran %s", tool)
 	}
 }

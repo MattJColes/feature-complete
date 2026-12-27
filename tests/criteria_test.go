@@ -150,7 +150,7 @@ func TestExportChecksUseTheSameRecordedExchange(t *testing.T) {
 	]}`), &req); err != nil {
 		t.Fatal(err)
 	}
-	tool, raw := m.exercise(req)
+	tool, raw := m.exercise(t.Context(), req)
 	var check map[string]string
 	if tool != "check" || json.Unmarshal([]byte(raw), &check) != nil || len(check) != 2 || check["evidence_id"] != "ev-0002" || check["contains"] != "Acme,500,2026-01-10" {
 		t.Fatalf("want the expected check on the export, got %s %s", tool, raw)
