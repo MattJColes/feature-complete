@@ -31,3 +31,24 @@ A new `/fc criteria` comment from a verified writer on an open pull request SHAL
 - **THEN** GitHub must still report the same unedited comment, user ID, write access and open same-repository pull request at the same base tip and head
 - **AND** the prior artifact must still belong to the approved successful default-branch post run and attempt and be unexpired
 - **AND** passing these checks alone cannot authorise dispatch or establish the artifact contents
+
+#### Scenario: Prepare the same edit twice
+- **WHEN** independently resolved CI inputs, trusted parent bytes and the original comment still match
+- **THEN** the host derives the same replay key from the post and comment identities, exact comment digest, inputs, parent digest, full list and selection
+- **AND** it excludes the edited criteria's old attempts and keeps only evidence cited by unchanged criteria
+- **AND** a different title, description, base tip, diff, feature map, effective configuration or tool version prevents reuse
+- **AND** the key alone does not reserve a run or authorise publication
+
+#### Scenario: Edit an already corrected run
+- **WHEN** a second edit retains a window older than its immediate parent
+- **THEN** reuse requires an authenticated match to the original source run and its unexpired evidence
+- **AND** a missing source, changed window, altered file or unsupported contract leaves the prior report unchanged
+
+#### Scenario: Two deliveries race
+- **WHEN** two deliveries try to reserve the same published parent
+- **THEN** a duplicate returns the recorded attempt and a competing comment cannot start against the reserved parent
+- **AND** cancellation leaves the prior report in place and replaying the cancelled delivery starts no new attempt
+
+#### Scenario: An edit targets a disabled surface
+- **WHEN** the list includes a surface that the base manifest disables
+- **THEN** the host rejects the whole correction before the runner can drop a row

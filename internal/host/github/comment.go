@@ -15,6 +15,7 @@ import (
 type CommentEvent struct {
 	Action     string
 	Repository struct {
+		ID       int64
 		FullName string `json:"full_name"`
 		Branch   string `json:"default_branch"`
 	}
@@ -22,11 +23,17 @@ type CommentEvent struct {
 		Number int
 		Pull   *struct{ URL string } `json:"pull_request"`
 	}
-	Sender  struct{ Login string }
+	Sender struct {
+		ID    int64
+		Login string
+	}
 	Comment struct {
 		ID   int64
 		Body string
-		User struct{ Login, Type string }
+		User struct {
+			ID          int64
+			Login, Type string
+		}
 	}
 }
 

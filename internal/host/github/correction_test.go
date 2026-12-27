@@ -6,13 +6,15 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
 )
 
 const edit = "/fc criteria\n1. [api] Given a cart | When I pay | Then paid"
 
-func correctionOrigin() CorrectionOrigin {
-	return CorrectionOrigin{RepositoryID: 5, WorkflowID: 11, PostRun: 12, Attempt: 2, ArtifactID: 13,
-		Branch: "main", PostSHA: testBase, BaseTip: testBase, Head: testHead, CommentID: 14, WriterID: 15,
+func correctionOrigin() correctionSource {
+	return correctionSource{PostSource: PostSource{RepositoryID: 5, WorkflowID: 11, PostRun: 12, Attempt: 2, ArtifactID: 13,
+		Branch: "main", PostSHA: testBase, BaseTip: testBase, Head: testHead}, CommentID: 14, WriterID: 15,
 		Writer: "amy", Body: edit}
 }
 
@@ -60,13 +62,17 @@ func TestCorrectionOriginIsCheckedAgainstGitHub(t *testing.T) {
 		{"other writer", `"id":15`, `"id":20`},
 		{"lost permission", "write", "read"},
 		{"closed", "open", "closed"},
+		{"changed title", `"state":"open"`, `"state":"open","title":"changed"`},
+		{"changed description", `"state":"open"`, `"state":"open","body":"changed"`},
+		{"renamed head", `"head":{"sha"`, `"head":{"ref":"renamed","sha"`},
+		{"retargeted base", `"base":{"sha"`, `"base":{"ref":"release","sha"`},
 		{"moved head", testHead, testBase},
 		{"moved base", `"base":{"sha":"` + testBase, `"base":{"sha":"` + testHead},
 		{"fork", `"head":{"sha":"` + testHead + `","repo":{"full_name":"acme/app"`, `"head":{"sha":"` + testHead + `","repo":{"full_name":"else/app"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := correctionGateway(t, func(raw string) string { return strings.ReplaceAll(raw, tc.from, tc.to) })
-			err := g.CheckCorrectionOrigin(t.Context(), correctionOrigin(), now)
+			err := g.checkCorrectionOrigin(t.Context(), correctionOrigin(), contract.Request{}, now)
 			if (err == nil) != (tc.name == "unchanged") {
 				t.Fatalf("origin check: %v", err)
 			}
