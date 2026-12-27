@@ -6,13 +6,15 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/MattJColes/feature-complete/internal/contract"
 )
 
 const edit = "/fc criteria\n1. [api] Given a cart | When I pay | Then paid"
 
-func correctionOrigin() CorrectionOrigin {
-	return CorrectionOrigin{RepositoryID: 5, WorkflowID: 11, PostRun: 12, Attempt: 2, ArtifactID: 13,
-		Branch: "main", PostSHA: testBase, BaseTip: testBase, Head: testHead, CommentID: 14, WriterID: 15,
+func correctionOrigin() correctionSource {
+	return correctionSource{PostSource: PostSource{RepositoryID: 5, WorkflowID: 11, PostRun: 12, Attempt: 2, ArtifactID: 13,
+		Branch: "main", PostSHA: testBase, BaseTip: testBase, Head: testHead}, CommentID: 14, WriterID: 15,
 		Writer: "amy", Body: edit}
 }
 
@@ -66,7 +68,7 @@ func TestCorrectionOriginIsCheckedAgainstGitHub(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := correctionGateway(t, func(raw string) string { return strings.ReplaceAll(raw, tc.from, tc.to) })
-			err := g.CheckCorrectionOrigin(t.Context(), correctionOrigin(), now)
+			err := g.checkCorrectionOrigin(t.Context(), correctionOrigin(), contract.Request{}, now)
 			if (err == nil) != (tc.name == "unchanged") {
 				t.Fatalf("origin check: %v", err)
 			}

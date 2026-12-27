@@ -31,3 +31,10 @@ A new `/fc criteria` comment from a verified writer on an open pull request SHAL
 - **THEN** GitHub must still report the same unedited comment, user ID, write access and open same-repository pull request at the same base tip and head
 - **AND** the prior artifact must still belong to the approved successful default-branch post run and attempt and be unexpired
 - **AND** passing these checks alone cannot authorise dispatch or establish the artifact contents
+
+#### Scenario: Prepare the same edit twice
+- **WHEN** independently resolved CI inputs, trusted parent bytes and the original comment still match
+- **THEN** the host derives the same replay key from the post and comment identities, exact comment digest, inputs, parent digest, full list and selection
+- **AND** it excludes the edited criteria's old attempts and keeps only evidence cited by unchanged criteria
+- **AND** a different title, description, base tip, diff, feature map, effective configuration or tool version prevents reuse
+- **AND** the key alone does not reserve a run or authorise publication

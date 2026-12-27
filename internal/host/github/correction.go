@@ -6,21 +6,26 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MattJColes/feature-complete/internal/contract"
+
 	"github.com/MattJColes/feature-complete/internal/host/slash"
 )
 
-// CorrectionOrigin combines trusted post-job coordinates and a created
-// comment event. Never populate it from the downloaded evidence bundle.
-type CorrectionOrigin struct {
+// PostSource identifies a trusted post job independently of its download.
+type PostSource struct {
 	RepositoryID, WorkflowID, PostRun, Attempt, ArtifactID int64
 	Branch, PostSHA, BaseTip, Head                         string
-	CommentID, WriterID                                    int64
-	Writer, Body                                           string
 }
 
-// CheckCorrectionOrigin rechecks the original writer, revisions and post
+type correctionSource struct {
+	PostSource
+	CommentID, WriterID int64
+	Writer, Body        string
+}
+
+// checkCorrectionOrigin rechecks the original writer, revisions and post
 // artifact. This does not validate the artifact bytes or authorise dispatch.
-func (g *Gateway) CheckCorrectionOrigin(ctx context.Context, o CorrectionOrigin, now time.Time) error {
+func (g *Gateway) checkCorrectionOrigin(ctx context.Context, o correctionSource, req contract.Request, now time.Time) error {
 	if o.RepositoryID <= 0 || o.WorkflowID <= 0 || o.PostRun <= 0 || o.Attempt <= 0 || o.ArtifactID <= 0 ||
 		o.Branch == "" || !fullSHA.MatchString(o.PostSHA) || !fullSHA.MatchString(o.Head) || !fullSHA.MatchString(o.BaseTip) ||
 		o.CommentID <= 0 || o.WriterID <= 0 || o.Writer == "" || !slash.ValidCriteria(o.Body) || now.IsZero() {
@@ -33,12 +38,16 @@ func (g *Gateway) CheckCorrectionOrigin(ctx context.Context, o CorrectionOrigin,
 		return err
 	}
 	var pr struct {
-		Number     int
-		State      string
-		Head, Base revision
+		Number      int
+		State       string
+		Head, Base  revision
+		Title, Body string
 	}
 	if err := g.get(ctx, g.pull(), &pr); err != nil {
 		return err
+	}
+	if pr.Title != req.Change.Title || pr.Body != req.Change.Body || pr.Head.Ref != req.Head.Ref || pr.Base.Ref != req.Base.Ref {
+		return fmt.Errorf("pull request changed while preparing correction")
 	}
 	if pr.Number != g.loc.Number || pr.State != "open" || pr.Head.SHA != o.Head || pr.Base.SHA != o.BaseTip ||
 		!strings.EqualFold(pr.Base.Repo.FullName, g.loc.Repo) || !strings.EqualFold(pr.Head.Repo.FullName, g.loc.Repo) {
@@ -47,7 +56,7 @@ func (g *Gateway) CheckCorrectionOrigin(ctx context.Context, o CorrectionOrigin,
 	return nil
 }
 
-func (g *Gateway) checkWriter(ctx context.Context, o CorrectionOrigin) error {
+func (g *Gateway) checkWriter(ctx context.Context, o correctionSource) error {
 	var c struct {
 		ID   int64
 		User struct {
@@ -77,7 +86,7 @@ func (g *Gateway) checkWriter(ctx context.Context, o CorrectionOrigin) error {
 	return nil
 }
 
-func (g *Gateway) checkPostArtifact(ctx context.Context, o CorrectionOrigin, now time.Time) error {
+func (g *Gateway) checkPostArtifact(ctx context.Context, o correctionSource, now time.Time) error {
 	var run struct {
 		ID                              int64
 		Workflow                        int64 `json:"workflow_id"`
