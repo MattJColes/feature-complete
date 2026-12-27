@@ -217,7 +217,7 @@ func verifyCorrectionReport(t *testing.T, parentDir, childDir string, parent *ar
 	if strings.Count(report.Markdown(render.MarkdownOptions{}), "edited by author") != 1 {
 		t.Fatal("missing or repeated author edit")
 	}
-	if got, err := artifact.RecheckCorrection(childDir, gate, checked, strings.Replace(correctionBody, "2 rows", "7 rows", 1)); err == nil || got != nil {
+	if got, err := artifact.RecheckCorrection(childDir, gate, checked, strings.Replace(correctionBody, "2 rows", "7 rows", 1)); err == nil || !strings.Contains(err.Error(), "changed correction text for criterion 2") || got != nil {
 		t.Fatal("accepted a different edit")
 	}
 	root, err := os.OpenRoot(childDir)
@@ -225,6 +225,21 @@ func verifyCorrectionReport(t *testing.T, parentDir, childDir string, parent *ar
 		t.Fatal(err)
 	}
 	defer root.Close()
+	const result = "run-result.json"
+	original, err := root.ReadFile(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.Replace(string(original), `"ac-2"`, `"ac-9"`, 1)
+	if err := root.WriteFile(result, []byte(changed), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := artifact.RecheckCorrection(childDir, gate, checked, correctionBody); err == nil || !strings.Contains(err.Error(), "changed correction text for criterion 2") || got != nil {
+		t.Fatalf("renamed criterion: %v", err)
+	}
+	if err := root.WriteFile(result, original, 0600); err != nil {
+		t.Fatal(err)
+	}
 	const index = "evidence/evidence.json"
 	var idx contract.EvidenceIndex
 	readJSON(t, filepath.Join(childDir, index), &idx)
@@ -248,7 +263,7 @@ func verifyCorrectionReport(t *testing.T, parentDir, childDir string, parent *ar
 	if _, err := artifact.Recheck(b, gate); err != nil {
 		t.Fatalf("expected otherwise valid child: %v", err)
 	}
-	if got, err := artifact.RecheckCorrection(childDir, gate, checked, correctionBody); err == nil || got != nil {
+	if got, err := artifact.RecheckCorrection(childDir, gate, checked, correctionBody); err == nil || !strings.Contains(err.Error(), "altered retained evidence for ac-1") || got != nil {
 		t.Fatal("accepted altered retained evidence")
 	}
 	again, err := artifact.Open(parentDir)
