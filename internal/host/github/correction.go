@@ -3,11 +3,14 @@ package github
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/host/forge"
 
 	"github.com/MattJColes/feature-complete/internal/host/slash"
 )
@@ -134,23 +137,85 @@ func SummaryDigest(body string) string {
 // CheckPublishedSummary prevents fallback to a previous successful run
 // after an interrupted publication or a replacement by another workflow.
 func (g *Gateway) CheckPublishedSummary(ctx context.Context, digest string) error {
-	rows, err := pages[posted](ctx, g, g.comments())
+	_, actual, err := g.publishedSummary(ctx)
 	if err != nil {
 		return err
 	}
-	found := false
+	if actual != digest {
+		return fmt.Errorf("published report differs from the checked receipt")
+	}
+	return nil
+}
+
+func (g *Gateway) publishedSummary(ctx context.Context) (int64, string, error) {
+	rows, err := pages[posted](ctx, g, g.comments())
+	if err != nil {
+		return 0, "", err
+	}
+	var id int64
+	var digest string
 	for _, row := range rows {
 		body, marked := strings.CutSuffix(strings.TrimSpace(row.Body), "\n"+g.marker("summary"))
 		if !marked || row.User.Login != g.opts.Login {
 			continue
 		}
-		if found || row.ID <= 0 || SummaryDigest(body) != digest {
-			return fmt.Errorf("published report differs from the checked receipt")
+		if id != 0 || row.ID <= 0 || g.opts.Login == "" {
+			return 0, "", fmt.Errorf("ambiguous published report")
+		}
+		id, digest = row.ID, SummaryDigest(body)
+	}
+	if id == 0 {
+		return 0, "", fmt.Errorf("missing published report")
+	}
+	return id, digest, nil
+}
+
+// ReconcileCorrection can only finish the sticky edit for a check GitHub
+// already accepted. It never creates a comment or resubmits a check.
+func (g *Gateway) ReconcileCorrection(ctx context.Context, check forge.CheckRun, prior string) error {
+	if !fullSHA.MatchString(check.HeadSHA) || check.DetailsURL == "" || check.Summary == "" {
+		return fmt.Errorf("missing correction publication identity")
+	}
+	runs, err := pages[struct {
+		ID                       int64
+		Name, Status, Conclusion string
+		Head                     string `json:"head_sha"`
+		URL                      string `json:"details_url"`
+		App                      struct{ Slug string }
+		Output                   struct{ Title, Summary string }
+	}](ctx, g, "/commits/"+check.HeadSHA+"/check-runs")
+	if err != nil {
+		return err
+	}
+	found := false
+	for _, r := range runs {
+		if r.Name != g.opts.CheckName || r.App.Slug != "github-actions" {
+			continue
+		}
+		if found || r.ID <= 0 || r.Head != check.HeadSHA || r.Status != "completed" || r.Conclusion != check.Conclusion || r.URL != check.DetailsURL || r.Output.Title != check.Title || r.Output.Summary != check.Summary {
+			return fmt.Errorf("ambiguous or different correction check")
 		}
 		found = true
 	}
 	if !found {
-		return fmt.Errorf("missing published report")
+		return fmt.Errorf("missing completed correction check")
+	}
+	id, current, err := g.publishedSummary(ctx)
+	if err != nil {
+		return err
+	}
+	want := SummaryDigest(check.Summary)
+	if current == want {
+		return nil
+	}
+	if current != prior {
+		return fmt.Errorf("cannot replace an unrelated summary")
+	}
+	marker := g.marker("summary")
+	body := stickyBody(marker, check.Summary)
+	writeErr := g.write(ctx, http.MethodPatch, fmt.Sprintf("/issues/comments/%d", id), map[string]string{"body": body})
+	if err := g.CheckPublishedSummary(ctx, want); err != nil {
+		return errors.Join(writeErr, err)
 	}
 	return nil
 }

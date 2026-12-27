@@ -95,6 +95,7 @@ copying the files into a new report.
 
 The opt-in workflow serialises each PR, checks successful run history
 and claims a comment with a GitHub reaction. It rejects repeated delivery
-and workflow reruns. This does not resume an interrupted publication.
-Keep the trial disabled until that recovery path and the live edit have
-been qualified. The synthetic rehearsal cannot authorise a correction.
+and workflow reruns. The same post job can reconcile
+an interrupted summary against the exact completed check and receipt.
+A cancelled job stays cancelled. Keep the trial disabled until the live
+edit and recovery have been qualified. The synthetic rehearsal cannot authorise a correction.

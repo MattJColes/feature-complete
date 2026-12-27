@@ -48,6 +48,10 @@ func (g *Gateway) PostSummary(ctx context.Context, s forge.Summary) error {
 	return g.UpsertStickyComment(ctx, g.marker("summary"), s.Body)
 }
 
+func stickyBody(marker, body string) string {
+	return strings.TrimSpace(strings.ReplaceAll(body, marker, "")) + "\n\n" + marker
+}
+
 // UpsertStickyComment only edits a marker owned by the posting account.
 func (g *Gateway) UpsertStickyComment(ctx context.Context, marker, body string) error {
 	if marker != g.marker("summary") && marker != g.marker("criteria") {
@@ -61,7 +65,7 @@ func (g *Gateway) UpsertStickyComment(ctx context.Context, marker, body string) 
 	if err != nil {
 		return err
 	}
-	body = strings.TrimSpace(strings.ReplaceAll(body, marker, "")) + "\n\n" + marker
+	body = stickyBody(marker, body)
 	for _, row := range rows {
 		if row.ID > 0 && row.User.Login == login && strings.HasSuffix("\n"+strings.TrimSpace(row.Body), "\n"+marker) {
 			return g.write(ctx, http.MethodPatch, fmt.Sprintf("/issues/comments/%d", row.ID), map[string]string{"body": body})

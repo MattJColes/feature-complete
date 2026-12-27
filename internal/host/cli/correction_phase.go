@@ -20,9 +20,10 @@ import (
 
 type correctionJob struct {
 	*correctionIntake
-	event   *correctionEvent
-	request contract.Request
-	record  *artifact.Lineage
+	event        *correctionEvent
+	request      contract.Request
+	record       *artifact.Lineage
+	priorSummary string
 }
 
 type parentRecord struct {
@@ -48,6 +49,11 @@ func (i *correctionIntake) handle(ctx context.Context, phase string, out io.Writ
 	if e.Comment.ID != 0 {
 		if err := job.prepareEdit(ctx, g, source, expires); err != nil {
 			return err
+		}
+		if phase != "reconcile" {
+			if err := g.CheckPublishedSummary(ctx, job.priorSummary); err != nil {
+				return err
+			}
 		}
 		binding = job.request.Correction.Key
 		// Reserve a day for queueing and execution. Copying prior evidence
@@ -76,7 +82,7 @@ func (i *correctionIntake) handle(ctx context.Context, phase string, out io.Writ
 	switch phase {
 	case "verify":
 		return job.verify(ctx)
-	case "check", "publish":
+	case "check", "publish", "reconcile":
 		report, err := job.check(phase == "check")
 		if err != nil || phase == "check" {
 			return err
@@ -86,7 +92,11 @@ func (i *correctionIntake) handle(ctx context.Context, phase string, out io.Writ
 		}
 		link, body := job.summary(report.report)
 		head := i.pr.Head.SHA
-		if err := g.SetCheckRun(ctx, forge.CheckRun{HeadSHA: head, Conclusion: report.conclusion, Summary: body, Title: "feature-complete", DetailsURL: link}); err != nil {
+		check := forge.CheckRun{HeadSHA: head, Conclusion: report.conclusion, Summary: body, Title: "feature-complete", DetailsURL: link}
+		if phase == "reconcile" {
+			return g.ReconcileCorrection(ctx, check, job.priorSummary)
+		}
+		if err := g.SetCheckRun(ctx, check); err != nil {
 			return err
 		}
 		if err := g.CheckCorrectionTarget(ctx, job.request, i.pr.BaseTip); err != nil {
@@ -109,9 +119,7 @@ func (j *correctionJob) prepareEdit(ctx context.Context, g *github.Gateway, sour
 	if err != nil {
 		return err
 	}
-	if err := g.CheckPublishedSummary(ctx, record.Summary); err != nil {
-		return err
-	}
+	j.priorSummary = record.Summary
 	j.record = record.Lineage
 	if record.ExpiresAt.Before(expires) {
 		expires = record.ExpiresAt
