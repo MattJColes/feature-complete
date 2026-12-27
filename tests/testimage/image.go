@@ -99,7 +99,11 @@ func StartRegistry(t *testing.T) string {
 		if err != nil {
 			t.Fatalf("docker %s: %v\n%s%s", args[0], err, out, stderr.Bytes())
 		}
-		return strings.TrimSpace(string(out))
+		value := strings.TrimSpace(string(out))
+		if value == "" {
+			t.Fatalf("docker %s returned empty output", args[0])
+		}
+		return value
 	}
 	registry := docker("run", "-d", "--rm", "-p", "127.0.0.1::5000", registryImage)
 	t.Cleanup(func() {

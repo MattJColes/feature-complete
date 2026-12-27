@@ -18,12 +18,19 @@ func TestRegistryLeavesPullsToDockerRunAndReadsOnlyTheContainerID(t *testing.T) 
 	dir := t.TempDir()
 	t.Setenv("PATH", dir)
 	t.Setenv("TEST_PORT", port)
+	removed := filepath.Join(dir, "removed")
+	t.Setenv("REMOVED", removed)
+	t.Cleanup(func() {
+		if _, err := os.Stat(removed); err != nil {
+			t.Errorf("registry cleanup did not run: %v", err)
+		}
+	})
 	const docker = `#!/bin/sh
 case "$*" in
 	*--pull*) exit 1 ;;
 	"run "*registry@sha256:*) echo 'pull progress' >&2; echo registry-id ;;
 	"port registry-id 5000/tcp") echo "$TEST_PORT" ;;
-	"rm -f registry-id") exit 0 ;;
+	"rm -f registry-id") : > "$REMOVED" ;;
 	*) exit 1 ;;
 esac
 `
