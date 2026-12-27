@@ -28,8 +28,9 @@ type Gate struct {
 
 // Trusted renders the independently checked verdict, never the supplied reports.
 type Trusted struct {
-	result contract.Result
-	index  contract.EvidenceIndex
+	correction *Bundle
+	result     contract.Result
+	index      contract.EvidenceIndex
 }
 
 // Markdown builds the summary with the host's links and size limit.

@@ -23,11 +23,14 @@ const (
 
 // Bundle holds checked documents. A valid bundle is not proof of its verdict.
 type Bundle struct {
-	local  bool
-	dir    string
-	digest [sha256.Size]byte
-	Result contract.Result
-	Index  contract.EvidenceIndex
+	parentChecked bool
+	record        *Lineage
+	correction    *checkedCorrection
+	local         bool
+	dir           string
+	digest        [sha256.Size]byte
+	Result        contract.Result
+	Index         contract.EvidenceIndex
 }
 
 // Open checks a private, freshly extracted directory before the post job
@@ -76,6 +79,7 @@ func OpenParent(dir string, gate Gate, runKey, digest string) (*Bundle, error) {
 			return nil, fmt.Errorf("attempt outside correction parent run for %s", c.Criterion.ID)
 		}
 	}
+	b.parentChecked = true
 	return b, nil
 }
 
