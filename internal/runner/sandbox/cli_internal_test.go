@@ -102,3 +102,18 @@ func TestRunWithholdsOutputAfterTheClientIsSignalled(t *testing.T) {
 		t.Fatalf("got %d bytes, exit %d, %v; want no transcript and an error", len(got), exit, err)
 	}
 }
+
+func TestLogStartUsesDockerTimeWithSubsecondPrecision(t *testing.T) {
+	_, d := newFakeDocker(t, rule{pattern: "info --format {{.SystemTime}}", output: "2026-12-27T20:40:10.377094039+11:00\n"})
+	start, err := cliSandbox(t, d).LogStart(t.Context())
+	if err != nil || start.UTC().Format(time.RFC3339Nano) != "2026-12-27T09:40:10.377094039Z" {
+		t.Fatalf("log start = %v, %v", start, err)
+	}
+}
+
+func TestLogStartRefusesAnUnreadableDockerClock(t *testing.T) {
+	_, d := newFakeDocker(t, rule{pattern: "info *", output: "unknown\n"})
+	if _, err := cliSandbox(t, d).LogStart(t.Context()); err == nil {
+		t.Fatal("expected a clock error instead of a host time fallback")
+	}
+}

@@ -133,7 +133,8 @@ func newSweep(t *testing.T) (sweep.Deps, *fakeBrowser, *fakeLogs) {
 				HelpURL: "https://dequeuniversity.com/rules/axe/4.14/button-name", Nodes: []string{"#refresh"}}}},
 	}}
 	deps := sweep.Deps{
-		Browser: fb, Client: srv.Client(), Logs: logs.Logs, Evidence: w, BaseURL: srv.URL, Lock: lock,
+		LogStart: func(context.Context) (time.Time, error) { return time.Now(), nil },
+		Browser:  fb, Client: srv.Client(), Logs: logs.Logs, Evidence: w, BaseURL: srv.URL, Lock: lock,
 		Viewports: []contract.Viewport{{Name: "desktop", Width: 1280, Height: 800}, {Name: "mobile", Width: 390, Height: 844}},
 	}
 	return deps, fb, logs
@@ -473,5 +474,29 @@ func TestPassiveCoverageOnlyCountsInScopeResponses(t *testing.T) {
 				t.Fatalf("coverage: %+v", out.Warnings)
 			}
 		})
+	}
+}
+
+func TestSweepUsesTheLogClockForEachRoute(t *testing.T) {
+	deps, _, logs := newSweep(t)
+	start := time.Now().Add(-time.Hour)
+	deps.LogStart = func(context.Context) (time.Time, error) { return start, nil }
+	deps.Logs = func(ctx context.Context, since time.Time) (string, error) {
+		lines, err := logs.Logs(ctx, since)
+		if since.Before(start) {
+			return "error: previous route\n" + lines, err
+		}
+		if since.After(start.Add(time.Millisecond)) {
+			return "", err
+		}
+		start = start.Add(time.Second)
+		return lines, err
+	}
+	out, err := sweep.Run(t.Context(), deps, []string{"/api/invoices", "/api/summary"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Findings) != 1 || len(out.Findings[0].EvidenceIDs) != 2 || strings.Contains(out.Findings[0].Body, "previous route") {
+		t.Fatalf("expected only the current exchange and its log: %+v", out.Findings)
 	}
 }

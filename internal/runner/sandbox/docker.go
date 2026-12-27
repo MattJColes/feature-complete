@@ -761,6 +761,22 @@ func (s *Sandbox) Exec(ctx context.Context, service string, args ...string) (out
 	return res.tail, res.exit, err
 }
 
+// LogStart takes the lower bound for --since on the daemon, whose clock
+// can differ from the runner's when Docker runs in a VM or on another host.
+func (s *Sandbox) LogStart(ctx context.Context) (time.Time, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	raw, err := s.docker.output(ctx, "info", "--format", "{{.SystemTime}}")
+	if err != nil {
+		return time.Time{}, fmt.Errorf("read Docker clock: %w", err)
+	}
+	start, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("parse Docker clock: %w", err)
+	}
+	return start, nil
+}
+
 // Logs returns what the app service wrote to its output since a time,
 // without colour or service prefixes. The sweep reads it for error lines.
 func (s *Sandbox) Logs(ctx context.Context, since time.Time) (string, error) {
