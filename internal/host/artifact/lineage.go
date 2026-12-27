@@ -14,10 +14,12 @@ import (
 // Lineage belongs to the trusted post job. The caller must authenticate this
 // record separately from the runner's result, index and evidence files.
 type Lineage struct {
-	RunKey    string      `json:"run_key"`
-	Digest    string      `json:"digest"`
-	SourceID  int64       `json:"source_id"`
-	ExpiresAt time.Time   `json:"expires_at"`
+	RunKey    string    `json:"run_key"`
+	Digest    string    `json:"digest"`
+	SourceID  int64     `json:"source_id"`
+	ExpiresAt time.Time `json:"expires_at"`
+	// Exercised lists the criterion numbers the post job checked as fresh.
+	Exercised []int       `json:"exercised"`
 	Rows      []RowOrigin `json:"rows"`
 }
 
@@ -39,7 +41,8 @@ type checkedCorrection struct {
 // A report from ordinary Recheck has no such child.
 func (t *Trusted) CorrectionBundle() *Bundle { return t.correction }
 
-// Lineage issues a record only after OpenParent or RecheckCorrection. Reload
+// Lineage records a full run after OpenParent. A correction must pass
+// RecheckCorrection with a parent opened by OpenRecordedParent. Reload
 // the checked documents because callers can edit the exported fields.
 func (b *Bundle) Lineage(prior *Lineage, sourceID int64, expiry time.Time) (*Lineage, error) {
 	if b == nil || (!b.parentChecked && b.correction == nil) || (b.correction == nil) != (prior == nil) {
@@ -58,9 +61,10 @@ func (b *Bundle) Lineage(prior *Lineage, sourceID int64, expiry time.Time) (*Lin
 	expiry = expiry.UTC()
 	if prior != nil {
 		parent := b.correction.parent
-		if parent.record != nil && !reflect.DeepEqual(parent.record, prior) {
-			return nil, fmt.Errorf("correction parent record changed")
+		if parent.record == nil || !reflect.DeepEqual(parent.record, prior) {
+			return nil, fmt.Errorf("correction parent record missing or changed")
 		}
+		prior = parent.record
 		if err := prior.check(parent, r.FinishedAt); err != nil {
 			return nil, err
 		}
@@ -78,6 +82,7 @@ func (b *Bundle) Lineage(prior *Lineage, sourceID int64, expiry time.Time) (*Lin
 		if prior != nil && b.correction.retained[row.Criterion.ID] {
 			source = prior.Rows[i]
 		} else {
+			record.Exercised = append(record.Exercised, row.Criterion.Number)
 			source.Fingerprint, err = source.fingerprint(row, items)
 			if err != nil {
 				return nil, err
@@ -109,6 +114,7 @@ func OpenRecordedParent(dir string, gate Gate, runKey, digest string, record *Li
 	}
 	snapshot := *record
 	snapshot.Rows = slices.Clone(record.Rows)
+	snapshot.Exercised = slices.Clone(record.Exercised)
 	b.record = &snapshot
 	return b, nil
 }
@@ -123,7 +129,7 @@ func (l *Lineage) check(b *Bundle, now time.Time) error {
 		return fmt.Errorf("incomplete correction lineage")
 	}
 	items := indexedItems(b)
-	fresh := false
+	var fresh []int
 	for i, row := range r.Criteria {
 		source := l.Rows[i]
 		if source.SourceID <= 0 || source.StartedAt.IsZero() || source.FinishedAt.Before(source.StartedAt) || source.ExpiresAt.Before(l.ExpiresAt) ||
@@ -134,7 +140,7 @@ func (l *Lineage) check(b *Bundle, now time.Time) error {
 			if !source.StartedAt.Equal(r.StartedAt) || !source.FinishedAt.Equal(r.FinishedAt) || !source.ExpiresAt.Equal(l.ExpiresAt) {
 				return fmt.Errorf("incorrect current run bounds")
 			}
-			fresh = true
+			fresh = append(fresh, row.Criterion.Number)
 		} else if source.FinishedAt.After(r.StartedAt) {
 			return fmt.Errorf("retained source overlaps current run")
 		}
@@ -150,8 +156,8 @@ func (l *Lineage) check(b *Bundle, now time.Time) error {
 			return fmt.Errorf("changed correction lineage for criterion %d", i+1)
 		}
 	}
-	if !fresh {
-		return fmt.Errorf("correction lineage has no current attempt")
+	if len(fresh) == 0 || !slices.Equal(fresh, l.Exercised) {
+		return fmt.Errorf("correction lineage differs from the exercised criteria")
 	}
 	return nil
 }

@@ -323,9 +323,33 @@ func TestThirdRunPreservesSourceWindowsAndExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	alternate, err := root.Lineage(nil, 44, expiry.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := report.CorrectionBundle().Lineage(alternate, 22, expiry); err == nil {
+		t.Error("issued correction lineage without opening the recorded parent")
+	}
+	bound, err := artifact.OpenRecordedParent(first, gate, req.RunKey, root.Digest(), original, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err = artifact.RecheckCorrection(second, gate, bound, correctionBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := report.CorrectionBundle().Lineage(alternate, 22, expiry); err == nil {
+		t.Error("replaced the original with another internally valid record")
+	}
+	if _, err := report.CorrectionBundle().Lineage(original, original.SourceID, expiry); err == nil || !strings.Contains(err.Error(), "reused the parent run") {
+		t.Errorf("parent run ID reuse: %v", err)
+	}
 	recorded, err := report.CorrectionBundle().Lineage(original, 22, expiry.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !slices.Equal(recorded.Exercised, []int{2}) {
+		t.Errorf("wrong correction selection %v", recorded.Exercised)
 	}
 	if !recorded.ExpiresAt.Equal(expiry) {
 		t.Fatal("expiry was extended")
@@ -347,6 +371,9 @@ func TestThirdRunPreservesSourceWindowsAndExpiry(t *testing.T) {
 	combined := runCorrection(t, third, stageCorrection(t, second, third, parent, 3))
 	parent.Result.Criteria[0].Reasoning = "changed in memory"
 	restored.Rows[0].SourceID = 77
+	if len(restored.Exercised) > 0 {
+		restored.Exercised[0] = 1
+	}
 	checked, err := artifact.RecheckCorrection(third, gate, parent, thirdBody())
 	if err != nil {
 		t.Fatal(err)
@@ -375,15 +402,23 @@ func TestThirdRunPreservesSourceWindowsAndExpiry(t *testing.T) {
 func verifyLineageRefusals(t *testing.T, dir string, gate artifact.Gate, b *artifact.Bundle, record *artifact.Lineage, now time.Time) {
 	t.Helper()
 	for name, change := range map[string]func(*artifact.Lineage){
-		"no rows":        func(r *artifact.Lineage) { r.Rows = nil },
-		"swapped":        func(r *artifact.Lineage) { r.Rows[0], r.Rows[2] = r.Rows[2], r.Rows[0] },
-		"missing source": func(r *artifact.Lineage) { r.Rows[0].SourceID = 0 },
-		"wrong bounds":   func(r *artifact.Lineage) { r.Rows[0].StartedAt = b.Result.StartedAt },
-		"wrong parent":   func(r *artifact.Lineage) { r.Digest = "wrong" },
-		"wrong run":      func(r *artifact.Lineage) { r.SourceID++ },
-		"extension":      func(r *artifact.Lineage) { r.ExpiresAt = r.ExpiresAt.Add(time.Hour) },
-		"older edit":     func(r *artifact.Lineage) { r.Rows[1] = r.Rows[0] },
-		"fingerprint":    func(r *artifact.Lineage) { r.Rows[0].Fingerprint = r.Rows[1].Fingerprint },
+		"no rows":              func(r *artifact.Lineage) { r.Rows = nil },
+		"swapped":              func(r *artifact.Lineage) { r.Rows[0], r.Rows[2] = r.Rows[2], r.Rows[0] },
+		"missing source":       func(r *artifact.Lineage) { r.Rows[0].SourceID = 0 },
+		"wrong bounds":         func(r *artifact.Lineage) { r.Rows[0].StartedAt = b.Result.StartedAt },
+		"wrong parent":         func(r *artifact.Lineage) { r.Digest = "wrong" },
+		"wrong run":            func(r *artifact.Lineage) { r.SourceID++ },
+		"extension":            func(r *artifact.Lineage) { r.ExpiresAt = r.ExpiresAt.Add(time.Hour) },
+		"older edit":           func(r *artifact.Lineage) { r.Rows[1] = r.Rows[0] },
+		"wrong exercise set":   func(r *artifact.Lineage) { r.Exercised = []int{1, 2} },
+		"missing exercise set": func(r *artifact.Lineage) { r.Exercised = nil },
+		"duplicate exercise":   func(r *artifact.Lineage) { r.Exercised = []int{2, 2} },
+		"retained as current": func(r *artifact.Lineage) {
+			r.Rows[0].SourceID = r.SourceID
+			r.Rows[0].StartedAt = b.Result.StartedAt
+			r.Rows[0].FinishedAt = b.Result.FinishedAt
+		},
+		"fingerprint": func(r *artifact.Lineage) { r.Rows[0].Fingerprint = r.Rows[1].Fingerprint },
 	} {
 		t.Run(name, func(t *testing.T) {
 			clone := *record
