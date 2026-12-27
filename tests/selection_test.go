@@ -9,12 +9,15 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/render"
 	"github.com/MattJColes/feature-complete/internal/core/verdict"
 	"github.com/MattJColes/feature-complete/internal/host/artifact"
+	"github.com/MattJColes/feature-complete/internal/host/slash"
 	"github.com/MattJColes/feature-complete/internal/runner/agent"
 	"github.com/MattJColes/feature-complete/internal/runner/budget"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
@@ -64,6 +67,7 @@ func TestHostRechecksChangedMiddleCriterionAndRetainedProof(t *testing.T) {
 		sel.Items = append(sel.Items, it)
 	}
 	child := runCorrection(t, childDir, sel)
+	verifyCorrectionReport(t, parentDir, childDir, parent)
 	for _, i := range []int{0, 2} {
 		if !reflect.DeepEqual(child.Result.Criteria[i], parent.Result.Criteria[i]) {
 			t.Errorf("criterion %d changed", i+1)
@@ -132,7 +136,7 @@ func (s *correctionStages) Intent(ctx context.Context, events intent.Emitter) (i
 	out := intent.Outcome{Class: intent.Runtime}
 	for n := 1; n <= 3; n++ {
 		expected := fmt.Sprintf("%d rows", n)
-		if n == 2 && !s.edited {
+		if n == 2 {
 			expected = "9 rows"
 		}
 		c := contract.Criterion{
@@ -141,10 +145,15 @@ func (s *correctionStages) Intent(ctx context.Context, events intent.Emitter) (i
 			Source: "stated", Risk: "medium", Quote: expected,
 			Expected: &contract.Expectation{Kind: "transcript", Contains: expected},
 		}
-		if n == 2 && s.edited {
-			c.EditedByAuthor = new(true)
-		}
 		out.Criteria = append(out.Criteria, c)
+	}
+	if s.edited {
+		criteria, _, ok := slash.CompareCriteria(correctionBody, out.Criteria)
+		if !ok {
+			return out, fmt.Errorf("unexpected correction refusal")
+		}
+		criteria[1].Expected = &contract.Expectation{Kind: "transcript", Contains: "2 rows"}
+		out.Criteria = criteria
 	}
 	return out, events.Emit(ctx, &contract.CriteriaProposed{Criteria: out.Criteria})
 }
@@ -191,3 +200,79 @@ func (s *correctionStages) Attempt(ctx context.Context, _ runtime.Runtime, c con
 		Items:    items,
 	}}, nil
 }
+
+func verifyCorrectionReport(t *testing.T, parentDir, childDir string, parent *artifact.Bundle) {
+	t.Helper()
+	var req contract.Request
+	readJSON(t, "../examples/contract/run-request.json", &req)
+	gate := artifact.Gate{BaseURL: req.Manifest.App.BaseURL, FailOn: req.Manifest.FailOn(), Partial: verdict.Partial(req.Manifest.Partial())}
+	checked, err := artifact.OpenParent(parentDir, gate, req.RunKey, parent.Digest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := artifact.RecheckCorrection(childDir, gate, checked, correctionBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(report.Markdown(render.MarkdownOptions{}), "edited by author") != 1 {
+		t.Fatal("missing or repeated author edit")
+	}
+	if got, err := artifact.RecheckCorrection(childDir, gate, checked, strings.Replace(correctionBody, "2 rows", "7 rows", 1)); err == nil || !strings.Contains(err.Error(), "changed correction text for criterion 2") || got != nil {
+		t.Fatal("accepted a different edit")
+	}
+	root, err := os.OpenRoot(childDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	const result = "run-result.json"
+	original, err := root.ReadFile(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.Replace(string(original), `"ac-2"`, `"ac-9"`, 1)
+	if err := root.WriteFile(result, []byte(changed), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := artifact.RecheckCorrection(childDir, gate, checked, correctionBody); err == nil || !strings.Contains(err.Error(), "changed correction text for criterion 2") || got != nil {
+		t.Fatalf("renamed criterion: %v", err)
+	}
+	if err := root.WriteFile(result, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	const index = "evidence/evidence.json"
+	var idx contract.EvidenceIndex
+	readJSON(t, filepath.Join(childDir, index), &idx)
+	for i, it := range idx.Items {
+		if it.CriterionID == "ac-1" {
+			idx.Items[i].Alt = "different caption"
+			break
+		}
+	}
+	raw, err := json.Marshal(idx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := root.WriteFile(index, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	b, err := artifact.Open(childDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := artifact.Recheck(b, gate); err != nil {
+		t.Fatalf("expected otherwise valid child: %v", err)
+	}
+	if got, err := artifact.RecheckCorrection(childDir, gate, checked, correctionBody); err == nil || !strings.Contains(err.Error(), "altered retained evidence for ac-1") || got != nil {
+		t.Fatal("accepted altered retained evidence")
+	}
+	again, err := artifact.Open(parentDir)
+	if err != nil || again.Digest() != parent.Digest() {
+		t.Fatalf("parent changed: %v", err)
+	}
+}
+
+const correctionBody = `/fc criteria
+1. [cli] Given a member | When export 1 | Then 1 rows
+2. [cli] Given a member | When export 2 | Then 2 rows
+3. [cli] Given a member | When export 3 | Then 3 rows`
