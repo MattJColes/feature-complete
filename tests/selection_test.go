@@ -35,37 +35,7 @@ func TestHostRechecksChangedMiddleCriterionAndRetainedProof(t *testing.T) {
 		t.Fatal("expected the original second criterion to lack a matching check")
 	}
 	childDir := t.TempDir()
-	sel := &run.Selection{
-		Numbers:  []int{2},
-		Retained: []contract.CriterionResult{parent.Result.Criteria[0], parent.Result.Criteria[2]},
-	}
-	src, err := os.OpenRoot(parentDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer src.Close()
-	dst, err := os.OpenRoot(childDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer dst.Close()
-	for _, it := range parent.Index.Items {
-		if it.CriterionID == "ac-2" {
-			continue
-		}
-		path := "evidence/" + it.Path
-		data, err := src.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := dst.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := dst.WriteFile(path, data, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		sel.Items = append(sel.Items, it)
-	}
+	sel := stageCorrection(t, parentDir, childDir, parent, 2)
 	child := runCorrection(t, childDir, sel)
 	verifyCorrectionReport(t, parentDir, childDir, parent)
 	for _, i := range []int{0, 2} {
@@ -98,7 +68,7 @@ func runCorrection(t *testing.T, dir string, sel *run.Selection) *artifact.Bundl
 		t.Fatal(err)
 	}
 	defer w.Close()
-	s := &correctionStages{w: w, edited: sel != nil}
+	s := &correctionStages{w: w, selection: sel}
 	r := run.New(run.Deps{
 		Request: req, Selection: sel, Stages: s, Evidence: w,
 		Events: run.NewStream(io.Discard, req.RunKey, time.Now), RunnerVersion: "0.1.0-test",
@@ -127,9 +97,9 @@ func runCorrection(t *testing.T, dir string, sel *run.Selection) *artifact.Bundl
 // Only sandbox and model interactions are scripted. The second export always
 // produces two rows, even when the original intent expects nine.
 type correctionStages struct {
-	w      *capture.Writer
-	edited bool
-	ran    []int
+	w         *capture.Writer
+	selection *run.Selection
+	ran       []int
 }
 
 func (s *correctionStages) Intent(ctx context.Context, events intent.Emitter) (intent.Outcome, error) {
@@ -147,13 +117,21 @@ func (s *correctionStages) Intent(ctx context.Context, events intent.Emitter) (i
 		}
 		out.Criteria = append(out.Criteria, c)
 	}
-	if s.edited {
+	if s.selection != nil {
 		criteria, _, ok := slash.CompareCriteria(correctionBody, out.Criteria)
 		if !ok {
 			return out, fmt.Errorf("unexpected correction refusal")
 		}
 		criteria[1].Expected = &contract.Expectation{Kind: "transcript", Contains: "2 rows"}
 		out.Criteria = criteria
+		if s.selection.Numbers[0] == 3 {
+			criteria, _, ok = slash.CompareCriteria(thirdBody(), out.Criteria)
+			if !ok {
+				return out, fmt.Errorf("invalid third correction")
+			}
+			criteria[2].Expected = &contract.Expectation{Kind: "transcript", Contains: "3 rows"}
+			out.Criteria = criteria
+		}
 	}
 	return out, events.Emit(ctx, &contract.CriteriaProposed{Criteria: out.Criteria})
 }
@@ -276,3 +254,205 @@ const correctionBody = `/fc criteria
 1. [cli] Given a member | When export 1 | Then 1 rows
 2. [cli] Given a member | When export 2 | Then 2 rows
 3. [cli] Given a member | When export 3 | Then 3 rows`
+
+func thirdBody() string {
+	return strings.Replace(correctionBody, "export 3", "export the third report", 1)
+}
+
+func stageCorrection(t *testing.T, parentDir, childDir string, parent *artifact.Bundle, number int) *run.Selection {
+	t.Helper()
+	sel := &run.Selection{Numbers: []int{number}}
+	for _, row := range parent.Result.Criteria {
+		if row.Criterion.Number != number {
+			sel.Retained = append(sel.Retained, row)
+		}
+	}
+	src, err := os.OpenRoot(parentDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	dst, err := os.OpenRoot(childDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dst.Close()
+	for _, it := range parent.Index.Items {
+		if it.CriterionID == fmt.Sprintf("ac-%d", number) {
+			continue
+		}
+		path := "evidence/" + it.Path
+		data, err := src.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := dst.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := dst.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		sel.Items = append(sel.Items, it)
+	}
+	return sel
+}
+
+func TestThirdRunPreservesSourceWindowsAndExpiry(t *testing.T) {
+	var req contract.Request
+	readJSON(t, "../examples/contract/run-request.json", &req)
+	gate := artifact.Gate{BaseURL: req.Manifest.App.BaseURL, FailOn: req.Manifest.FailOn(), Partial: verdict.Partial(req.Manifest.Partial())}
+	first, second, third := t.TempDir(), t.TempDir(), t.TempDir()
+	raw := runCorrection(t, first, nil)
+	expiry := time.Now().Add(time.Hour)
+	if _, err := raw.Lineage(nil, 11, expiry); err == nil {
+		t.Fatal("issued lineage without a checked parent")
+	}
+	root, err := artifact.OpenParent(first, gate, req.RunKey, raw.Digest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, err := root.Lineage(nil, 11, expiry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := runCorrection(t, second, stageCorrection(t, first, second, root, 2))
+	if _, err := artifact.OpenParent(second, gate, req.RunKey, child.Digest()); err == nil {
+		t.Fatal("accepted older evidence without a record")
+	}
+	report, err := artifact.RecheckCorrection(second, gate, root, correctionBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alternate, err := root.Lineage(nil, 44, expiry.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := report.CorrectionBundle().Lineage(alternate, 22, expiry); err == nil {
+		t.Error("issued correction lineage without opening the recorded parent")
+	}
+	bound, err := artifact.OpenRecordedParent(first, gate, req.RunKey, root.Digest(), original, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err = artifact.RecheckCorrection(second, gate, bound, correctionBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := report.CorrectionBundle().Lineage(alternate, 22, expiry); err == nil {
+		t.Error("replaced the original with another internally valid record")
+	}
+	if _, err := report.CorrectionBundle().Lineage(original, original.SourceID, expiry); err == nil || !strings.Contains(err.Error(), "reused the parent run") {
+		t.Errorf("parent run ID reuse: %v", err)
+	}
+	recorded, err := report.CorrectionBundle().Lineage(original, 22, expiry.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(recorded.Exercised, []int{2}) {
+		t.Errorf("wrong correction selection %v", recorded.Exercised)
+	}
+	if !recorded.ExpiresAt.Equal(expiry) {
+		t.Fatal("expiry was extended")
+	}
+	now := time.Now().UTC()
+	verifyLineageRefusals(t, second, gate, child, recorded, now)
+	encoded, err := json.Marshal(recorded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored artifact.Lineage
+	if err := json.Unmarshal(encoded, &restored); err != nil {
+		t.Fatal(err)
+	}
+	parent, err := artifact.OpenRecordedParent(second, gate, req.RunKey, child.Digest(), &restored, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	combined := runCorrection(t, third, stageCorrection(t, second, third, parent, 3))
+	parent.Result.Criteria[0].Reasoning = "changed in memory"
+	restored.Rows[0].SourceID = 77
+	if len(restored.Exercised) > 0 {
+		restored.Exercised[0] = 1
+	}
+	checked, err := artifact.RecheckCorrection(third, gate, parent, thirdBody())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checked.CorrectionBundle().Lineage(&restored, 33, expiry); err == nil {
+		t.Fatal("issued record from altered ancestry")
+	}
+	record, err := checked.CorrectionBundle().Lineage(recorded, 33, expiry.Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []int64{11, 22, 33} {
+		if record.Rows[i].SourceID != id {
+			t.Fatalf("wrong origin for row %d", i+1)
+		}
+	}
+	if _, err := artifact.OpenRecordedParent(third, gate, req.RunKey, combined.Digest(), record, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := artifact.OpenRecordedParent(third, gate, req.RunKey, combined.Digest(), record, expiry); err == nil {
+		t.Fatal("accepted expired ancestor")
+	}
+	verifyChangedIndexRefused(t, third, gate, combined, record)
+}
+
+func verifyLineageRefusals(t *testing.T, dir string, gate artifact.Gate, b *artifact.Bundle, record *artifact.Lineage, now time.Time) {
+	t.Helper()
+	for name, change := range map[string]func(*artifact.Lineage){
+		"no rows":              func(r *artifact.Lineage) { r.Rows = nil },
+		"swapped":              func(r *artifact.Lineage) { r.Rows[0], r.Rows[2] = r.Rows[2], r.Rows[0] },
+		"missing source":       func(r *artifact.Lineage) { r.Rows[0].SourceID = 0 },
+		"wrong bounds":         func(r *artifact.Lineage) { r.Rows[0].StartedAt = b.Result.StartedAt },
+		"wrong parent":         func(r *artifact.Lineage) { r.Digest = "wrong" },
+		"wrong run":            func(r *artifact.Lineage) { r.SourceID++ },
+		"extension":            func(r *artifact.Lineage) { r.ExpiresAt = r.ExpiresAt.Add(time.Hour) },
+		"older edit":           func(r *artifact.Lineage) { r.Rows[1] = r.Rows[0] },
+		"wrong exercise set":   func(r *artifact.Lineage) { r.Exercised = []int{1, 2} },
+		"missing exercise set": func(r *artifact.Lineage) { r.Exercised = nil },
+		"duplicate exercise":   func(r *artifact.Lineage) { r.Exercised = []int{2, 2} },
+		"retained as current": func(r *artifact.Lineage) {
+			r.Rows[0].SourceID = r.SourceID
+			r.Rows[0].StartedAt = b.Result.StartedAt
+			r.Rows[0].FinishedAt = b.Result.FinishedAt
+		},
+		"fingerprint": func(r *artifact.Lineage) { r.Rows[0].Fingerprint = r.Rows[1].Fingerprint },
+	} {
+		t.Run(name, func(t *testing.T) {
+			clone := *record
+			clone.Rows = slices.Clone(record.Rows)
+			change(&clone)
+			if _, err := artifact.OpenRecordedParent(dir, gate, b.Result.RunKey, b.Digest(), &clone, now); err == nil {
+				t.Fatal("accepted malformed record")
+			}
+		})
+	}
+}
+
+// An otherwise valid bundle and its new digest cannot replace an older
+// observation in the post job's authenticated per-criterion record.
+func verifyChangedIndexRefused(t *testing.T, dir string, gate artifact.Gate, b *artifact.Bundle, record *artifact.Lineage) {
+	t.Helper()
+	b.Index.Items[0].Alt = "rewritten caption"
+	data, err := json.Marshal(b.Index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "evidence", "evidence.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	altered, err := artifact.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := artifact.Recheck(altered, gate); err != nil {
+		t.Fatalf("fixture no longer replays: %v", err)
+	}
+	updated := *record
+	updated.Digest = altered.Digest()
+	if _, err := artifact.OpenRecordedParent(dir, gate, b.Result.RunKey, updated.Digest, &updated, time.Now()); err == nil || !strings.Contains(err.Error(), "changed correction lineage") {
+		t.Fatalf("changed index: %v", err)
+	}
+}

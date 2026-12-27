@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/host/slash"
@@ -16,7 +17,13 @@ func RecheckCorrection(dir string, gate Gate, parent *Bundle, body string) (*Tru
 	if parent == nil {
 		return nil, fmt.Errorf("missing correction parent")
 	}
-	prior, err := OpenParent(parent.dir, gate, parent.Result.RunKey, parent.Digest())
+	var prior *Bundle
+	var err error
+	if parent.record != nil {
+		prior, err = OpenRecordedParent(parent.dir, gate, parent.record.RunKey, parent.Digest(), parent.record, time.Now())
+	} else {
+		prior, err = OpenParent(parent.dir, gate, parent.Result.RunKey, parent.Digest())
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +63,13 @@ func RecheckCorrection(dir string, gate Gate, parent *Bundle, body string) (*Tru
 	if err := checkRetained(prior, child, retained); err != nil {
 		return nil, err
 	}
-	return Recheck(child, gate)
+	report, err := Recheck(child, gate)
+	if err != nil {
+		return nil, err
+	}
+	child.correction = &checkedCorrection{prior, retained}
+	report.correction = child
+	return report, nil
 }
 
 func checkRetained(prior, child *Bundle, retained map[string]bool) error {
