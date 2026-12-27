@@ -4,12 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/MattJColes/feature-complete/tests/testimage"
 )
@@ -17,9 +15,8 @@ import (
 // The images the acceptance test runs the tools in, pinned like every
 // image a test pulls.
 const (
-	testRegistryImage = "registry@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a"
-	testPythonImage   = "python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14"
-	testNodeImage     = "node:24@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f"
+	testPythonImage = "python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14"
+	testNodeImage   = "node:24@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f"
 )
 
 // TestMutationToolsImageInstallsEachToolOffline is the acceptance test for
@@ -58,11 +55,7 @@ func TestMutationToolsImageInstallsEachToolOffline(t *testing.T) {
 		return strings.TrimSpace(string(out))
 	}
 
-	registry := sh("run", "-d", "--rm", "-p", "127.0.0.1::5000", testRegistryImage)
-	t.Cleanup(func() { _ = exec.Command(docker, "rm", "-f", registry).Run() }) //nolint:noctx // cleanup after the test's context ends
-	hostPort := sh("port", registry, "5000/tcp")
-	hostPort = strings.TrimSpace(strings.Split(hostPort, "\n")[0])
-	waitForRegistry(t, hostPort)
+	hostPort := testimage.StartRegistry(t)
 	repo := hostPort + "/fc-mutation-tools"
 	tag := repo + ":test"
 	sh("tag", image, tag)
@@ -132,28 +125,4 @@ func TestMutationToolsImageInstallsEachToolOffline(t *testing.T) {
 			t.Errorf("a volume was made for the refused image: %s", out)
 		}
 	})
-}
-
-// waitForRegistry waits until the registry at hostPort answers, since
-// docker push fails while it is still starting.
-func waitForRegistry(t *testing.T, hostPort string) {
-	t.Helper()
-	deadline := time.Now().Add(30 * time.Second)
-	for {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+hostPort+"/v2/", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp, err := http.DefaultClient.Do(req)
-		if err == nil {
-			_ = resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				return
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the registry at %s never answered: %v", hostPort, err)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
 }
