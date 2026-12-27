@@ -43,8 +43,8 @@ the maintainer's call.
    ([0003](0003-fork-safety-inverts-lgtmaybe.md)).
 2. **Does the [criteria](../reference/glossary.md#criterion) comment block the run?** **Default:** no. The run
    goes on with the posted criteria. The GitHub comment handler checks
-   the format of `/fc criteria`. Selective reruns need a verified prior run
-   and remain unavailable.
+   the format of `/fc criteria`. The [opt-in trial](../reference/run-contract.md#github-correction-workflow)
+   needs a checked parent in the same repository.
 3. **Private GitHub repos and inline media.** **Default:** artifact only, no
    inline media. GitHub CLI 2.107.0 lists `--attach` in both `gh pr comment
    --help` and `gh issue comment --help`. The private repository upload

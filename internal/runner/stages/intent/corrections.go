@@ -63,7 +63,7 @@ func correct(ctx context.Context, s Stage, req contract.Request, numbers []int) 
 	}
 	for j, p := range replies {
 		c := rows[j]
-		if c.Given != p.Given || c.When != p.When || c.Then != p.Then || c.Surface != p.Surface || !supportsObservation(c.Surface, p.Expected) {
+		if c.Given != p.Given || c.When != p.When || c.Then != p.Then || c.Surface != p.Surface || !evidencefacts.SupportsObservation(c.Surface, p.Expected) {
 			return out, fmt.Errorf("intent: correction %d lacks an exact match and supported outcome", c.Number)
 		}
 		criteria[selected[j]].Expected = p.Expected
@@ -98,20 +98,4 @@ func correctionRows(criteria []contract.Criterion, numbers []int, m *contract.Ma
 		return nil, errors.New("intent: correction missing from supplied criteria")
 	}
 	return rows, nil
-}
-
-func supportsObservation(surface contract.Surface, e *contract.Expectation) bool {
-	if e == nil {
-		return false
-	}
-	switch evidencefacts.ObservationKind(e.Kind) {
-	case evidencefacts.ExchangeKind:
-		return surface == contract.SurfaceAPI
-	case evidencefacts.PropertyKind, evidencefacts.SnapshotKind:
-		return surface == contract.SurfaceUI
-	case evidencefacts.TranscriptKind:
-		return surface == contract.SurfaceCLI
-	default:
-		return false
-	}
 }

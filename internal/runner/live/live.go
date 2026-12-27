@@ -88,7 +88,7 @@ func New(o Options) *Stages {
 
 // Intent classifies the change and states its criteria.
 func (s *Stages) Intent(ctx context.Context, events intent.Emitter) (intent.Outcome, error) {
-	out, err := intent.Run(ctx, intent.Stage{Model: s.o.Model, Events: events, Evidence: s.o.Evidence}, s.o.Request, intent.Options{Force: s.o.ForceVerify})
+	out, err := intent.Run(ctx, intent.Stage{Model: s.o.Model, Events: events, Evidence: s.o.Evidence}, s.o.Request, intent.Options{Force: s.o.ForceVerify, CorrectionNumbers: s.o.Request.Rerun})
 	if err != nil {
 		return out, fmt.Errorf("live: %w", err)
 	}

@@ -112,8 +112,13 @@ func runRequest(ctx context.Context, path string, stdout, stderr io.Writer, deps
 	if reason == "" {
 		st = stages(opts)
 	}
+	var selection *run.Selection
+	if receipt := req.Correction; receipt != nil {
+		selection = &run.Selection{Numbers: req.Rerun, Retained: receipt.Retained, Items: receipt.Items}
+	}
 	runner := run.New(run.Deps{
-		Request: req, Stages: st, Events: stream, Evidence: w,
+		Selection: selection,
+		Request:   req, Stages: st, Events: stream, Evidence: w,
 		RunnerVersion: buildinfo.Version(), Reason: reason, Log: stderr,
 	})
 	rt, err = dbos.New(ctx, dbos.Options{
@@ -241,8 +246,11 @@ func readRequest(path string) (contract.Request, error) {
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return contract.Request{}, fmt.Errorf("decode the run request: %w", err)
 	}
-	if req.Rerun != nil {
-		return contract.Request{}, fmt.Errorf("selective rerun requires verified prior evidence")
+	if err := req.ValidateCorrection(time.Now()); err != nil {
+		return contract.Request{}, fmt.Errorf("invalid correction: %w", err)
+	}
+	if req.Correction != nil {
+		req.Workspace.StateDir = filepath.Join(req.Workspace.StateDir, req.Correction.Key)
 	}
 	for name, p := range map[string]string{
 		"head_dir": req.Workspace.HeadDir, "base_dir": req.Workspace.BaseDir,

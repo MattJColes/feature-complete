@@ -44,15 +44,22 @@ func checkedReport(b *artifact.Bundle, key string, m *contract.Manifest) (*artif
 	if b.Result.RunKey != key {
 		return nil, fmt.Errorf("artifact does not match the pull request head")
 	}
+	gate, err := reportGate(m)
+	if err != nil {
+		return nil, err
+	}
+	return artifact.Recheck(b, gate)
+}
+func reportGate(m *contract.Manifest) (artifact.Gate, error) {
 	gate := artifact.Gate{BaseURL: m.App.BaseURL, FailOn: m.FailOn(), Partial: verdict.Partial(m.Partial())}
 	if m.App.BaseURL != "" {
 		lock, err := origin.NewLock(m.App.BaseURL, m.App.ExtraOrigins)
 		if err != nil {
-			return nil, err
+			return artifact.Gate{}, err
 		}
 		gate.Allows = lock.Allows
 	}
-	return artifact.Recheck(b, gate)
+	return gate, nil
 }
 
 func (r *run) publish(ctx context.Context, req contract.Request) error {
@@ -80,14 +87,20 @@ func (r *run) publish(ctx context.Context, req contract.Request) error {
 }
 
 func publishReport(ctx context.Context, gw postingGateway, head string, report *artifact.Trusted, conclusion string, opts render.MarkdownOptions) error {
+	link := opts.ReportURL
+	body := reportBody(report, opts)
+	if err := gw.PostSummary(ctx, forge.Summary{HeadSHA: head, Body: body}); err != nil {
+		return err
+	}
+	return gw.SetCheckRun(ctx, forge.CheckRun{HeadSHA: head, Conclusion: conclusion, Summary: body, Title: "feature-complete", DetailsURL: link})
+}
+
+func reportBody(report *artifact.Trusted, opts render.MarkdownOptions) string {
 	opts.Limit = 65000
 	link := opts.ReportURL
 	body := report.Markdown(opts)
 	if link != "" {
 		body += "\n\nDownload `fc-report` from the linked run."
 	}
-	if err := gw.PostSummary(ctx, forge.Summary{HeadSHA: head, Body: body}); err != nil {
-		return err
-	}
-	return gw.SetCheckRun(ctx, forge.CheckRun{HeadSHA: head, Conclusion: conclusion, Summary: body, Title: "feature-complete", DetailsURL: link})
+	return body
 }

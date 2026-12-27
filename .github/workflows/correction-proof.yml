@@ -1,0 +1,67 @@
+# Synthetic handoff only. A production edit cannot use this workflow as a source.
+name: Correction rehearsal
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parent:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      artifact: ${{ steps.save.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Export a checked synthetic parent
+        env:
+          FC_FIXTURE_TO: ${{ runner.temp }}/fixture
+        run: go test -race -count=1 -v ./tests -run '^TestCorrectionHandoff$'
+      - id: save
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: synthetic-parent
+          path: ${{ runner.temp }}/fixture/
+          if-no-files-found: error
+          retention-days: 1
+
+  child:
+    needs: parent
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.parent.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/fixture
+      - name: Require the imported parent and exercise only the middle row
+        shell: bash
+        env:
+          FC_FIXTURE_FROM: ${{ runner.temp }}/fixture
+        run: |
+          test -s "$FC_FIXTURE_FROM/lineage.json"
+          go test -race -count=1 -v ./tests -run '^TestCorrectionHandoff$' | tee "$RUNNER_TEMP/proof.log"
+          grep -Fq -- '--- PASS: TestCorrectionHandoff (' "$RUNNER_TEMP/proof.log"
+          grep -Fq 'fresh [2]' "$RUNNER_TEMP/proof.log"
+      - name: Check authorisation, duplicate delivery, edited outcomes and chained replay
+        run: |
+          go test -race -count=1 -v ./internal/host/github ./internal/host/cli ./internal/runner/app ./internal/runner/stages/intent ./tests -run '^Test(ThirdRunPreserves|HostRechecksChanged|Correction|ClaimCorrection|ReadCorrection|PrepareCorrection|PostJobBinds|WorkflowDispatchBinds|ReceiptWorkflow)'

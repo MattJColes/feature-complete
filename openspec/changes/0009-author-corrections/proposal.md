@@ -90,3 +90,11 @@ Only this authenticated match permits a window before the child started.
 New attempts must lie inside the child run. Recompute statuses from proof
 and account for new usage separately. Never extend an earlier expiry by
 copying the files into a new report.
+
+## Trial limits
+
+The opt-in workflow serialises each PR, checks successful run history
+and claims a comment with a GitHub reaction. It rejects repeated delivery
+and workflow reruns. This does not resume an interrupted publication.
+Keep the trial disabled until that recovery path and the live edit have
+been qualified. The synthetic rehearsal cannot authorise a correction.

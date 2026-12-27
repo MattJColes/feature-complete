@@ -6,7 +6,8 @@
 
 ## Selective replay
 
-- [ ] Agree the versioned receipt and trusted prior bundle format after 0008. Test migration, expiry, stale heads, changed inputs and forged provenance.
-- [ ] Bind a verified comment and its digest to the exact PR, base, head, inputs, previous bundle and unique replay identity. Test races and duplicate delivery.
-- [ ] Preserve unchanged evidence, regenerate edited outcomes and run only edited or added attempts. Recheck combined evidence and affected findings on the runner and host.
+- [x] Implement the versioned receipt and trusted prior bundle format after 0008. Test migration, expiry, stale heads, changed inputs and forged provenance.
+- [x] Bind a verified comment and its digest to the exact PR, base, head, inputs, previous bundle and unique replay identity. Test races and duplicate delivery.
+- [x] Preserve unchanged evidence, regenerate edited outcomes and run only edited or added attempts. Recheck combined evidence and affected findings on the runner and host.
+- [ ] Reconcile interrupted publication and demonstrate safe retry without repeating exercise.
 - [ ] Prove a one-of-three edit through GitHub, including the retained hashes, updated report, issue comment replay and rollback. Enable dispatch only after review.

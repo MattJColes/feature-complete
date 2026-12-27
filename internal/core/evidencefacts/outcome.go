@@ -254,3 +254,20 @@ func transcriptOutput(data []byte) ([]byte, int, error) {
 	}
 	return body[:end], exit, nil
 }
+
+// SupportsObservation checks that a fresh outcome belongs to the edited surface.
+func SupportsObservation(surface contract.Surface, e *contract.Expectation) bool {
+	if e == nil {
+		return false
+	}
+	switch ObservationKind(e.Kind) {
+	case ExchangeKind:
+		return surface == contract.SurfaceAPI
+	case PropertyKind, SnapshotKind:
+		return surface == contract.SurfaceUI
+	case TranscriptKind:
+		return surface == contract.SurfaceCLI
+	default:
+		return false
+	}
+}

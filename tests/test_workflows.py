@@ -325,3 +325,127 @@ def test_recovery_proof_requires_a_fresh_dispatch_then_restores_only_its_attempt
     assert restore["with"]["restore-keys"].strip() == prefix
     assert restore["with"]["key"] == save["with"]["key"] == prefix + "${{ github.run_attempt }}"
     assert save["if"] == "github.run_attempt == 1"
+
+
+def test_correction_commands_only_use_the_opted_in_default_branch() -> None:
+    workflows = _ROOT / ".github/workflows"
+    workflow = yaml.safe_load((workflows / "fc-correction.yml").read_text())
+    triggers = workflow[True]
+    assert set(triggers) == {"issue_comment", "workflow_dispatch"}
+    assert triggers["issue_comment"] == {"types": ["created"]}
+    inputs = triggers["workflow_dispatch"]["inputs"]
+    assert set(inputs) == {"pr", "head_sha"}
+    assert all(v["required"] and v["type"] == "string" for v in inputs.values())
+    assert "fc parent {0}" in workflow["run-name"]
+    assert "fc edit {0} {1}" in workflow["run-name"]
+    assert "'ignored'" in workflow["run-name"]
+    assert workflow["concurrency"]["cancel-in-progress"] is False
+    assert "inputs.pr || github.event.issue.number" in workflow["concurrency"]["group"]
+    jobs = workflow["jobs"]
+    assert set(jobs) == {"intake", "verify", "post"}
+    for job in jobs.values():
+        assert "github.run_attempt == 1" in job["if"]
+    gate = jobs["intake"]["if"]
+    assert "vars.FC_CORRECTIONS == 'enabled'" in gate
+    assert "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)" in gate
+    assert "github.event.issue.pull_request" in gate
+    assert "startsWith(github.event.comment.body, '/fc criteria')" in gate
+    old = yaml.safe_load((workflows / "fc-comment.yml").read_text())["jobs"]["comment"]["if"]
+    assert "vars.FC_CORRECTIONS" not in old
+    disabled = yaml.safe_load((workflows / "fc-comment.yml").read_text())["jobs"]["criteria"]
+    assert "vars.FC_CORRECTIONS != 'enabled'" in disabled["if"]
+    assert "startsWith(github.event.comment.body, '/fc criteria')" in disabled["if"]
+    assert disabled["permissions"] == {
+        "contents": "read",
+        "pull-requests": "read",
+        "issues": "write",
+    }
+    (checkout,) = _steps_using_checkout(disabled)
+    assert checkout["with"]["ref"] == "${{ github.sha }}"
+    assert disabled["steps"][-1]["run"] == "./fcx github comment"
+    assert "!startsWith(github.event.comment.body, '/fc criteria')" in old
+
+
+def test_corrections_keep_the_model_and_checkouts_out_of_post() -> None:
+    path = _ROOT / ".github/workflows/fc-correction.yml"
+    workflow = yaml.safe_load(path.read_text())
+    jobs = workflow["jobs"]
+    intake, verify, post = (jobs[name] for name in ("intake", "verify", "post"))
+    assert workflow["permissions"] == {"contents": "read"}
+    assert verify["needs"] == "intake"
+    assert set(post["needs"]) == {"intake", "verify"}
+    assert all(value == "read" for value in verify["permissions"].values())
+    assert not _steps_using_checkout(post)
+    (trusted,) = _steps_using_checkout(intake)
+    assert trusted["with"]["ref"] == "${{ github.sha }}"
+    assert {s["with"]["path"]: s["with"]["ref"] for s in _steps_using_checkout(verify)} == {
+        "base": "${{ needs.intake.outputs.base }}",
+        "head": "${{ needs.intake.outputs.head }}",
+    }
+    assert "actions/cache" not in path.read_text()
+    assert "cache: false" in path.read_text()
+    assert path.read_text().count("secrets.") == 1
+    (run,) = [s for s in verify["steps"] if "./fcx github correction verify" in s.get("run", "")]
+    assert run["env"]["OPENROUTER_API_KEY"] == "${{ secrets.OPENROUTER_API_KEY }}"
+    for job in (verify, post):
+        (restore,) = [s for s in job["steps"] if "sha256sum" in s.get("run", "")]
+        assert restore["run"].index("sha256sum") < restore["run"].index("tar ")
+        assert restore["env"]["BINARY_SHA"] == "${{ needs.intake.outputs.sha }}"
+
+
+def test_corrections_bind_artifacts_to_the_approved_run() -> None:
+    jobs = yaml.safe_load((_ROOT / ".github/workflows/fc-correction.yml").read_text())["jobs"]
+    for name, job in jobs.items():
+        prior = "steps.source" if name == "intake" else "needs.intake"
+        downloads = [
+            s for s in job["steps"] if s.get("uses", "").startswith("actions/download-artifact@")
+        ]
+        assert all("artifact-ids" in s["with"] and "name" not in s["with"] for s in downloads)
+        (parent,) = [s for s in downloads if s["with"]["path"] == "fc-parent"]
+        assert parent["with"]["artifact-ids"] == "${{ " + prior + ".outputs.artifact }}"
+        assert parent["with"]["run-id"] == "${{ " + prior + ".outputs.run }}"
+        assert parent["if"] == prior + ".outputs.artifact != '0'"
+        if name != "intake":
+            (tools,) = [s for s in downloads if s["with"]["path"] == "."]
+            assert tools["with"]["artifact-ids"] == "${{ needs.intake.outputs.binaries }}"
+        if name == "post":
+            (bundle,) = [s for s in downloads if s["with"]["path"] == "fc-in"]
+            assert bundle["with"]["artifact-ids"] == "${{ needs.verify.outputs.result }}"
+    result = jobs["verify"]["steps"][-1]["with"]
+    assert result["path"].splitlines() == ["fc-out/run-result.json", "fc-out/evidence/"]
+    check, checked, report, publish = jobs["post"]["steps"][-4:]
+    assert check["run"] == "./fcx github correction check"
+    assert checked["with"]["name"] == "fc-checked-${{ needs.intake.outputs.pr }}"
+    assert report["with"]["name"] == "fc-report"
+    for upload in (result, checked["with"], report["with"]):
+        assert upload["retention-days"] == "${{ needs.intake.outputs.days }}"
+        assert upload["if-no-files-found"] == "error"
+    assert publish["run"] == "./fcx github correction publish"
+    assert publish["env"] == check["env"]
+    assert publish["env"]["FC_BINDING"] == "${{ needs.intake.outputs.binding }}"
+
+
+def test_correction_rehearsal_cannot_publish() -> None:
+    path = _ROOT / ".github/workflows/correction-proof.yml"
+    source = path.read_text()
+    workflow = yaml.safe_load(source)
+    assert set(workflow[True]) == {"workflow_dispatch"}
+    assert workflow["permissions"] == {"contents": "read"}
+    assert "secrets." not in source and "fc-checked-" not in source
+    for job in workflow["jobs"].values():
+        assert "permissions" not in job
+        assert _steps_using_checkout(job)[0]["with"]["ref"] == "${{ github.sha }}"
+        assert "github.ref == 'refs/heads/main'" in job["if"]
+    assert "FC_FIXTURE_TO:" in source and "FC_FIXTURE_FROM:" in source
+    assert "artifact-ids: ${{ needs.parent.outputs.artifact }}" in source
+
+
+def test_rejected_corrections_receive_a_safe_reply_and_do_not_share_the_ignored_queue() -> None:
+    workflow = yaml.safe_load((_ROOT / ".github/workflows/fc-correction.yml").read_text())
+    group = workflow["concurrency"]["group"]
+    assert "github.run_id" in group and "startsWith(github.event.comment.body" in group
+    (reply,) = [
+        s for s in workflow["jobs"]["intake"]["steps"] if s.get("run") == "./fcx github comment"
+    ]
+    assert "failure()" in reply["if"] and "github.event_name == 'issue_comment'" in reply["if"]
+    assert "github.event.comment.body" not in reply["run"]

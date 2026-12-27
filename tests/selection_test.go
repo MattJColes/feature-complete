@@ -208,6 +208,24 @@ func verifyCorrectionReport(t *testing.T, parentDir, childDir string, parent *ar
 	if err != nil {
 		t.Fatal(err)
 	}
+	var noOutcome contract.Result
+	if err := json.Unmarshal(original, &noOutcome); err != nil {
+		t.Fatal(err)
+	}
+	noOutcome.Criteria[1].Criterion.Expected = &contract.Expectation{Kind: "unsupported"}
+	row, old := &noOutcome.Criteria[1], parent.Result.Criteria[1]
+	row.Status, row.Rule, row.ReasonCode = old.Status, old.Rule, old.ReasonCode
+	noOutcome.Gate, noOutcome.Verdict, noOutcome.VerdictRule = parent.Result.Gate, parent.Result.Verdict, parent.Result.VerdictRule
+	altered, err := json.Marshal(noOutcome)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := root.WriteFile(result, altered, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := artifact.RecheckCorrection(childDir, gate, checked, correctionBody); err == nil || got != nil || !strings.Contains(err.Error(), "missing fresh correction attempt for criterion 2") {
+		t.Fatalf("unerased placeholder: %v", err)
+	}
 	changed := strings.Replace(string(original), `"ac-2"`, `"ac-9"`, 1)
 	if err := root.WriteFile(result, []byte(changed), 0600); err != nil {
 		t.Fatal(err)
@@ -455,4 +473,73 @@ func verifyChangedIndexRefused(t *testing.T, dir string, gate artifact.Gate, b *
 	if _, err := artifact.OpenRecordedParent(dir, gate, b.Result.RunKey, updated.Digest, &updated, time.Now()); err == nil || !strings.Contains(err.Error(), "changed correction lineage") {
 		t.Fatalf("changed index: %v", err)
 	}
+}
+
+// The hosted rehearsal sends only a synthetic checked parent to another job.
+// No production workflow uses this artifact as a receipt.
+func TestCorrectionHandoff(t *testing.T) {
+	var req contract.Request
+	readJSON(t, "../examples/contract/run-request.json", &req)
+	gate := artifact.Gate{BaseURL: req.Manifest.App.BaseURL, FailOn: req.Manifest.FailOn(), Partial: verdict.Partial(req.Manifest.Partial())}
+	dir := os.Getenv("FC_FIXTURE_FROM")
+	if dir == "" {
+		dir = t.TempDir()
+		parentDir := filepath.Join(dir, "bundle")
+		if err := os.Mkdir(parentDir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		raw := runCorrection(t, parentDir, nil)
+		parent, err := artifact.OpenParent(parentDir, gate, req.RunKey, raw.Digest())
+		if err != nil {
+			t.Fatal(err)
+		}
+		record, err := parent.Lineage(nil, 11, time.Now().UTC().Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := json.Marshal(record)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "lineage.json"), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if dest := os.Getenv("FC_FIXTURE_TO"); dest != "" {
+			if err := os.CopyFS(dest, os.DirFS(dir)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	var record artifact.Lineage
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	data, err := root.ReadFile("lineage.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &record); err != nil {
+		t.Fatal(err)
+	}
+	parentDir := filepath.Join(dir, "bundle")
+	parent, err := artifact.OpenRecordedParent(parentDir, gate, req.RunKey, record.Digest, &record, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	childDir := t.TempDir()
+	selection := stageCorrection(t, parentDir, childDir, parent, 2)
+	child := runCorrection(t, childDir, selection)
+	report, err := artifact.RecheckCorrection(childDir, gate, parent, correctionBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(selection.Items) != 4 || strings.Count(report.Markdown(render.MarkdownOptions{}), "edited by author") != 1 || child.Result.Verdict != contract.VerdictVerified {
+		t.Fatal("failed one-of-three replay")
+	}
+	for _, it := range selection.Items {
+		t.Logf("retained %s %s sha256 %s", it.CriterionID, it.ID, it.SHA256)
+	}
+	t.Logf("parent %s child %s fresh %v", parent.Digest(), child.Digest(), selection.Numbers)
 }

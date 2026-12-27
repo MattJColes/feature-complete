@@ -1,0 +1,231 @@
+name: fc-correction
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && format('fc parent {0}', inputs.pr) ||
+      github.event.issue.pull_request && startsWith(github.event.comment.body, '/fc criteria') &&
+      format('fc edit {0} {1}', github.event.issue.number, github.event.comment.id) || 'ignored' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number for a fresh parent
+        required: true
+        type: string
+      head_sha:
+        description: Exact pull request head approved by the writer
+        required: true
+        type: string
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: >-
+    fc-correction-${{ (github.event_name == 'workflow_dispatch' ||
+       (github.event.issue.pull_request && startsWith(github.event.comment.body, '/fc criteria'))) &&
+       (inputs.pr || github.event.issue.number) || format('ignored-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    if: >-
+      vars.FC_CORRECTIONS == 'enabled' && github.run_attempt == 1 &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.issue.pull_request && startsWith(github.event.comment.body, '/fc criteria')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: write
+    outputs:
+      binaries: ${{ steps.upload.outputs.artifact-id }}
+      sha: ${{ steps.build.outputs.sha }}
+      artifact: ${{ steps.source.outputs.artifact }}
+      run: ${{ steps.source.outputs.run }}
+      pr: ${{ steps.source.outputs.pr }}
+      base: ${{ steps.prepare.outputs.base }}
+      head: ${{ steps.prepare.outputs.head }}
+      binding: ${{ steps.prepare.outputs.binding }}
+      days: ${{ steps.prepare.outputs.days }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build the trusted host and runner together
+        id: build
+        shell: bash
+        run: |
+          go build -mod=readonly -ldflags "-X github.com/MattJColes/feature-complete/internal/core/buildinfo.version=0.0.0-$GITHUB_SHA" -o ./ ./cmd/fcx ./cmd/fc-runner
+          tar -cf fc-tools.tar fcx fc-runner
+          echo "sha=$(sha256sum fc-tools.tar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - id: source
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./fcx github correction source >> "$GITHUB_OUTPUT"
+      - name: Fetch the approved parent
+        if: steps.source.outputs.artifact != '0'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: ${{ steps.source.outputs.artifact }}
+          run-id: ${{ steps.source.outputs.run }}
+          merge-multiple: true
+          path: fc-parent
+      - id: prepare
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FC_PARENT_ID: ${{ steps.source.outputs.artifact }}
+        run: ./fcx github correction prepare >> "$GITHUB_OUTPUT"
+      - name: Explain a refused edit without quoting it
+        if: failure() && github.event_name == 'issue_comment' && steps.build.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./fcx github comment
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fc-tools
+          path: fc-tools.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  verify:
+    needs: intake
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
+    outputs:
+      result: ${{ steps.result.outputs.artifact-id }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.intake.outputs.binaries }}
+          merge-multiple: true
+          path: .
+      - name: Check the trusted binaries before extracting them
+        env:
+          BINARY_SHA: ${{ needs.intake.outputs.sha }}
+        run: |
+          echo "$BINARY_SHA  fc-tools.tar" | sha256sum --check -
+          tar -xf fc-tools.tar fcx fc-runner
+      - name: Fetch the approved parent
+        if: needs.intake.outputs.artifact != '0'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: ${{ needs.intake.outputs.artifact }}
+          run-id: ${{ needs.intake.outputs.run }}
+          merge-multiple: true
+          path: fc-parent
+      - name: Install ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.intake.outputs.base }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.intake.outputs.head }}
+          path: head
+          persist-credentials: false
+      - name: Verify inside the sandbox
+        timeout-minutes: 35
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FC_PARENT_ID: ${{ needs.intake.outputs.artifact }}
+          FC_BINDING: ${{ needs.intake.outputs.binding }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE:$PATH"
+          ./fcx github correction verify
+      - id: result
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fc-candidate
+          path: |
+            fc-out/run-result.json
+            fc-out/evidence/
+          retention-days: ${{ needs.intake.outputs.days }}
+          if-no-files-found: error
+
+  post:
+    needs: [intake, verify]
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      checks: write
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.intake.outputs.binaries }}
+          merge-multiple: true
+          path: .
+      - name: Check the trusted binaries before extracting them
+        env:
+          BINARY_SHA: ${{ needs.intake.outputs.sha }}
+        run: |
+          echo "$BINARY_SHA  fc-tools.tar" | sha256sum --check -
+          tar -xf fc-tools.tar fcx fc-runner
+      - name: Fetch the approved parent
+        if: needs.intake.outputs.artifact != '0'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: ${{ needs.intake.outputs.artifact }}
+          run-id: ${{ needs.intake.outputs.run }}
+          merge-multiple: true
+          path: fc-parent
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify.outputs.result }}
+          merge-multiple: true
+          path: fc-in
+      - name: Recheck the result and render fresh reports
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FC_PARENT_ID: ${{ needs.intake.outputs.artifact }}
+          FC_BINDING: ${{ needs.intake.outputs.binding }}
+        run: ./fcx github correction check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fc-checked-${{ needs.intake.outputs.pr }}
+          path: fc-checked/
+          retention-days: ${{ needs.intake.outputs.days }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fc-report
+          path: fc-report/
+          retention-days: ${{ needs.intake.outputs.days }}
+          if-no-files-found: error
+      - name: Recheck the live approval before publication
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FC_PARENT_ID: ${{ needs.intake.outputs.artifact }}
+          FC_BINDING: ${{ needs.intake.outputs.binding }}
+        run: ./fcx github correction publish

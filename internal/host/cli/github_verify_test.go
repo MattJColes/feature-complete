@@ -18,8 +18,8 @@ import (
 )
 
 type verifyEvent struct {
-	label, triggers, mode string
-	fork, edit, wrongBase bool
+	label, triggers, mode, featureMap string
+	fork, edit, wrongBase             bool
 }
 
 type verifyCheckout struct {
@@ -78,7 +78,7 @@ func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
 	}
 	var detail atomic.Pointer[string]
 	editText := func(title, body string) {
-		value := fmt.Sprintf(`{"number":1,"title":%q,"body":%q,"base":{"ref":"main","sha":%q,"repo":{"full_name":"acme/app"}},"head":{"ref":"feat","sha":%q,"repo":{"full_name":%q,"fork":%t}},"labels":%s}`, title, body, tip, head, headRepo, event.fork, labels)
+		value := fmt.Sprintf(`{"number":1,"state":"open","title":%q,"body":%q,"base":{"ref":"main","sha":%q,"repo":{"full_name":"acme/app"}},"head":{"ref":"feat","sha":%q,"repo":{"full_name":%q,"fork":%t}},"labels":%s}`, title, body, tip, head, headRepo, event.fork, labels)
 		detail.Store(&value)
 	}
 	editText("fake: "+event.mode, "the invoice is ready")
@@ -90,13 +90,23 @@ func prepareGitHubVerify(t *testing.T, event verifyEvent) verifyCheckout {
 			return
 		}
 		switch strings.TrimPrefix(r.URL.Path, "/repos/acme/app") {
+		case "/collaborators/amy/permission":
+			fmt.Fprint(w, `{"permission":"write"}`)
+		case "/actions/workflows/fc-correction.yml":
+			fmt.Fprint(w, `{"path":".github/workflows/fc-correction.yml","id":11}`)
+		case "/actions/runs/22":
+			fmt.Fprintf(w, `{"id":22,"workflow_id":11,"run_number":2,"run_attempt":1,"display_title":"fc parent 1","event":"workflow_dispatch","path":".github/workflows/fc-correction.yml","head_branch":"main","head_sha":%q,"run_started_at":"2025-01-01T01:01:01Z","status":"in_progress","repository":{"id":5,"full_name":"acme/app"},"head_repository":{"id":5}}`, tip)
 		case "/contents/.feature-complete.yml":
 			if r.URL.Query().Get("ref") != base {
 				t.Error("wrong manifest revision")
 			}
 			fmt.Fprint(w, manifestYAML)
 		case "/contents/.feature-complete/feature-map.md":
-			http.NotFound(w, r)
+			if event.featureMap == "" {
+				http.NotFound(w, r)
+				return
+			}
+			fmt.Fprint(w, event.featureMap)
 		case "/pulls/1":
 			fmt.Fprint(w, *detail.Load())
 		case "/compare/" + tip + "..." + head:

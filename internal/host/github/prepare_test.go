@@ -87,6 +87,17 @@ func TestPrepareCorrectionBindsOriginalEvidenceAndInputs(t *testing.T) {
 	if len(plan.Key) != 64 || !slices.Equal(plan.Numbers, []int{2}) || len(plan.Criteria) != 5 || len(plan.Retained) != 4 || len(plan.Items) != 17 || plan.Criteria[1].Expected != nil || plan.Criteria[1].EditedByAuthor == nil || !*plan.Criteria[1].EditedByAuthor {
 		t.Fatalf("invalid correction: %+v", plan)
 	}
+	child, err := plan.Request(in.Request, time.Now().Add(time.Hour), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if child.Correction.Key != plan.Key || child.Correction.CommentID != 14 || child.Correction.ArtifactID != 13 || child.Correction.CommentDigest == event.Comment.Body || !slices.Equal(child.Rerun, []int{2}) || child.Criteria[1].Expected.Kind != "unsupported" || plan.Criteria[1].Expected != nil || in.Request.Correction != nil {
+		t.Fatal("incorrect correction request or mutated source")
+	}
+	if _, err := plan.Request(in.Request, time.Now().Add(-time.Hour), time.Now()); err == nil {
+		t.Fatal("accepted expired evidence")
+	}
+
 	for _, it := range plan.Items {
 		if it.CriterionID == "ac-2" || it.Stage != contract.StageExercise {
 			t.Fatal("retained unrelated proof")

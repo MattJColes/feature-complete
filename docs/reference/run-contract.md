@@ -95,7 +95,8 @@ One JSON object. The main fields:
 Contract 6.0 reserves selective runs for GitHub pull requests within one
 repository. The schema alone grants no permission to run. The host still
 needs to check the writer, the comment and the source of the earlier run.
-Dispatch stays off until those checks and replay work together.
+The repository workflow is opt-in. The normal comment job only checks
+syntax. Never use a fork or the verification cache as a source.
 
 Send the full list in `criteria`. Mark each changed or added entry with
 `edited_by_author: true`. Set its expectation to `unsupported` until the
@@ -112,6 +113,40 @@ the entries it cites in `items`. Each item must match the criterion,
 attempt and time window. Send empty lists if every criterion changed.
 The receipt holds no files. Check the files against the index and
 replay the verdict rules before relying on a result.
+
+### GitHub correction workflow
+
+The repository uses `fc-correction.yml` for a controlled trial. Leave
+`FC_CORRECTIONS` unset outside an approved trial. The trial uses model
+calls. The separate `correction-proof.yml` rehearsal uses scripted replies,
+two fresh jobs and a synthetic artifact. It posts no result.
+
+1. For a budgeted trial, set the repository variable `FC_CORRECTIONS` to
+   `enabled`. Dispatch `fc-correction.yml` from the default branch with
+   `pr` and the exact `head_sha`. Wait for a successful checked report.
+2. Post a new comment starting with `/fc criteria`. Give the whole list
+   in order. Write one line per entry, such as
+   `1. [api] Given an invoice | When I export | Then I get a CSV`.
+   Keep every unchanged line intact. Never include secrets.
+3. Check the report for the author edit and fresh proof. The workflow
+   checks the writer, inputs and original files again. A changed base,
+   head, title, description or workflow revision needs a fresh parent.
+
+The post job updates the check before the summary. It reads the summary
+back and compares it to the receipt. A missing, replaced or duplicate
+summary blocks reuse. If the job stops between writes, compare the check
+and comment links before starting a fresh parent. Never rerun the job.
+
+A duplicate or cancelled delivery cannot start another attempt. Check
+the Actions history before posting a new comment. A newer queued edit
+can replace a pending one. The host refuses incomplete history, more
+than 1,000 workflow runs in 15 days or too little retention time.
+It reserves a day for the jobs and needs a full day for the new files.
+
+To roll back, unset the variable and cancel any pending trial runs.
+Keep the old report with its original binaries. Never resume a contract
+6 journal with an older runner. The ordinary verification path stays
+separate.
 
 ## Event Stream
 

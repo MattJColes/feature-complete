@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/evidencefacts"
 	"github.com/MattJColes/feature-complete/internal/host/slash"
 )
 
@@ -45,7 +46,7 @@ func RecheckCorrection(dir string, gate Gate, parent *Bundle, body string) (*Tru
 	for i, row := range r.Criteria {
 		c := row.Criterion
 		if slices.Contains(numbers, i+1) {
-			if c.Expected == nil || row.Attempts < 1 || len(row.AttemptWindows) != 1 || row.AttemptWindows[0].StartedAt.Before(r.StartedAt) || row.AttemptWindows[0].FinishedAt.After(r.FinishedAt) {
+			if !evidencefacts.SupportsObservation(c.Surface, c.Expected) || row.Attempts < 1 || len(row.AttemptWindows) != 1 || row.AttemptWindows[0].StartedAt.Before(r.StartedAt) || row.AttemptWindows[0].FinishedAt.After(r.FinishedAt) {
 				return nil, fmt.Errorf("missing fresh correction attempt for criterion %d", i+1)
 			}
 			// Only the outcome check is newly derived from the approved text.

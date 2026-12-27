@@ -434,6 +434,11 @@ func (r *run) execute(ctx context.Context, req contract.Request, reason string) 
 	if err != nil {
 		return nil, err
 	}
+	if req.Correction != nil {
+		if err := stageCorrection("fc-parent/bundle", r.dir, req.Correction.Items); err != nil {
+			return nil, err
+		}
+	}
 	out, err := r.launchRunner(ctx, req, r.events(ctx), r.stderr)
 	if errors.Is(err, launch.ErrInterrupted) {
 		// No result is written, so the next run resumes this one.
