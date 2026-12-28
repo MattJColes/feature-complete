@@ -157,6 +157,18 @@ func Loop(ctx context.Context, cfg Config, env *tools.Env, featureMap string) (O
 	msgs := []model.Message{{Role: model.RoleUser, Text: opening(env, entry.Text)}}
 
 	out := Outcome{FeatureEntries: entry.Entries}
+	if env.Attempt > 1 {
+		pending, err := cfg.Runtime.PendingUnsafe(ctx, env.Attempt)
+		if err != nil {
+			return Outcome{}, fmt.Errorf("agent: check interrupted tools: %w", err)
+		}
+		for _, name := range pending {
+			out.Interrupted = append(out.Interrupted, name[strings.LastIndexByte(name, '/')+1:])
+		}
+		if len(out.Interrupted) > 0 {
+			msgs[0].Text += "\nAn earlier attempt was interrupted during an unsafe call. Its effect is unknown. Use only safe observations and checks, then propose."
+		}
+	}
 	// uncounted is set once a check failed but its record was left out for
 	// size: the rules cannot see it, so the attempt may not end verified.
 	uncounted := false
