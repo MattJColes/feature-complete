@@ -2,18 +2,41 @@ package sandbox
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 )
 
-// ownerLabel names the process that made a sandbox resource, so a later
-// Boot on the same machine can remove what a killed run left behind as soon
-// as that process is gone, not hours later when its max age runs out.
+// ownerLabel names the process or runner container that made a sandbox resource.
 const ownerLabel = "dev.feature-complete.owner"
+
+const containerOwnerPrefix = "docker/"
+
+var containerID = regexp.MustCompile(`^[a-f0-9]{64}$`)
+
+// A later runner cannot check a PID in this container's namespace. Use the
+// immutable ID on the shared daemon instead of a name which can be reused.
+func (s *Sandbox) runnerOwner(ctx context.Context) string {
+	if s.opts.Self == "" {
+		owner, _ := ownerOf(os.Getpid())
+		return owner
+	}
+	id, err := s.docker.output(ctx, "container", "inspect", "--format", "{{.Id}}", "--", s.opts.Self)
+	if err != nil {
+		fmt.Fprintf(s.opts.Log, "fc-sandbox: inspect the runner container: %v\n", err)
+		return ""
+	}
+	if !containerID.MatchString(id) {
+		fmt.Fprintln(s.opts.Log, "fc-sandbox: invalid runner container ID")
+		return ""
+	}
+	return containerOwnerPrefix + id
+}
 
 // ownerOf is the owner label for process pid: this machine's boot ID, this
 // process's PID namespace, the PID and the process's start time. The start

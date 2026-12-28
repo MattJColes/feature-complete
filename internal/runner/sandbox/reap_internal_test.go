@@ -238,3 +238,77 @@ func indexExact(calls []string, want string) int {
 	}
 	return -1
 }
+
+func TestBootRecordsRunnerContainerOwner(t *testing.T) {
+	id := strings.Repeat("a", 64)
+	for _, tc := range []struct {
+		name, inspect, want string
+		code                int
+	}{
+		{"full ID", id, "docker/" + id, 0},
+		{"short ID", id[:12], "", 0},
+		{"invalid ID", strings.Repeat("g", 64), "", 0},
+		{"inspect failed", id, "", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, d := newFakeDocker(t,
+				rule{pattern: "container inspect --format {{.Id}} -- fc-runner-abc", output: tc.inspect, code: tc.code},
+				rule{pattern: "info --format*", output: "{}"},
+			)
+			var log bytes.Buffer
+			s := reaper(t, d, &log)
+			s.stateDir = t.TempDir()
+			s.opts.Self, s.opts.Docker, s.opts.Environ = "fc-runner-abc", d.bin, d.env
+			s.opts.RequireGVisor = true // Stop before the build.
+			if err := s.boot(t.Context(), plan{}); err == nil {
+				t.Fatal("expected missing runtime")
+			}
+			if s.owner != tc.want {
+				t.Fatalf("owner = %q, want %q", s.owner, tc.want)
+			}
+		})
+	}
+}
+
+func TestReapChecksContainerOwnersAfterBothListings(t *testing.T) {
+	now := time.Now()
+	id := strings.Repeat("a", 64)
+	owner := "docker/" + id
+	line := ownedListing("fc-old111", now, time.Hour, owner)
+	for _, tc := range []struct {
+		name, other, result   string
+		netErr, ctrErr, psErr int
+		reap                  bool
+	}{
+		{name: "removed", other: owner, reap: true},
+		{name: "still present including stopped", other: owner, result: id},
+		{name: "owner query failed", other: owner, psErr: 1},
+		{name: "network listing failed", other: owner, netErr: 1},
+		{name: "container listing failed", other: owner, ctrErr: 1},
+		{name: "short ID", other: owner[:20]},
+		{name: "malformed owner field", other: owner + "|extra"},
+		{name: "unknown resource"},
+		{name: "different owners", other: "docker/" + strings.Repeat("b", 64)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const networks = "network ls --filter label=dev.feature-complete.sandbox --format"
+			const containers = "ps -a --filter label=dev.feature-complete.sandbox --format"
+			query := "ps -aq --no-trunc --filter id=" + id
+			f, d := newFakeDocker(t,
+				rule{pattern: networks + "*", output: line, code: tc.netErr},
+				rule{pattern: containers + "*", output: ownedListing("fc-old111", now, time.Hour, tc.other), code: tc.ctrErr},
+				rule{pattern: query, output: tc.result, code: tc.psErr},
+				rule{pattern: "network ls -q --filter label=dev.feature-complete.sandbox=fc-old111", output: "n1"},
+			)
+			var log bytes.Buffer
+			reaper(t, d, &log).reapOrphans(t.Context(), now)
+			calls := f.calls()
+			if got := containsCall(calls, "network rm n1"); got != tc.reap {
+				t.Fatalf("removed = %t, want %t: %v", got, tc.reap, calls)
+			}
+			if tc.reap && (index(calls, query) <= index(calls, networks) || index(calls, query) <= index(calls, containers)) {
+				t.Errorf("checked ownership before resource listings: %v", calls)
+			}
+		})
+	}
+}

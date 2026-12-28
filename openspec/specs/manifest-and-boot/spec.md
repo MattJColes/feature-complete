@@ -73,11 +73,11 @@ commands in order.
 
 ### Requirement: A boot removes the sandboxes killed runs left behind
 
-Before it boots, `fc-runner` SHALL remove every labelled sandbox whose
-resources all name an owner process on the same machine and PID namespace
-that has exited, and every sandbox older than its maximum age. It MUST NOT
-remove a sandbox whose owner still runs or cannot be checked, until that
-sandbox outlives its maximum age.
+Before it boots, `fc-runner` SHALL remove labelled sandboxes whose owners
+have all exited in the same machine and PID namespace or whose sole runner
+container has been removed from the same Docker daemon. It SHALL remove
+sandboxes older than their maximum age. It MUST NOT remove a sandbox with
+a live or uncertain owner before that age.
 
 <!-- anchor: manifest-and-boot.reap -->
 
@@ -88,6 +88,14 @@ sandbox outlives its maximum age.
 #### Scenario: another run is still going
 - **WHEN** a second sandbox was made by a process that is still running
 - **THEN** the boot leaves it alone until it outlives its maximum age
+
+#### Scenario: a container runner was killed
+- **WHEN** the network and container listings agree on one full runner container ID and Docker confirms that ID is absent even among stopped containers
+- **THEN** the next boot removes the abandoned sandbox without waiting for its maximum age
+
+#### Scenario: an owner cannot be checked
+- **WHEN** a listing fails, runner IDs disagree or the runner container still exists
+- **THEN** the boot leaves the sandbox alone until it outlives its maximum age
 
 ### Requirement: Test users log in with seeded fake passwords
 
