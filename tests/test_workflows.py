@@ -292,6 +292,10 @@ def test_docker_acceptance_is_manual_and_runs_one_trusted_suite() -> None:
     assert script.index("snapshot before") < script.index(test) < script.index("snapshot after")
     assert "docker network ls --quiet --no-trunc" in script
     assert "docker container ls --all --quiet --no-trunc" in script
+    assert "docker volume ls" in script
+    assert "dev.feature-complete.mutation-tools" in script
+    assert 'tee "$RUNNER_TEMP/volumes.$1"' in script
+    assert "for kind in networks containers volumes; do" in script
     assert "GITHUB_STEP_SUMMARY" in script
     assert '.Action == "fail" or .Action == "skip"' in script
     assert "|| status=$?" in script
