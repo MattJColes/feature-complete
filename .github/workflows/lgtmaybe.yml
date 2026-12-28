@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: MattJColes/lgtmaybe@8203140bc9f109209e3ed11f7c448dc192fbcabb # v4.10.0
+      - uses: MattJColes/lgtmaybe@7b905484241dba99661fb3d79d836b02c7f10f1d # v4.12.0
         with:
           image: ghcr.io/mattjcoles/lgtmaybe@sha256:402de29a0ef21ebea101107734dee590f115e254c5a520b0665be28abc9e5911 # 4.10.0
           provider: openrouter
