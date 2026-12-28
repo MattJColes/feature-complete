@@ -5784,7 +5784,7 @@ If lgtmaybe posts after `fcx` ran, run `fcx verify` again on the same commit.
 
 ## Shared Fixtures
 
-The GitHub tests replay [recorded replies from lgtmaybe](https://github.com/MattJColes/lgtmaybe/tree/9ee51c0/tests/github/fixtures).
+The GitHub tests replay [recorded replies from lgtmaybe](https://github.com/MattJColes/lgtmaybe/tree/c8fea3e/tests/github/fixtures).
 A weekly job compares those files and the sources for the other test cases
 with lgtmaybe's main branch. It opens an issue when they change.
 
