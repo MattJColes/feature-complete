@@ -52,6 +52,10 @@ jobs:
             echo "Docker IDs $1"
             docker network ls --quiet --no-trunc | sort | tee "$RUNNER_TEMP/networks.$1"
             docker container ls --all --quiet --no-trunc | sort | tee "$RUNNER_TEMP/containers.$1"
+            # The digest-labelled mutation tools cache is shared across runs.
+            docker volume ls --format '{{.Name}} {{.Label "dev.feature-complete.mutation-tools"}}' |
+              awk 'length($2) != 64 || $2 ~ /[^a-f0-9]/ || $1 != ("fc-mutation-tools-" substr($2,1,16)) {print $1}' |
+              sort | tee "$RUNNER_TEMP/volumes.$1"
           }
           snapshot before
           status=0
@@ -65,7 +69,7 @@ jobs:
             jq -r 'select(.Action == "fail" or .Action == "skip") | [.Action, .Package, .Test] | @tsv' "$results"
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
-          for kind in networks containers; do
+          for kind in networks containers volumes; do
             if ! diff -u "$RUNNER_TEMP/$kind.before" "$RUNNER_TEMP/$kind.after"; then
               echo "Docker $kind changed" >> "$GITHUB_STEP_SUMMARY"
               if (( status == 0 )); then status=1; fi
