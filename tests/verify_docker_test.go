@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -147,7 +148,7 @@ func (m *exportModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	if err := json.NewEncoder(w).Encode(map[string]any{
 		"id": "msg_scripted", "type": "message", "role": "assistant", "model": req.Model,
 		"content": []map[string]any{{
 			"type": "tool_use", "id": fmt.Sprintf("toolu_%d", len(req.Messages)), "name": name,
@@ -155,7 +156,9 @@ func (m *exportModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}},
 		"stop_reason": "tool_use", "stop_sequence": nil,
 		"usage": map[string]any{"input_tokens": 1200, "output_tokens": 60},
-	})
+	}); err != nil {
+		m.t.Logf("scripted model response write failed: %T", err)
+	}
 }
 
 // exercise answers a turn of a criterion's tool loop. The criterion comes
@@ -295,6 +298,31 @@ type fixtureChange struct {
 	exit                 int
 }
 
+func TestContainerModelReleasesLoopbackListener(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.NotFoundHandler())
+	original := srv.Listener
+	defer srv.Close()
+	startContainerModel(t, srv)
+	if err := original.Close(); !errors.Is(err, net.ErrClosed) {
+		t.Fatalf("original listener was not closed: %v", err)
+	}
+}
+
+func startContainerModel(t *testing.T, srv *httptest.Server) string {
+	t.Helper()
+	if err := srv.Listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// Every interface, since the runner's container must reach the scripted model.
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "0.0.0.0:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.Listener = ln
+	srv.Start()
+	return fmt.Sprintf("http://host.docker.internal:%d", ln.Addr().(*net.TCPAddr).Port)
+}
+
 func verifyFixture(t *testing.T, o exportOptions, fixture fixtureChange) *exportRun {
 	t.Helper()
 	sandboxtest.RequireDocker(t)
@@ -307,28 +335,20 @@ func verifyFixture(t *testing.T, o exportOptions, fixture fixtureChange) *export
 		r.model.afterFirst = make(chan struct{})
 	}
 	srv := httptest.NewUnstartedServer(r.model)
+	t.Cleanup(srv.Close)
 	modelURL := ""
 	if mode.Container() {
 		if runtime.GOOS == "darwin" {
 			t.Setenv("FC_RUNNER_IMAGE", testimage.Build(t, repoRootDir(t)))
 		}
 
-		// Every interface, since the runner's container must reach the scripted model.
-		ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "0.0.0.0:0")
-		if err != nil {
-			t.Fatal(err)
-		}
-		srv.Listener = ln
-		srv.Start()
-		modelURL = fmt.Sprintf("http://host.docker.internal:%d", ln.Addr().(*net.TCPAddr).Port)
+		modelURL = startContainerModel(t, srv)
 	} else {
 		runner := sandboxtest.HelperBinary(t)
 		t.Setenv("PATH", filepath.Dir(runner)+string(os.PathListSeparator)+os.Getenv("PATH"))
 		srv.Start()
 		modelURL = srv.URL
 	}
-	t.Cleanup(srv.Close)
-
 	apps := filepath.Dir(sandboxtest.InvoicesDir(t))
 	app := filepath.Join(apps, fixture.app)
 	change := filepath.Join(apps, fixture.app+"-changes", fixture.change)
@@ -382,6 +402,9 @@ func verifyFixture(t *testing.T, o exportOptions, fixture fixtureChange) *export
 	}
 	r.dir = runs[0]
 	if code != fixture.exit {
+		r.model.mu.Lock()
+		t.Logf("scripted model calls: %d", len(r.model.calls))
+		r.model.mu.Unlock()
 		log, _ := os.ReadFile(filepath.Join(r.dir, "runner.log"))
 		t.Fatalf("exit %d, want %d\nstderr:\n%s\nrunner.log:\n%s", code, fixture.exit, r.stderr.String(), log)
 	}
