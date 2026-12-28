@@ -30,7 +30,7 @@ case "$*" in
 	*--pull*) exit 1 ;;
 	"run "*registry@sha256:*) echo 'pull progress' >&2; echo registry-id ;;
 	"port registry-id 5000/tcp") echo "$TEST_PORT" ;;
-	"rm -f registry-id") : > "$REMOVED" ;;
+	"rm -f -v registry-id") : > "$REMOVED" ;;
 	*) exit 1 ;;
 esac
 `
