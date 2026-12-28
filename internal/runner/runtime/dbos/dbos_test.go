@@ -43,9 +43,10 @@ type helperResult struct {
 	Replayed bool   `json:"replayed"`
 	Step2    string `json:"step2"`
 	// Recoveries is what Recoveries said inside the run's last execution.
-	Recoveries string `json:"recoveries"`
-	Child      string `json:"child"`
-	Usage      int64  `json:"usage"`
+	Recoveries string        `json:"recoveries"`
+	Child      string        `json:"child"`
+	Budget     runtime.Usage `json:"budget"`
+	Usage      int64         `json:"usage"`
 	// ChildStatus is the status of <run id>/c/1/a/1, looked up by ID.
 	ChildStatus string `json:"child_status"`
 	Error       string `json:"error"`
@@ -86,6 +87,7 @@ func helper() int {
 			return []byte(name + " done"), runtime.Usage{InputTokens: 10}, nil
 		}
 	}
+	var budget runtime.Usage
 	run := func(ctx context.Context, _ []byte) ([]byte, error) {
 		recoveries, err := rt.Recoveries(ctx)
 		if err != nil {
@@ -108,6 +110,7 @@ func helper() int {
 				return nil, err
 			}
 		}
+		budget = rt.Usage()
 		step2 := "ok"
 		_, err = rt.Step(ctx, "two", class, func(c context.Context) ([]byte, runtime.Usage, error) {
 			first := count("step2") == 0
@@ -136,10 +139,21 @@ func helper() int {
 		return json.Marshal(map[string]string{"step2": step2, "child": string(child), "recoveries": strconv.Itoa(recoveries)})
 	}
 	attempt := func(ctx context.Context, in []byte) ([]byte, error) {
-		return rt.Step(ctx, "attempt", runtime.Safe, func(context.Context) ([]byte, runtime.Usage, error) {
+		if os.Getenv("FC_STALE_CHILD") != "" {
+			return []byte("stale"), nil
+		}
+		out, err := rt.Step(ctx, "attempt", runtime.Safe, func(context.Context) ([]byte, runtime.Usage, error) {
 			record("child")
-			return append([]byte("child saw "), in...), runtime.Usage{InputTokens: 100}, nil
+			return append([]byte("child saw "), in...), runtime.Usage{InputTokens: 100, ModelCalls: 1, OutputTokens: 5, CostUSD: 1.25}, nil
 		})
+		if err == nil && os.Getenv("FC_KILL_CHILD") != "" {
+			return rt.Step(ctx, "pause", runtime.Unsafe, func(c context.Context) ([]byte, runtime.Usage, error) {
+				_ = os.WriteFile(filepath.Join(dir, "in-step-2"), nil, 0o600) //nolint:gosec // the test's own temp dir
+				<-c.Done()
+				return nil, runtime.Usage{}, c.Err()
+			})
+		}
+		return out, err
 	}
 
 	// As fc-runner's main does: a SIGTERM cancels the context.
@@ -168,7 +182,7 @@ func helper() int {
 		var body map[string]string
 		_ = json.Unmarshal(out.Output, &body)
 		res = helperResult{ID: out.ID, Restarts: out.Restarts, Replayed: out.Replayed,
-			Step2: body["step2"], Child: body["child"], Recoveries: body["recoveries"], Usage: rt.Usage().InputTokens}
+			Step2: body["step2"], Child: body["child"], Recoveries: body["recoveries"], Budget: budget, Usage: rt.Usage().InputTokens}
 		if h, err := transact.RetrieveWorkflow[[]byte](rt.ctx, out.ID+"/c/1/a/1"); err == nil {
 			if st, err := h.GetStatus(); err == nil {
 				res.ChildStatus = string(st.Status)
@@ -337,6 +351,40 @@ func TestAFinishedChildStillCountsAfterAKill(t *testing.T) {
 	}
 	if r.Usage != want.Usage {
 		t.Errorf("resumed usage = %d input tokens, want %d as in an uninterrupted run", r.Usage, want.Usage)
+	}
+}
+
+func TestPendingChildSpend(t *testing.T) {
+	const version = "1.0.0+contract.1"
+	for _, tc := range []struct {
+		name, want string
+		killAgain  bool
+	}{
+		{"ordinary replay", "child saw child in", false},
+		{"stale without replay", "stale", false},
+		{"cached stale result", "stale", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := newProc(t)
+			p.env = []string{"FC_CHILD_FIRST=1", "FC_KILL_CHILD=1"}
+			p.killInStep2(version, runtime.Safe, false)
+			p.env = []string{"FC_CHILD_FIRST=1"}
+			if tc.want == "stale" {
+				p.env = append(p.env, "FC_STALE_CHILD=1")
+			}
+			if tc.killAgain {
+				p.killInStep2(version, runtime.Safe, false)
+			}
+			p.env = append(p.env, "FC_NO_BLOCK=1")
+			r := p.finish(version, runtime.Safe, 20*time.Second)
+			if r.Error != "" || r.Child != tc.want || p.counts()["child"] != 1 {
+				t.Fatalf("result = %+v, calls = %v", r, p.counts())
+			}
+			want := runtime.Usage{InputTokens: 110, OutputTokens: 5, ModelCalls: 1, CostUSD: 1.25}
+			if r.Budget != want || r.Usage != 130 {
+				t.Errorf("before next step = %+v, want %+v, final tokens = %d, want 130", r.Budget, want, r.Usage)
+			}
+		})
 	}
 }
 

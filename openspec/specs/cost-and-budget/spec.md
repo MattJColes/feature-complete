@@ -35,6 +35,10 @@ mark unstarted criteria `not_attempted` and warn `budget_exhausted`.
 - **WHEN** the runner checks the budget before each criterion, once after the last and before each model turn
 - **THEN** it records each reading as a step for replay on resume
 
+#### Scenario: an attempt cannot resume in a new sandbox
+- **WHEN** a crash leaves recorded model calls in an attempt that returns stale without replaying them
+- **THEN** the next budget check and the final report count those calls exactly once, even after another restart
+
 #### Scenario: a tool call reaches the limit
 - **WHEN** a budget runs out during a tool call
 - **THEN** the call finishes and every stopped attempt proposes `unverified`
