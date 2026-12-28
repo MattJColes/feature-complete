@@ -248,7 +248,9 @@ func (r *Runtime) Step(ctx context.Context, name string, class runtime.Class, fn
 	default:
 		return nil, fmt.Errorf("step %s: unknown replay class %q", name, class)
 	}
+	executed := false
 	rec, err := transact.RunAsStep(dctx, func(c context.Context) (record, error) {
+		executed = true
 		if class == runtime.Unsafe && intent != r.epoch {
 			return record{Interrupted: true}, nil
 		}
@@ -259,9 +261,12 @@ func (r *Runtime) Step(ctx context.Context, name string, class runtime.Class, fn
 	// when err is set, and then no child's spend is touched.
 	id, _ := transact.GetWorkflowID(dctx)
 	r.mu.Lock()
-	r.usage = r.usage.Add(rec.Usage)
-	if u, ok := r.children[id]; ok {
-		r.children[id] = u.Add(rec.Usage)
+	// runAttempt already charged the child's journal before replay.
+	if u, child := r.children[id]; !child || executed {
+		r.usage = r.usage.Add(rec.Usage)
+		if child {
+			r.children[id] = u.Add(rec.Usage)
+		}
 	}
 	r.mu.Unlock()
 	if err != nil {
@@ -330,10 +335,34 @@ func (r *Runtime) attemptReady(id string, signal bool) <-chan struct{} {
 	return r.ready[id]
 }
 
-// runAttempt runs an attempt workflow's body and returns its output with
-// the spend of its steps. Each of its steps, run or replayed, adds to the
-// process's usage as it goes; the record carries the total for a parent
-// that later gets the result without running the body.
+// A stale attempt can return without replaying any of its model calls.
+// Charge their recorded usage before the attempt can check the budget.
+func (r *Runtime) attemptUsage(id string) (runtime.Usage, error) {
+	var spent runtime.Usage
+	steps, err := transact.GetWorkflowSteps(r.ctx, id, transact.WithStepsLoadOutput(true))
+	if err != nil {
+		return spent, fmt.Errorf("read attempt %s steps: %w", id, err)
+	}
+	for _, step := range steps {
+		if strings.HasSuffix(step.StepName, ".intent") || step.Error != nil {
+			continue
+		}
+		raw, ok := step.Output.(string)
+		if !ok {
+			return spent, fmt.Errorf("attempt %s step %d: unexpected output type %T", id, step.StepID, step.Output)
+		}
+		var rec struct {
+			Usage runtime.Usage `json:"usage"`
+		}
+		if err := json.Unmarshal([]byte(raw), &rec); err != nil {
+			return spent, fmt.Errorf("attempt %s step %d usage: %w", id, step.StepID, err)
+		}
+		spent = spent.Add(rec.Usage)
+	}
+	return spent, nil
+}
+
+// runAttempt records the total so a parent can recover it without running the body.
 func (r *Runtime) runAttempt(c transact.Context, body runtime.Workflow, in []byte) ([]byte, error) {
 	id, err := transact.GetWorkflowID(c)
 	if err != nil {
@@ -346,15 +375,20 @@ func (r *Runtime) runAttempt(c transact.Context, body runtime.Workflow, in []byt
 	case <-r.closing:
 		return nil, context.Canceled
 	}
+	spent, err := r.attemptUsage(id)
+	if err != nil {
+		return nil, err
+	}
 	r.mu.Lock()
-	r.children[id] = runtime.Usage{}
+	r.children[id] = spent
+	r.usage = r.usage.Add(spent)
 	r.mu.Unlock()
 	out, err := body(c, in)
 	if err != nil {
 		return nil, err
 	}
 	r.mu.Lock()
-	spent := r.children[id]
+	spent = r.children[id]
 	r.mu.Unlock()
 	raw, err := json.Marshal(childRecord{Output: out, Usage: spent})
 	if err != nil {
