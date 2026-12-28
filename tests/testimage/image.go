@@ -109,7 +109,7 @@ func StartRegistry(t *testing.T) string {
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 30*time.Second)
 		defer cancel()
-		if err := exec.CommandContext(ctx, "docker", "rm", "-f", registry).Run(); err != nil { //nolint:gosec // registry is the test container ID
+		if err := exec.CommandContext(ctx, "docker", "rm", "-f", "-v", registry).Run(); err != nil { //nolint:gosec // registry is the test container ID
 			t.Errorf("remove test registry: %v", err)
 		}
 	})
