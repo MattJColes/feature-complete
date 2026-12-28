@@ -29,7 +29,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH \
 
 # One wheelhouse per Python minor. libcst, coverage and setproctitle are
 # compiled, so each minor and architecture needs its own wheels.
-FROM --platform=$BUILDPLATFORM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS python
+FROM --platform=$BUILDPLATFORM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS python
 ARG TARGETARCH
 COPY images/mutation-tools/python/requirements-*.txt /req/
 RUN set -e; \
@@ -51,7 +51,7 @@ RUN cd /src && npm ci --cache /out/cache --legacy-peer-deps --ignore-scripts --n
     node check-lock.js package-lock.json node_modules/.package-lock.json && \
     rm -rf /out/cache/_logs && cp /src/package.json /src/package-lock.json /src/check-lock.js /out/
 
-FROM busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+FROM busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
 COPY --from=go /out/gremlins /tools/go/gremlins
 COPY --from=python /out /tools/python
 COPY --from=node /out /tools/node

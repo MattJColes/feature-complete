@@ -23,7 +23,7 @@ FROM docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a5
 
 # The driver's Playwright package, checked against the npm registry's
 # published sha512 integrity (the sha256 below is of the same file).
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS driver
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS driver
 ADD --checksum=sha256:3af03703c967c95037454f2283f709d53ce804a4776d4219d319f5bbcc2a0185 \
     https://registry.npmjs.org/playwright-core/-/playwright-core-1.64.1.tgz /tmp/playwright-core.tgz
 RUN mkdir -p /opt/playwright-driver \
@@ -31,7 +31,7 @@ RUN mkdir -p /opt/playwright-driver \
  && test -f /opt/playwright-driver/package/cli.js
 COPY --from=node /usr/local/bin/node /opt/playwright-driver/node
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 ARG TARGETPLATFORM
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates ffmpeg git \
