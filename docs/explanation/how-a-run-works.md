@@ -271,7 +271,8 @@ recovery too. On resume:
   the unfinished criterion afresh.
 - An action that changes the app, such as a form submit, is never repeated
   blind. If it was in flight when the run died, the agent is told it was
-  interrupted.
+  interrupted. Even in a fresh sandbox, the agent can only observe and
+  check that criterion, then propose a result. Other criteria can still act.
 - After 5 recoveries (a default to tune), the run ends `not_runnable` with
   reason `sandbox_unavailable` instead of trying again. Stopping the same run
   with Ctrl-C 5 times reaches the limit too.

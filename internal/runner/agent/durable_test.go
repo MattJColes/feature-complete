@@ -86,6 +86,9 @@ func (s *script) Complete(_ context.Context, req model.Request) (model.Response,
 			}
 		}
 	}
+	if turn == 2 && os.Getenv("FC_STOP_AFTER_TOOL") == "1" {
+		os.Exit(77) // The POST step has returned, but its attempt has not finished.
+	}
 	calls := [][]model.ToolCall{
 		{use("http", `{"url": "/api/invoices"}`)},
 		{use("http", `{"method": "POST", "url": "/api/invoices/7/void"}`)},
@@ -328,17 +331,61 @@ func TestAStaleSandboxRestartsTheAttempt(t *testing.T) {
 	r.killDuringRequest("box-1")
 	rep := r.finish("box-2")
 
-	if rep.Attempt != 2 || len(rep.Interrupted) != 0 {
+	if rep.Attempt != 2 || strings.Join(rep.Interrupted, ",") != "http" || rep.Status != string(contract.StatusUnverified) {
 		t.Errorf("report = %+v", rep)
 	}
-	// The fresh sandbox gets a fresh attempt, so its void is sent.
-	if got := r.app.posts.Load(); got != 2 {
-		t.Errorf("posts = %d, want 2", got)
+	if got := r.app.posts.Load(); got != 1 {
+		t.Errorf("posts = %d, the fresh attempt repeated an interrupted void", got)
 	}
 	// Attempt 1's listing is kept, outside attempt 2's window.
-	want := "ev-0001 exchange a1, ev-0002 exchange a2, ev-0003 exchange a2, ev-0004 check a2 pass"
+	want := "ev-0001 exchange a1, ev-0002 exchange a2, ev-0003 check a2 pass"
 	if got := items(rep); got != want {
 		t.Errorf("items = %s, want %s", got, want)
+	}
+}
+
+func TestFreshAttemptCanSubmitAfterInterruptedRead(t *testing.T) {
+	r := &runner{t: t, dir: t.TempDir(), app: newVoidingApp(t, http.MethodGet)}
+	r.killDuringRequest("box-1")
+	rep := r.finish("box-2")
+	if got := r.app.posts.Load(); got != 1 || rep.Attempt != 2 || len(rep.Interrupted) != 0 {
+		t.Fatalf("want one submission on the fresh attempt, got %d with %+v", got, rep)
+	}
+	if got, want := items(rep), "ev-0001 exchange a2, ev-0002 exchange a2, ev-0003 check a2 pass"; got != want {
+		t.Errorf("items = %s, want %s", got, want)
+	}
+}
+
+func TestFreshAttemptDistinguishesRecordedInterruptionFromCompletedPost(t *testing.T) {
+	for _, interrupted := range []bool{true, false} {
+		t.Run(fmt.Sprintf("interrupted=%t", interrupted), func(t *testing.T) {
+			block := ""
+			if interrupted {
+				block = http.MethodPost
+			}
+			r := &runner{t: t, dir: t.TempDir(), app: newVoidingApp(t, block)}
+			if interrupted {
+				r.killDuringRequest("box-1")
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
+			defer cancel()
+			cmd := r.cmd(ctx, "box-1")
+			cmd.Env = append(cmd.Env, "FC_STOP_AFTER_TOOL=1")
+			if out, err := cmd.CombinedOutput(); err == nil || cmd.ProcessState.ExitCode() != 77 {
+				t.Fatalf("did not stop after POST: %v\n%s", err, out)
+			}
+			rep := r.finish("box-2")
+			if rep.Attempt != 2 {
+				t.Fatalf("expected fresh attempt: %+v", rep)
+			}
+			if interrupted {
+				if got := r.app.posts.Load(); got != 1 || strings.Join(rep.Interrupted, ",") != "http" {
+					t.Errorf("lost interruption, posts=%d report=%+v", got, rep)
+				}
+			} else if got := r.app.posts.Load(); got != 2 || len(rep.Interrupted) != 0 {
+				t.Errorf("completed POST should allow a fresh attempt, posts=%d report=%+v", got, rep)
+			}
+		})
 	}
 }
 

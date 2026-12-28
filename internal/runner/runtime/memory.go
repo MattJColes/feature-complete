@@ -82,6 +82,9 @@ func (m *Memory) ChildRun(ctx context.Context, suffix string, input []byte) (Chi
 // Recoveries is always 0: in memory nothing is ever resumed.
 func (m *Memory) Recoveries(context.Context) (int, error) { return 0, nil }
 
+// PendingUnsafe is empty because an in-memory run cannot survive a crash.
+func (m *Memory) PendingUnsafe(context.Context, int) ([]string, error) { return nil, nil }
+
 // Usage is the spend of every step so far.
 func (m *Memory) Usage() Usage {
 	m.mu.Lock()

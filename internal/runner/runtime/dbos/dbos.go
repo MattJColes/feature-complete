@@ -386,6 +386,51 @@ func (r *Runtime) Recoveries(ctx context.Context) (int, error) {
 	return max(st.Attempts-1, 0), nil
 }
 
+// PendingUnsafe checks completed siblings without recording a new step in
+// the replay sequence. A stale child can finish before replaying its intent.
+func (r *Runtime) PendingUnsafe(ctx context.Context, attempt int) ([]string, error) {
+	dctx, ok := ctx.(transact.Context)
+	if !ok {
+		return nil, errors.New("pending unsafe steps: missing workflow context")
+	}
+	id, err := transact.GetWorkflowID(dctx)
+	if err != nil {
+		return nil, fmt.Errorf("pending unsafe steps: %w", err)
+	}
+	prefix, ok := strings.CutSuffix(id, "/a/"+strconv.Itoa(attempt))
+	if !ok {
+		return nil, errors.New("pending unsafe steps: unexpected attempt ID")
+	}
+	var pending []string
+	for n := 1; n < attempt; n++ {
+		steps, err := transact.GetWorkflowSteps(r.ctx, prefix+"/a/"+strconv.Itoa(n), transact.WithStepsLoadOutput(true))
+		if err != nil {
+			return nil, fmt.Errorf("read steps for attempt %d: %w", n, err)
+		}
+		for i, step := range steps {
+			name, intent := strings.CutSuffix(step.StepName, ".intent")
+			if !intent {
+				continue
+			}
+			if i+1 == len(steps) || !completedCall(steps[i+1], step.StepID+1, name) {
+				pending = append(pending, name)
+			}
+		}
+	}
+	return pending, nil
+}
+
+// An earlier recovery can itself have recorded an interruption. A matching
+// step name alone does not prove the tool returned a result.
+func completedCall(step transact.StepInfo, id int, name string) bool {
+	if step.StepID != id || step.StepName != name || step.Error != nil {
+		return false
+	}
+	raw, ok := step.Output.(string)
+	var rec record
+	return ok && json.Unmarshal([]byte(raw), &rec) == nil && !rec.Interrupted && len(rec.Output) > 0
+}
+
 // Usage is the spend recorded by every step this process has run or
 // replayed, and by every attempt whose recorded result came back without
 // its steps running here.

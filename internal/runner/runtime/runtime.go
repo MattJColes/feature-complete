@@ -101,6 +101,9 @@ type Runtime interface {
 	// Recoveries is how many times the workflow running in ctx has been
 	// resumed after the process running it died: 0 on its first run.
 	Recoveries(ctx context.Context) (int, error)
+	// PendingUnsafe names unsafe steps left unresolved by earlier attempts
+	// of this criterion, including recorded interruptions.
+	PendingUnsafe(ctx context.Context, attempt int) ([]string, error)
 	// Usage is the model spend recorded so far.
 	Usage() Usage
 	// Epoch names this process boot. An unsafe step whose intent carries

@@ -110,6 +110,15 @@ be kept, outside the new attempt's window.
 - **WHEN** a retried CI job resumes a run whose sandbox died with the old machine
 - **THEN** the app boots again and the interrupted criterion's attempt 2 starts
 
+#### Scenario: the stale attempt left an unsafe call unresolved
+- **WHEN** an earlier attempt of this criterion has an unsafe intent without a completed result, including a recorded interruption
+- **THEN** the fresh attempt warns the agent, refuses unsafe calls and reports the interrupted tool
+- **AND** safe observations, checks and proposals remain available
+
+#### Scenario: the stale attempt stopped during a read
+- **WHEN** no earlier attempt of this criterion left an unsafe call unresolved
+- **THEN** the fresh attempt can still change app state
+
 ### Requirement: CI retries resume through cached state
 
 CI SHALL cache all of `.fc/state/`, including SQLite's `-wal` and `-shm`
