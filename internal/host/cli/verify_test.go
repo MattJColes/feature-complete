@@ -1233,3 +1233,84 @@ func TestVerifyPreservesUnexpectedFilesInARequestlessRefusal(t *testing.T) {
 		t.Fatal("discarded unrelated evidence")
 	}
 }
+
+func TestVerifyKeepsRemoteCheckoutsUntilTheRunnerStops(t *testing.T) {
+	for _, phase := range []string{"before", "after", "signal"} {
+		t.Run(phase, func(t *testing.T) {
+			title := "fake: verified"
+			if phase == "after" {
+				title = "fake: crash once"
+			}
+			root := repo(t, manifestYAML, title, "")
+			dir := t.TempDir()
+			docker := filepath.Join(dir, "docker")
+			writeFile(t, docker, `#!/bin/sh
+[ "$1" = run ] || exit 0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    /usr/bin/unlink) exec unlink "$3" ;;
+    test:before|test:after|test:signal)
+      image=$1
+      shift
+      if [ ! -e disconnected ]; then
+        touch disconnected
+        if [ "$image" = test:signal ]; then kill -KILL $$; fi
+        if [ "$image" = test:after ]; then fc-runner "$@"; fi
+        exit 125
+      fi
+      exec fc-runner "$@" ;;
+  esac
+  shift
+done
+exit 1
+`)
+			if err := os.Chmod(docker, 0700); err != nil { //nolint:gosec // executable fixture in a private directory
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("FC_RUNNER", "remote")
+			t.Setenv("FC_RUNNER_IMAGE", "test:"+phase)
+			t.Setenv("DOCKER_HOST", "ssh://builder")
+			t.Setenv("DOCKER_CONTEXT", "")
+			t.Setenv("FC_REMOTE_DOCKER_GID", "103")
+			out := fcx(t, "verify")
+			if out.code != 3 || !strings.Contains(out.stderr, "remote runner has stopped") {
+				t.Errorf("exit %d, want instructions for SSH loss: %s", out.code, out.stderr)
+			}
+			run := runDir(t, root)
+			for _, name := range []string{"base", "head"} {
+				if _, err := os.Stat(filepath.Join(run, name, "app.txt")); err != nil {
+					t.Error(err)
+				}
+			}
+			if _, err := os.Stat(filepath.Join(run, "run-result.json")); !os.IsNotExist(err) {
+				t.Errorf("unexpected result after SSH loss: %v", err)
+			}
+			if phase == "before" {
+				// The remote process finished after the client lost contact.
+				cmd := exec.CommandContext(t.Context(), "fc-runner", "run", "--request", filepath.Join(run, requestFile))
+				cmd.Dir = run
+				if err := cmd.Run(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out = fcx(t, "verify")
+			if out.code != 0 || strings.Contains(out.stderr, "reusing") != (phase == "before") {
+				t.Fatalf("retry exited %d: %s", out.code, out.stderr)
+			}
+			for _, name := range []string{"base", "head"} {
+				if _, err := os.Stat(filepath.Join(run, name)); !os.IsNotExist(err) {
+					t.Errorf("finished run left %s: %v", name, err)
+				}
+			}
+			unrelated := filepath.Join(run, "head", "later.txt")
+			writeFile(t, unrelated, "keep")
+			if out := fcx(t, "verify"); out.code != 0 || !strings.Contains(out.stderr, "reusing") {
+				t.Fatal(out.stderr)
+			}
+			if _, err := os.Stat(unrelated); err != nil {
+				t.Errorf("cached result removed unrelated files: %v", err)
+			}
+		})
+	}
+}

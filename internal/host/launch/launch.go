@@ -71,6 +71,10 @@ var ErrInterrupted = errors.New("the run was interrupted before fc-runner wrote 
 // as its own failure, and that does get a not_runnable result.
 var ErrCrashed = errors.New("fc-runner crashed before it wrote a result")
 
+// ErrRemoteDisconnected means the Docker client failed and the remote
+// runner may still be using the shared workspace.
+var ErrRemoteDisconnected = errors.New("lost contact with the remote runner")
+
 // exitRunnerFailed is the code fc-runner exits with when it reports its own
 // failure, the recovery limit included. A Go panic exits 2, and a signal
 // such as the out-of-memory killer's leaves no code.
@@ -346,6 +350,12 @@ func start(ctx context.Context, v *contract.Validator, req contract.Request, opt
 		_, _ = io.Copy(io.Discard, stdout)
 	}
 	waitErr := cmd.Wait()
+	// Docker exits 125 on transport failure, even if the runner has started
+	// but its first event never arrived. Do not synthesise a competing result.
+	var exit *exec.ExitError
+	if placement.Mode == ModeRemote && errors.As(waitErr, &exit) && (exit.ExitCode() == 125 || exit.ExitCode() == -1) {
+		return ran{}, errors.Join(fmt.Errorf("%w: %w", ErrRemoteDisconnected, waitErr), streamErr)
+	}
 	return ran{streamErr: streamErr, waitErr: waitErr, tail: tail.String(), begun: begun}, nil
 }
 
