@@ -119,6 +119,11 @@ fcx SHALL use remote placement only when the operator selects it, with a Docker 
 - **WHEN** a remote runner crashes after starting the run
 - **THEN** fcx keeps the run key and workspace for recovery and does not switch to a local engine
 
+#### Scenario: the SSH client loses contact
+- **WHEN** the Docker client loses contact before or after the first runner event
+- **THEN** fcx preserves the shared checkouts for teardown, writes no substitute result and tells the operator to check the runner has stopped before retrying
+- **AND** a retry reuses a finished result and clears the retained checkouts, or resumes the unfinished run
+
 #### Scenario: cancellation
 - **WHEN** the operator cancels a connected remote run
 - **THEN** fcx asks the selected engine to stop its runner with the normal cleanup grace period

@@ -194,6 +194,13 @@ func verify(ctx context.Context, o verifyOptions, configPath string, stdout, std
 	if err != nil {
 		return err
 	}
+	// The remote runner can finish after SSH drops. Only reclaim checkouts
+	// retained for this run, never arbitrary files beside a cached result.
+	if err := os.Remove(r.disconnectMarker()); err == nil {
+		removeCheckouts(r.dir, r.stderr)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("clear the remote disconnect marker: %w", err)
+	}
 	switch {
 	case res == nil:
 	case res.Verdict == contract.VerdictNotRunnable:
@@ -663,8 +670,8 @@ func writeChange(ctx context.Context, req *contract.Request, src workspaceSource
 
 // launchRunner starts fc-runner on req, whose workspace is ready, with the
 // allowlisted environment. fc-runner's stderr goes to runner.log in the run
-// folder; onEvent gets each event. The checkouts are removed afterwards,
-// whatever happened: the evidence holds what a reviewer needs.
+// folder; onEvent gets each event. A disconnected runner may still need
+// both checkouts for Docker cleanup until it stops.
 func (r *run) launchRunner(ctx context.Context, req contract.Request, onEvent func(contract.Event), stderr io.Writer) (*launch.Outcome, error) {
 	logs, err := os.Create(filepath.Join(req.Workspace.Dir, runnerLog))
 	if err != nil {
@@ -679,11 +686,21 @@ func (r *run) launchRunner(ctx context.Context, req contract.Request, onEvent fu
 	}
 	out, err := launch.Launch(ctx, req, opts)
 	err = errors.Join(err, logs.Close())
+	if errors.Is(err, launch.ErrRemoteDisconnected) {
+		if markErr := os.MkdirAll(r.disconnectMarker(), 0o700); markErr != nil {
+			err = errors.Join(err, fmt.Errorf("mark retained checkouts: %w", markErr))
+		}
+		return nil, fmt.Errorf("%w; check that the remote runner has stopped before running fcx verify again", err)
+	}
 	removeCheckouts(req.Workspace.Dir, stderr)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+func (r *run) disconnectMarker() string {
+	return filepath.Join(r.dir, stateDir(), "disconnected-"+runID(r.key))
 }
 
 // removeCheckouts removes the head and base checkouts from a run folder,

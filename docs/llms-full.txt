@@ -568,8 +568,11 @@ remote user can remove a fresh marker in the run folder. The check runs
 without network access or the Docker socket.
 It stops if the check fails. It does not copy your workspace.
 
-If you lose the connection, check that the old runner has stopped before
-retrying the same run. Keep the shared state directory in place. To go
+If SSH drops, the runner may still need the shared files to stop the app.
+Keep the whole run folder in place. Reconnect and use `docker ps` on the
+remote host to check that the old runner has stopped. Then run `fcx verify`
+again with the same settings. It reuses a finished result or resumes the
+run. To go
 back to local runs, unset `FC_RUNNER`, `DOCKER_HOST` and
 `FC_REMOTE_DOCKER_GID`.
 
