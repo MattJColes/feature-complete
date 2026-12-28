@@ -85,15 +85,27 @@ type orphan struct {
 	unowned bool
 }
 
-// abandoned reports whether every resource of the project names an owner
-// and every one of those owners has exited. One resource with no owner, or
-// an owner still running or out of reach, leaves the project to its age.
-func (o *orphan) abandoned(gone func(string) bool) bool {
+// abandoned requires all process owners to have exited or a single
+// container owner to have been removed. Uncertain ownership waits for age.
+func (s *Sandbox) abandoned(ctx context.Context, o *orphan) bool {
 	if o.unowned || len(o.owners) == 0 {
 		return false
 	}
 	for _, owner := range o.owners {
-		if !gone(owner) {
+		if id, ok := strings.CutPrefix(owner, containerOwnerPrefix); ok {
+			if len(o.owners) != 1 || !containerID.MatchString(id) {
+				return false
+			}
+			// Check after both resource listings. Even a stopped container
+			// may restart, so only a successful empty listing proves removal.
+			out, err := s.docker.output(ctx, "ps", "-aq", "--no-trunc", "--filter", "id="+id)
+			if err != nil {
+				fmt.Fprintf(s.opts.Log, "fc-sandbox: check the runner container: %v\n", err)
+				return false
+			}
+			return out == ""
+		}
+		if !s.ownerIsGone(owner) {
 			return false
 		}
 	}
@@ -110,6 +122,7 @@ func (s *Sandbox) reapOrphans(ctx context.Context, now time.Time) {
 		return
 	}
 	found := map[string]*orphan{}
+	complete := true
 	for _, what := range []struct {
 		name string
 		args []string
@@ -120,6 +133,7 @@ func (s *Sandbox) reapOrphans(ctx context.Context, now time.Time) {
 		out, err := s.docker.output(ctx, what.args...)
 		if err != nil {
 			fmt.Fprintf(s.opts.Log, "fc-sandbox: list the sandbox %s for orphans: %v\n", what.name, err)
+			complete = false
 			continue
 		}
 		for _, line := range strings.Split(out, "\n") {
@@ -138,7 +152,7 @@ func (s *Sandbox) reapOrphans(ctx context.Context, now time.Time) {
 			age = s.maxAge()
 		}
 		switch {
-		case o.abandoned(s.ownerIsGone):
+		case complete && s.abandoned(ctx, o):
 			s.reap(ctx, p, fmt.Sprintf("sandbox %s left by a run that is no longer running", p))
 		case !o.unknown && now.Sub(o.newest) > max(age, minOrphanAge):
 			s.reap(ctx, p, fmt.Sprintf("orphaned sandbox %s, last made %s ago", p, now.Sub(o.newest).Round(time.Minute)))
@@ -149,13 +163,17 @@ func (s *Sandbox) reapOrphans(ctx context.Context, now time.Time) {
 // note adds one listing line to found.
 func (s *Sandbox) note(found map[string]*orphan, line string) {
 	f := strings.Split(strings.TrimSpace(line), "|")
-	if len(f) != 5 || !projectPattern.MatchString(f[0]) || f[0] == s.project {
+	if !projectPattern.MatchString(f[0]) || f[0] == s.project {
 		return
 	}
 	o := found[f[0]]
 	if o == nil {
 		o = &orphan{}
 		found[f[0]] = o
+	}
+	if len(f) != 5 {
+		o.unowned, o.unknown = true, true
+		return
 	}
 	if f[4] == "" {
 		o.unowned = true

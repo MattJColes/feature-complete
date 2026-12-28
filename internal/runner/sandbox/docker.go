@@ -236,9 +236,6 @@ func Boot(ctx context.Context, opts Options) (*Sandbox, error) {
 		return nil, fmt.Errorf("make the sandbox state directory: %w", err)
 	}
 	s := &Sandbox{opts: opts, project: "fc-" + opts.ID, created: time.Now(), stateDir: stateDir, plan: p}
-	// Without /proc there is no owner to record, and a later Boot removes
-	// what this run leaves behind by its max age alone.
-	s.owner, _ = ownerOf(os.Getpid())
 	if err := s.boot(ctx, p); err != nil {
 		if be, ok := errors.AsType[*BootError](err); ok {
 			be.Refused = s.refusedOutside(ctx)
@@ -325,6 +322,7 @@ func (s *Sandbox) boot(ctx context.Context, p plan) error {
 	if err != nil {
 		return &UnavailableError{Err: fmt.Errorf("docker is not reachable: %w", err)}
 	}
+	s.owner = s.runnerOwner(ctx)
 	s.reapOrphans(ctx, time.Now())
 	if s.runtime, err = detectRuntime(runtimes, s.opts.RequireGVisor); err != nil {
 		return err
