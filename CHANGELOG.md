@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.26.1](https://github.com/MattJColes/feature-complete/compare/v0.26.0...v0.26.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **agent:** leave ui attempt evidence for the step that records it ([a1b1580](https://github.com/MattJColes/feature-complete/commit/a1b1580674660d8f17a9adb255b3b31f7a65025234522c76740279979515ffe2))
+* **artifact:** accept failed-redaction items, reject forged V1, tighten media checks ([91402e0](https://github.com/MattJColes/feature-complete/commit/91402e0ca1316099d64794d99f4b0afb6d42e24f6d4ac8668f266c0e9a7bd32d))
+* **artifact:** accept fileless failed-redaction items, refuse forged V1 ([12f5b26](https://github.com/MattJColes/feature-complete/commit/12f5b265a1bce5da131aab8aa72881fc790999a29760a64452bf2bd854bb3582))
+* **artifact:** fail closed when XML-declared text cannot be parsed ([e094352](https://github.com/MattJColes/feature-complete/commit/e0943521d23245fa2645dfb8230cdfdf1bd15d2d7587883cfe7487a882312e90))
+* **artifact:** harden failed-item checks, XML sniffing and file cap ([9583468](https://github.com/MattJColes/feature-complete/commit/95834684392e510fb9d606c6be37dbe944d8d46b1bab71487b5a6b4f3f562da5))
+* **capture:** bound zip expansion; check imports before reading; prune work trees ([fa0e92a](https://github.com/MattJColes/feature-complete/commit/fa0e92a796827df97e511998a5cf386919b10ccbf4169c1e7d1de235380d93bc))
+* **capture:** truncate the torn journal tail only after parsing ([aa10aef](https://github.com/MattJColes/feature-complete/commit/aa10aefa9b8cf650ca515b4cdc36eaa1283c0ca0e946428738b5d27ee08b2bdc))
+* **contract:** accept newer-minor expected fields, guard Duration overflow ([3edde3f](https://github.com/MattJColes/feature-complete/commit/3edde3fb6ff89c99833a92fb65c0f9473eda10824a0c66367bf4077e550540ec))
+* **contract:** accept newer-minor expected fields, guard Duration overflow, share RulesVersion ([8639aba](https://github.com/MattJColes/feature-complete/commit/8639abac4b19a414645eb4cbb7cc743a3d51d12d02a03f59d5a83c6ceea13b17))
+* **deps:** redact the gateway log body before cutting it to the cap ([859af76](https://github.com/MattJColes/feature-complete/commit/859af76bc985b966043f0cc120a759ebcf294050e5344bc9a6aaad5178d94dee))
+* **featuremap:** keep section headings out of bodies and fenced blocks out of IDs and routes ([9396ff5](https://github.com/MattJColes/feature-complete/commit/9396ff5c3d5735410f731eb0267fbe8074bd84c377667420485dac51dd4b1ade))
+* **host:** cap cumulative GitHub pagination bytes ([84e7870](https://github.com/MattJColes/feature-complete/commit/84e7870c70111625807bf6484c3ae888d96a06bb4d5f4b50d047f22ece960196))
+* **host:** corrections follow the configured post identity ([89d7e58](https://github.com/MattJColes/feature-complete/commit/89d7e584abb0b1628392407efc18ea29d85de35b7abb99dc9230bed278d395dd))
+* **host:** corrections identity, pages cap, scaffold names, upload causes ([0822e17](https://github.com/MattJColes/feature-complete/commit/0822e175d39dbf09ad4786c442479efcfdfb5d885bc800f4fd6e2df75211d76c))
+* **host:** drop the dead post-job branch from the correction origin check ([27ff7fc](https://github.com/MattJColes/feature-complete/commit/27ff7fcfb140026f8542d559a64ef227ea4b565013ad8e8491a20275813d0a09))
+* **host:** fit the cut note inside the comment cap; document provider guard ([0c7fbd1](https://github.com/MattJColes/feature-complete/commit/0c7fbd172527f9e7a080fc433e0fbc1e020a45fddb23021758679333756cee4e))
+* **host:** fix comment login on 403, refuse app corrections, validate ports ([baec65e](https://github.com/MattJColes/feature-complete/commit/baec65e7857f0fcc04e53c743478a26087c0fbdc4736683e0e6169c0a72e6ece))
+* **host:** guard --pr provider, cap criteria comments, refuse bad config ([e124d4c](https://github.com/MattJColes/feature-complete/commit/e124d4c5cfcb6c8d9fbaf2f1888ca97cd0d745649131e6c04b72d28e2f14afd8))
+* **host:** guard --pr provider, cap criteria comments, refuse bad config ([24c9018](https://github.com/MattJColes/feature-complete/commit/24c9018bcd60f2ccf47e0efe4cdd991867801c28bb7e5414d10964a377abdf05))
+* **host:** keep the SDK cause on evidence upload failures ([609d2b1](https://github.com/MattJColes/feature-complete/commit/609d2b1e0f5e024548806bb83d0068e8dcb0173ed938626bcc957ab4ef460896))
+* **host:** limit the 403 login fallback to GitHub Actions; test valid ports ([a30896f](https://github.com/MattJColes/feature-complete/commit/a30896ff28901ad2f299854d6d33fc99d9dad3452d28f9407510c5e11ec004c9))
+* **host:** validate compose service names before drafting a manifest ([8ef0dc4](https://github.com/MattJColes/feature-complete/commit/8ef0dc40c1992b36fab82b2319c47cbc786562a49747ee2ea4db7848ab0b013f))
+* **live:** make doctor photo names and refused hosts consistent ([1d6bb78](https://github.com/MattJColes/feature-complete/commit/1d6bb78aef0b9a36b2f43602b27f3848e365808b5d550ad2b7848aeeb5c60e29))
+* **runner:** bound app HTTP, keep outside calls in scope, lock browser logins ([03fd0ba](https://github.com/MattJColes/feature-complete/commit/03fd0ba28a0e7c29e8e76f2b43271360baac12a4ff2301e63f9a041fe6fac15f))
+* **runner:** bound app HTTP, keep outside calls in scope, lock browser logins ([042d4db](https://github.com/MattJColes/feature-complete/commit/042d4db52cb58a70ec320627fba3809839652fde5d430fce0e3da6da3b4f8fc8))
+* **runner:** make resume durable and bound evidence imports ([653007b](https://github.com/MattJColes/feature-complete/commit/653007bf0ec6bdeda1512741795f440598d60fb98d4c01e3deb7578929c5505e))
+* **runner:** make resume durable and bound evidence imports ([e3734e9](https://github.com/MattJColes/feature-complete/commit/e3734e9f138f2bfbd436c50230a83ac2c3b8d4f8603ea16e12bc552fbb592cfb))
+* **runner:** name the manifest's model on the request in liveOptions ([92a8c68](https://github.com/MattJColes/feature-complete/commit/92a8c6833755d828063ef29a8751e0f84a29f0cea8d1990f44b3b0dab9ea9379))
+* **runner:** pass the manifest model to intent, hash sweep folders, fix feature map parsing ([0496387](https://github.com/MattJColes/feature-complete/commit/0496387c4e1627335d6cbb47647f5043ede467db74db7cddf661ee4f4d134f4d))
+* **runner:** redact evidence alt text and defang forged markers in tool results ([753fd50](https://github.com/MattJColes/feature-complete/commit/753fd504ecbaa0a09e56eda235e30a83e4d170fc076ec33fa872119a49e5ab8f))
+* **runtime:** wait for the helper's runtime before resumed workflows run ([d17ae29](https://github.com/MattJColes/feature-complete/commit/d17ae29d7b5352216f47e5269aad2ce565be33fe07dd853ce1416ce4ced54338))
+* **sandbox:** check default compose files and multi-doc YAML, cap CLI output ([4be8ba5](https://github.com/MattJColes/feature-complete/commit/4be8ba5ef9d4e3f7686727bdb098ad58cacc8c61aa294d4d05a606103f0c25e2))
+* **sandbox:** check only the default compose file and override compose loads ([5291382](https://github.com/MattJColes/feature-complete/commit/52913823c88ce0c65750d32ded72361efda5e7b1ae184ef096e4f7c789569926))
+* **sandbox:** limit the build builder to the sandbox memory and cpus ([ef66ba9](https://github.com/MattJColes/feature-complete/commit/ef66ba9f04b2750cdea6a58c5da27e5b6b7d3ffdcd632526eb0d379b0b466e73))
+* **sandbox:** refuse compose inputs that read outside the workspace ([bf0308a](https://github.com/MattJColes/feature-complete/commit/bf0308afe469aa19a0f9112850ad475ba8adc3de75063668c36d9b37e83eb878))
+* **sandbox:** stop compose host reads, harden users and the builder ([fdbfece](https://github.com/MattJColes/feature-complete/commit/fdbfece6f04eb30551617f6d88240e32308db7636d51b32db944b42d2c2d8e68))
+* **sandbox:** treat padded and plus-zero compose users as root ([9c5e65f](https://github.com/MattJColes/feature-complete/commit/9c5e65fc07bb01df219751f389f1be047ecd96ce3f8bfefb9d948f8f0aaa9925))
+* **sandbox:** validate the browser container's run network IP ([4de0960](https://github.com/MattJColes/feature-complete/commit/4de0960b5b3bc596a7c5deda9461a6b65e72e38603bf3a82fb609c72aff8570d))
+* **sweep:** give every route its own evidence folder ([c4e7e1e](https://github.com/MattJColes/feature-complete/commit/c4e7e1ec63ca84ef53bac35a5cf86d7ffefcc2d566812a2225e57e8d0cbbe80c))
+* **tools:** defang forged markers in HTTP and shell errors too ([acd85a5](https://github.com/MattJColes/feature-complete/commit/acd85a56ef52c4c88c9d1d7cefddcaba971a514ebc7a9da36326439e9166afb4))
+* **tools:** defang response headers and harden body cuts ([24d155f](https://github.com/MattJColes/feature-complete/commit/24d155f1596462a18364196a219a4a5212bb7b17df04c8135b3e6cc71a079344))
+* **tools:** redact evidence alt text and defang results outside marker blocks ([918bfac](https://github.com/MattJColes/feature-complete/commit/918bfac2430628e66c7c03689b32194d80f4b33c3f24cc07225f23699e2c50cd))
+
 ## [0.26.0](https://github.com/MattJColes/feature-complete/compare/v0.25.0...v0.26.0) (2027-01-01)
 
 
