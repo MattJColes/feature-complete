@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/core/redact"
@@ -497,7 +498,14 @@ func resolveExisting(path string) (string, error) {
 }
 
 // isRoot reports whether a compose user value is empty or names uid 0.
+// Docker parses "00", "+0" and "000:0" as uid 0 as well.
 func isRoot(user string) bool {
 	uid, _, _ := strings.Cut(user, ":")
-	return uid == "" || uid == "0" || uid == "root"
+	if uid == "" || uid == "root" {
+		return true
+	}
+	if n, err := strconv.ParseUint(strings.TrimPrefix(uid, "+"), 10, 32); err == nil {
+		return n == 0
+	}
+	return false
 }

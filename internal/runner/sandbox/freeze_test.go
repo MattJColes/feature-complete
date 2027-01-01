@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -173,6 +174,25 @@ func TestFreezeWithoutRuntimeKeepsOtherBuildArgs(t *testing.T) {
 	args := app["build"].(map[string]any)["args"].(map[string]any)
 	if !reflect.DeepEqual(args, map[string]any{"GO_VERSION": "1.26"}) {
 		t.Errorf("build args %v, want only GO_VERSION", args)
+	}
+}
+
+func TestFreezeTreatsRootUserAliasesAsRoot(t *testing.T) {
+	ws := workspace(t)
+	for _, user := range []string{"0", "00", "+0", "000:0", "root", "root:root", ""} {
+		t.Run(strconv.Quote(user), func(t *testing.T) {
+			m := model(ws, `{"services": {"db": {"image": "busybox", "user": `+strconv.Quote(user)+`}}}`)
+			frozen, notes, err := Freeze(m, m, freezeOpts(ws))
+			if err != nil {
+				t.Fatalf("Freeze: %v", err)
+			}
+			if u := frozenService(t, frozen, "db")["user"]; u != "65532:65532" {
+				t.Errorf("user %q was kept as %v, want the non-root default", user, u)
+			}
+			if user != "" && !slices.Contains(notes, "db: ran as root; runs as 65532:65532") {
+				t.Errorf("notes %q lack the root note for %q", notes, user)
+			}
+		})
 	}
 }
 
