@@ -129,7 +129,7 @@ func compile(relax bool) (map[Kind]*jsonschema.Schema, error) {
 			return nil, fmt.Errorf("parse embedded schema %s: %w", name, err)
 		}
 		if relax {
-			relaxAdditionalProperties(doc)
+			relaxUnknownFields(doc)
 		}
 		if err := c.AddResource(schemaBase+name, doc); err != nil {
 			return nil, fmt.Errorf("add schema %s: %w", name, err)
@@ -147,20 +147,23 @@ func compile(relax bool) (map[Kind]*jsonschema.Schema, error) {
 	return compiled, nil
 }
 
-// relaxAdditionalProperties removes every "additionalProperties": false, so
-// a newer minor's new optional fields pass while every other rule holds.
-func relaxAdditionalProperties(node any) {
+// relaxUnknownFields removes every rule that would refuse a newer
+// minor's new optional fields: "additionalProperties": false, "maxProperties"
+// and "propertyNames", so every other rule holds.
+func relaxUnknownFields(node any) {
 	switch n := node.(type) {
 	case map[string]any:
 		if ap, ok := n["additionalProperties"].(bool); ok && !ap {
 			delete(n, "additionalProperties")
 		}
+		delete(n, "maxProperties")
+		delete(n, "propertyNames")
 		for _, child := range n {
-			relaxAdditionalProperties(child)
+			relaxUnknownFields(child)
 		}
 	case []any:
 		for _, child := range n {
-			relaxAdditionalProperties(child)
+			relaxUnknownFields(child)
 		}
 	}
 }
