@@ -117,7 +117,10 @@ func (s *Sandbox) StartBrowser(ctx context.Context, opts BrowserOptions) (string
 	if err != nil {
 		return "", fmt.Errorf("find the browser's address: %w", err)
 	}
-	addr := net.JoinHostPort(strings.TrimSpace(ip), browserPort)
+	addr, err := runNetworkAddr(ip, browserPort)
+	if err != nil {
+		return "", fmt.Errorf("find the browser's address: %w", err)
+	}
 	if err := waitListening(ctx, addr, 60*time.Second); err != nil {
 		return "", fmt.Errorf("the browser server did not start: %w", err)
 	}
