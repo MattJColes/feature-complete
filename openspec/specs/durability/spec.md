@@ -165,6 +165,11 @@ fc-runner SHALL run one criterion at a time by default. When parallelism is enab
 - **WHEN** two attempts would share mutable app state
 - **THEN** the runner runs them serially
 
+#### Scenario: two interrupted criteria need fresh sandboxes
+- **WHEN** both attempts in a parallel batch are stale on resume
+- **THEN** the runner starts both replacements before waiting for either to finish
+- **AND** it waits for child workflows in launch order and reports results in criterion order
+
 #### Scenario: a run resumes after one criterion finishes
 - **WHEN** criterion 2 has a durable result and criterion 1 was interrupted
 - **THEN** the runner reuses result 2 and applies the existing epoch and replay rules to 1
