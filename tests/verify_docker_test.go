@@ -36,6 +36,11 @@ const (
 		"Pass from and to, as YYYY-MM-DD, to export only the invoices dated in that range."
 )
 
+const exportFilterCriterion = `{"given": "invoices dated in January and March", "when": "a member exports with from=2026-03-01 and to=2026-03-31",
+			 "expected": {"kind":"exchange","method":"GET","path":"/api/invoices/export?from=2026-03-01&to=2026-03-31","absent":"2026-01-10"},
+			 "then": "the CSV lists only the March invoice", "surface": "api", "risk": "high",
+			 "source": "stated", "quote": "to export only the invoices dated in that range", "route": "/api/invoices/export", "role": "member"}`
+
 // exportModel is a scripted Anthropic Messages API for a whole run of the
 // export change: triage, criteria, one tool loop per criterion, the test
 // audit and any visual judgement.
@@ -123,10 +128,7 @@ func (m *exportModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			 "expected": {"kind":"exchange","method":"GET","path":"/api/invoices/export","contains":"Acme,500,2026-01-10"},
 			 "then": "the reply is CSV with a row for the invoice", "surface": "api", "risk": "medium",
 			 "source": "stated", "quote": "Members can export their invoices as CSV", "route": "/api/invoices/export", "role": "member"},
-			{"given": "invoices dated in January and March", "when": "a member exports with from=2026-03-01 and to=2026-03-31",
-			 "expected": {"kind":"exchange","method":"GET","path":"/api/invoices/export?from=2026-03-01&to=2026-03-31","absent":"2026-01-10"},
-			 "then": "the CSV lists only the March invoice", "surface": "api", "risk": "high",
-			 "source": "stated", "quote": "to export only the invoices dated in that range", "route": "/api/invoices/export", "role": "member"}]}`
+			` + exportFilterCriterion + `]}`
 	case "synthesised_answer":
 		input = `{"status":201,"content_type":"application/json","body":"{\"receipt\":\"paid-500\"}"}`
 	case "audit_tests":
@@ -435,6 +437,11 @@ func TestVerifyACSVExportThatIgnoresItsFilter(t *testing.T) {
 func checkInvoiceIsolation(t *testing.T, parallel bool) {
 	t.Helper()
 	r := verifyInvoices(t, exportOptions{disableSynthesis: true, parallel: parallel})
+	checkInvoiceResult(t, r, parallel)
+}
+
+func checkInvoiceResult(t *testing.T, r *exportRun, parallel bool) (contract.CriterionResult, contract.EvidenceIndex) {
+	t.Helper()
 	dir, model, stderr := r.dir, r.model, &r.stderr
 	res := r.result(t)
 	if res.Verdict != contract.VerdictFailed || res.Gate.ExitCode != 1 {
@@ -510,6 +517,7 @@ func checkInvoiceIsolation(t *testing.T, parallel bool) {
 	model.mu.Lock()
 	t.Logf("model calls: %v", model.calls)
 	model.mu.Unlock()
+	return first, idx
 }
 
 func checkPairIsolation(t *testing.T, res contract.Result, idx contract.EvidenceIndex, parallel bool) {

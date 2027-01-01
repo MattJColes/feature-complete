@@ -13,7 +13,7 @@ SSH alias with a shared workspace separately. Only local serial web and
 HTTP are 1.0 targets. Other combinations are preview.
 
 1. Use the scripted replies and isolated apps in
-   [invoices export](../tests/verify_docker_test.go) and
+   [invoices list and export](../tests/invoice_ui_docker_test.go) and
    [greet](../tests/cli_only_docker_test.go). Use only synthetic data.
    Require the UI invoice list and HTTP export to show the seeded customer,
    and the bad date filter to fail. Check two distinct CLI names.
@@ -46,23 +46,25 @@ HTTP are 1.0 targets. Other combinations are preview.
 
 ### Check the scripted fixtures before qualification
 
-Run from a clean checkout with Docker and the test images available.
+Run from a clean checkout with Docker, FFmpeg, the Playwright driver and
+the test images available.
 
 ```sh
-FC_REQUIRE_DOCKER=1 go test -race -count=1 -v -timeout 30m ./tests \
-  -run '^Test(VerifyACSVExportThatIgnoresItsFilter|CLIWithoutWebEndpoints|WorkerReportsCompletionDuplicateAndTimeout)$'
+FC_REQUIRE_DOCKER=1 FC_REQUIRE_FFMPEG=1 go test -race -count=1 -v -timeout 30m ./tests \
+  -run '^Test(InvoiceListAndExport|CLIWithoutWebEndpoints|WorkerReportsCompletionDuplicateAndTimeout)$'
 ```
 
 Each test runs serially and then with two slots. The local model fixture
 waits after the first command in one slot and before the first command in
 the other. The model request deadline bounds the wait. Check the attempt
-windows, ordered results and evidence ownership. The worker test also reads
-the queue file to count effects. Keep the failed invoice date check as a
-negative control.
+windows, ordered results and evidence ownership. The invoice test checks
+that Acme appears in the browser snapshot and CSV, with a video and trace
+for the same criterion. Keep the failed date filter as a negative control.
+The worker test also reads the queue file to count effects.
 
 This smoke test covers one pair per workload. It does not measure host
-peaks, exercise the browser, simulate interruption or replace the registered
-18 runs. Keep the results separate from the qualification record.
+peaks, simulate interruption or replace the registered 18 runs.
+Keep the results separate from the qualification record.
 
 ## Support and withdrawal
 
