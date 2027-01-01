@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/origin"
@@ -14,6 +15,11 @@ import (
 	"github.com/MattJColes/feature-complete/internal/host/forge"
 	"github.com/MattJColes/feature-complete/internal/host/launch"
 )
+
+// maxCommentBytes keeps a posted comment under the forge's limit. GitHub's
+// is 65,536 bytes; the cap leaves room for the note that points at the
+// report. It is a default to tune, not a measured forge maximum.
+const maxCommentBytes = 65000
 
 type postingGateway interface {
 	forge.Gateway
@@ -37,7 +43,29 @@ func (r *run) postCriteria(ctx context.Context, criteria []contract.Criterion) e
 	if err := printCriteria(&out, "markdown", &launch.CriteriaOutcome{Criteria: criteria}); err != nil {
 		return err
 	}
-	return r.poster.UpsertStickyComment(ctx, "<!-- fc-criteria -->", redact.Redact(out.String(), nil))
+	// Redact first: a redacted secret is longer than the bare value, so a
+	// cut before redaction could end over the limit or split a secret.
+	body := redact.Redact(out.String(), nil)
+	if len(body) > maxCommentBytes {
+		body = cutForComment(body, maxCommentBytes) +
+			"\n*Criteria cut to fit the comment limit; the run report holds them all.*\n"
+	}
+	return r.poster.UpsertStickyComment(ctx, "<!-- fc-criteria -->", body)
+}
+
+// cutForComment cuts s to at most n bytes: at the last line break that fits,
+// else at a UTF-8 rune boundary.
+func cutForComment(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	if i := strings.LastIndexByte(s[:n], '\n'); i >= 0 {
+		return s[:i+1]
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 func checkedReport(b *artifact.Bundle, key string, m *contract.Manifest) (*artifact.Trusted, error) {
@@ -96,7 +124,7 @@ func publishReport(ctx context.Context, gw postingGateway, head string, report *
 }
 
 func reportBody(report *artifact.Trusted, opts render.MarkdownOptions) string {
-	opts.Limit = 65000
+	opts.Limit = maxCommentBytes
 	link := opts.ReportURL
 	body := report.Markdown(opts)
 	if link != "" {

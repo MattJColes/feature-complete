@@ -256,19 +256,3 @@ func copyOne(src, dst *os.Root, name string) error {
 	// A submodule or other special file is not copied.
 	return nil
 }
-
-// showAt returns the file at rel in commit, or nil when the commit has none.
-func showAt(ctx context.Context, repo, commit, rel string) ([]byte, error) {
-	listed, err := exec.CommandContext(ctx, "git", "-C", repo, "ls-tree", "--name-only", commit, "--", rel).Output() //nolint:gosec // fixed binary; arguments built here
-	if err != nil {
-		return nil, fmt.Errorf("git ls-tree %s: %w", rel, err)
-	}
-	if strings.TrimSpace(string(listed)) == "" {
-		return nil, nil
-	}
-	out, err := exec.CommandContext(ctx, "git", "-C", repo, "show", commit+":"+rel).Output() //nolint:gosec // fixed binary; arguments built here
-	if err != nil {
-		return nil, fmt.Errorf("git show %s: %w", rel, err)
-	}
-	return out, nil
-}

@@ -445,11 +445,12 @@ func providerOf(req contract.Request) (string, error) {
 }
 
 // readEvents checks each stdout line: valid JSON against the event schema,
-// this run's key, and a seq one more than the last.
+// this run's key, and a seq one more than the last, starting at 0.
 func readEvents(v *contract.Validator, r io.Reader, runKey string, onEvent func(contract.Event)) error {
 	s := bufio.NewScanner(r)
 	s.Buffer(make([]byte, 64<<10), maxEventLine)
 	var last int64
+	var seen bool
 	for n := 1; s.Scan(); n++ {
 		line := s.Bytes()
 		if err := v.Validate(contract.KindEvent, line); err != nil {
@@ -463,10 +464,14 @@ func readEvents(v *contract.Validator, r io.Reader, runKey string, onEvent func(
 		if !sameRun(e.RunKey, runKey) {
 			return fmt.Errorf("fc-runner stdout line %d is for run key %q, not %q", n, e.RunKey, runKey)
 		}
-		if n > 1 && e.Seq != last+1 {
-			return fmt.Errorf("fc-runner stdout line %d has seq %d after %d", n, e.Seq, last)
+		want := int64(0)
+		if seen {
+			want = last + 1
 		}
-		last = e.Seq
+		if e.Seq != want {
+			return fmt.Errorf("fc-runner stdout line %d has seq %d, want %d", n, e.Seq, want)
+		}
+		seen, last = true, e.Seq
 		if onEvent != nil {
 			onEvent(e)
 		}

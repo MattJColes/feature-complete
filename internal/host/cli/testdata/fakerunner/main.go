@@ -95,12 +95,12 @@ func main() {
 
 	seq := int64(0)
 	emit := func(data contract.EventData) {
-		seq++
 		line, err := json.Marshal(contract.Event{
 			ContractVersion: contract.Version, RunKey: req.RunKey, Seq: seq,
 			TS: time.Now().UTC(), Type: data.EventType(), Data: data,
 		})
 		must(err)
+		seq++
 		fmt.Println(string(line))
 	}
 	model := ""

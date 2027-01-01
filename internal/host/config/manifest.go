@@ -97,7 +97,7 @@ func LoadManifest(ctx context.Context, repoDir, baseSHA string, opts LoadOptions
 		if opts.BaseFile != nil {
 			return opts.BaseFile(ctx, baseSHA, name)
 		}
-		return fileAt(ctx, repoDir, baseSHA, name)
+		return FileAt(ctx, repoDir, baseSHA, name)
 	}
 	base, err := readBase(ManifestFile)
 	if err != nil {
@@ -154,8 +154,8 @@ func LoadManifest(ctx context.Context, repoDir, baseSHA string, opts LoadOptions
 	return &Loaded{Manifest: m, Source: source, Changed: changed, ConfigChanged: len(changed) > 0}, nil
 }
 
-// fileAt returns rel, a slash path, at commit, or nil when it has none.
-func fileAt(ctx context.Context, repoDir, commit, rel string) ([]byte, error) {
+// FileAt returns rel, a slash path, at commit, or nil when it has none.
+func FileAt(ctx context.Context, repoDir, commit, rel string) ([]byte, error) {
 	listed, err := git(ctx, repoDir, "ls-tree", "--name-only", commit, "--", rel)
 	if err != nil {
 		return nil, err
@@ -170,7 +170,7 @@ func fileAt(ctx context.Context, repoDir, commit, rel string) ([]byte, error) {
 // working tree when head is empty; nil when there is none.
 func headFile(ctx context.Context, repoDir, head, rel string) ([]byte, error) {
 	if head != "" {
-		return fileAt(ctx, repoDir, head, rel)
+		return FileAt(ctx, repoDir, head, rel)
 	}
 	data, err := os.ReadFile(filepath.Join(repoDir, filepath.FromSlash(rel))) //nolint:gosec // a local path in the repo the caller chose; only read, never run
 	if errors.Is(err, os.ErrNotExist) {
