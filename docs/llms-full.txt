@@ -7764,9 +7764,12 @@ lgtmaybe's, with GoReleaser in place of PyPI
       then does it push `Casks/feature-complete.rb` to the tap. A cask that
       does not install never reaches users.
 
-    If the publish fails, fix it on `main`, then run `release.yml` by hand
-    from the Actions tab with the same tag. GoReleaser keeps the existing
-    release and its notes.
+    If the build job fails, run `release.yml` from `main` in the Actions
+    tab. Retry only the latest stable tag across all major versions.
+    Each job checks that the tag points to a commit on `main` and matches
+    its version file. A branch with the same name blocks the retry.
+    The build uses the tagged files, so a code fix needs a new release.
+    GoReleaser keeps the existing release and its notes.
 
 5. **Check the binaries.** GoReleaser builds `fcx` and `fc-runner` for Linux,
    macOS and Windows on amd64 and arm64, with `CGO_ENABLED=0` and the
@@ -7812,7 +7815,8 @@ lgtmaybe's, with GoReleaser in place of PyPI
 
 8. **Check the Homebrew cask.** The `homebrew` job in `release.yml` pushes
    it. If that job fails because `HOMEBREW_TAP_TOKEN` is missing or has
-   expired, set a new one. Then open the release-please run and choose
+   expired, set a new one. For the latest stable release, open the
+   release-please run and choose
    **Re-run failed jobs**, so only the `homebrew` job runs again. Do not run
    `release.yml` by hand with the same tag: that runs GoReleaser again and
    pushes the image again. To check the cask as a user would:
