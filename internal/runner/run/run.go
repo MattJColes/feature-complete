@@ -79,6 +79,7 @@ type Evidence interface {
 	// RemoveUnindexed removes every file in the evidence folder the index
 	// does not list, and returns their paths.
 	RemoveUnindexed() ([]string, error)
+	RestoreIndex() (bool, error)
 	WriteIndex() error
 	// Commit records items as kept once the step that wrote them is
 	// recorded, so a resumed run keeps them.
@@ -178,6 +179,16 @@ func (r *Runner) Run(ctx context.Context, rt runtime.Runtime) (contract.Result, 
 	if err := json.Unmarshal(out.Output, &res); err != nil {
 		return contract.Result{}, fmt.Errorf("run: read the result: %w", err)
 	}
+	var published bool
+	if out.Replayed {
+		published, err = r.d.Evidence.RestoreIndex()
+		if err != nil {
+			return contract.Result{}, fmt.Errorf("run: %w", err)
+		}
+		if err := checkReplayEvidence(res, r.d.Evidence.Index()); err != nil {
+			return contract.Result{}, err
+		}
+	}
 	// A file no recorded step indexed, such as one an interrupted call
 	// wrote before a crash, counts for nothing and may not be redacted, so
 	// it never ships (ADR 0012).
@@ -188,8 +199,10 @@ func (r *Runner) Run(ctx context.Context, rt runtime.Runtime) (contract.Result, 
 	for _, p := range removed {
 		fmt.Fprintf(r.d.Log, "fc-runner: removed unindexed evidence %s\n", p)
 	}
-	if err := r.d.Evidence.WriteIndex(); err != nil {
-		return contract.Result{}, fmt.Errorf("run: %w", err)
+	if !published {
+		if err := r.d.Evidence.WriteIndex(); err != nil {
+			return contract.Result{}, fmt.Errorf("run: %w", err)
+		}
 	}
 	if err := writeResult(filepath.Join(r.d.Request.Workspace.Dir, ResultFile), res); err != nil {
 		return contract.Result{}, err
@@ -946,6 +959,24 @@ func writeResult(path string, res contract.Result) error {
 	}
 	if err := os.Rename(tmp, path); err != nil {
 		return fmt.Errorf("run: write the result: %w", err)
+	}
+	return nil
+}
+
+// A recorded verdict must not be republished if its proof is gone.
+func checkReplayEvidence(res contract.Result, index contract.EvidenceIndex) error {
+	items := make(map[string]string, len(index.Items))
+	for _, it := range index.Items {
+		if it.Redaction != contract.RedactionFailed {
+			items[it.ID] = it.CriterionID
+		}
+	}
+	for _, c := range res.Criteria {
+		for _, id := range c.EvidenceIDs {
+			if items[id] != c.Criterion.ID {
+				return fmt.Errorf("run: recorded evidence %s missing for %s", id, c.Criterion.ID)
+			}
+		}
 	}
 	return nil
 }

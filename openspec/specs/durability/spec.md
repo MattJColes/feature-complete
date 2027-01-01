@@ -22,6 +22,11 @@ attempts. Nothing outside `internal/runner/runtime/dbos` SHALL import DBOS.
 - **WHEN** `fc-runner` is started twice with the same run key and the first finished
 - **THEN** the second returns the recorded result without running any stage
 
+#### Scenario: a crash after the evidence index was written
+- **WHEN** the workflow finished and wrote the index but stopped before publishing the result
+- **THEN** a replay preserves the index and its files after checking the run key, file sizes and hashes
+- **AND** it refuses to publish a result whose criterion evidence is missing
+
 ### Requirement: A version change starts a fresh run, never waits on the old one
 
 Before starting, `fc-runner` SHALL look the run key up. A `SUCCESS` or
