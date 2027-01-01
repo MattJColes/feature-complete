@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"path/filepath"
 	"slices"
 	"time"
@@ -149,7 +148,7 @@ func (s *session) bootBase(ctx context.Context) (sweep.BaseSession, error) {
 		_ = br.Close()
 		return fail(fmt.Errorf("base: %w", err))
 	}
-	client := &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}}
+	client := appClient(sb)
 	return sweep.BaseSession{Browser: br, State: base.states[s.firstUI], Client: client, BaseURL: s.base, Close: base.Close}, nil
 }
 
@@ -176,12 +175,15 @@ func (s *session) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Cr
 		return agent.AttemptResult{}, err
 	}
 	res, err := s.attempt(ctx, rt, c, attempt, epoch, limit)
-	if err != nil || res.Stale || res.Outcome == nil {
-		return res, err
-	}
-	item, err := s.out.flush(ctx, dir, contract.StageExercise, c.ID, attempt)
+	// Flush on every path: a failed attempt's calls stay that attempt's
+	// evidence, not the next one's, and the run does not end without them.
+	item, ferr := s.out.flush(context.WithoutCancel(ctx), dir, contract.StageExercise, c.ID, attempt)
+	err = errors.Join(err, ferr)
 	if err != nil {
 		return agent.AttemptResult{}, err
+	}
+	if res.Stale || res.Outcome == nil {
+		return res, nil
 	}
 	if item != nil {
 		res.Outcome.Items = append(res.Outcome.Items, *item)
@@ -252,7 +254,7 @@ func (s *session) services() []string {
 // Tests runs the test audit: the suite on the head build, the revert check
 // in a build-only sandbox of the revert tree, and the test mapping. With no
 // tests.command there is nothing to run.
-func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (testaudit.Result, error) {
+func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (out testaudit.Result, err error) {
 	req := s.st.o.Request
 	if req.Manifest.Tests == nil || req.Manifest.Tests.Command == "" {
 		return testaudit.Result{}, run.ErrNoTests
@@ -264,7 +266,13 @@ func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (tes
 	if err := s.out.begin(ctx, "test_audit"); err != nil {
 		return testaudit.Result{}, err
 	}
-	out, err := testaudit.Audit(ctx, testaudit.StageDeps{
+	// Flush on every path: a failed audit's calls stay its own evidence, and
+	// the run does not end without them.
+	defer func() {
+		_, ferr := s.out.flush(context.WithoutCancel(ctx), "test_audit", contract.StageTestAudit, "", 0)
+		err = errors.Join(err, ferr)
+	}()
+	out, err = testaudit.Audit(ctx, testaudit.StageDeps{
 		Tests: *req.Manifest.Tests, Files: req.Change.Files, Diff: diff,
 		HeadDir: s.st.dir(req.Workspace.HeadDir), BaseDir: s.st.dir(req.Workspace.BaseDir),
 		WorkDir: filepath.Join(s.st.o.Scratch, "test_audit"), Head: s.sb,
@@ -280,9 +288,6 @@ func (s *session) Tests(ctx context.Context, criteria []contract.Criterion) (tes
 	})
 	if err != nil {
 		return out, fmt.Errorf("live: %w", err)
-	}
-	if _, err := s.out.flush(ctx, "test_audit", contract.StageTestAudit, "", 0); err != nil {
-		return out, err
 	}
 	return out, nil
 }

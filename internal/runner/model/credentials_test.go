@@ -72,6 +72,8 @@ func TestResolveCredentials(t *testing.T) {
 			Auth{Provider: ProviderOllama, APIBase: "http://localhost:11434/v1"}},
 		{"ollama host", ProviderOllama, "", envOf("OLLAMA_HOST", "http://host.docker.internal:11434"),
 			Auth{Provider: ProviderOllama, APIBase: "http://host.docker.internal:11434/v1"}},
+		{"ollama host without a scheme", ProviderOllama, "", envOf("OLLAMA_HOST", "127.0.0.1:11434"),
+			Auth{Provider: ProviderOllama, APIBase: "http://127.0.0.1:11434/v1"}},
 		{"ollama manifest base", ProviderOllama, "http://gpu.example:11434/v1", envOf("OLLAMA_HOST", "http://other:11434"),
 			Auth{Provider: ProviderOllama, APIBase: "http://gpu.example:11434/v1"}},
 		{"ollama manifest base without v1", ProviderOllama, "http://host.docker.internal:11434/", envOf(),

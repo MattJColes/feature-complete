@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -193,6 +194,20 @@ func TestPhotoNamesAreSafeFileNames(t *testing.T) {
 	}
 }
 
+// Roles that sanitise to the same file name must not overwrite each other's
+// photo.
+func TestPhotoNamesStayUnique(t *testing.T) {
+	used := map[string]bool{}
+	var got []string
+	for _, role := range []string{"a/b", "a?b", "a.b", "admin", "a/b", "admin-2", "admin"} {
+		got = append(got, uniqueName(used, photoName(role)))
+	}
+	want := []string{"a_b.png", "a_b-2.png", "a_b-3.png", "admin.png", "a_b-4.png", "admin-2.png", "admin-3.png"}
+	if !slices.Equal(got, want) {
+		t.Errorf("names %v, want %v", got, want)
+	}
+}
+
 // TestTheRegistryMirrorIsNotTheAppsHost checks doctor's fix line leaves
 // fcx's own mirror out. The build proxy lets the mirror's host through, so
 // it is refused only on another port or at an address that is not public:
@@ -240,11 +255,15 @@ func TestARefusedOutsideCallNamesTheFakeFile(t *testing.T) {
 }
 
 // The outside calls check lists the hosts the app called during boot, and
-// fails naming the fake file to add for each one nothing answered.
+// fails naming the fake file to add for each one nothing answered. Calls the
+// test provider or a synthesised answer answered are answered, not refused.
 func TestTheOutsideCallsCheckListsBootsHosts(t *testing.T) {
 	answered := deps.Call{Scope: "boot", Host: "api.payments.test", AnsweredBy: deps.AnsweredFake, FakeFile: "fc/fakes/api.payments.test.yml"}
 	refusedCall := deps.Call{Scope: "boot", Host: "telemetry.example.com", AnsweredBy: deps.AnsweredRefused}
 	later := deps.Call{Scope: "ac-1/a1", Host: "later.example.com", AnsweredBy: deps.AnsweredRefused}
+	provider := deps.Call{Scope: "boot", Host: "api.anthropic.com", AnsweredBy: "provider"}
+	synthesised := deps.Call{Scope: "boot", Host: "bedrock.example.com", AnsweredBy: deps.AnsweredSynthesised}
+	handshake := deps.Call{Scope: "boot", Host: "tls.example.com", AnsweredBy: deps.AnsweredHandshakeFailed}
 	for name, tc := range map[string]struct {
 		calls              []deps.Call
 		status             string
@@ -254,6 +273,10 @@ func TestTheOutsideCallsCheckListsBootsHosts(t *testing.T) {
 		"answered": {[]deps.Call{answered, answered}, contract.DoctorPass, "api.payments.test (fc/fakes/api.payments.test.yml)", "", "later"},
 		"refused": {[]deps.Call{answered, refusedCall, later}, contract.DoctorFail, "telemetry.example.com (refused)",
 			"fc/fakes/telemetry.example.com.yml", "later"},
+		"provider answered":    {[]deps.Call{provider}, contract.DoctorPass, "api.anthropic.com (provider)", "", "refused"},
+		"synthesised answered": {[]deps.Call{synthesised}, contract.DoctorPass, "bedrock.example.com (synthesised)", "", "refused"},
+		"handshake failed": {[]deps.Call{handshake}, contract.DoctorFail, "tls.example.com (refused)",
+			"fc/fakes/tls.example.com.yml", "provider"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := outsideCheck(tc.calls)

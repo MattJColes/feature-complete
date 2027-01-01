@@ -109,9 +109,13 @@ func ResolveCredentials(p Provider, apiBase string, env func(string) string) (Au
 		return a, nil
 	case ProviderOllama:
 		// ollama is spelt as its own address, http://host:11434; its
-		// OpenAI-compatible API sits under /v1.
+		// OpenAI-compatible API sits under /v1. OLLAMA_HOST's own default,
+		// 127.0.0.1:11434, carries no scheme.
 		a.APIBase = ollamaBase
 		if base := cmp.Or(apiBase, first(env, "OLLAMA_API_BASE", "OLLAMA_HOST")); base != "" {
+			if !strings.Contains(base, "://") {
+				base = "http://" + base
+			}
 			base = strings.TrimSuffix(base, "/")
 			if !strings.HasSuffix(base, "/v1") {
 				base += "/v1"
