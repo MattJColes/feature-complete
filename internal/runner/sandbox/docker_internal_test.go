@@ -120,6 +120,41 @@ func TestBuilderRoundsTheCPUQuotaAndFillsPartialLimits(t *testing.T) {
 	}
 }
 
+// A partial Limits gets defaults for the fields it leaves out.
+func TestBuilderFillsTheMissingLimitFields(t *testing.T) {
+	builder := `[{"HostConfig":{"Memory":4294967296,"CpuQuota":200000,"CpuPeriod":100000},"NetworkSettings":{"Networks":{"fc-abcdef12-build":{}}}}]`
+	for name, limits := range map[string]Limits{
+		"memory only":   {Memory: "2g"},
+		"no cpus":       {Memory: "2g", CPUs: 0},
+		"no memory":     {CPUs: 0.5},
+		"negative cpus": {Memory: "2g", CPUs: -1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, d := newFakeDocker(t,
+				rule{pattern: "inspect --format *fc-abcdef12-proxy", output: "172.20.0.2\n"},
+				rule{pattern: "inspect buildx_buildkit_fc-abcdef120", output: builder},
+			)
+			sb := buildSandbox(t, d)
+			sb.opts.Limits = limits
+			if err := sb.build(t.Context(), Command{Sub: "build"}); err != nil {
+				t.Fatal(err)
+			}
+			var create string
+			for _, c := range f.calls() {
+				if strings.HasPrefix(c, "buildx create") {
+					create = c
+				}
+			}
+			if !strings.Contains(create, "--driver-opt memory=") || !strings.Contains(create, "--driver-opt cpu-quota=") {
+				t.Errorf("create lacks filled limits: %s", create)
+			}
+			if strings.Contains(create, "memory= ") || strings.Contains(create, "cpu-quota=0") {
+				t.Errorf("create kept an empty default: %s", create)
+			}
+		})
+	}
+}
+
 func TestCheckBuilderReportsBadNetworkAndLimits(t *testing.T) {
 	good := `[{"HostConfig":{"Memory":4294967296,"CpuQuota":200000,"CpuPeriod":100000},"NetworkSettings":{"Networks":{"fc-abcdef12-build":{}}}}]`
 	if p := checkBuilder([]byte(good), "fc-abcdef12-build"); len(p) != 0 {

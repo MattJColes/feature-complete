@@ -246,30 +246,30 @@ func checkComposeInputs(ws string, files []string, envFile string) error {
 	}
 	checked := slices.Clone(files)
 	if len(files) == 0 {
-		// Compose loads its default files when no -f names one, including
-		// the override file; check every one that exists.
-		for _, name := range defaultComposeFiles() {
-			if _, err := os.Lstat(filepath.Join(ws, name)); err == nil {
-				if err := check("-f", name); err != nil {
+		// Compose loads the first default file it finds and that file's
+		// override companion; check exactly those, through symlinks.
+		for _, base := range []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"} {
+			if _, err := os.Lstat(filepath.Join(ws, base)); err == nil {
+				if err := check("-f", base); err != nil {
 					return err
 				}
-				checked = append(checked, name)
+				checked = append(checked, base)
+				override := strings.TrimSuffix(base, filepath.Ext(base)) + ".override" + filepath.Ext(base)
+				if _, err := os.Lstat(filepath.Join(ws, override)); err == nil {
+					if err := check("-f", override); err != nil {
+						return err
+					}
+					checked = append(checked, override)
+				} else if !errors.Is(err, os.ErrNotExist) {
+					return fmt.Errorf("read %s: %w", override, err)
+				}
+				break
 			} else if !errors.Is(err, os.ErrNotExist) {
-				return fmt.Errorf("read %s: %w", name, err)
+				return fmt.Errorf("read %s: %w", base, err)
 			}
 		}
 	}
 	return checkComposeYAML(ws, checked)
-}
-
-// defaultComposeFiles are the names compose loads on its own when no -f
-// flag names a file, including the override companions.
-func defaultComposeFiles() []string {
-	var out []string
-	for _, base := range []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"} {
-		out = append(out, base, strings.TrimSuffix(base, filepath.Ext(base))+".override"+filepath.Ext(base))
-	}
-	return out
 }
 
 // checkComposeYAML reads each raw compose file and refuses include and
