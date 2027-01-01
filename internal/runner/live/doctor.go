@@ -275,8 +275,8 @@ func outsideCheck(calls []deps.Call) contract.DoctorCheck {
 		case call.AnsweredBy == deps.AnsweredFake && answer[h] == "":
 			answer[h] = call.FakeFile
 		case call.AnsweredBy == deps.AnsweredRefused || call.AnsweredBy == deps.AnsweredHandshakeFailed:
-			if !slices.Contains(refused, call.Host) {
-				refused = append(refused, call.Host)
+			if !slices.Contains(refused, h) {
+				refused = append(refused, h)
 			}
 		case answer[h] == "":
 			// The test provider or a synthesised answer answered: answered,
@@ -321,7 +321,7 @@ func (s *session) photos(ctx context.Context, out string) ([]string, []contract.
 	v := s.viewport()
 	var photos []string
 	var checks []contract.DoctorCheck
-	used := map[string]int{}
+	used := map[string]bool{}
 	for _, role := range who {
 		name := "photo " + role
 		file := uniqueName(used, photoName(role))
@@ -360,14 +360,21 @@ func photoName(role string) string {
 }
 
 // uniqueName keeps two roles whose sanitised names collide from overwriting
-// each other's photo: the second becomes base-2.png, the third base-3.png.
-func uniqueName(used map[string]int, file string) string {
-	base := strings.TrimSuffix(file, ".png")
-	if n := used[base]; n > 0 {
-		file = fmt.Sprintf("%s-%d.png", base, n+1)
+// each other's photo: the second becomes base-2.png, the third base-3.png,
+// and a name already ending in a suffix does not collide with them.
+func uniqueName(used map[string]bool, file string) string {
+	if !used[file] {
+		used[file] = true
+		return file
 	}
-	used[base]++
-	return file
+	base := strings.TrimSuffix(file, ".png")
+	for n := 2; ; n++ {
+		candidate := fmt.Sprintf("%s-%d.png", base, n)
+		if !used[candidate] {
+			used[candidate] = true
+			return candidate
+		}
+	}
 }
 
 func unsafeName() *regexp.Regexp { return regexp.MustCompile(`[^A-Za-z0-9_-]`) }

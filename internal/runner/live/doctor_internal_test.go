@@ -197,12 +197,12 @@ func TestPhotoNamesAreSafeFileNames(t *testing.T) {
 // Roles that sanitise to the same file name must not overwrite each other's
 // photo.
 func TestPhotoNamesStayUnique(t *testing.T) {
-	used := map[string]int{}
+	used := map[string]bool{}
 	var got []string
-	for _, role := range []string{"a/b", "a?b", "a.b", "admin", "a/b"} {
+	for _, role := range []string{"a/b", "a?b", "a.b", "admin", "a/b", "admin-2", "admin"} {
 		got = append(got, uniqueName(used, photoName(role)))
 	}
-	want := []string{"a_b.png", "a_b-2.png", "a_b-3.png", "admin.png", "a_b-4.png"}
+	want := []string{"a_b.png", "a_b-2.png", "a_b-3.png", "admin.png", "a_b-4.png", "admin-2.png", "admin-3.png"}
 	if !slices.Equal(got, want) {
 		t.Errorf("names %v, want %v", got, want)
 	}
