@@ -406,7 +406,7 @@ func TestEvidenceOverItsCapIsLeftOutAndTheSweepCarriesOn(t *testing.T) {
 	for _, d := range w.Index().Dropped {
 		dropped = append(dropped, d.Path)
 	}
-	if want := []string{"sweep/root/console.txt", "sweep/api-summary/server.log"}; !slices.Equal(dropped, want) {
+	if want := []string{"sweep/root-8a5edab2/console.txt", "sweep/api-summary-d3bb4a47/server.log"}; !slices.Equal(dropped, want) {
 		t.Errorf("dropped %v, want %v", dropped, want)
 	}
 	for _, it := range out.Items {
@@ -426,7 +426,7 @@ func TestAWriteErrorThatIsNotADropFailsTheSweep(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = w.Close() })
 	deps.Evidence = w
-	if err := os.MkdirAll(filepath.Join(dir, "sweep", "root", "console.txt"), 0o750); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "sweep", "root-8a5edab2", "console.txt"), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sweep.Run(t.Context(), deps, []string{"/"}); err == nil {
@@ -474,6 +474,46 @@ func TestPassiveCoverageOnlyCountsInScopeResponses(t *testing.T) {
 				t.Fatalf("coverage: %+v", out.Warnings)
 			}
 		})
+	}
+}
+
+// Routes that differ only in punctuation must not share an evidence
+// folder: the second write would fail on the path the first took.
+func TestRoutesThatDifferOnlyInPunctuationGetTheirOwnFolders(t *testing.T) {
+	mux := http.NewServeMux()
+	answer := func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Fprint(w, `{"error": "internal"}`)
+	}
+	mux.HandleFunc("GET /api/users", answer)
+	mux.HandleFunc("GET /api-users", answer)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	lock, err := browser.NewLock(srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, capture.DefaultCaps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	deps := sweep.Deps{
+		LogStart: func(context.Context) (time.Time, error) { return time.Now(), nil },
+		Client:   srv.Client(),
+		Logs:     func(context.Context, time.Time) (string, error) { return "", nil },
+		Evidence: w, BaseURL: srv.URL, Lock: lock,
+	}
+	out, err := sweep.Run(t.Context(), deps, []string{"/api/users", "/api-users"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Items) != 2 {
+		t.Fatalf("items = %+v, want one exchange per route", out.Items)
+	}
+	if out.Items[0].Path == out.Items[1].Path {
+		t.Errorf("both routes wrote %q", out.Items[0].Path)
 	}
 }
 
