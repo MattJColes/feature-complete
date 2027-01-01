@@ -43,6 +43,7 @@ type Gateway struct {
 	connectionURL string
 	prURL         string
 	client        *http.Client
+	retry         *retryablehttp.Client
 }
 
 var (
@@ -95,16 +96,25 @@ func New(loc forge.PRLocator, opts Options) (*Gateway, error) {
 	if opts.Bearer {
 		authorization = "Bearer " + opts.Token
 	}
+	client := &http.Client{
+		Timeout:       30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	retry := retryablehttp.NewClient()
+	retry.HTTPClient = client
+	retry.Logger = nil
+	retry.RetryMax = 2
+	retry.RetryWaitMin = retryWaitMin
+	retry.RetryWaitMax = retryWaitMax
+	retry.Backoff = retryBackoff
 	return &Gateway{
 		loc: loc, opts: opts,
 		collectionURL: collection,
 		repoURL:       repoAPI,
 		connectionURL: collection + "/_apis/connectionData",
 		prURL:         repoAPI + "/pullRequests/" + strconv.Itoa(loc.Number),
-		client: &http.Client{
-			Timeout:       30 * time.Second,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
+		client:        client,
+		retry:         retry,
 		authorization: authorization,
 	}, nil
 }
@@ -136,14 +146,7 @@ func (g *Gateway) request(ctx context.Context, method, base string, query url.Va
 		}
 		req.Header.Set("Authorization", g.authorization)
 		req.Header.Set("Accept", accept)
-		client := retryablehttp.NewClient()
-		client.HTTPClient = g.client
-		client.Logger = nil
-		client.RetryMax = 2
-		client.RetryWaitMin = retryWaitMin
-		client.RetryWaitMax = retryWaitMax
-		client.Backoff = retryBackoff
-		resp, err := client.Do(req)
+		resp, err := g.retry.Do(req)
 		if err != nil {
 			return nil, 0, fmt.Errorf("GET for Azure DevOps: %w", err)
 		}
