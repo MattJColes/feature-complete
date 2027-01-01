@@ -110,8 +110,8 @@ Evidence that belongs to no single criterion sits under its stage:
 
 | Folder | What is in it |
 |---|---|
-| `evidence/sweep/<page>/` | What the [baseline sweep](../reference/glossary.md#baseline-sweep) recorded for one page, such as `sweep/invoices/` for `/invoices` and `sweep/root/` for `/`. It holds `console.txt`, `failed-requests.json`, `server.log`, `axe.json` or `exchange.json`, when the sweep saw something |
-| `evidence/sweep/<page>/<viewport>-base.png` | For a page that changed: the base branch's photo. `-head.png` is your branch's, and `-diff.png` marks the changed pixels in red |
+| `evidence/sweep/<page>-<hash>/` | What the [baseline sweep](../reference/glossary.md#baseline-sweep) recorded for one page. `<page>` is the route as a slug and `<hash>` is a short hash of the route. So `/invoices` is `sweep/invoices-<hash>/` and `/` is `sweep/root-<hash>/`. Routes that differ only in punctuation never share a folder. It holds `console.txt`, `failed-requests.json`, `server.log`, `axe.json` or `exchange.json`, when the sweep saw something |
+| `evidence/sweep/<page>-<hash>/<viewport>-base.png` | For a page that changed: the base branch's photo. `-head.png` is your branch's, and `-diff.png` marks the changed pixels in red |
 | `evidence/test_audit/` | `suite.log` is the output of your tests. `revert-check.log` is the output of the [revert check](../reference/glossary.md#revert-check). Each has a `.xml` or `.ndjson` report beside it when the test runner wrote one |
 
 ## Check It Worked

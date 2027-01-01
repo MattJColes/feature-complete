@@ -3636,8 +3636,8 @@ Evidence that belongs to no single criterion sits under its stage:
 
 | Folder | What is in it |
 |---|---|
-| `evidence/sweep/<page>/` | What the [baseline sweep](../reference/glossary.md#baseline-sweep) recorded for one page, such as `sweep/invoices/` for `/invoices` and `sweep/root/` for `/`. It holds `console.txt`, `failed-requests.json`, `server.log`, `axe.json` or `exchange.json`, when the sweep saw something |
-| `evidence/sweep/<page>/<viewport>-base.png` | For a page that changed: the base branch's photo. `-head.png` is your branch's, and `-diff.png` marks the changed pixels in red |
+| `evidence/sweep/<page>-<hash>/` | What the [baseline sweep](../reference/glossary.md#baseline-sweep) recorded for one page. `<page>` is the route as a slug and `<hash>` is a short hash of the route. So `/invoices` is `sweep/invoices-<hash>/` and `/` is `sweep/root-<hash>/`. Routes that differ only in punctuation never share a folder. It holds `console.txt`, `failed-requests.json`, `server.log`, `axe.json` or `exchange.json`, when the sweep saw something |
+| `evidence/sweep/<page>-<hash>/<viewport>-base.png` | For a page that changed: the base branch's photo. `-head.png` is your branch's, and `-diff.png` marks the changed pixels in red |
 | `evidence/test_audit/` | `suite.log` is the output of your tests. `revert-check.log` is the output of the [revert check](../reference/glossary.md#revert-check). Each has a `.xml` or `.ndjson` report beside it when the test runner wrote one |
 
 ## Check It Worked
@@ -6647,7 +6647,7 @@ feature-complete ran this change: failed, 1 of 5 criteria verified (rules v3, ru
 Act as the developer: fix each criterion that is not verified and each confirmed finding below, then re-run `fcx verify` to confirm. Evidence paths are relative to the run folder.
 
 criterion 2: failed (C2 check failed), stated. Given a member has filtered Invoices to March 2026, when they choose Export CSV, then the CSV holds only March 2026 invoices. Model: Filtered to March 2026 the list held 4 invoices, but Export CSV still reported 'Exported 24 invoices'. The check for 'Exported 4 invoices' failed, so the export ignores the filter. Evidence: evidence/ac-2/a1/t02-c1-snapshot.txt, evidence/ac-2/a1/t05-c1-snapshot.txt, evidence/ac-2/a1/t05-c2-photo.png, evidence/ac-2/a1/t06-c1-check.json, evidence/ac-2/a1/final-photo.png, evidence/ac-2/a1/video.mp4, evidence/ac-2/a1/trace.zip, evidence/ac-2/a1/network.har.zip
-finding f-1: medium accessibility, confirmed, at GET /invoices. Accessibility: button-name on GET /invoices. Buttons must have discernible text. Elements: - .icon See https://dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI Evidence: evidence/sweep/invoices/axe.json
+finding f-1: medium accessibility, confirmed, at GET /invoices. Accessibility: button-name on GET /invoices. Buttons must have discernible text. Elements: - .icon See https://dequeuniversity.com/rules/axe/4.14/button-name?application=axeAPI Evidence: evidence/sweep/invoices-1a2b3c4d/axe.json
 
 2 criteria not verified, 2 findings.
 ```
@@ -6821,13 +6821,13 @@ attempt number. Evidence that serves the whole run sits under its stage.
   ac-2/a1/t01-c1-http.json
   ac-2/a1/t02-c1-check.json
   ac-3/a1/t01-c1-shell.txt
-  sweep/invoices/console.txt
-  sweep/invoices/failed-requests.json
-  sweep/invoices/server.log
-  sweep/invoices/axe.json
-  sweep/invoices/desktop-base.png
-  sweep/invoices/desktop-head.png
-  sweep/invoices/desktop-diff.png
+  sweep/invoices-1a2b3c4d/console.txt
+  sweep/invoices-1a2b3c4d/failed-requests.json
+  sweep/invoices-1a2b3c4d/server.log
+  sweep/invoices-1a2b3c4d/axe.json
+  sweep/invoices-1a2b3c4d/desktop-base.png
+  sweep/invoices-1a2b3c4d/desktop-head.png
+  sweep/invoices-1a2b3c4d/desktop-diff.png
   test_audit/suite.log
   test_audit/suite.xml
   test_audit/revert-check.log
@@ -6883,6 +6883,9 @@ Some items also have:
 | `outcome` | For a check: `pass` or `fail` |
 | `preview_of` | For a preview: the ID of the video it shows |
 
+The `<hash>` in a sweep folder name is a short hash of the route, so
+routes that differ only in punctuation get separate folders.
+
 ## Kinds
 
 | Kind | Subkind | File | What it shows |
@@ -6890,16 +6893,16 @@ Some items also have:
 | `video` | | `video.mp4` | The browser during one `ui` attempt |
 | `preview` | | `preview.gif`, or `preview.webp` when the GIF is too big | A short loop of the video |
 | `photo` | | `final-photo.png`, `*-photo.png` | One screen at one moment. `final-photo.png` is taken after the last action |
-| `photo` | `visual_diff` for the diff | `sweep/<page>/<viewport>-base.png`, `-head.png`, `-diff.png` | A page that looks different on your branch. The diff marks changed pixels in red |
+| `photo` | `visual_diff` for the diff | `sweep/<page>-<hash>/<viewport>-base.png`, `-head.png`, `-diff.png` | A page that looks different on your branch. The diff marks changed pixels in red |
 | `trace` | | `trace.zip` | Every browser action, page snapshot and request. Open it with the [trace viewer](../how-to/open-a-trace.md) |
 | `network` | `har` | `network.har.zip` | Every request and response the browser made, as a zipped [HAR](glossary.md#har) |
-| `network` | `exchange` | `*-http.json`, `sweep/<page>/exchange.json` | One HTTP request and its response |
+| `network` | `exchange` | `*-http.json`, `sweep/<page>-<hash>/exchange.json` | One HTTP request and its response |
 | `log` | `aria_snapshot` | `*-snapshot.txt` | The page's accessibility tree, as the agent read it |
 | `log` | `transcript` | `*-shell.txt`, `test_audit/*.log` | A command, its output and its exit code |
-| `log` | `console` | `sweep/<page>/console.txt` | Browser console errors while a page loaded |
-| `log` | `failed_requests` | `sweep/<page>/failed-requests.json` | Requests a page made that failed |
-| `log` | `server` | `sweep/<page>/server.log` | Error lines the app's server logged while a page loaded |
-| `metric` | `axe` | `sweep/<page>/axe.json` | Accessibility violations found by axe-core |
+| `log` | `console` | `sweep/<page>-<hash>/console.txt` | Browser console errors while a page loaded |
+| `log` | `failed_requests` | `sweep/<page>-<hash>/failed-requests.json` | Requests a page made that failed |
+| `log` | `server` | `sweep/<page>-<hash>/server.log` | Error lines the app's server logged while a page loaded |
+| `metric` | `axe` | `sweep/<page>-<hash>/axe.json` | Accessibility violations found by axe-core |
 | `test_result` | `junit` or `go_test_json` | `test_audit/*.xml`, `test_audit/*.ndjson` | A test report from your test command, for the suite, the [revert check](glossary.md#revert-check) or the [forward check](glossary.md#forward-check) |
 | `check` | | `*-check.json` | A pass or fail assertion over another item, such as "the response status is 403" |
 
