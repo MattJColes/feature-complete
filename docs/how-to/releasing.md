@@ -138,7 +138,7 @@ lgtmaybe's, with GoReleaser in place of PyPI
 - `gh attestation verify` passes on a downloaded archive.
 - `docker pull ghcr.io/mattjcoles/feature-complete:X.Y.Z` works.
 - `fcx version` from each channel prints the new version.
-- The GitLab CI template is not published yet. It arrives in phase 3.
+- The [GitLab pipeline template](https://github.com/MattJColes/feature-complete/blob/main/examples/gitlab/.gitlab-ci.yml) works with the new image, per [Verify merge requests in GitLab](verify-merge-requests-in-gitlab.md).
 
 ## Related
 
