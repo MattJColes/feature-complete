@@ -89,13 +89,15 @@ func TestCorrectionOriginIsCheckedAgainstGitHub(t *testing.T) {
 
 func TestCorrectionPublication(t *testing.T) {
 	for _, tc := range []struct {
-		name, body, login string
-		duplicate, ok     bool
+		name, body, login, owner string
+		duplicate, ok            bool
 	}{
-		{"matching report", "exact", "tester", false, true},
-		{"newer failed publication", "changed", "tester", false, false},
-		{"wrong account", "exact", "else", false, false},
-		{"ambiguous report", "exact", "tester", true, false},
+		{"matching report", "exact", "tester", "", false, true},
+		{"newer failed publication", "changed", "tester", "", false, false},
+		{"wrong account", "exact", "else", "", false, false},
+		{"ambiguous report", "exact", "tester", "", true, false},
+		{"app identity", "exact", "feature-complete[bot]", "feature-complete[bot]", false, true},
+		{"app identity mismatch", "exact", "github-actions[bot]", "feature-complete[bot]", false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
@@ -108,6 +110,9 @@ func TestCorrectionPublication(t *testing.T) {
 				}
 				fmt.Fprint(w, "["+item+"]")
 			})
+			if tc.owner != "" {
+				g.opts.Login = tc.owner
+			}
 			if err := g.CheckPublishedSummary(t.Context(), SummaryDigest("exact")); (err == nil) != tc.ok {
 				t.Fatalf("summary check: %v", err)
 			}
@@ -118,30 +123,38 @@ func TestCorrectionPublication(t *testing.T) {
 func TestCorrectionReconcilesInterruptedPublication(t *testing.T) {
 	check := forge.CheckRun{HeadSHA: testHead, Title: "feature-complete", Summary: "corrected", Conclusion: "failure", DetailsURL: "https://github.com/acme/app/actions/runs/15#artifacts"}
 	for _, tc := range []struct {
-		name, prior, summary, from, to string
-		writes                         int
-		ok                             bool
+		name, prior, summary, from, to, login, slug string
+		writes                                      int
+		ok                                          bool
 	}{
-		{"interrupt after check", "original", "original", "", "", 1, true},
-		{"interrupt after comment", "original", "corrected", "", "", 0, true},
-		{"different visible report", "original", "newer", "", "", 0, false},
-		{"no prior receipt", "", "original", "", "", 0, false},
-		{"different check", "original", "original", "corrected", "old", 0, false},
-		{"another head", "original", "original", testHead, testBase, 0, false},
-		{"another run", "original", "original", "runs/15", "runs/16", 0, false},
-		{"other app", "original", "original", "github-actions", "other-app", 0, false},
-		{"wrong verdict", "original", "original", "failure", "success", 0, false},
+		{"interrupt after check", "original", "original", "", "", "", "", 1, true},
+		{"interrupt after comment", "original", "corrected", "", "", "", "", 0, true},
+		{"different visible report", "original", "newer", "", "", "", "", 0, false},
+		{"no prior receipt", "", "original", "", "", "", "", 0, false},
+		{"different check", "original", "original", "corrected", "old", "", "", 0, false},
+		{"another head", "original", "original", testHead, testBase, "", "", 0, false},
+		{"another run", "original", "original", "runs/15", "runs/16", "", "", 0, false},
+		{"other app", "original", "original", "github-actions", "other-app", "", "", 0, false},
+		{"wrong verdict", "original", "original", "failure", "success", "", "", 0, false},
+		{"app identity", "original", "original", "", "", "feature-complete[bot]", "feature-complete", 1, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var writes atomic.Int32
 			summary := tc.summary
+			login, slug := tc.login, tc.slug
+			if login == "" {
+				login = "github-actions[bot]"
+			}
+			if slug == "" {
+				slug = "github-actions"
+			}
 			g := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
 				switch r.Method + " " + r.URL.Path {
 				case "GET /commits/" + testHead + "/check-runs":
-					run := fmt.Sprintf(`{"check_runs":[{"id":17,"name":"feature-complete","head_sha":%q,"status":"completed","app":{"slug":"github-actions"},"conclusion":"failure","details_url":%q,"output":{"title":"feature-complete","summary":"corrected"}}]}`, testHead, check.DetailsURL)
+					run := fmt.Sprintf(`{"check_runs":[{"id":17,"name":"feature-complete","head_sha":%q,"status":"completed","app":{"slug":%q},"conclusion":"failure","details_url":%q,"output":{"title":"feature-complete","summary":"corrected"}}]}`, testHead, slug, check.DetailsURL)
 					fmt.Fprint(w, strings.Replace(run, tc.from, tc.to, 1))
 				case "GET /issues/7/comments":
-					fmt.Fprintf(w, `[{"id":42,"body":%q,"user":{"login":"tester"}}]`, summary+"\n\n"+testMarker)
+					fmt.Fprintf(w, `[{"id":42,"body":%q,"user":{"login":%q}}]`, summary+"\n\n"+testMarker, login)
 				case "PATCH /issues/comments/42":
 					writes.Add(1)
 					var got posted
@@ -155,6 +168,7 @@ func TestCorrectionReconcilesInterruptedPublication(t *testing.T) {
 					w.WriteHeader(400)
 				}
 			})
+			g.opts.Login = login
 			prior := ""
 			if tc.prior != "" {
 				prior = SummaryDigest(tc.prior)

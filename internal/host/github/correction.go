@@ -187,8 +187,11 @@ func (g *Gateway) ReconcileCorrection(ctx context.Context, check forge.CheckRun,
 		return err
 	}
 	found := false
+	// The check belongs to the posting app: its slug is the bot login without
+	// the "[bot]" suffix.
+	slug := strings.TrimSuffix(g.opts.Login, "[bot]")
 	for _, r := range runs {
-		if r.Name != g.opts.CheckName || r.App.Slug != "github-actions" {
+		if r.Name != g.opts.CheckName || r.App.Slug != slug {
 			continue
 		}
 		if found || r.ID <= 0 || r.Head != check.HeadSHA || r.Status != "completed" || r.Conclusion != check.Conclusion || r.URL != check.DetailsURL || r.Output.Title != check.Title || r.Output.Summary != check.Summary {

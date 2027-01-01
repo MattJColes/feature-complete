@@ -180,6 +180,23 @@ func TestWorkflowDispatchBindsParentBeforeRunnerStarts(t *testing.T) {
 	}
 }
 
+func TestCorrectionJobUsesTheConfiguredPostIdentity(t *testing.T) {
+	checkout := prepareGitHubVerify(t, verifyEvent{})
+	t.Setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+	t.Setenv("GITHUB_RUN_ID", "22")
+	t.Setenv("GITHUB_RUN_ATTEMPT", "1")
+	t.Setenv("GITHUB_SHA", checkout.tip)
+	writeFile(t, "approval.json", fmt.Sprintf(`{"inputs":{"pr":"1","head_sha":%q},"repository":{"id":5,"full_name":"acme/app","default_branch":"main"},"sender":{"login":"amy","id":12}}`, checkout.head))
+	t.Setenv("GITHUB_EVENT_PATH", "approval.json")
+	// The app identity needs the Actions OIDC broker; without it the job must
+	// fail instead of silently posting as the default token.
+	t.Setenv("FC_POST_IDENTITY", "github-app")
+	t.Setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "")
+	if got := fcx(t, "github", "correction", "source"); got.code == 0 || !strings.Contains(got.stderr, "OIDC") {
+		t.Fatalf("identity not applied: %+v", got)
+	}
+}
+
 func TestCorrectionReconcilePhaseOnlyReadsAnAlreadyPublishedReport(t *testing.T) {
 	j := checkedJob(t)
 	req := j.request

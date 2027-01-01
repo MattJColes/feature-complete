@@ -113,12 +113,16 @@ func (g *Gateway) criteriaReply(ctx context.Context, id int64, body string, allo
 		}
 	}
 	marker := g.marker("correction:" + strconv.FormatInt(id, 10))
+	login, err := g.viewer(ctx)
+	if err != nil {
+		return err
+	}
 	rows, err := pages[posted](ctx, g, g.comments())
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
-		if row.User.Login == "github-actions[bot]" && strings.HasSuffix(strings.TrimSpace(row.Body), "\n"+marker) {
+		if row.User.Login == login && strings.HasSuffix(strings.TrimSpace(row.Body), "\n"+marker) {
 			return nil
 		}
 	}

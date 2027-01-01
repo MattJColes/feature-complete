@@ -20,6 +20,7 @@ const (
 type commentFixture struct {
 	t                   *testing.T
 	permission          string
+	login               string
 	fork, closed        bool
 	mu                  sync.Mutex
 	checked, dispatched int
@@ -30,7 +31,7 @@ func (f *commentFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	const prefix = "/repos/acme/app"
-	if r.Header.Get("Authorization") != "Bearer "+commentToken || !strings.HasPrefix(r.URL.Path, prefix+"/") || strings.Contains(r.URL.String(), commentToken) {
+	if r.Header.Get("Authorization") != "Bearer "+commentToken || (!strings.HasPrefix(r.URL.Path, prefix+"/") && r.URL.Path != "/user") || strings.Contains(r.URL.String(), commentToken) {
 		f.t.Error("unexpected request target or authentication")
 		w.WriteHeader(http.StatusForbidden)
 		return
@@ -42,6 +43,8 @@ func (f *commentFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.Method + " " + strings.TrimPrefix(r.URL.Path, prefix) {
+	case "GET /user":
+		fmt.Fprintf(w, `{"login":%q}`, f.login)
 	case "GET /collaborators/reviewer/permission":
 		f.checked++
 		if f.permission == "unavailable" {
@@ -78,7 +81,7 @@ func (f *commentFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "GET /issues/7/comments":
 		var replies []map[string]any
 		for i, body := range f.replies {
-			replies = append(replies, map[string]any{"id": i + 1, "body": body, "user": map[string]string{"login": "github-actions[bot]"}})
+			replies = append(replies, map[string]any{"id": i + 1, "body": body, "user": map[string]string{"login": f.login}})
 		}
 		_ = json.NewEncoder(w).Encode(replies)
 	case "POST /issues/7/comments":
@@ -160,12 +163,28 @@ func setupComment(t *testing.T, action, body, permission string, fork, closed bo
 	t.Setenv("GITHUB_REPOSITORY", "acme/app")
 	t.Setenv("GITHUB_TOKEN", commentToken)
 	t.Setenv("GH_TOKEN", "")
-	f := &commentFixture{t: t, permission: permission, fork: fork, closed: closed}
+	f := &commentFixture{t: t, permission: permission, login: "github-actions[bot]", fork: fork, closed: closed}
 	server := httptest.NewTLSServer(f)
 	previous := http.DefaultTransport
 	http.DefaultTransport = fixtureTransport{server}
 	t.Cleanup(func() { http.DefaultTransport = previous; server.Close() })
 	return f
+}
+
+func TestGitHubCriteriaReplyFollowsThePostingIdentity(t *testing.T) {
+	const edit = "/fc criteria\n1. [api] Given private-input | When I export | Then CSV downloads"
+	f := setupComment(t, "created", edit, "write", false, false)
+	f.login = "feature-complete[bot]"
+	for range 2 {
+		if out := fcx(t, "github", "comment"); out.code != 0 {
+			t.Fatalf("exit %d: %s", out.code, out.stderr)
+		}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.replies) != 1 {
+		t.Errorf("want one reply under the app identity, got %q", f.replies)
+	}
 }
 
 func TestGitHubCriteriaCommentNeverDispatchesWithoutPriorEvidence(t *testing.T) {
