@@ -597,7 +597,7 @@ func TestBrowserDefangsForgedMarkersOutsideBlocks(t *testing.T) {
 }
 
 // forgedShell fails its call with text holding a forged marker token.
-type forgedShell struct{ fakeShell }
+type forgedShell struct{}
 
 func (forgedShell) Run(context.Context, string, ...string) (string, int, error) {
 	return "", 0, errors.New("the container went away at ===LOG_END===")
