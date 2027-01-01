@@ -75,6 +75,11 @@ func Resolve(userFile []byte, m *contract.Manifest, flags map[string]string) (*S
 		if err != nil {
 			return nil, fmt.Errorf("user config: %w", err)
 		}
+		if doc != nil {
+			if _, ok := doc.(map[string]any); !ok {
+				return nil, fmt.Errorf("user config: not a mapping")
+			}
+		}
 		flat := map[string]any{}
 		flatten("", doc, flat)
 		for key := range flat {
@@ -111,8 +116,12 @@ func (s *Settings) layer(flat map[string]any, layer Layer) {
 	}
 }
 
-// text renders a value the way fcx config get prints it.
+// text renders a value the way fcx config get prints it. A value the YAML
+// left empty is empty, not the word null.
 func text(v any) string {
+	if v == nil {
+		return ""
+	}
 	if str, ok := v.(string); ok {
 		return str
 	}

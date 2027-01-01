@@ -31,6 +31,7 @@ type remoteFixture struct {
 	body                    string
 	mu                      sync.Mutex
 	output                  string
+	config                  string
 	writes                  []string
 	comments                []map[string]any
 	checks                  []map[string]any
@@ -47,6 +48,10 @@ func setupRemoteManifest(t *testing.T, title, manifest string) *remoteFixture {
 		t.Fatal(err)
 	}
 	local := repo(t, manifestYAML, "unrelated local change", "")
+	// The user config names the same provider as the manifest, so the
+	// --pr credential guard passes.
+	config := filepath.Join(t.TempDir(), "config.yml")
+	writeFile(t, config, "model:\n  provider: anthropic\n")
 	remote := t.TempDir()
 	if err := os.CopyFS(remote, os.DirFS(src)); err != nil {
 		t.Fatal(err)
@@ -68,7 +73,7 @@ func setupRemoteManifest(t *testing.T, title, manifest string) *remoteFixture {
 	t.Setenv("GIT_ALLOW_PROTOCOL", "file")
 	t.Setenv("GITHUB_TOKEN", "fc-fixture-token")
 	t.Setenv("GH_TOKEN", "fc-fixture-token")
-	f := &remoteFixture{t: t, base: gitIn(t, remote, "rev-parse", "main"), head: gitIn(t, remote, "rev-parse", "HEAD"), title: title, diff: gitIn(t, remote, "diff", "main", "HEAD"), comments: []map[string]any{}, checks: []map[string]any{}}
+	f := &remoteFixture{t: t, base: gitIn(t, remote, "rev-parse", "main"), head: gitIn(t, remote, "rev-parse", "HEAD"), title: title, diff: gitIn(t, remote, "diff", "main", "HEAD"), config: config, comments: []map[string]any{}, checks: []map[string]any{}}
 	f.body = "the invoice is ready"
 	server := httptest.NewTLSServer(f)
 	previous := http.DefaultTransport
@@ -171,13 +176,20 @@ func (f *remoteFixture) write(w http.ResponseWriter, r *http.Request, path strin
 
 func TestVerifyRemoteWithoutPost(t *testing.T) {
 	f := setupRemote(t, "fake: verified")
-	out := fcx(t, "verify", "--pr", "1")
+	out := fcx(t, "verify", "--pr", "1", "--config", f.config)
 	if out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
 	dir := runDir(t, ".")
 	if _, err := os.Stat(filepath.Join(dir, "report.html")); err != nil {
 		t.Fatal(err)
+	}
+	html, err := os.ReadFile(filepath.Join(dir, "report.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(html), "acme/app #1") {
+		t.Error("report.html does not name the pull request")
 	}
 	req := readRequest(t, dir)
 	if req.RunKey != "fc/1/github/github.com/acme/app/1/"+f.head || req.Base.SHA != f.base || req.Head.SHA != f.head {
@@ -211,7 +223,7 @@ func TestVerifyRemoteRechecksEditedPullRequestText(t *testing.T) {
 		f.mu.Lock()
 		f.title, f.body = tc.title, tc.body
 		f.mu.Unlock()
-		out := fcx(t, "verify", "--pr", "1")
+		out := fcx(t, "verify", "--pr", "1", "--config", f.config)
 		runs, err := os.ReadFile(filepath.Join(runDir(t, "."), "runs"))
 		if err != nil || string(runs) != tc.runs || out.code != tc.code {
 			t.Errorf("%q %q: got %s runs (%v), exit %d, want %s runs, exit %d\n%s",
@@ -227,7 +239,7 @@ func TestVerifyRemotePostsCriteriaBeforeResultAndUpdatesOnRepeat(t *testing.T) {
 		f.mu.Lock()
 		f.output = dir
 		f.mu.Unlock()
-		out := fcx(t, "verify", "--pr", pr, "--post", "--output", dir)
+		out := fcx(t, "verify", "--pr", pr, "--post", "--output", dir, "--config", f.config)
 		if out.code != 0 {
 			t.Fatalf("exit %d: %s", out.code, out.stderr)
 		}
@@ -241,13 +253,40 @@ func TestVerifyRemotePostsCriteriaBeforeResultAndUpdatesOnRepeat(t *testing.T) {
 }
 
 func TestRemoteCannotRedirectModelCredential(t *testing.T) {
-	setupRemoteManifest(t, "fake: verified", manifestYAML+"  api_base: https://untrusted.invalid/v1\n")
+	f := setupRemoteManifest(t, "fake: verified", manifestYAML+"  api_base: https://untrusted.invalid/v1\n")
 	dir := t.TempDir()
-	out := fcx(t, "verify", "--pr", "1", "--output", dir)
+	out := fcx(t, "verify", "--pr", "1", "--output", dir, "--config", f.config)
 	if out.code != 3 || !strings.Contains(out.stderr, "model.api_base") {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "run-request.json")); !os.IsNotExist(err) {
 		t.Fatal("remote endpoint reached the runner")
+	}
+}
+
+// A user config that names no provider lets the manifest's provider stand.
+func TestRemoteAllowsTheManifestProviderWithoutAUserProvider(t *testing.T) {
+	f := setupRemote(t, "fake: verified")
+	writeFile(t, f.config, "budget:\n  max_minutes: 20\n")
+	dir := t.TempDir()
+	out := fcx(t, "verify", "--pr", "1", "--output", dir, "--config", f.config)
+	if out.code != 0 {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+}
+
+// The guard compares the provider when the user config names one, even when
+// the manifest names no api_base: a remote repository must not pick a
+// different provider's local key.
+func TestRemoteCannotPickADifferentProviderWithoutAnAPIBase(t *testing.T) {
+	f := setupRemote(t, "fake: verified")
+	writeFile(t, f.config, "model:\n  provider: openai\n")
+	dir := t.TempDir()
+	out := fcx(t, "verify", "--pr", "1", "--output", dir, "--config", f.config)
+	if out.code != 3 || !strings.Contains(out.stderr, "model.provider") {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "run-request.json")); !os.IsNotExist(err) {
+		t.Fatal("the mismatched provider reached the runner")
 	}
 }

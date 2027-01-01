@@ -161,7 +161,7 @@ func mapInit(ctx context.Context, o mapInitOptions, stdout, stderr io.Writer) er
 	}
 	var current []byte
 	if o.refresh {
-		current, err = showAt(ctx, root, pr.Base.SHA, loaded.Manifest.FeatureMapPath())
+		current, err = config.FileAt(ctx, root, pr.Base.SHA, loaded.Manifest.FeatureMapPath())
 		if err != nil {
 			return fmt.Errorf("read current Feature Map: %w", err)
 		}

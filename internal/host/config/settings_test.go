@@ -47,6 +47,32 @@ func TestUserFileWithASecretIsRefused(t *testing.T) {
 	}
 }
 
+// An empty value is empty, not the word null: a lookup on it fails cleanly.
+func TestUserFileWithAnEmptyValueIsNotTheWordNull(t *testing.T) {
+	s, err := Resolve([]byte("model:\n  provider:\n"), nil, nil)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if v, layer, ok := s.Get("model.provider"); !ok || v != "" || layer != LayerUser {
+		t.Errorf("Get(model.provider) = %q from %s (found %v), want %q from %s", v, layer, ok, "", LayerUser)
+	}
+}
+
+func TestUserFileWithANonMappingRootIsRefused(t *testing.T) {
+	for name, doc := range map[string]string{
+		"a list":    "- one\n- two\n",
+		"a string":  "just a string\n",
+		"a number":  "42\n",
+		"a boolean": "true\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Resolve([]byte(doc), nil, nil); err == nil || !strings.Contains(err.Error(), "not a mapping") {
+				t.Errorf("Resolve(%q) = %v, want a not-a-mapping refusal", doc, err)
+			}
+		})
+	}
+}
+
 func TestSetRefusesSecrets(t *testing.T) {
 	cases := map[string][2]string{
 		"an api key":                   {"model.api_key", "x"},

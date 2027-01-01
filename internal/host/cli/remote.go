@@ -80,21 +80,24 @@ func (r *run) fetch(ctx context.Context) error {
 	return nil
 }
 
-// A remote repository must not decide where a local API key is sent.
+// A remote repository must not decide where a local API key is sent. The
+// provider is compared when the user config names one, even when the
+// manifest names no endpoint: a remote must not pick a different provider's
+// key either.
 func checkEndpoint(user []byte, settings *config.Settings) error {
 	endpoint, _, _ := settings.Get("model.api_base")
-	if endpoint == "" {
-		return nil
-	}
 	local, err := config.Resolve(user, nil, nil)
 	if err != nil {
 		return err
 	}
 	trusted, _, _ := local.Get("model.api_base")
-	provider, _, _ := local.Get("model.provider")
+	if endpoint != "" && endpoint != trusted {
+		return fmt.Errorf("--pr requires model.api_base to match your local user configuration")
+	}
+	provider, _, hasProvider := local.Get("model.provider")
 	requested, _, _ := settings.Get("model.provider")
-	if endpoint != trusted || provider != requested {
-		return fmt.Errorf("--pr requires model.api_base and model.provider to match your local user configuration")
+	if hasProvider && provider != "" && provider != requested {
+		return fmt.Errorf("--pr requires model.provider to match your local user configuration")
 	}
 	return nil
 }

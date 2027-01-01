@@ -651,7 +651,7 @@ func writeChange(ctx context.Context, req *contract.Request, src workspaceSource
 	} else if src.BaseFile != nil {
 		fm, err = src.BaseFile(ctx, req.Base.SHA, mapPath)
 	} else {
-		fm, err = showAt(ctx, src.Repo, req.Base.SHA, mapPath)
+		fm, err = config.FileAt(ctx, src.Repo, req.Base.SHA, mapPath)
 	}
 	if err != nil {
 		return fmt.Errorf("read the Feature Map: %w", err)
@@ -768,6 +768,9 @@ func (r *run) report(res *contract.Result, wd string) error {
 		return err
 	}
 	h := render.HTMLOptions{Title: r.pr.Title, HeadSHA: r.pr.Head.SHA}
+	if r.pr.Forge != nil {
+		h.Repo, h.Number = r.pr.Forge.Repo, r.pr.Forge.Number
+	}
 	o := outputOptions{format: r.o.format, sarif: r.o.sarif, colour: r.o.colour}
 	if err := present(r.dir, wd, res, idx, h, o, r.stdout); err != nil {
 		return err

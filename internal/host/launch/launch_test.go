@@ -234,6 +234,35 @@ func TestStreamChecks(t *testing.T) {
 	}
 }
 
+// The first event must carry seq 0: any other first seq means the runner
+// replayed events from elsewhere or the stream lost its head.
+func TestTheFirstEventMustStartAtSeqZero(t *testing.T) {
+	v, err := contract.NewValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := strings.Split(strings.TrimSpace(string(example(t, "contract/run-events.ndjson"))), "\n")[0]
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(first), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["seq"] != float64(0) {
+		t.Fatalf("the example's first event has seq %v, want 0", doc["seq"])
+	}
+	runKey := doc["run_key"].(string)
+	if err := readEvents(v, strings.NewReader(first+"\n"), runKey, nil); err != nil {
+		t.Errorf("a first event with seq 0 was refused: %v", err)
+	}
+	doc["seq"] = float64(3)
+	bad, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := readEvents(v, strings.NewReader(string(bad)+"\n"), runKey, nil); err == nil || !strings.Contains(err.Error(), "seq") {
+		t.Errorf("a first event with seq 3: err = %v, want one naming seq", err)
+	}
+}
+
 // A runner fcx stops is asked, not killed, so it removes its sandbox first.
 // A kill left the sandbox running until a later boot reaped it.
 func TestARejectedStreamLetsTheRunnerCleanUp(t *testing.T) {
