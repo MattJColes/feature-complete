@@ -281,11 +281,7 @@ func (g *Gateway) PRContext(ctx context.Context) (*forge.PRContext, error) {
 		}
 		result.Commits = append(result.Commits, contract.Commit{SHA: c.SHA, Message: c.Commit.Message})
 	}
-	count := 0
-	if m.ChangedFiles != nil {
-		count = *m.ChangedFiles
-	}
-	if !hasHead && (count > 0 || len(result.Commits) > 0) {
+	if !hasHead {
 		return nil, fmt.Errorf("gitea commits omit the pull request head")
 	}
 	raw, contentType, err := g.get(ctx, g.api+"/compare/"+m.Base.SHA+"..."+m.Head.SHA+"?output=diff&files=false&verification=false")
@@ -309,8 +305,17 @@ func (g *Gateway) PRContext(ctx context.Context) (*forge.PRContext, error) {
 	if err != nil {
 		return nil, err
 	}
-	if current.Head.SHA != m.Head.SHA || current.Base.SHA != m.Base.SHA || current.Title != m.Title || current.Body != m.Body {
+	if current.Head.SHA != m.Head.SHA || current.Base.SHA != m.Base.SHA || current.MergeBase != m.MergeBase ||
+		current.Title != m.Title || current.Body != m.Body || !sameCount(current.ChangedFiles, m.ChangedFiles) {
 		return nil, fmt.Errorf("pull request changed while reading context")
 	}
 	return result, nil
+}
+
+// sameCount compares two optional counts; nil differs from any value.
+func sameCount(a, b *int) bool {
+	if (a == nil) != (b == nil) {
+		return false
+	}
+	return a == nil || *a == *b
 }

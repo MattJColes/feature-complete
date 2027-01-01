@@ -68,6 +68,18 @@ func contextHandler(t *testing.T, problem string, reads *int) http.HandlerFunc {
 				if *reads > 1 {
 					body = strings.Replace(body, `"Details"`, `"Edited"`, 1)
 				}
+			case "changed merge base":
+				if *reads > 1 {
+					body = strings.Replace(body, `"merge_base":"`+mergeBase+`"`, `"merge_base":"`+head+`"`, 1)
+				}
+			case "changed file count":
+				if *reads > 1 {
+					body = strings.Replace(body, `"changed_files":2`, `"changed_files":3`, 1)
+				}
+			case "file count appears":
+				if *reads == 1 {
+					body = strings.Replace(body, `"changed_files":2,`, "", 1)
+				}
 			}
 			fmt.Fprint(w, body)
 		case prPath + "/commits":
@@ -79,6 +91,9 @@ func contextHandler(t *testing.T, problem string, reads *int) http.HandlerFunc {
 				return
 			}
 			switch problem {
+			case "empty commits":
+				fmt.Fprint(w, "[]")
+				return
 			case "bad commit":
 				fmt.Fprint(w, `[{"sha":"bad","commit":{"message":"x"}}]`)
 				return
@@ -192,6 +207,33 @@ func TestReadPullRequestNullHeadRepo(t *testing.T) {
 	}
 }
 
+func TestMalformedMergeBaseRejectedBeforeCompare(t *testing.T) {
+	for _, bad := range []string{`"merge_base":"cccc"`, `"merge_base":"` + mergeBase + `?x"`} {
+		t.Run(bad, func(t *testing.T) {
+			reads, compares := 0, 0
+			badMetadata := strings.Replace(metadata, `"merge_base":"`+mergeBase+`"`, bad, 1)
+			g := fixture(t, func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasPrefix(r.URL.EscapedPath(), compareP) {
+					compares++
+				}
+				if r.URL.EscapedPath() == prPath {
+					reads++
+					fmt.Fprint(w, badMetadata)
+					return
+				}
+				contextHandler(t, "", &reads)(w, r)
+			})
+			got, err := g.PRContext(t.Context())
+			if err == nil || got != nil {
+				t.Fatalf("accepted %s", bad)
+			}
+			if compares != 0 {
+				t.Errorf("compare requested %d times for a malformed merge base", compares)
+			}
+		})
+	}
+}
+
 func TestPatchPaths(t *testing.T) {
 	for _, tc := range []struct {
 		name, diff string
@@ -243,7 +285,7 @@ func TestPatchPaths(t *testing.T) {
 }
 
 func TestReadPullRequestRejects(t *testing.T) {
-	for _, problem := range []string{"missing sha", "missing merge base", "missing ref", "changed head", "changed title", "changed body", "patch mismatch", "unsafe path", "duplicate path", "no file header", "bad commit", "commits omit head", "JSON compare", "pagination cap", "null page"} {
+	for _, problem := range []string{"missing sha", "missing merge base", "missing ref", "changed head", "changed title", "changed body", "changed merge base", "changed file count", "file count appears", "patch mismatch", "unsafe path", "duplicate path", "no file header", "bad commit", "commits omit head", "empty commits", "JSON compare", "pagination cap", "null page"} {
 		t.Run("context/"+problem, func(t *testing.T) {
 			reads := 0
 			g := fixture(t, contextHandler(t, problem, &reads))
