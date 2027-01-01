@@ -406,6 +406,9 @@ func detectRuntime(runtimes string, require bool) (string, error) {
 // freeze reads the compose model the start command names, checks it and
 // writes the hardened model every later command runs from.
 func (s *Sandbox) freeze(ctx context.Context, p plan) error {
+	if err := checkComposeInputs(s.opts.Workspace, p.start.Files, p.start.EnvFile); err != nil {
+		return &BootError{Step: StepStart, ExitCode: -1, Err: err}
+	}
 	args := []string{"compose", "--project-directory", s.opts.Workspace, "-p", s.project}
 	for _, f := range p.start.Files {
 		args = append(args, "-f", f)
@@ -426,6 +429,11 @@ func (s *Sandbox) freeze(ctx context.Context, p plan) error {
 	unresolved, err := read("--no-env-resolution")
 	if err != nil {
 		return err
+	}
+	// The resolved config reads every env_file's contents, so their paths
+	// are checked before it runs.
+	if err := checkUnresolved(s.opts.Workspace, unresolved); err != nil {
+		return &BootError{Step: StepStart, ExitCode: -1, Err: err}
 	}
 	resolved, err := read()
 	if err != nil {

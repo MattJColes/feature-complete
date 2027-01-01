@@ -2,9 +2,7 @@ package sandbox
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -461,40 +459,6 @@ func (f *freezer) volumes(name string, vols []any, declared map[string]map[strin
 		out = append(out, vol)
 	}
 	return out
-}
-
-// inside reports whether path, with symlinks resolved, is the workspace or
-// under it. A path that does not exist yet is judged by its nearest
-// existing parent.
-func (f *freezer) inside(path string) bool {
-	if path == "" || !filepath.IsAbs(path) {
-		return false
-	}
-	resolved, err := resolveExisting(filepath.Clean(path))
-	if err != nil {
-		return false
-	}
-	rel, err := filepath.Rel(f.ws, resolved)
-	return err == nil && filepath.IsLocal(rel)
-}
-
-func resolveExisting(path string) (string, error) {
-	var rest []string
-	for {
-		resolved, err := filepath.EvalSymlinks(path)
-		if err == nil {
-			return filepath.Join(append([]string{resolved}, rest...)...), nil
-		}
-		if !errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("resolve %s: %w", path, err)
-		}
-		parent := filepath.Dir(path)
-		if parent == path {
-			return "", fmt.Errorf("resolve %s: %w", path, err)
-		}
-		rest = append([]string{filepath.Base(path)}, rest...)
-		path = parent
-	}
 }
 
 // isRoot reports whether a compose user value is empty or names uid 0.
