@@ -427,6 +427,7 @@ func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, s
 	limit := budget.Limit{Budget: b, Started: started, Now: r.d.Now}
 	var stopped string
 	for batch := range slices.Chunk(s.in.Criteria, width) {
+		var attempts agent.Batch
 		var pending []pendingCriterion
 		var batchErr error
 		for _, cr := range batch {
@@ -440,7 +441,7 @@ func (r *Runner) exerciseStage(ctx context.Context, s *state, b budget.Budget, s
 				s.exhausted = stop
 				break
 			}
-			wait, err := r.startCriterion(ctx, cr.Criterion, started)
+			wait, err := r.startCriterion(ctx, &attempts, cr.Criterion, started)
 			if err != nil {
 				batchErr = err
 				break
@@ -521,14 +522,14 @@ type pendingCriterion func() (*verdict.AttemptRun, string, error)
 // startCriterion runs one criterion's attempts as child workflows, between
 // two recorded times that bound its evidence. It also returns why the
 // budget stopped the attempt, if it did.
-func (r *Runner) startCriterion(ctx context.Context, c contract.Criterion, started time.Time) (pendingCriterion, error) {
+func (r *Runner) startCriterion(ctx context.Context, attempts *agent.Batch, c contract.Criterion, started time.Time) (pendingCriterion, error) {
 	start, err := r.clockStep(ctx, fmt.Sprintf("c/%d/start", c.Number))
 	if err != nil {
 		return nil, err
 	}
 	slot := r.currentSession(c.ID)
 	epoch := slot.app.Epoch()
-	wait, err := agent.StartAttempts(ctx, r.runtime(), c.Number, r.d.MaxAttempts, func(k int) ([]byte, error) {
+	wait, err := attempts.StartAttempts(ctx, r.runtime(), c.Number, r.d.MaxAttempts, func(k int) ([]byte, error) {
 		if err := r.emit(ctx, &contract.AttemptStarted{CriterionID: c.ID, Attempt: k, SandboxEpoch: slot.epoch}); err != nil {
 			return nil, err
 		}

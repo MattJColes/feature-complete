@@ -63,6 +63,9 @@ func runHelper() int {
 	f := &fake{criteria: 2, costPerAttempt: 0.25, w: w}
 	var stages run.Stages = f
 	switch {
+	case os.Getenv("FC_KILL_ATTEMPT") == "both":
+		req.Manifest.Parallelism = 2
+		stages = &interruptedStages{fake: f, dir: dir, block: os.Getenv("FC_BLOCK_TESTS") != "", peer: make(chan struct{})}
 	case os.Getenv("FC_KILL_ATTEMPT") != "":
 		stages = &interruptedStages{fake: f, dir: dir, block: os.Getenv("FC_BLOCK_TESTS") != ""}
 	case os.Getenv("FC_MUTANTS") != "":
@@ -244,6 +247,7 @@ type interruptedStages struct {
 	*fake
 	dir   string
 	block bool
+	peer  chan struct{}
 }
 
 // Wait for the second durable result before signalling the parent to kill
@@ -277,7 +281,7 @@ func (s *interruptedStages) Boot(ctx context.Context) (run.Session, error) {
 	if _, err := s.fake.Boot(ctx); err != nil {
 		return nil, err
 	}
-	return &interruptedStages{fake: &fake{w: s.w, costPerAttempt: s.costPerAttempt}, dir: s.dir, block: s.block}, nil
+	return &interruptedStages{fake: &fake{w: s.w, costPerAttempt: s.costPerAttempt}, dir: s.dir, block: s.block, peer: s.peer}, nil
 }
 
 func (s *interruptedStages) Epoch() string {
@@ -288,6 +292,31 @@ func (s *interruptedStages) Epoch() string {
 }
 
 func (s *interruptedStages) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Criterion, n int, epoch string, limit budget.Limit) (agent.AttemptResult, error) {
+	if s.peer != nil {
+		if epoch != s.Epoch() {
+			return agent.AttemptResult{Attempt: n, Stale: true}, nil
+		}
+		// Neither child may finish before its peer has started. Only
+		// signal the kill once both initial attempts are in flight.
+		select {
+		case s.peer <- struct{}{}:
+		case <-s.peer:
+		case <-ctx.Done():
+			return agent.AttemptResult{}, ctx.Err()
+		case <-time.After(5 * time.Second):
+			return agent.AttemptResult{}, fmt.Errorf("attempt %d stalled waiting for the other criterion", n)
+		}
+		if s.block && c.Number == 1 {
+			if err := os.WriteFile(filepath.Join(s.dir, "in-tests"), nil, 0o600); err != nil {
+				return agent.AttemptResult{}, err
+			}
+		}
+		if s.block {
+			<-ctx.Done()
+			return agent.AttemptResult{}, ctx.Err()
+		}
+		return s.fake.Attempt(ctx, rt, c, n, epoch, limit)
+	}
 	interrupted := 2
 	if os.Getenv("FC_KILL_ATTEMPT") == "parallel" {
 		interrupted = 1
@@ -310,6 +339,11 @@ func (s *interruptedStages) Attempt(ctx context.Context, rt runtime.Runtime, c c
 		return agent.AttemptResult{Attempt: n, Stale: true}, nil
 	}
 	return s.fake.Attempt(ctx, rt, c, n, epoch, limit)
+}
+
+func TestResumeRestartsBothStaleCriteriaInParallel(t *testing.T) {
+	t.Setenv("FC_KILL_ATTEMPT", "both")
+	checkAttemptRecovery(t, 2, 2)
 }
 
 func TestResumeAfterKillDuringSecondCriterion(t *testing.T) {

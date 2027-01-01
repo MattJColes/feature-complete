@@ -60,9 +60,16 @@ func attempt(ctx context.Context, cfg Config, env *tools.Env, epoch string,
 	return AttemptResult{Attempt: env.Attempt, Outcome: &out}, nil
 }
 
-// StartAttempts launches the first child immediately. Its caller waits in
-// criterion order, starting a new attempt only when the previous one is stale.
-func StartAttempts(ctx context.Context, rt runtime.Runtime, number, maxAttempts int,
+// Batch keeps the children of isolated criteria in durable launch order.
+// Use a fresh batch per group and call each returned waiter once, in order.
+type Batch struct {
+	queue []func()
+}
+
+// StartAttempts launches the first child immediately. A stale child starts
+// its replacement at the back of the queue, so other stale criteria get
+// their own replacements before the workflow waits on the new children.
+func (b *Batch) StartAttempts(ctx context.Context, rt runtime.Runtime, number, maxAttempts int,
 	input func(attempt int) ([]byte, error),
 ) (func() (AttemptResult, error), error) {
 	if maxAttempts < 1 {
@@ -83,26 +90,46 @@ func StartAttempts(ctx context.Context, rt runtime.Runtime, number, maxAttempts 
 	if err != nil {
 		return nil, err
 	}
-	return func() (AttemptResult, error) {
-		for k := 1; ; k++ {
-			raw, err := wait()
-			if err != nil {
-				return AttemptResult{}, fmt.Errorf("agent: criterion %d attempt %d: %w", number, k, err)
-			}
-			var res AttemptResult
-			if err := json.Unmarshal(raw, &res); err != nil {
-				return AttemptResult{}, fmt.Errorf("agent: criterion %d attempt %d: %w", number, k, err)
-			}
-			if !res.Stale {
-				return res, nil
-			}
-			if k == maxAttempts {
-				return AttemptResult{}, fmt.Errorf("agent: criterion %d: every one of %d attempts began on a sandbox that went stale", number, maxAttempts)
-			}
-			wait, err = start(k + 1)
-			if err != nil {
-				return AttemptResult{}, err
-			}
+	k := 1
+	next := func() (AttemptResult, error) {
+		raw, err := wait()
+		if err != nil {
+			return AttemptResult{}, fmt.Errorf("agent: criterion %d attempt %d: %w", number, k, err)
 		}
+		var res AttemptResult
+		if err := json.Unmarshal(raw, &res); err != nil {
+			return AttemptResult{}, fmt.Errorf("agent: criterion %d attempt %d: %w", number, k, err)
+		}
+		if !res.Stale {
+			return res, nil
+		}
+		if k == maxAttempts {
+			return AttemptResult{}, fmt.Errorf("agent: criterion %d: every one of %d attempts began on a sandbox that went stale", number, maxAttempts)
+		}
+		k++
+		wait, err = start(k)
+		if err != nil {
+			return AttemptResult{}, err
+		}
+		return res, nil
+	}
+	var result AttemptResult
+	var advance func()
+	advance = func() {
+		result, err = next()
+		if err == nil && result.Stale {
+			b.queue = append(b.queue, advance)
+		} else {
+			advance = nil
+		}
+	}
+	b.queue = append(b.queue, advance)
+	return func() (AttemptResult, error) {
+		for advance != nil {
+			step := b.queue[0]
+			b.queue = b.queue[1:]
+			step()
+		}
+		return result, err
 	}, nil
 }

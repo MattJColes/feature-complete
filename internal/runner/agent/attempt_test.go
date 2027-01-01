@@ -63,6 +63,7 @@ type children struct {
 	runtime.Runtime
 	answers map[string]agent.AttemptResult
 	runs    []string
+	waits   []string
 	inputs  []string
 }
 
@@ -73,7 +74,7 @@ func (c *children) ChildRun(_ context.Context, suffix string, input []byte) (run
 	if !ok {
 		return nil, fmt.Errorf("no answer for %s", suffix)
 	}
-	return func() ([]byte, error) { return json.Marshal(res) }, nil
+	return func() ([]byte, error) { c.waits = append(c.waits, suffix); return json.Marshal(res) }, nil
 }
 
 func TestAStaleAttemptStartsTheNext(t *testing.T) {
@@ -84,7 +85,8 @@ func TestAStaleAttemptStartsTheNext(t *testing.T) {
 	}}
 	input := func(n int) ([]byte, error) { return fmt.Appendf(nil, "attempt %d", n), nil }
 	attempts := func(rt runtime.Runtime, number, maxAttempts int, input func(int) ([]byte, error)) (agent.AttemptResult, error) {
-		wait, err := agent.StartAttempts(t.Context(), rt, number, maxAttempts, input)
+		var batch agent.Batch
+		wait, err := batch.StartAttempts(t.Context(), rt, number, maxAttempts, input)
 		if err != nil {
 			return agent.AttemptResult{}, err
 		}
@@ -113,6 +115,34 @@ func TestAStaleAttemptStartsTheNext(t *testing.T) {
 	last := &children{answers: map[string]agent.AttemptResult{"c/3/a/1": {Attempt: 1, Stale: true}, "c/3/a/2": done}}
 	if res, err := attempts(last, 3, 2, input); err != nil || res.Attempt != 2 {
 		t.Errorf("the last allowed attempt still runs: %+v, %v", res, err)
+	}
+}
+
+func TestBatchWaitsInLaunchOrderAcrossRepeatedRecovery(t *testing.T) {
+	rt := &children{answers: map[string]agent.AttemptResult{
+		"c/1/a/1": {Attempt: 1, Stale: true}, "c/2/a/1": {Attempt: 1, Stale: true},
+		"c/1/a/2": {Attempt: 2, Stale: true}, "c/2/a/2": {Attempt: 2},
+		"c/1/a/3": {Attempt: 3},
+	}}
+	var batch agent.Batch
+	input := func(int) ([]byte, error) { return nil, nil }
+	first, err := batch.StartAttempts(t.Context(), rt, 1, 3, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := batch.StartAttempts(t.Context(), rt, 2, 3, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := first(); err != nil || got.Attempt != 3 {
+		t.Fatalf("first: %+v, %v", got, err)
+	}
+	if got, err := second(); err != nil || got.Attempt != 2 {
+		t.Fatalf("second: %+v, %v", got, err)
+	}
+	const want = "c/1/a/1 c/2/a/1 c/1/a/2 c/2/a/2 c/1/a/3"
+	if strings.Join(rt.runs, " ") != want || strings.Join(rt.waits, " ") != want {
+		t.Errorf("launch order %v, wait order %v, want both %s", rt.runs, rt.waits, want)
 	}
 }
 
