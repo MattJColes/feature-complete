@@ -160,12 +160,26 @@ func TestCriteriaAgainstTheInvoicesApp(t *testing.T) {
 				t.Errorf("%s %s: the admin's password is in the evidence, or it cannot be read: %v", it.ID, it.Path, err)
 			}
 		}
+		// Loop tool calls are recorded steps, so their items are committed as
+		// they land. The finish items (photo, video, preview, trace, HAR) ride
+		// with the attempt's outcome and are committed by the step that
+		// records the attempt, so a crash before then lets a rerun reclaim
+		// their files instead of failing on a path already indexed.
 		resumed, err := capture.NewWriter(evidence, "fc/1/local/0123456789ab/0123456789abcdef0123456789abcdef01234567/0123456789ab", nil, capture.DefaultCaps())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := len(resumed.Index().Items); got != len(out.Items) {
-			t.Errorf("a resumed writer holds %d items, want all %d of the attempt's", got, len(out.Items))
+		committed := map[string]bool{}
+		for _, it := range resumed.Index().Items {
+			committed[it.ID] = true
+		}
+		for _, it := range out.Items {
+			finishItem := it.Kind == contract.EvidencePhoto || it.Kind == contract.EvidenceVideo ||
+				it.Kind == contract.EvidencePreview || it.Kind == contract.EvidenceTrace ||
+				(it.Kind == contract.EvidenceNetwork && it.Subkind == "har")
+			if finishItem == committed[it.ID] {
+				t.Errorf("%s (%s/%s): finish=%v but committed=%v; finish items wait for the attempt's step", it.ID, it.Kind, it.Subkind, finishItem, committed[it.ID])
+			}
 		}
 		_ = resumed.Close()
 		t.Logf("ui evidence: %s", describe(out.Items))
