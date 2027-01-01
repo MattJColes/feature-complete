@@ -213,6 +213,16 @@ func TestAComposeFileThatDoesNotParseIsAnError(t *testing.T) {
 	}
 }
 
+// A quoted service key can hide newlines that would otherwise inject
+// manifest keys and commands into the draft.
+func TestAComposeServiceNameIsValidated(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{"compose.yml": "services:\n  \"bad\\nname\":\n    build: .\n"})
+	if _, err := Draft(os.DirFS(dir)); err == nil || !strings.Contains(err.Error(), "compose.yml") || !strings.Contains(err.Error(), "service name") {
+		t.Fatalf("err = %v, want one naming compose.yml and the service name", err)
+	}
+}
+
 func TestWriteRefusesToOverwriteWithoutForce(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, map[string]string{"go.mod": "module x\n", "Dockerfile": "FROM scratch\n"})
