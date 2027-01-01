@@ -11,6 +11,11 @@ import (
 // the major, and each side refuses a different major.
 const Version = "6.0"
 
+// RulesVersion is the version of the verdict rules this build applies. It is
+// one number shared by contract, verdict and the schemas; a change to any
+// rule bumps it.
+const RulesVersion = 3
+
 // VersionError is the refusal of a document from a different major.
 type VersionError struct {
 	Got  string

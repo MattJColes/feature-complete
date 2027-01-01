@@ -147,14 +147,17 @@ func compile(relax bool) (map[Kind]*jsonschema.Schema, error) {
 	return compiled, nil
 }
 
-// relaxAdditionalProperties removes every "additionalProperties": false, so
-// a newer minor's new optional fields pass while every other rule holds.
+// relaxAdditionalProperties removes every rule that would refuse a newer
+// minor's new optional fields: "additionalProperties": false, "maxProperties"
+// and "propertyNames", so every other rule holds.
 func relaxAdditionalProperties(node any) {
 	switch n := node.(type) {
 	case map[string]any:
 		if ap, ok := n["additionalProperties"].(bool); ok && !ap {
 			delete(n, "additionalProperties")
 		}
+		delete(n, "maxProperties")
+		delete(n, "propertyNames")
 		for _, child := range n {
 			relaxAdditionalProperties(child)
 		}

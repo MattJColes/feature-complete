@@ -253,6 +253,30 @@ func TestValidateRefusesADifferentMajor(t *testing.T) {
 	}
 }
 
+// A newer minor may add an optional field inside a criterion's expected, so
+// the lenient compile must lift maxProperties and propertyNames there too.
+func TestLenientAcceptsNewFieldsInsideExpected(t *testing.T) {
+	v := newValidator(t)
+	result := readExample(t, "report/report.json")
+	withExtra := func(version string) func(map[string]any) {
+		return func(d map[string]any) {
+			d["contract_version"] = version
+			criteria := d["criteria"].([]any)
+			exchange := criteria[3].(map[string]any)["criterion"].(map[string]any)["expected"].(map[string]any)
+			exchange["added_in_a_later_minor"] = true
+			criteria[2].(map[string]any)["criterion"].(map[string]any)["expected"] = map[string]any{
+				"kind": "transcript", "contains": "timeout", "exit_code": 124, "added_in_a_later_minor": true,
+			}
+		}
+	}
+	if err := v.Validate(KindResult, withField(t, result, withExtra("6.1"))); err != nil {
+		t.Errorf("a 6.1 result with new optional fields inside expected was refused: %v", err)
+	}
+	if err := v.Validate(KindResult, withField(t, result, withExtra(Version))); err == nil {
+		t.Errorf("a %s result with unknown fields inside expected was accepted", Version)
+	}
+}
+
 func TestValidateIgnoresUnknownFieldsOnlyFromANewerMinor(t *testing.T) {
 	v := newValidator(t)
 	addFields := func(version string) func(map[string]any) {

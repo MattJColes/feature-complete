@@ -3,6 +3,7 @@ package contract
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -260,24 +261,30 @@ type StoreConfig struct {
 // 5m.
 type Duration string
 
-// Value returns the duration, or zero for an empty or malformed one (the
-// schema refuses those before this is read).
+// Value returns the duration, or zero for an empty, malformed or overflowing
+// one (the schema refuses the malformed ones before this is read).
 func (d Duration) Value() time.Duration {
 	s := string(d)
 	if len(s) < 2 {
 		return 0
 	}
-	n, err := strconv.Atoi(s[:len(s)-1])
+	n, err := strconv.ParseInt(s[:len(s)-1], 10, 64)
 	if err != nil || n <= 0 {
 		return 0
 	}
+	var unit time.Duration
 	switch {
 	case strings.HasSuffix(s, "s"):
-		return time.Duration(n) * time.Second
+		unit = time.Second
 	case strings.HasSuffix(s, "m"):
-		return time.Duration(n) * time.Minute
+		unit = time.Minute
+	default:
+		return 0
 	}
-	return 0
+	if n > math.MaxInt64/int64(unit) {
+		return 0
+	}
+	return time.Duration(n) * unit
 }
 
 // The manifest defaults, from the schema. Budgets and timeouts are starting

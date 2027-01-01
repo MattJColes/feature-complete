@@ -34,7 +34,7 @@ func (r Request) ValidateCorrection(now time.Time) error {
 	if c == nil || len(r.Rerun) == 0 || c.Retained == nil || c.Items == nil {
 		return fmt.Errorf("selective rerun requires a receipt and verified prior evidence")
 	}
-	if r.ContractVersion != Version || r.RulesVersion != 3 || r.Mode != "ci" || r.ManifestSource != "base" || r.Forge == nil ||
+	if r.ContractVersion != Version || r.RulesVersion != RulesVersion || r.Mode != "ci" || r.ManifestSource != "base" || r.Forge == nil ||
 		r.Forge.Kind != "github" || r.Forge.Host != "github.com" || r.Forge.FromFork == nil || *r.Forge.FromFork ||
 		r.RunKey != fmt.Sprintf("fc/1/github/github.com/%s/%d/%s", r.Forge.Repo, r.Forge.Number, r.Head.SHA) {
 		return fmt.Errorf("correction requires matching same-repository GitHub CI inputs")

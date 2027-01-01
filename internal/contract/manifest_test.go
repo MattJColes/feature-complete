@@ -5,8 +5,11 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/verdict"
+	"github.com/MattJColes/feature-complete/schemas"
 )
 
 func TestSurfaceOnFollowsTheSchemaDefaults(t *testing.T) {
@@ -42,6 +45,70 @@ func TestSurfaceOnFollowsTheSchemaDefaults(t *testing.T) {
 				t.Error("an unknown surface is never on")
 			}
 		})
+	}
+}
+
+func TestDurationValue(t *testing.T) {
+	cases := []struct {
+		in   contract.Duration
+		want time.Duration
+	}{
+		{"90s", 90 * time.Second},
+		{"5m", 5 * time.Minute},
+		{"", 0},
+		{"5h", 0},
+		{"abc", 0},
+		{"0s", 0},
+		{"-5s", 0},
+		{"923372036854775807s", 0}, // more seconds than fit in a duration's nanoseconds
+		{"18446744074s", 0},        // would wrap to about 290ms without an overflow guard
+	}
+	for _, tc := range cases {
+		if got := tc.in.Value(); got != tc.want {
+			t.Errorf("Duration(%q).Value() = %v, want %v", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestSurfaceOnCLIOnlyNeedsNoAppURL(t *testing.T) {
+	var m contract.Manifest
+	doc := `{"version": 1, "app": {"start": "s"}, "surfaces": {"ui": false, "api": false, "cli": true}}`
+	if err := json.Unmarshal([]byte(doc), &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.SurfaceOn(contract.SurfaceUI) || m.SurfaceOn(contract.SurfaceAPI) {
+		t.Error("ui or api is on for a CLI-only manifest")
+	}
+	if !m.SurfaceOn(contract.SurfaceCLI) {
+		t.Error("cli is off for a CLI-only manifest with no app.health or app.base_url")
+	}
+	if !m.CLIOnly() {
+		t.Error("CLIOnly() = false for a CLI-only manifest")
+	}
+}
+
+func TestRulesVersionIsOneNumber(t *testing.T) {
+	if verdict.RulesVersion != contract.RulesVersion {
+		t.Errorf("verdict rules version %d, contract says %d", verdict.RulesVersion, contract.RulesVersion)
+	}
+	for _, file := range []string{"run-request.schema.json", "run-result.schema.json"} {
+		raw, err := schemas.FS.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var schema struct {
+			Properties struct {
+				RulesVersion struct {
+					Const int `json:"const"`
+				} `json:"rules_version"`
+			} `json:"properties"`
+		}
+		if err := json.Unmarshal(raw, &schema); err != nil {
+			t.Fatal(err)
+		}
+		if schema.Properties.RulesVersion.Const != contract.RulesVersion {
+			t.Errorf("%s pins rules_version %d, contract says %d", file, schema.Properties.RulesVersion.Const, contract.RulesVersion)
+		}
 	}
 }
 
