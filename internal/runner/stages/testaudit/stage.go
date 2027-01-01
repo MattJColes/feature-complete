@@ -77,6 +77,9 @@ type Result struct {
 // a weak test are findings; the audit itself fails only when a sandbox or
 // the model does.
 func Audit(ctx context.Context, deps StageDeps) (Result, error) {
+	if err := pruneWorkFolders(deps.WorkDir); err != nil {
+		return Result{}, err
+	}
 	timeout := deps.Tests.Timeout.Value()
 	if timeout <= 0 {
 		timeout = contract.DefaultTestsTimeout
@@ -200,6 +203,30 @@ func Audit(ctx context.Context, deps StageDeps) (Result, error) {
 // revertCheck builds the revert tree, boots it build-only and runs the new
 // tests there. Every reason not to run is a skip with that reason; only a
 // sandbox that is not there at all is an error.
+// pruneWorkFolders removes tree folders a crashed or killed audit left
+// under the work folder, so repeated resumes do not keep full checkouts.
+func pruneWorkFolders(dir string) error {
+	if dir == "" {
+		return nil
+	}
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("test audit: read the work folder: %w", err)
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasPrefix(name, "revert-") || strings.HasPrefix(name, "forward-") {
+			if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {
+				return fmt.Errorf("test audit: remove the old check folder %s: %w", name, err)
+			}
+		}
+	}
+	return nil
+}
+
 func revertCheck(ctx context.Context, deps StageDeps, changed []TestFile, selected []Selected, newsErr error, timeout time.Duration) (contract.RevertCheck, []contract.Finding, error) {
 	switch {
 	case newsErr != nil:
@@ -220,11 +247,11 @@ func revertCheck(ctx context.Context, deps StageDeps, changed []TestFile, select
 	// resumed run auditing with the same work folder does not meet the
 	// folder the last run left. The check removes it when it ends.
 	if err := os.MkdirAll(deps.WorkDir, 0o750); err != nil {
-		return SkipRevert("could not build the revert tree: " + err.Error()), nil, nil
+		return contract.RevertCheck{}, nil, fmt.Errorf("test audit: prepare the revert work folder: %w", err)
 	}
 	work, err := os.MkdirTemp(deps.WorkDir, "revert-")
 	if err != nil {
-		return SkipRevert("could not build the revert tree: " + err.Error()), nil, nil
+		return contract.RevertCheck{}, nil, fmt.Errorf("test audit: prepare the revert work folder: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(work) }()
 	dir := filepath.Join(work, "tree")
@@ -296,11 +323,11 @@ func forwardCheck(ctx context.Context, deps StageDeps, head Run, timeout time.Du
 	// As in revertCheck: a fresh folder under the work folder, removed
 	// when the check ends.
 	if err := os.MkdirAll(deps.WorkDir, 0o750); err != nil {
-		return SkipForward("could not build the forward tree: " + err.Error()), nil, nil, none, nil
+		return contract.ForwardCheck{}, nil, nil, none, fmt.Errorf("test audit: prepare the forward work folder: %w", err)
 	}
 	work, err := os.MkdirTemp(deps.WorkDir, "forward-")
 	if err != nil {
-		return SkipForward("could not build the forward tree: " + err.Error()), nil, nil, none, nil
+		return contract.ForwardCheck{}, nil, nil, none, fmt.Errorf("test audit: prepare the forward work folder: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(work) }()
 	dir := filepath.Join(work, "tree")

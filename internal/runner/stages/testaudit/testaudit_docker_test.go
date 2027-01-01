@@ -192,7 +192,7 @@ func auditAppChange(t *testing.T, app, name string, criteria []contract.Criterio
 		BootTree: func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
 			rb, err := bootTests(ctx, t, app, dir, log)
 			if be, ok := errors.AsType[*sandbox.BootError](err); ok && be.Step == sandbox.StepBuild {
-				t.Logf("%s tree build exited %d (output hint: %s)", filepath.Base(dir), be.ExitCode, auditBuildHint(be.Output))
+				t.Logf("%s tree build exited %d (output hint: %s)", filepath.Base(filepath.Dir(dir)), be.ExitCode, auditBuildHint(be.Output))
 			}
 			if err != nil {
 				return nil, nil, err

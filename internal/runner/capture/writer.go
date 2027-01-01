@@ -299,27 +299,42 @@ func (w *Writer) Import(ctx context.Context, rel, src string, meta Meta) (contra
 	if err := checkMeta(meta); err != nil {
 		return contract.EvidenceItem{}, err
 	}
-	if textKind(meta.Kind) {
-		// The size is checked before the file is read, so a file over its
-		// cap never enters memory whole.
-		st, err := os.Stat(src)
-		if err != nil {
-			return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
-		}
-		if limit := w.caps.For(meta.Kind); st.Size() > limit {
-			return contract.EvidenceItem{}, w.drop(rel, st.Size(), limit)
-		}
-		data, err := os.ReadFile(src) //nolint:gosec // a file the runner's own tool wrote
-		if err != nil {
-			return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
-		}
-		return w.write(ctx, rel, data, meta)
+	// Check the source before opening or reading it: a special file could
+	// block, and a file over its kind's cap is dropped without being read
+	// or copied whole into the evidence folder.
+	linfo, err := os.Lstat(src)
+	if err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
+	}
+	if !linfo.Mode().IsRegular() {
+		return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %s is not a regular file", rel, src)
 	}
 	f, err := os.Open(src) //nolint:gosec // a file the runner's own tool wrote
 	if err != nil {
 		return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
 	}
 	defer func() { _ = f.Close() }()
+	st, err := f.Stat()
+	if err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
+	}
+	if !st.Mode().IsRegular() {
+		return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %s is not a regular file", rel, src)
+	}
+	limit := w.caps.For(meta.Kind)
+	if st.Size() > limit {
+		return contract.EvidenceItem{}, w.drop(rel, st.Size(), limit)
+	}
+	if textKind(meta.Kind) {
+		data, err := io.ReadAll(io.LimitReader(f, limit+1))
+		if err != nil {
+			return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
+		}
+		if int64(len(data)) > limit {
+			return contract.EvidenceItem{}, w.drop(rel, int64(len(data)), limit)
+		}
+		return w.write(ctx, rel, data, meta)
+	}
 	if err := w.create(rel, f); err != nil {
 		return contract.EvidenceItem{}, err
 	}
@@ -438,9 +453,15 @@ func (w *Writer) redactBytes(data []byte, mediaType string, limit int64) ([]byte
 	return []byte(redact.Redact(string(data), w.secretList())), contract.RedactionApplied
 }
 
+// zipExpandedCap bounds the total bytes redactZip decompresses across all
+// entries of one archive. A default to tune, matching the documented
+// 128 MiB per archive.
+const zipExpandedCap = 128 << 20
+
 // redactZip rewrites a zip with every UTF-8 text entry redacted. Each
-// entry is read under limit+1, so an entry over limit fails the redaction
-// instead of decompressing without bound.
+// entry's declared size is checked before it is opened, each is read under
+// limit+1 against a lying header, and the whole archive is decompressed
+// under zipExpandedCap, so a zip many entries could expand without bound.
 func (w *Writer) redactZip(data []byte, limit int64) ([]byte, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
@@ -448,7 +469,11 @@ func (w *Writer) redactZip(data []byte, limit int64) ([]byte, error) {
 	}
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
+	var expanded int64
 	for _, f := range zr.File {
+		if f.UncompressedSize64 > uint64(limit) { //nolint:gosec // limit is a positive cap
+			return nil, fmt.Errorf("zip entry %s: declares %d bytes, over its %d byte cap", f.Name, f.UncompressedSize64, limit)
+		}
 		rc, err := f.Open()
 		if err != nil {
 			return nil, fmt.Errorf("zip entry %s: %w", f.Name, err)
@@ -460,6 +485,10 @@ func (w *Writer) redactZip(data []byte, limit int64) ([]byte, error) {
 		}
 		if int64(len(body)) > limit {
 			return nil, fmt.Errorf("zip entry %s: over its %d byte cap", f.Name, limit)
+		}
+		expanded += int64(len(body))
+		if expanded > zipExpandedCap {
+			return nil, fmt.Errorf("zip entries expand over %d bytes", zipExpandedCap)
 		}
 		if utf8.Valid(body) {
 			body = []byte(redact.Redact(string(body), w.secretList()))
