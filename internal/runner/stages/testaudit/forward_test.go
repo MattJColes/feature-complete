@@ -333,12 +333,11 @@ func TestTheStageRunsTheForwardCheckAndReplacesTheRevertFinding(t *testing.T) {
 	if len(s.booted) != 2 || s.closed != 2 {
 		t.Fatalf("booted %v and closed %d, want the revert and forward trees", s.booted, s.closed)
 	}
-	tree := s.booted[1]
-	if b, _ := os.ReadFile(filepath.Join(tree, "x.go")); string(b) != "package x // head\n" {
-		t.Errorf("forward tree x.go = %q, want head source", b)
+	if s.treeX != "package x // head\n" {
+		t.Errorf("forward tree x.go = %q, want head source", s.treeX)
 	}
-	if b, _ := os.ReadFile(filepath.Join(tree, "x_test.go")); !strings.Contains(string(b), "TestGone") {
-		t.Errorf("forward tree x_test.go = %q, want the base test file", b)
+	if !strings.Contains(s.treeTest, "TestGone") {
+		t.Errorf("forward tree x_test.go = %q, want the base test file", s.treeTest)
 	}
 	if !slices.Equal(s.revert.calls[1], []string{"-run", "^(TestB|TestGone)$"}) {
 		t.Errorf("forward ran with %v, want the edited and deleted tests", s.revert.calls[1])
@@ -417,7 +416,7 @@ func TestAForwardTreeThatDoesNotBuildIsSkipped(t *testing.T) {
 	s := forwardStage(t, "unused")
 	boot := s.deps.BootTree
 	s.deps.BootTree = func(ctx context.Context, dir string) (testaudit.Tester, func(context.Context) error, error) {
-		if filepath.Base(dir) == "forward" {
+		if strings.HasPrefix(filepath.Base(filepath.Dir(dir)), "forward-") {
 			return nil, nil, &sandbox.BootError{Step: "build", Err: errors.New("undefined: oldHelper")}
 		}
 		return boot(ctx, dir)

@@ -32,7 +32,10 @@ type dropLine struct {
 }
 
 // load reads the journal a dead process left, checking each file against
-// its recorded hash.
+// its recorded hash. A crash mid-append can leave a partial last line: the
+// bytes after the last newline. They are no record, and the next append
+// would join them to its own line, so the journal is cut back to its last
+// complete line. A corrupt complete line is still an error.
 func (w *Writer) load() error {
 	raw, err := w.root.ReadFile(JournalFile)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -41,7 +44,14 @@ func (w *Writer) load() error {
 	if err != nil {
 		return fmt.Errorf("read the evidence journal: %w", err)
 	}
-	s := bufio.NewScanner(bytes.NewReader(raw))
+	keep := raw
+	if i := bytes.LastIndexByte(raw, '\n'); i >= 0 {
+		keep = raw[:i+1]
+	} else if len(raw) > 0 {
+		// A torn line and nothing else: no complete record.
+		keep = nil
+	}
+	s := bufio.NewScanner(bytes.NewReader(keep))
 	s.Buffer(make([]byte, 0, 64<<10), 1<<20)
 	for s.Scan() {
 		if len(bytes.TrimSpace(s.Bytes())) == 0 {
@@ -68,6 +78,21 @@ func (w *Writer) load() error {
 	}
 	if err := s.Err(); err != nil {
 		return fmt.Errorf("read the evidence journal: %w", err)
+	}
+	if len(keep) == len(raw) {
+		return nil
+	}
+	// Cut the torn tail only after every complete line was read and
+	// adopted, and cut in place: a crash during the cut leaves at worst the
+	// same torn tail, never a lost or half-written complete record.
+	f, err := w.root.OpenFile(JournalFile, os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("cut the evidence journal back to its last complete line: %w", err)
+	}
+	terr := f.Truncate(int64(len(keep)))
+	cerr := f.Close()
+	if err := errors.Join(terr, cerr); err != nil {
+		return fmt.Errorf("cut the evidence journal back to its last complete line: %w", err)
 	}
 	return nil
 }

@@ -545,6 +545,83 @@ func TestCommittedItemsSurviveAResume(t *testing.T) {
 	}
 }
 
+// A crash mid-append can leave a partial line after the journal's last
+// newline. A resumed writer cuts the journal back to its last complete
+// line, keeps the committed item, and appends clean lines after it.
+func TestATornLastJournalLineIsCutBack(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	kept, err := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte("kept\n"), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Commit([]contract.EvidenceItem{kept}); err != nil {
+		t.Fatal(err)
+	}
+	journal := filepath.Join(dir, JournalFile)
+	raw, err := os.ReadFile(journal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A crash mid-append leaves the torn half of the next line.
+	line, err := json.Marshal(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(journal, append(raw, line[:len(line)/2]...), 0o600); err != nil { //nolint:gosec // the test's own journal file
+		t.Fatal(err)
+	}
+
+	r, err := NewWriter(dir, testRunKey, []string{testPassword}, DefaultCaps())
+	if err != nil {
+		t.Fatalf("a torn last line bricks resume: %v", err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	if idx := r.Index(); len(idx.Items) != 1 || idx.Items[0].ID != kept.ID {
+		t.Fatalf("resumed index = %+v, want the committed item", idx.Items)
+	}
+	// Later appends start clean: the next commit lands on its own line.
+	next, err := r.Write(t.Context(), "ac-1/a1/t02-c1-shell.txt", []byte("next\n"), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Commit([]contract.EvidenceItem{next}); err != nil {
+		t.Fatal(err)
+	}
+	again, err := NewWriter(dir, testRunKey, []string{testPassword}, DefaultCaps())
+	if err != nil {
+		t.Fatalf("the appended line is corrupt: %v", err)
+	}
+	t.Cleanup(func() { _ = again.Close() })
+	if idx := again.Index(); len(idx.Items) != 2 {
+		t.Errorf("resumed index = %+v, want both items", idx.Items)
+	}
+}
+
+// A corrupt complete line is not a torn append: it still fails resume.
+func TestACorruptCompleteJournalLineStillFailsResume(t *testing.T) {
+	w, dir := newTestWriter(t, DefaultCaps())
+	item, err := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte("kept\n"), logMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Commit([]contract.EvidenceItem{item}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, JournalFile), []byte("{not json}\n{partial"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewWriter(dir, testRunKey, []string{testPassword}, DefaultCaps()); err == nil {
+		t.Error("a corrupt complete journal line must fail resume")
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, JournalFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != "{not json}\n{partial" {
+		t.Errorf("a refused journal was rewritten: %q", raw)
+	}
+}
+
 func TestCommitAdoptsAReplayedItem(t *testing.T) {
 	w, dir := newTestWriter(t, DefaultCaps())
 	first, _ := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte("one\n"), logMeta())
@@ -696,6 +773,71 @@ func TestADropNamesWhatWasLeftOut(t *testing.T) {
 	}
 	if got := w.Index().Dropped; len(got) != 1 || got[0] != want {
 		t.Errorf("index dropped %+v", got)
+	}
+}
+
+// Import and Add stat a text-kind file before they read it, so a file over
+// its kind's cap is dropped without the whole file entering memory.
+func TestImportAndAddDropAnOversizedFileBeforeReadingIt(t *testing.T) {
+	caps := DefaultCaps()
+	caps.Log = 10
+	big := []byte(strings.Repeat("x", 20))
+	want := contract.DroppedEvidence{Path: "ac-1/a1/server.log", Size: 20, Cap: 10}
+	t.Run("import", func(t *testing.T) {
+		w, dir := newTestWriter(t, caps)
+		src := filepath.Join(t.TempDir(), "server.log")
+		if err := os.WriteFile(src, big, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Import(t.Context(), "ac-1/a1/server.log", src, logMeta()); !errors.Is(err, ErrDropped) {
+			t.Fatalf("err = %v, want ErrDropped", err)
+		}
+		if got := w.Index().Dropped; len(got) != 1 || got[0] != want {
+			t.Errorf("dropped = %+v, want %+v", got, want)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "ac-1", "a1", "server.log")); !os.IsNotExist(err) {
+			t.Error("the dropped file is in the evidence folder")
+		}
+	})
+	t.Run("add", func(t *testing.T) {
+		w, dir := newTestWriter(t, caps)
+		if err := os.MkdirAll(filepath.Join(dir, "ac-1", "a1"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "ac-1", "a1", "server.log"), big, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Add(t.Context(), "ac-1/a1/server.log", logMeta()); !errors.Is(err, ErrDropped) {
+			t.Fatalf("err = %v, want ErrDropped", err)
+		}
+		if got := w.Index().Dropped; len(got) != 1 || got[0] != want {
+			t.Errorf("dropped = %+v, want %+v", got, want)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "ac-1", "a1", "server.log")); !os.IsNotExist(err) {
+			t.Error("the dropped file is still in the evidence folder")
+		}
+	})
+}
+
+// A zip entry that decompresses over its kind's cap fails the redaction,
+// like any other broken zip: the entry is read under the cap, not without
+// bound.
+func TestAZipEntryOverTheCapFailsRedaction(t *testing.T) {
+	caps := DefaultCaps()
+	caps.Network = 200
+	w, dir := newTestWriter(t, caps)
+	rel := "ac-1/a1/bundle.zip"
+	// The zip stays under the cap; one entry decompresses over it.
+	makeZip(t, filepath.Join(dir, filepath.FromSlash(rel)), map[string][]byte{
+		"big.txt": bytes.Repeat([]byte("a"), 10_000),
+	})
+	item, err := w.Add(t.Context(), rel, Meta{Kind: contract.EvidenceNetwork, Subkind: "har", MediaType: "application/zip",
+		Stage: contract.StageExercise, CriterionID: "ac-1", Attempt: 1, Source: SourceTool, Tool: "browser", Alt: "Network log"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.Redaction != contract.RedactionFailed {
+		t.Errorf("redaction = %q, want failed for an entry over the cap", item.Redaction)
 	}
 }
 

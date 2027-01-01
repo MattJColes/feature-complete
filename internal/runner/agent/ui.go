@@ -77,9 +77,9 @@ func UIAttempt(ctx context.Context, cfg Config, env *tools.Env, featureMap, sand
 			return Outcome{}, err
 		}
 		out.NoVideo = noVideo
-		if err := env.Evidence.Commit(items); err != nil {
-			return Outcome{}, fmt.Errorf("agent: %w", err)
-		}
+		// The items ride with the outcome; the step that records the
+		// attempt commits them, so a crash before it records cannot leave
+		// them indexed for a rerun to collide with.
 		out.Items = append(out.Items, items...)
 		return out, nil
 	})

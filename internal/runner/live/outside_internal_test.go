@@ -1,8 +1,12 @@
 package live
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -92,6 +96,53 @@ func TestOutsideCallsBecomeNetworkEvidence(t *testing.T) {
 	}
 	if boot.Stage != contract.StageBoot || boot.CriterionID != "" || boot.Path != "boot/outside-calls.json" {
 		t.Errorf("boot item %+v", boot)
+	}
+}
+
+// A flush writes its item but leaves the commit to the step that encloses
+// it, which records the item with the rest of its evidence. A crash between
+// flush and that record leaves the file unindexed, so the resumed writer
+// reclaims it and the rerun writes the same path again; the step then
+// commits the item, once.
+func TestAFlushCrashedBeforeTheStepRecordsCanRunAgain(t *testing.T) {
+	dir := t.TempDir()
+	key := "fc/1/local/0123456789ab/" + strings.Repeat("a", 40) + "/0123456789ab"
+	w, err := capture.NewWriter(dir, key, nil, capture.DefaultCaps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := &fakeLog{scope: "boot"}
+	log.call("api.payments.test", 502, deps.AnsweredRefused, `{"host": "api.payments.test"}`)
+	o := &outside{log: log, w: w}
+	item, err := o.flush(t.Context(), "boot", contract.StageBoot, "", 0)
+	if err != nil || item == nil {
+		t.Fatalf("flush: %+v, %v", item, err)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, capture.JournalFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("flush committed its item before the step recorded: %v", err)
+	}
+	// The process dies here: the enclosing step never records.
+
+	// The resumed writer sees the file the dead process left, unindexed.
+	r, err := capture.NewWriter(dir, key, nil, capture.DefaultCaps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	again, err := (&outside{log: log, w: r}).flush(t.Context(), "boot", contract.StageBoot, "", 0)
+	if err != nil || again == nil {
+		t.Fatalf("the rerun of the step could not write the same path: %+v, %v", again, err)
+	}
+	// The step records: it commits the item, and only it.
+	if err := r.Commit([]contract.EvidenceItem{*again}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, capture.JournalFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := bytes.Count(raw, []byte("\n")); n != 1 {
+		t.Errorf("the journal holds %d lines, want 1:\n%s", n, raw)
 	}
 }
 

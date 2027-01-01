@@ -63,6 +63,7 @@ func helper() int {
 	noBlock := os.Getenv("FC_NO_BLOCK") != ""
 
 	var rt *Runtime
+	ready := make(chan struct{})
 	record := func(line string) {
 		f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600) //nolint:gosec // the test's own temp dir
 		if err != nil {
@@ -89,15 +90,19 @@ func helper() int {
 	}
 	var budget runtime.Usage
 	run := func(ctx context.Context, _ []byte) ([]byte, error) {
-		recoveries, err := rt.Recoveries(ctx)
+		// New may resume a queued workflow before it returns, so wait for
+		// the runtime variable to be assigned first.
+		<-ready
+		r := rt
+		recoveries, err := r.Recoveries(ctx)
 		if err != nil {
 			return nil, err
 		}
-		if _, err := rt.Step(ctx, "one", runtime.Safe, step("step1")); err != nil {
+		if _, err := r.Step(ctx, "one", runtime.Safe, step("step1")); err != nil {
 			return nil, err
 		}
 		runChild := func() ([]byte, error) {
-			wait, err := rt.ChildRun(ctx, "c/1/a/1", []byte("child in"))
+			wait, err := r.ChildRun(ctx, "c/1/a/1", []byte("child in"))
 			if err != nil {
 				return nil, err
 			}
@@ -110,9 +115,9 @@ func helper() int {
 				return nil, err
 			}
 		}
-		budget = rt.Usage()
+		budget = r.Usage()
 		step2 := "ok"
-		_, err = rt.Step(ctx, "two", class, func(c context.Context) ([]byte, runtime.Usage, error) {
+		_, err = r.Step(ctx, "two", class, func(c context.Context) ([]byte, runtime.Usage, error) {
 			first := count("step2") == 0
 			record("step2")
 			if (first || blockAlways) && !noBlock {
@@ -133,21 +138,23 @@ func helper() int {
 				return nil, err
 			}
 		}
-		if _, err := rt.Step(ctx, "three", runtime.Safe, step("step3")); err != nil {
+		if _, err := r.Step(ctx, "three", runtime.Safe, step("step3")); err != nil {
 			return nil, err
 		}
 		return json.Marshal(map[string]string{"step2": step2, "child": string(child), "recoveries": strconv.Itoa(recoveries)})
 	}
 	attempt := func(ctx context.Context, in []byte) ([]byte, error) {
+		<-ready
+		r := rt
 		if os.Getenv("FC_STALE_CHILD") != "" {
 			return []byte("stale"), nil
 		}
-		out, err := rt.Step(ctx, "attempt", runtime.Safe, func(context.Context) ([]byte, runtime.Usage, error) {
+		out, err := r.Step(ctx, "attempt", runtime.Safe, func(context.Context) ([]byte, runtime.Usage, error) {
 			record("child")
 			return append([]byte("child saw "), in...), runtime.Usage{InputTokens: 100, ModelCalls: 1, OutputTokens: 5, CostUSD: 1.25}, nil
 		})
 		if err == nil && os.Getenv("FC_KILL_CHILD") != "" {
-			return rt.Step(ctx, "pause", runtime.Unsafe, func(c context.Context) ([]byte, runtime.Usage, error) {
+			return r.Step(ctx, "pause", runtime.Unsafe, func(c context.Context) ([]byte, runtime.Usage, error) {
 				_ = os.WriteFile(filepath.Join(dir, "in-step-2"), nil, 0o600) //nolint:gosec // the test's own temp dir
 				<-c.Done()
 				return nil, runtime.Usage{}, c.Err()
@@ -171,6 +178,7 @@ func helper() int {
 		fmt.Fprintln(os.Stderr, "New:", err)
 		return 1
 	}
+	close(ready)
 	res := helperResult{}
 	out, err := rt.Start(ctx, os.Getenv("FC_RUN_KEY"), []byte("input"))
 	if err != nil {

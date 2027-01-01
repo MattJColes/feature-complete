@@ -163,6 +163,50 @@ func TestALargeGIFFallsBackToWebP(t *testing.T) {
 	t.Logf("gif would be %d bytes; webp is %d bytes", p.GIFSize, st.Size())
 }
 
+// fakeFFmpeg is an ffmpeg that fills its output file with the size the
+// FC_FAKE_GIF_SIZE and FC_FAKE_WEBP_SIZE environment names, so a test can
+// land a file exactly on a cap.
+func fakeFFmpeg(t *testing.T) FFmpeg {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "ffmpeg")
+	script := "#!/bin/sh\n" +
+		"out=\"\"\n" +
+		"for a in \"$@\"; do out=\"$a\"; done\n" +
+		"case \"$out\" in\n" +
+		"  *.gif) head -c \"$FC_FAKE_GIF_SIZE\" /dev/zero > \"$out\" ;;\n" +
+		"  *.webp) head -c \"$FC_FAKE_WEBP_SIZE\" /dev/zero > \"$out\" ;;\n" +
+		"  *) exit 0 ;;\n" +
+		"esac\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil { //nolint:gosec // a test's own executable script
+		t.Fatal(err)
+	}
+	return FFmpeg{Bin: bin}
+}
+
+// The writer keeps a file up to and including its cap, so a preview exactly
+// at the cap is kept, not replaced by a WebP or listed as too large.
+func TestAPreviewExactlyAtTheCapIsKept(t *testing.T) {
+	ff := fakeFFmpeg(t)
+	t.Run("the gif", func(t *testing.T) {
+		t.Setenv("FC_FAKE_GIF_SIZE", "100")
+		t.Setenv("FC_FAKE_WEBP_SIZE", "1")
+		dir := t.TempDir()
+		p, err := ff.Preview(t.Context(), "x.webm", filepath.Join(dir, "preview"), 100)
+		if err != nil || p.MediaType != "image/gif" || !strings.HasSuffix(p.Path, ".gif") {
+			t.Fatalf("preview %+v, %v: want the GIF kept at exactly the cap", p, err)
+		}
+	})
+	t.Run("the webp", func(t *testing.T) {
+		t.Setenv("FC_FAKE_GIF_SIZE", "101")
+		t.Setenv("FC_FAKE_WEBP_SIZE", "100")
+		dir := t.TempDir()
+		p, err := ff.Preview(t.Context(), "x.webm", filepath.Join(dir, "preview"), 100)
+		if err != nil || p.MediaType != "image/webp" || !strings.HasSuffix(p.Path, ".webp") {
+			t.Fatalf("preview %+v, %v: want the WebP kept at exactly the cap", p, err)
+		}
+	})
+}
+
 func TestAPreviewOverTheCapEitherWayIsTooLarge(t *testing.T) {
 	ff := requireFFmpeg(t)
 	dir := t.TempDir()

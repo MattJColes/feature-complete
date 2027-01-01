@@ -76,6 +76,14 @@ type fake struct {
 	// badEvidence makes the sweep and each attempt write a log over the
 	// world's 64-byte log cap, and the test audit one that is not UTF-8.
 	badEvidence bool
+	// uncommitted makes each attempt record a network item and hand it
+	// back in its outcome without committing it, as the outside calls
+	// flush does: the run commits it once the attempt records.
+	uncommitted bool
+	// journalAt, when set, is the evidence journal the test audit reads
+	// into journal after exercise has ended.
+	journalAt string
+	journal   []byte
 
 	mu       sync.Mutex
 	booted   bool
@@ -232,9 +240,14 @@ func (f *fake) Attempt(ctx context.Context, rt runtime.Runtime, c contract.Crite
 	if err != nil {
 		return agent.AttemptResult{}, err
 	}
+	items := []contract.EvidenceItem{it, check}
+	if f.uncommitted {
+		items = append(items, f.stageEvidence(ctx, fmt.Sprintf("exercise/%s/attempt-%d/gateway.json", c.ID, attempt),
+			contract.StageExercise, `{"scope": "ac-1/a1", "calls": 1}`))
+	}
 	return agent.AttemptResult{Attempt: attempt, Outcome: &agent.Outcome{
 		Proposal: agent.Proposal{Status: contract.StatusVerified, EvidenceIDs: []string{it.ID, check.ID}, Reasoning: "It answered.", Reason: "proposed"},
-		Turns:    2, Items: []contract.EvidenceItem{it, check}, FeatureEntries: []string{"Invoices List"},
+		Turns:    2, Items: items, FeatureEntries: []string{"Invoices List"},
 	}}, nil
 }
 
@@ -271,6 +284,11 @@ func (f *fake) Tests(ctx context.Context, criteria []contract.Criterion) (testau
 	if f.blockTests != "" {
 		_ = os.WriteFile(f.blockTests, nil, 0o600)
 		select {} // wait to be killed
+	}
+	if f.journalAt != "" {
+		if b, err := os.ReadFile(f.journalAt); err == nil {
+			f.journal = b
+		}
 	}
 	if none {
 		return testaudit.Result{}, run.ErrNoTests
@@ -1261,6 +1279,31 @@ func TestSweepAndTestAuditEvidenceSurvivesAResume(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// An item an attempt records and hands back without committing, as the
+// outside calls flush does, reaches the journal once the attempt's recorded
+// result comes back, so a resumed run keeps it. The run commits it exactly
+// once.
+func TestAnAttemptsUncommittedEvidenceIsCommittedOnce(t *testing.T) {
+	wd := newWorld(t)
+	f := &fake{criteria: 1, uncommitted: true, costPerAttempt: 0.01,
+		journalAt: filepath.Join(wd.req.Workspace.Dir, "evidence", capture.JournalFile)}
+	if _, err := wd.run(f); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(f.journal), `"path":"exercise/ac-1/attempt-1/gateway.json"`); n != 1 {
+		t.Errorf("the journal holds the attempt's uncommitted evidence %d times, want once:\n%s", n, f.journal)
+	}
+	var found int
+	for _, it := range wd.w.Index().Items {
+		if it.Path == "exercise/ac-1/attempt-1/gateway.json" {
+			found++
+		}
+	}
+	if found != 1 {
+		t.Errorf("%d items at the gateway path, want 1", found)
 	}
 }
 

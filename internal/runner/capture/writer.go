@@ -271,7 +271,7 @@ func (w *Writer) Write(ctx context.Context, rel string, data []byte, meta Meta) 
 func (w *Writer) write(_ context.Context, rel string, data []byte, meta Meta) (contract.EvidenceItem, error) {
 	state := contract.RedactionNotNeeded
 	if textKind(meta.Kind) {
-		data, state = w.redactBytes(data, meta.MediaType)
+		data, state = w.redactBytes(data, meta.MediaType, w.caps.For(meta.Kind))
 	}
 	if state == contract.RedactionFailed {
 		if _, err := w.root.Lstat(rel); !errors.Is(err, fs.ErrNotExist) {
@@ -299,18 +299,42 @@ func (w *Writer) Import(ctx context.Context, rel, src string, meta Meta) (contra
 	if err := checkMeta(meta); err != nil {
 		return contract.EvidenceItem{}, err
 	}
-	if textKind(meta.Kind) {
-		data, err := os.ReadFile(src) //nolint:gosec // a file the runner's own tool wrote
-		if err != nil {
-			return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
-		}
-		return w.write(ctx, rel, data, meta)
+	// Check the source before opening or reading it: a special file could
+	// block, and a file over its kind's cap is dropped without being read
+	// or copied whole into the evidence folder.
+	linfo, err := os.Lstat(src)
+	if err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
+	}
+	if !linfo.Mode().IsRegular() {
+		return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %s is not a regular file", rel, src)
 	}
 	f, err := os.Open(src) //nolint:gosec // a file the runner's own tool wrote
 	if err != nil {
 		return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
 	}
 	defer func() { _ = f.Close() }()
+	st, err := f.Stat()
+	if err != nil {
+		return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
+	}
+	if !st.Mode().IsRegular() {
+		return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %s is not a regular file", rel, src)
+	}
+	limit := w.caps.For(meta.Kind)
+	if st.Size() > limit {
+		return contract.EvidenceItem{}, w.drop(rel, st.Size(), limit)
+	}
+	if textKind(meta.Kind) {
+		data, err := io.ReadAll(io.LimitReader(f, limit+1))
+		if err != nil {
+			return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
+		}
+		if int64(len(data)) > limit {
+			return contract.EvidenceItem{}, w.drop(rel, int64(len(data)), limit)
+		}
+		return w.write(ctx, rel, data, meta)
+	}
 	if err := w.create(rel, f); err != nil {
 		return contract.EvidenceItem{}, err
 	}
@@ -387,11 +411,19 @@ func (w *Writer) Add(_ context.Context, rel string, meta Meta) (contract.Evidenc
 	if !textKind(meta.Kind) {
 		return w.index(rel, meta, contract.RedactionNotNeeded)
 	}
+	// The size is checked before the file is read, so a file over its cap
+	// never enters memory whole.
+	if limit := w.caps.For(meta.Kind); st.Size() > limit {
+		if err := w.root.Remove(rel); err != nil {
+			return contract.EvidenceItem{}, fmt.Errorf("drop evidence %s: %w", rel, err)
+		}
+		return contract.EvidenceItem{}, w.drop(rel, st.Size(), limit)
+	}
 	data, err := w.root.ReadFile(rel)
 	if err != nil {
 		return contract.EvidenceItem{}, fmt.Errorf("evidence %s: %w", rel, err)
 	}
-	out, state := w.redactBytes(data, meta.MediaType)
+	out, state := w.redactBytes(data, meta.MediaType, w.caps.For(meta.Kind))
 	if state == contract.RedactionFailed {
 		if err := w.root.Remove(rel); err != nil {
 			return contract.EvidenceItem{}, fmt.Errorf("remove unredacted evidence %s: %w", rel, err)
@@ -404,9 +436,12 @@ func (w *Writer) Add(_ context.Context, rel string, meta Meta) (contract.Evidenc
 	return w.index(rel, meta, state)
 }
 
-func (w *Writer) redactBytes(data []byte, mediaType string) ([]byte, contract.Redaction) {
+// redactBytes redacts data for its media type. limit bounds how much of a
+// zip an entry decompresses to: an entry over it fails the redaction
+// instead of allocating without bound.
+func (w *Writer) redactBytes(data []byte, mediaType string, limit int64) ([]byte, contract.Redaction) {
 	if mediaType == "application/zip" {
-		out, err := w.redactZip(data)
+		out, err := w.redactZip(data, limit)
 		if err != nil {
 			return data, contract.RedactionFailed
 		}
@@ -418,23 +453,42 @@ func (w *Writer) redactBytes(data []byte, mediaType string) ([]byte, contract.Re
 	return []byte(redact.Redact(string(data), w.secretList())), contract.RedactionApplied
 }
 
-// redactZip rewrites a zip with every UTF-8 text entry redacted.
-func (w *Writer) redactZip(data []byte) ([]byte, error) {
+// zipExpandedCap bounds the total bytes redactZip decompresses across all
+// entries of one archive. A default to tune, matching the documented
+// 128 MiB per archive.
+const zipExpandedCap = 128 << 20
+
+// redactZip rewrites a zip with every UTF-8 text entry redacted. Each
+// entry's declared size is checked before it is opened, each is read under
+// limit+1 against a lying header, and the whole archive is decompressed
+// under zipExpandedCap, so a zip many entries could expand without bound.
+func (w *Writer) redactZip(data []byte, limit int64) ([]byte, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return nil, fmt.Errorf("read zip: %w", err)
 	}
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
+	var expanded int64
 	for _, f := range zr.File {
+		if f.UncompressedSize64 > uint64(limit) { //nolint:gosec // limit is a positive cap
+			return nil, fmt.Errorf("zip entry %s: declares %d bytes, over its %d byte cap", f.Name, f.UncompressedSize64, limit)
+		}
 		rc, err := f.Open()
 		if err != nil {
 			return nil, fmt.Errorf("zip entry %s: %w", f.Name, err)
 		}
-		body, err := io.ReadAll(rc)
+		body, err := io.ReadAll(io.LimitReader(rc, limit+1))
 		_ = rc.Close()
 		if err != nil {
 			return nil, fmt.Errorf("zip entry %s: %w", f.Name, err)
+		}
+		if int64(len(body)) > limit {
+			return nil, fmt.Errorf("zip entry %s: over its %d byte cap", f.Name, limit)
+		}
+		expanded += int64(len(body))
+		if expanded > zipExpandedCap {
+			return nil, fmt.Errorf("zip entries expand over %d bytes", zipExpandedCap)
 		}
 		if utf8.Valid(body) {
 			body = []byte(redact.Redact(string(body), w.secretList()))
