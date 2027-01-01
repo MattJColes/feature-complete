@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
 	"github.com/MattJColes/feature-complete/internal/core/evidencefacts"
@@ -122,7 +123,11 @@ func (HTTP) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	}
 	truncated := len(body) > httpBodyCap
 	if truncated {
-		body = body[:httpBodyCap]
+		n := httpBodyCap
+		for n > 0 && !utf8.RuneStart(body[n]) {
+			n--
+		}
+		body = body[:n]
 	}
 
 	ex := evidencefacts.Exchange{
@@ -148,7 +153,7 @@ func (HTTP) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	fmt.Fprintf(&b, "%s\nHTTP %d\n", note, resp.StatusCode)
 	for _, h := range []string{"Content-Type", "Location"} {
 		if v := resp.Header.Get(h); v != "" {
-			fmt.Fprintf(&b, "%s: %s\n", h, env.redact(v))
+			fmt.Fprintf(&b, "%s: %s\n", h, env.defang(v))
 		}
 	}
 	if truncated {

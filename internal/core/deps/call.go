@@ -102,10 +102,11 @@ func Record(h http.Header, body []byte) Message {
 		m.Headers[k] = redact.Redact(strings.Join(v, ", "), nil)
 	}
 	if !utf8.Valid(body) {
+		n := len(body)
 		if len(body) > BodyCap {
-			body, m.Truncated = body[:BodyCap], true
+			m.Truncated = true
 		}
-		m.Body = fmt.Sprintf("[%d bytes that are not UTF-8 text]", len(body))
+		m.Body = fmt.Sprintf("[%d bytes that are not UTF-8 text]", n)
 		return m
 	}
 	// Redact before cutting, so a secret that crosses the cap is replaced

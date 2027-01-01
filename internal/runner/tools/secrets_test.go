@@ -96,18 +96,27 @@ func TestToolsRedactTheEvidenceAlt(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
+	page := func(env *tools.Env) {
+		env.Page = &fakePage{url: "http://app:3000/" + seeded}
+	}
 	for name, tc := range map[string]struct {
 		tool  tools.Tool
 		input string
+		setup func(*tools.Env)
 	}{
-		"http path":  {tools.HTTP{}, `{"url": "/api/` + seeded + `"}`},
-		"shell name": {tools.Shell{}, `{"service": "app", "command": ["` + seeded + `"]}`},
+		"http path":          {tools.HTTP{}, `{"url": "/api/` + seeded + `"}`, nil},
+		"shell name":         {tools.Shell{}, `{"service": "app", "command": ["` + seeded + `"]}`, nil},
+		"browser screenshot": {tools.Browser{}, `{"action": "screenshot"}`, page},
+		"browser snapshot":   {tools.Browser{}, `{"action": "snapshot"}`, page},
 	} {
 		t.Run(name, func(t *testing.T) {
 			env := newEnvIn(t, srv.URL, t.TempDir())
 			env.Evidence.AddSecrets(seeded)
 			env.Shell = leakyShell{}
 			env.Services = []string{"app"}
+			if tc.setup != nil {
+				tc.setup(env)
+			}
 
 			r := call(t, tc.tool, env, "t01-c1", tc.input)
 			if len(r.Items) != 1 {
@@ -116,8 +125,8 @@ func TestToolsRedactTheEvidenceAlt(t *testing.T) {
 			if strings.Contains(r.Items[0].Alt, seeded) {
 				t.Errorf("the seeded password reached the alt text: %q", r.Items[0].Alt)
 			}
-			if !strings.Contains(r.Items[0].Alt, "[REDACTED]") {
-				t.Errorf("the alt should show where the password was: %q", r.Items[0].Alt)
+			if n := strings.Count(r.Items[0].Alt, "[REDACTED]"); n != 1 {
+				t.Errorf("the alt should show the password redacted once, got %d: %q", n, r.Items[0].Alt)
 			}
 		})
 	}
