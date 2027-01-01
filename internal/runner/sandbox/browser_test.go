@@ -177,8 +177,8 @@ func TestStartBrowserRefusesAnEmptyContainerIP(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "not on the run network") {
 		t.Fatalf("StartBrowser error %v, want the empty container IP refused", err)
 	}
-	if calls := f.calls(); len(calls) == 0 {
-		t.Error("no docker call was made")
+	if calls := f.calls(); len(calls) == 0 || !strings.HasPrefix(calls[len(calls)-1], "inspect --format") {
+		t.Errorf("the empty IP must be refused straight from the IP inspect, calls %q", calls)
 	}
 }
 
