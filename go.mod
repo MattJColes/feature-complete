@@ -26,6 +26,7 @@ require (
 	github.com/hashicorp/go-retryablehttp v0.7.8
 	github.com/mxschmitt/playwright-go v0.6401.0
 	github.com/openai/openai-go/v4 v4.16.1
+	github.com/pmezard/go-difflib v1.0.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
@@ -118,3 +119,8 @@ require (
 	modernc.org/memory v1.13.0 // indirect
 	modernc.org/sqlite v1.62.0 // indirect
 )
+
+// The azblob 1.8.4 chain (storage/internal, arrow-go) requires a 2018
+// go-difflib pseudo-version whose Go code is identical to v1.0.0; excluding it
+// keeps tidy at the direct v1.0.0 and the baseline dependency versions.
+exclude github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2
