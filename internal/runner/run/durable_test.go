@@ -2,6 +2,7 @@ package run_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -355,5 +356,73 @@ func checkAttemptRecovery(t *testing.T, first, second int) {
 				t.Errorf("%s %s missing from %s attempt %d", tool, id, want, c.Attempts)
 			}
 		}
+	}
+}
+
+// A crash between writing the final index and publishing the result leaves
+// DBOS with a completed workflow and the evidence folder without a journal.
+func TestReplayAfterIndexPublicationKeepsEvidence(t *testing.T) {
+	dir := t.TempDir()
+	helperRun(t, dir, false)
+	before := result(t, dir)
+	if len(before.Criteria) != 2 || before.Criteria[0].Status != contract.StatusVerified {
+		t.Fatalf("expected a verified fixture, got %+v", before.Criteria)
+	}
+	read := func(path string) []byte {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(dir, "evidence", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	original := read(capture.IndexFile)
+	var idx contract.EvidenceIndex
+	if err := json.Unmarshal(original, &idx); err != nil || len(idx.Items) != 4 {
+		t.Fatalf("want four items, got %d (%v)", len(idx.Items), err)
+	}
+	if err := os.Remove(filepath.Join(dir, run.ResultFile)); err != nil {
+		t.Fatal(err)
+	}
+	helperRun(t, dir, false)
+	if got := read(capture.IndexFile); !slices.Equal(got, original) {
+		t.Fatalf("replay replaced the evidence index: %s", got)
+	}
+	for _, item := range idx.Items {
+		if fmt.Sprintf("%x", sha256.Sum256(read(item.Path))) != item.SHA256 {
+			t.Errorf("changed evidence %s", item.ID)
+		}
+	}
+	after := result(t, dir)
+	if len(after.Criteria) != len(before.Criteria) {
+		t.Fatalf("replayed %d criteria, want %d", len(after.Criteria), len(before.Criteria))
+	}
+	for i, c := range after.Criteria {
+		if c.Status != before.Criteria[i].Status || !slices.Equal(c.EvidenceIDs, before.Criteria[i].EvidenceIDs) {
+			t.Errorf("changed evidence references for %s", c.Criterion.ID)
+		}
+	}
+}
+
+func TestReplayRefusesMissingIndexBeforeCleanup(t *testing.T) {
+	dir := t.TempDir()
+	helperRun(t, dir, false)
+	for _, path := range []string{run.ResultFile, filepath.Join("evidence", capture.IndexFile)} {
+		if err := os.Remove(filepath.Join(dir, path)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^$") //nolint:gosec // this test binary
+	cmd.Env = append(os.Environ(), runHelperEnv+"=1", "FC_DIR="+dir)
+	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "recorded evidence") {
+		t.Fatalf("want a missing evidence error, got %v: %s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, run.ResultFile)); !os.IsNotExist(err) {
+		t.Fatalf("result must remain unpublished: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "evidence/exercise/ac-1/attempt-1/http.json")); err != nil {
+		t.Fatalf("lost original evidence: %v", err)
 	}
 }

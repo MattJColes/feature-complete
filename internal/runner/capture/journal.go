@@ -203,3 +203,41 @@ func idNumber(id string) (int, error) {
 	}
 	return n, nil
 }
+
+// RestoreIndex reopens a completed workflow's published index for cleanup.
+// A journal takes precedence because a crash can leave a partial index.
+func (w *Writer) RestoreIndex() (bool, error) {
+	if _, err := w.root.Stat(JournalFile); err == nil {
+		return false, nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("check the evidence journal: %w", err)
+	}
+	raw, err := w.root.ReadFile(IndexFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read the evidence index: %w", err)
+	}
+	v, err := contract.NewValidator()
+	if err != nil {
+		return false, fmt.Errorf("prepare evidence validation: %w", err)
+	}
+	if err := v.Validate(contract.KindEvidenceIndex, raw); err != nil {
+		return false, fmt.Errorf("validate the evidence index: %w", err)
+	}
+	var idx contract.EvidenceIndex
+	if err := json.Unmarshal(raw, &idx); err != nil {
+		return false, fmt.Errorf("decode the evidence index: %w", err)
+	}
+	if idx.RunKey != w.runKey {
+		return false, errors.New("evidence index belongs to a different run")
+	}
+	for _, item := range idx.Items {
+		if err := w.adopt(item); err != nil {
+			return false, err
+		}
+	}
+	w.dropped = idx.Dropped
+	return true, nil
+}

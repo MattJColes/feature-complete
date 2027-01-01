@@ -827,3 +827,38 @@ func TestAnAdoptedFileIsNotReplaced(t *testing.T) {
 		t.Error("an adopted item's file was replaced")
 	}
 }
+
+func TestReplayRejectsInvalidFinalIndex(t *testing.T) {
+	for _, mode := range []string{"wrong run", "changed file", "broken index"} {
+		t.Run(mode, func(t *testing.T) {
+			w, dir := newTestWriter(t, DefaultCaps())
+			item, err := w.Write(t.Context(), "ac-1/a1/t01-c1-shell.txt", []byte("one\n"), logMeta())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := w.WriteIndex(); err != nil {
+				t.Fatal(err)
+			}
+			key := testRunKey
+			switch mode {
+			case "wrong run":
+				key += "1"
+			case "changed file":
+				err = os.WriteFile(filepath.Join(dir, item.Path), []byte("two\n"), 0o600)
+			case "broken index":
+				err = os.WriteFile(filepath.Join(dir, IndexFile), []byte("{}"), 0o600)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := NewWriter(dir, key, nil, DefaultCaps())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Close()
+			if _, err := r.RestoreIndex(); err == nil {
+				t.Fatal("accepted invalid evidence on replay")
+			}
+		})
+	}
+}
