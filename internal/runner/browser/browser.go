@@ -271,7 +271,12 @@ func (a *Attempt) Goto(ctx context.Context, rawURL string) error {
 // Do runs one browser action. If the lock refused any request or WebSocket
 // while it ran, Do returns a *BlockedError naming the first, even when the
 // action itself succeeded, so the tool reports blocked_origin.
-func (a *Attempt) Do(_ context.Context, action func(playwright.Page) error) error {
+func (a *Attempt) Do(ctx context.Context, action func(playwright.Page) error) error {
+	// The Playwright API takes no context, so a cancelled caller stops the
+	// action at the door rather than running it anyway.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	a.blocked.take()
 	err := action(a.page)
 	if err == nil {
@@ -365,6 +370,9 @@ func (b *Browser) Login(ctx context.Context, opts LoginOptions) (*playwright.Sto
 	case "api":
 		resp, err := bctx.Request().Post(opts.URL, playwright.APIRequestContextPostOptions{
 			Form: map[string]any{"email": opts.Email, "password": opts.Password},
+			// The API request context sits outside the route handlers, so a
+			// redirect would leave the lock: follow none.
+			MaxRedirects: playwright.Int(0),
 		})
 		if err != nil {
 			return nil, fail("POST %s: %v", opts.URL, err)
@@ -469,9 +477,11 @@ func (b *Browser) Drive(ctx context.Context, base string, state *playwright.Stor
 	}
 	page, err := bc.NewPage()
 	if err != nil {
+		_ = bc.Close()
 		return fmt.Errorf("open viewer page: %w", err)
 	}
 	if _, err := page.Goto(base); err != nil {
+		_ = bc.Close()
 		return fmt.Errorf("open viewer app: %w", err)
 	}
 	return nil

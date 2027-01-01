@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/mxschmitt/playwright-go"
 
@@ -14,6 +15,16 @@ import (
 	"github.com/MattJColes/feature-complete/internal/runner/run"
 	"github.com/MattJColes/feature-complete/internal/runner/sandbox"
 )
+
+// appClientTimeout caps one request to the sandbox app. A default to tune.
+const appClientTimeout = 30 * time.Second
+
+// appClient is the session's HTTP client for the app: it dials on the run
+// network, never through a proxy, and times each request out so a hung app
+// cannot hold a tool call open.
+func appClient(sb *sandbox.Sandbox) *http.Client {
+	return &http.Client{Timeout: appClientTimeout, Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}}
+}
 
 // session is the booted head app, its browser and each role's login.
 type session struct {
@@ -62,7 +73,7 @@ func open(ctx context.Context, st *Stages, sb *sandbox.Sandbox) (*session, error
 	}
 	s.lock, s.driver, s.br = lock, driver, br
 	s.base = strings.TrimSuffix(m.App.BaseURL, "/")
-	s.client = &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: sb.DialContext}}
+	s.client = appClient(sb)
 	s.states = map[string]*playwright.StorageState{}
 	if err := s.login(ctx, sb, br); err != nil {
 		_ = br.Close()

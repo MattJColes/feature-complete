@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/core/deps"
@@ -21,8 +22,11 @@ type Client struct {
 	// Base is the gateway's address, such as http://172.18.0.5:3128.
 	Base  string
 	Token string
-	// HTTP sends the calls. Nil means a client with no proxy.
+	// HTTP sends the calls. Nil means one default client with no proxy,
+	// built on first use and reused, so polling does not leak transports.
 	HTTP  *http.Client
+	once  sync.Once
+	dflt  *http.Client
 	fakes map[string]bool
 }
 
@@ -30,7 +34,10 @@ func (c *Client) http() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return &http.Client{Timeout: clientTimeout, Transport: &http.Transport{Proxy: nil}}
+	c.once.Do(func() {
+		c.dflt = &http.Client{Timeout: clientTimeout, Transport: &http.Transport{Proxy: nil}}
+	})
+	return c.dflt
 }
 
 func (c *Client) do(ctx context.Context, method, action string, body []byte, out any) error {
