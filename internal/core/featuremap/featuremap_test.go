@@ -118,3 +118,44 @@ func TestHeadingsInCodeAndGeneralSubsections(t *testing.T) {
 		t.Errorf("an ID matches only as a whole word: %v", n.Entries)
 	}
 }
+
+// A section's own H2 heading is not part of its body: ForCriterion and
+// Refresh write the heading themselves, so the selection must not repeat
+// it.
+func TestASectionDoesNotRepeatItsOwnHeading(t *testing.T) {
+	m := "# App\n\nIntro.\n\n## Invoices List\n\nThey list invoices.\n\n" +
+		"### Sub-features\n\n- `invoice-list` lists.\n\n" +
+		"### How to Get to It (User POV)\n\n- Go to `/invoices`.\n\n" +
+		"### Driving It with feature-complete\n\nPreconditions:\n\n- Logged in.\n\n" +
+		"### Gotchas\n\n- None.\n"
+	got := featuremap.ForCriterion(m, contract.Criterion{Route: "/invoices"})
+	if len(got.Entries) != 1 || got.Entries[0] != "Invoices List" {
+		t.Fatalf("entries %v", got.Entries)
+	}
+	if n := strings.Count(got.Text, "## Invoices List"); n != 1 {
+		t.Errorf("the heading appears %d times:\n%s", n, got.Text)
+	}
+	if !strings.Contains(got.Text, "Intro.\n\n## Invoices List\n\nThey list invoices.") {
+		t.Errorf("the heading and the body are not joined as the map writes them:\n%s", got.Text)
+	}
+}
+
+// A fenced code block under Sub-features or How to Get to It holds example
+// text, not IDs or routes.
+func TestFencedBlocksUnderFeatureHeadingsAddNothing(t *testing.T) {
+	m := "# App\n\n## Reports\n\nReports.\n\n" +
+		"### Sub-features\n\n```text\n- `fake-id` x\n```\n\n- `report-run` runs one.\n\n" +
+		"### How to Get to It (User POV)\n\n```text\n- Go to `/fake`.\n```\n\n- Go to `/reports`.\n\n" +
+		"### Driving It with feature-complete\n\nPreconditions:\n\n- Logged in.\n\n" +
+		"### Gotchas\n\n- None.\n"
+	if n := featuremap.ForCriterion(m, contract.Criterion{When: "they open fake-id"}).Entries; n != nil {
+		t.Errorf("a fenced ID under Sub-features is a sub-feature: %v", n)
+	}
+	if n := featuremap.ForCriterion(m, contract.Criterion{Route: "/fake"}).Entries; n != nil {
+		t.Errorf("a fenced route under How to Get to It is a route: %v", n)
+	}
+	got := featuremap.ForCriterion(m, contract.Criterion{Route: "/reports"})
+	if len(got.Entries) != 1 || got.Entries[0] != "Reports" {
+		t.Errorf("the real sub-feature and route still match: %+v", got)
+	}
+}

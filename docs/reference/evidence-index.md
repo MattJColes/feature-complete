@@ -33,13 +33,13 @@ attempt number. Evidence that serves the whole run sits under its stage.
   ac-2/a1/t01-c1-http.json
   ac-2/a1/t02-c1-check.json
   ac-3/a1/t01-c1-shell.txt
-  sweep/invoices/console.txt
-  sweep/invoices/failed-requests.json
-  sweep/invoices/server.log
-  sweep/invoices/axe.json
-  sweep/invoices/desktop-base.png
-  sweep/invoices/desktop-head.png
-  sweep/invoices/desktop-diff.png
+  sweep/invoices-1a2b3c4d/console.txt
+  sweep/invoices-1a2b3c4d/failed-requests.json
+  sweep/invoices-1a2b3c4d/server.log
+  sweep/invoices-1a2b3c4d/axe.json
+  sweep/invoices-1a2b3c4d/desktop-base.png
+  sweep/invoices-1a2b3c4d/desktop-head.png
+  sweep/invoices-1a2b3c4d/desktop-diff.png
   test_audit/suite.log
   test_audit/suite.xml
   test_audit/revert-check.log
@@ -95,6 +95,9 @@ Some items also have:
 | `outcome` | For a check: `pass` or `fail` |
 | `preview_of` | For a preview: the ID of the video it shows |
 
+The `<hash>` in a sweep folder name is a short hash of the route, so
+routes that differ only in punctuation get separate folders.
+
 ## Kinds
 
 | Kind | Subkind | File | What it shows |
@@ -102,16 +105,16 @@ Some items also have:
 | `video` | | `video.mp4` | The browser during one `ui` attempt |
 | `preview` | | `preview.gif`, or `preview.webp` when the GIF is too big | A short loop of the video |
 | `photo` | | `final-photo.png`, `*-photo.png` | One screen at one moment. `final-photo.png` is taken after the last action |
-| `photo` | `visual_diff` for the diff | `sweep/<page>/<viewport>-base.png`, `-head.png`, `-diff.png` | A page that looks different on your branch. The diff marks changed pixels in red |
+| `photo` | `visual_diff` for the diff | `sweep/<page>-<hash>/<viewport>-base.png`, `-head.png`, `-diff.png` | A page that looks different on your branch. The diff marks changed pixels in red |
 | `trace` | | `trace.zip` | Every browser action, page snapshot and request. Open it with the [trace viewer](../how-to/open-a-trace.md) |
 | `network` | `har` | `network.har.zip` | Every request and response the browser made, as a zipped [HAR](glossary.md#har) |
-| `network` | `exchange` | `*-http.json`, `sweep/<page>/exchange.json` | One HTTP request and its response |
+| `network` | `exchange` | `*-http.json`, `sweep/<page>-<hash>/exchange.json` | One HTTP request and its response |
 | `log` | `aria_snapshot` | `*-snapshot.txt` | The page's accessibility tree, as the agent read it |
 | `log` | `transcript` | `*-shell.txt`, `test_audit/*.log` | A command, its output and its exit code |
-| `log` | `console` | `sweep/<page>/console.txt` | Browser console errors while a page loaded |
-| `log` | `failed_requests` | `sweep/<page>/failed-requests.json` | Requests a page made that failed |
-| `log` | `server` | `sweep/<page>/server.log` | Error lines the app's server logged while a page loaded |
-| `metric` | `axe` | `sweep/<page>/axe.json` | Accessibility violations found by axe-core |
+| `log` | `console` | `sweep/<page>-<hash>/console.txt` | Browser console errors while a page loaded |
+| `log` | `failed_requests` | `sweep/<page>-<hash>/failed-requests.json` | Requests a page made that failed |
+| `log` | `server` | `sweep/<page>-<hash>/server.log` | Error lines the app's server logged while a page loaded |
+| `metric` | `axe` | `sweep/<page>-<hash>/axe.json` | Accessibility violations found by axe-core |
 | `test_result` | `junit` or `go_test_json` | `test_audit/*.xml`, `test_audit/*.ndjson` | A test report from your test command, for the suite, the [revert check](glossary.md#revert-check) or the [forward check](glossary.md#forward-check) |
 | `check` | | `*-check.json` | A pass or fail assertion over another item, such as "the response status is 403" |
 

@@ -333,7 +333,7 @@ func recordChange(ctx context.Context, w *capture.Writer, s Shot, base []byte, d
 		{"head", "", "GET " + s.Path + " on head at " + vp.Name, s.PNG, &ch.Head},
 		{"diff", "visual_diff", "What changed on GET " + s.Path + " at " + vp.Name + ", in red", buf.Bytes(), &ch.Diff},
 	} {
-		item, err := w.Write(ctx, path.Join("sweep", slug(s.Path), vp.Name+"-"+p.variant+".png"), p.data, capture.Meta{
+		item, err := w.Write(ctx, path.Join("sweep", folder(s.Path), vp.Name+"-"+p.variant+".png"), p.data, capture.Meta{
 			Kind: contract.EvidencePhoto, Subkind: p.subkind, MediaType: "image/png", Stage: contract.StageSweep,
 			Source: capture.SourceTool, Tool: "sweep", Alt: p.alt, Viewport: &vp, Variant: p.variant,
 		})

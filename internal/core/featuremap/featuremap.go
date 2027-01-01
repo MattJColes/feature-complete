@@ -51,16 +51,19 @@ func parse(md string) (string, []section) {
 			flush()
 			cur = &section{title: strings.TrimSpace(trimmed[3:])}
 			h3 = ""
+			// The heading itself is not part of the body: writers add
+			// it back when they render the section.
+			continue
 		case !fenced && strings.HasPrefix(trimmed, "### ") && cur != nil:
 			h3 = strings.TrimSpace(trimmed[4:])
 			if h3 == "Sub-features" {
 				cur.feature = true
 			}
-		case cur != nil && h3 == "Sub-features":
+		case !fenced && cur != nil && h3 == "Sub-features":
 			if m := subFeatureID.FindStringSubmatch(trimmed); m != nil {
 				cur.subFeatures = append(cur.subFeatures, m[1])
 			}
-		case cur != nil && strings.HasPrefix(h3, "How to Get to It"):
+		case !fenced && cur != nil && strings.HasPrefix(h3, "How to Get to It"):
 			for _, m := range codeSpan.FindAllStringSubmatch(trimmed, -1) {
 				if r := route(m[1]); r != nil {
 					cur.routes = append(cur.routes, r)

@@ -189,6 +189,9 @@ func liveOptions(ctx context.Context, req contract.Request, w *capture.Writer, s
 		fmt.Fprintln(stderr, "fc-runner: the request and the manifest name no model")
 		return o, "no_model_credentials"
 	}
+	// The stages name the model on the request, as criteria.go does, so a
+	// manifest-only model reaches intent.
+	o.Request.Model = &choice
 	newModel := deps.newModel
 	if newModel == nil {
 		newModel = model.New

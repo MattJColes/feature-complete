@@ -13,7 +13,6 @@ import (
 	"io"
 	"maps"
 	"net/http"
-	"net/url"
 	"path"
 	"regexp"
 	"slices"
@@ -35,8 +34,6 @@ var (
 	// serverError is a server log line that reports a failure. A default
 	// to tune: apps word their errors in many ways.
 	serverError = regexp.MustCompile(`(?i)\b(error|panic|fatal|exception|traceback)\b`)
-	// notSlug is what a folder name built from a route cannot hold.
-	notSlug = regexp.MustCompile(`[^A-Za-z0-9]+`)
 )
 
 // staticFile is true for a path to an asset, never a page or an endpoint.
@@ -456,7 +453,7 @@ func (s *sweeper) write(ctx context.Context, p, name string, kind contract.Evide
 // sweep carries on. Any other error fails the sweep.
 func (s *sweeper) writeMeta(ctx context.Context, p, name string, meta capture.Meta, data []byte) (contract.EvidenceItem, error) {
 	meta.Stage, meta.Source, meta.Tool = contract.StageSweep, capture.SourceTool, "sweep"
-	item, err := s.deps.Evidence.Write(ctx, path.Join("sweep", slug(p), name), data, meta)
+	item, err := s.deps.Evidence.Write(ctx, path.Join("sweep", folder(p), name), data, meta)
 	if errors.Is(err, capture.ErrDropped) {
 		return contract.EvidenceItem{}, nil
 	}
@@ -495,23 +492,4 @@ func bullets(lines []string) string {
 		b.WriteString("- " + l + "\n")
 	}
 	return b.String()
-}
-
-// requestKey names a request a page made by its method and path.
-func requestKey(f browser.FailedRequest) string {
-	return f.Method + " " + pathOf(f.URL)
-}
-
-func pathOf(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return raw
-	}
-	return cmp.Or(u.Path, "/")
-}
-
-// slug turns a route into a folder name.
-func slug(p string) string {
-	s := strings.Trim(notSlug.ReplaceAllString(p, "-"), "-")
-	return cmp.Or(strings.ToLower(s), "root")
 }

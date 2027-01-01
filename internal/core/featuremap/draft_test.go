@@ -133,6 +133,9 @@ func TestRefreshPreservesEditedMapAndAddsOnlyNewRoutes(t *testing.T) {
 	if !strings.HasPrefix(merged, original+"\n\n## Reports\n") || strings.Count(merged, "### Sub-features") != strings.Count(original, "### Sub-features")+1 {
 		t.Fatalf("unexpected proposal: %s", merged)
 	}
+	if n := strings.Count(merged, "## Reports\n"); n != 1 {
+		t.Fatalf("the added entry repeats its own heading %d times: %s", n, merged)
+	}
 	if issues := featuremap.Lint(merged); len(issues) != 0 {
 		t.Fatal(issues)
 	}

@@ -282,6 +282,26 @@ func TestTheModelComesFromTheRequestThenTheManifest(t *testing.T) {
 	}
 }
 
+func TestLiveOptionsNamesTheManifestModelOnTheRequest(t *testing.T) {
+	manifest := contract.Manifest{Model: &contract.ModelConfig{Provider: "openrouter", Model: "m-manifest", TriageModel: "m-cheap", APIBase: "https://api.example"}}
+	req := contract.Request{Manifest: manifest, Workspace: contract.Workspace{Dir: t.TempDir()}}
+	deps := runDeps{
+		getenv: func(string) string { return "" },
+		newModel: func(context.Context, contract.ModelChoice, func(string) string) (model.Client, error) {
+			return nil, nil
+		},
+	}
+	var stderr bytes.Buffer
+	o, reason := liveOptions(t.Context(), req, nil, &stderr, deps)
+	if reason != "" {
+		t.Fatalf("reason %q: %s", reason, stderr.String())
+	}
+	want := contract.ModelChoice{Provider: "openrouter", Model: "m-manifest", TriageModel: "m-cheap", APIBase: "https://api.example"}
+	if o.Request.Model == nil || *o.Request.Model != want {
+		t.Errorf("o.Request.Model = %+v, want %+v: the stages name the model on the request", o.Request.Model, want)
+	}
+}
+
 func TestOperatorSettingsReachTheLiveStages(t *testing.T) {
 	env := map[string]string{
 		"FC_REGISTRY_MIRRORS": " mirror.one , ,mirror.two",
