@@ -106,6 +106,56 @@ func TestBundleCapPrecedesParsing(t *testing.T) {
 	}
 }
 
+func TestFileCountCap(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(name string) {
+		t.Helper()
+		if err := root.WriteFile(name, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reports := []string{"report.html", "report.json", "report.md", "report.sarif", "report.agent.txt", "report.human.txt"}
+	for _, name := range reports {
+		write(name)
+	}
+	for i := 0; i < maxBundleFiles-len(reports); i++ {
+		write(fmt.Sprintf("f%05d", i))
+	}
+	if _, err := inventory(root, 1<<40, false); err != nil {
+		t.Fatalf("exactly the cap, including reports, was refused: %v", err)
+	}
+	write("one-more")
+	if _, err := inventory(root, 1<<40, false); err == nil || !strings.Contains(err.Error(), "cap") {
+		t.Fatalf("got %v, want file count cap refusal", err)
+	}
+	if err := root.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOpenRefusesOverTheFileCountCap(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range maxBundleFiles + 1 {
+		if err := root.WriteFile(fmt.Sprintf("f%05d", i), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := root.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err == nil || !strings.Contains(err.Error(), "cap") {
+		t.Fatalf("got %v, want file count cap refusal from Open", err)
+	}
+}
+
 func TestOpenRefusesInvalidDocuments(t *testing.T) {
 	for _, tc := range []struct {
 		name, path, data, want string

@@ -34,17 +34,25 @@ func matches(raw []byte, media string) bool {
 	case "application/xml":
 		return detected != "text/html" && validXML(raw)
 	case "text/plain", "text/csv":
-		// A test transcript can begin with a JUnit XML declaration.
-		if media == "text/plain" && detected == "text/xml" {
-			detected = "text/plain"
+		// A test transcript can begin with a JUnit XML declaration. An XML
+		// declaration does not make an HTML or SVG root plain text; a BOM,
+		// comment or upper-case declaration must not hide it either.
+		trimmed := bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
+		plain, _, _ := strings.Cut(http.DetectContentType(trimmed), ";")
+		if media == "text/plain" && (plain == "text/xml" || xmlProlog(trimmed)) {
+			root, ok := firstXMLElement(trimmed)
+			if !ok || strings.EqualFold(root, "html") || strings.EqualFold(root, "svg") {
+				return false
+			}
+			plain = "text/plain"
 		}
-		if detected != "text/plain" || !utf8.Valid(raw) || bytes.IndexByte(raw, 0) >= 0 {
+		if plain != "text/plain" || !utf8.Valid(trimmed) || bytes.IndexByte(trimmed, 0) >= 0 {
 			return false
 		}
 		if media == "text/plain" {
 			return true
 		}
-		r := csv.NewReader(bytes.NewReader(raw))
+		r := csv.NewReader(bytes.NewReader(trimmed))
 		r.ReuseRecord = true
 		for {
 			if _, err := r.Read(); err != nil {
@@ -53,6 +61,39 @@ func matches(raw []byte, media string) bool {
 		}
 	default:
 		return false
+	}
+}
+
+// xmlProlog reports whether raw, after a UTF-8 BOM, leading space and XML
+// comments, begins with an XML declaration, ignoring case.
+func xmlProlog(raw []byte) bool {
+	s := bytes.TrimLeft(raw, " \t\r\n")
+	for {
+		rest, ok := bytes.CutPrefix(s, []byte("<!--"))
+		if !ok {
+			break
+		}
+		i := bytes.Index(rest, []byte("-->"))
+		if i < 0 {
+			return false
+		}
+		s = bytes.TrimLeft(rest[i+3:], " \t\r\n")
+	}
+	return len(s) >= 5 && strings.EqualFold(string(s[:5]), "<?xml")
+}
+
+// firstXMLElement returns the local name of the document's root element,
+// skipping the XML declaration, comments and other prolog content.
+func firstXMLElement(raw []byte) (string, bool) {
+	d := xml.NewDecoder(bytes.NewReader(raw))
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return "", false
+		}
+		if start, ok := tok.(xml.StartElement); ok {
+			return start.Name.Local, true
+		}
 	}
 }
 

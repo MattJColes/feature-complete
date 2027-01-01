@@ -3,6 +3,7 @@ package artifact
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -19,6 +20,14 @@ import (
 const (
 	resultName = "run-result.json"
 	indexName  = "evidence/evidence.json"
+
+	// maxBundleFiles bounds the walk itself: zero-byte files would
+	// otherwise slip past the size cap. A default to tune.
+	maxBundleFiles = 10000
+
+	// zeroBytesSHA256 is the SHA-256 of no bytes. A redaction-failed item
+	// carries it because the runner removed its file.
+	zeroBytesSHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 )
 
 // Bundle holds checked documents. A valid bundle is not proof of its verdict.
@@ -136,6 +145,7 @@ func inspect(dir string, limit int64, local bool) (*Bundle, error) {
 // Count even the original reports, which the post job never reads.
 func inventory(root *os.Root, remaining int64, local bool) (map[string]int64, error) {
 	files := make(map[string]int64)
+	count := 0
 	err := fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -155,6 +165,10 @@ func inventory(root *os.Root, remaining int64, local bool) (map[string]int64, er
 		}
 		if !info.Mode().IsRegular() || linked(info) {
 			return fmt.Errorf("%s: links and special files forbidden", name)
+		}
+		count++
+		if count > maxBundleFiles {
+			return fmt.Errorf("%s: bundle exceeds %d file cap", name, maxBundleFiles)
 		}
 		if info.Size() > remaining {
 			return fmt.Errorf("%s: bundle exceeds size cap", name)
@@ -228,11 +242,16 @@ func decode(v *contract.Validator, kind contract.Kind, raw []byte, dst any) erro
 
 func checkItems(root *os.Root, files map[string]int64, items []contract.EvidenceItem) error {
 	ids := make(map[string]bool)
+	paths := make(map[string]bool)
 	for _, item := range items {
 		if ids[item.ID] {
 			return fmt.Errorf("%s: duplicate evidence id", item.ID)
 		}
 		ids[item.ID] = true
+		if paths[item.Path] {
+			return fmt.Errorf("%s: duplicate evidence path", item.ID)
+		}
+		paths[item.Path] = true
 		if err := checkItem(root, files, item); err != nil {
 			return fmt.Errorf("%s (%s): %w", item.ID, item.Path, err)
 		}
@@ -244,11 +263,23 @@ func checkItems(root *os.Root, files map[string]int64, items []contract.Evidence
 }
 
 func checkItem(root *os.Root, files map[string]int64, item contract.EvidenceItem) error {
-	if item.Redaction == contract.RedactionFailed {
-		return fmt.Errorf("redaction failed")
-	}
 	if !fs.ValidPath(item.Path) || strings.ContainsAny(item.Path, "\\:") {
 		return fmt.Errorf("invalid evidence path")
+	}
+	if item.Redaction == contract.RedactionFailed {
+		switch item.Kind {
+		case contract.EvidenceVideo, contract.EvidencePreview, contract.EvidencePhoto:
+			return fmt.Errorf("redaction failed on binary evidence")
+		}
+		// The runner removes the file and records the zero-bytes sum, so a
+		// file, directory or other sum here is a forgery.
+		if _, err := root.Lstat(filepath.FromSlash("evidence/" + item.Path)); !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("redaction failed with the file present")
+		}
+		if item.SHA256 != zeroBytesSHA256 {
+			return fmt.Errorf("redaction failed with a hash that is not the zero-bytes sum")
+		}
+		return nil
 	}
 	raw, err := read(root, files, "evidence/"+item.Path, evidencelimits.DefaultCaps().For(item.Kind))
 	if err != nil {

@@ -53,13 +53,16 @@ forged file. The [artifact validator](../decisions/0003-fork-safety-inverts-lgtm
 checks the downloaded folder before any report can be posted.
 
 1. Count every file, including the original reports, before reading the
-   contents. Refuse links, special files and bundles over 500 MB.
+   contents. Refuse links, special files, bundles over 500 MB and bundles
+   with more than 10,000 files.
 2. Check `run-result.json` and `evidence/evidence.json` against their schemas.
    Both must name the same run. The result must use a compatible
    [contract version](../reference/run-contract.md#versioning).
 3. Match each file in the [evidence](../reference/glossary.md#evidence)
    folder to a single index entry. Check its size, SHA-256 hash and content
-   type. Refuse files marked as having failed redaction. A file called `photo.png` that contains HTML fails this check.
+   type. A file called `photo.png` that contains HTML fails this check.
+   An item marked as having failed redaction must have no file and the hash
+   of no bytes; refuse anything else.
 
 The bundle limit and the 16 MB limit on each JSON document are defaults
 to tune. The validator names the failed check and file. It ignores the
