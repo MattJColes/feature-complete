@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
@@ -42,7 +44,7 @@ func (b Budget) Check(minutes float64, spent runtime.Usage) (contract.BudgetUsed
 	var stop string
 	switch {
 	case b.MaxUSD > 0 && spent.CostUSD >= b.MaxUSD:
-		stop = fmt.Sprintf("the run reached its estimated model spend limit of $%.2f (budget.max_usd)", b.MaxUSD)
+		stop = fmt.Sprintf("the run reached its estimated model spend limit of $%s (budget.max_usd)", formatLimit(b.MaxUSD))
 	case b.MaxMinutes > 0 && minutes >= b.MaxMinutes:
 		stop = fmt.Sprintf("the run reached its time limit of %g minutes (budget.max_minutes)", b.MaxMinutes)
 	}
@@ -120,4 +122,13 @@ func ResultUsage(elapsed time.Duration, spent runtime.Usage) *contract.Usage {
 		u.EstimatedUSD = &spent.CostUSD
 	}
 	return u
+}
+
+func formatLimit(usd float64) string {
+	amount := strconv.FormatFloat(usd, 'f', -1, 64)
+	_, fraction, _ := strings.Cut(amount, ".")
+	if len(fraction) < 2 {
+		return fmt.Sprintf("%.2f", usd)
+	}
+	return amount
 }
