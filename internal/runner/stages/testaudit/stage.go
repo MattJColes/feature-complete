@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -215,7 +216,18 @@ func revertCheck(ctx context.Context, deps StageDeps, changed []TestFile, select
 	for _, f := range changed {
 		paths = append(paths, f.Path)
 	}
-	dir := filepath.Join(deps.WorkDir, "revert")
+	// The tree is built in a fresh folder under the work folder, so a
+	// resumed run auditing with the same work folder does not meet the
+	// folder the last run left. The check removes it when it ends.
+	if err := os.MkdirAll(deps.WorkDir, 0o750); err != nil {
+		return SkipRevert("could not build the revert tree: " + err.Error()), nil, nil
+	}
+	work, err := os.MkdirTemp(deps.WorkDir, "revert-")
+	if err != nil {
+		return SkipRevert("could not build the revert tree: " + err.Error()), nil, nil
+	}
+	defer func() { _ = os.RemoveAll(work) }()
+	dir := filepath.Join(work, "tree")
 	if err := RevertTree(deps.BaseDir, deps.HeadDir, dir, paths); err != nil {
 		return SkipRevert("could not build the revert tree: " + err.Error()), nil, nil
 	}
@@ -281,7 +293,17 @@ func forwardCheck(ctx context.Context, deps StageDeps, head Run, timeout time.Du
 		check, _, _ := Forward(nil, head.Report, Run{})
 		return check, nil, nil, none, nil
 	}
-	dir := filepath.Join(deps.WorkDir, "forward")
+	// As in revertCheck: a fresh folder under the work folder, removed
+	// when the check ends.
+	if err := os.MkdirAll(deps.WorkDir, 0o750); err != nil {
+		return SkipForward("could not build the forward tree: " + err.Error()), nil, nil, none, nil
+	}
+	work, err := os.MkdirTemp(deps.WorkDir, "forward-")
+	if err != nil {
+		return SkipForward("could not build the forward tree: " + err.Error()), nil, nil, none, nil
+	}
+	defer func() { _ = os.RemoveAll(work) }()
+	dir := filepath.Join(work, "tree")
 	if err := ForwardTree(deps.BaseDir, deps.HeadDir, dir, forwardFiles(targets)); err != nil {
 		return SkipForward("could not build the forward tree: " + err.Error()), nil, nil, none, nil
 	}

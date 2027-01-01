@@ -271,7 +271,7 @@ func (w *Writer) Write(ctx context.Context, rel string, data []byte, meta Meta) 
 func (w *Writer) write(_ context.Context, rel string, data []byte, meta Meta) (contract.EvidenceItem, error) {
 	state := contract.RedactionNotNeeded
 	if textKind(meta.Kind) {
-		data, state = w.redactBytes(data, meta.MediaType)
+		data, state = w.redactBytes(data, meta.MediaType, w.caps.For(meta.Kind))
 	}
 	if state == contract.RedactionFailed {
 		if _, err := w.root.Lstat(rel); !errors.Is(err, fs.ErrNotExist) {
@@ -300,6 +300,15 @@ func (w *Writer) Import(ctx context.Context, rel, src string, meta Meta) (contra
 		return contract.EvidenceItem{}, err
 	}
 	if textKind(meta.Kind) {
+		// The size is checked before the file is read, so a file over its
+		// cap never enters memory whole.
+		st, err := os.Stat(src)
+		if err != nil {
+			return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
+		}
+		if limit := w.caps.For(meta.Kind); st.Size() > limit {
+			return contract.EvidenceItem{}, w.drop(rel, st.Size(), limit)
+		}
 		data, err := os.ReadFile(src) //nolint:gosec // a file the runner's own tool wrote
 		if err != nil {
 			return contract.EvidenceItem{}, fmt.Errorf("import evidence %s: %w", rel, err)
@@ -387,11 +396,19 @@ func (w *Writer) Add(_ context.Context, rel string, meta Meta) (contract.Evidenc
 	if !textKind(meta.Kind) {
 		return w.index(rel, meta, contract.RedactionNotNeeded)
 	}
+	// The size is checked before the file is read, so a file over its cap
+	// never enters memory whole.
+	if limit := w.caps.For(meta.Kind); st.Size() > limit {
+		if err := w.root.Remove(rel); err != nil {
+			return contract.EvidenceItem{}, fmt.Errorf("drop evidence %s: %w", rel, err)
+		}
+		return contract.EvidenceItem{}, w.drop(rel, st.Size(), limit)
+	}
 	data, err := w.root.ReadFile(rel)
 	if err != nil {
 		return contract.EvidenceItem{}, fmt.Errorf("evidence %s: %w", rel, err)
 	}
-	out, state := w.redactBytes(data, meta.MediaType)
+	out, state := w.redactBytes(data, meta.MediaType, w.caps.For(meta.Kind))
 	if state == contract.RedactionFailed {
 		if err := w.root.Remove(rel); err != nil {
 			return contract.EvidenceItem{}, fmt.Errorf("remove unredacted evidence %s: %w", rel, err)
@@ -404,9 +421,12 @@ func (w *Writer) Add(_ context.Context, rel string, meta Meta) (contract.Evidenc
 	return w.index(rel, meta, state)
 }
 
-func (w *Writer) redactBytes(data []byte, mediaType string) ([]byte, contract.Redaction) {
+// redactBytes redacts data for its media type. limit bounds how much of a
+// zip an entry decompresses to: an entry over it fails the redaction
+// instead of allocating without bound.
+func (w *Writer) redactBytes(data []byte, mediaType string, limit int64) ([]byte, contract.Redaction) {
 	if mediaType == "application/zip" {
-		out, err := w.redactZip(data)
+		out, err := w.redactZip(data, limit)
 		if err != nil {
 			return data, contract.RedactionFailed
 		}
@@ -418,8 +438,10 @@ func (w *Writer) redactBytes(data []byte, mediaType string) ([]byte, contract.Re
 	return []byte(redact.Redact(string(data), w.secretList())), contract.RedactionApplied
 }
 
-// redactZip rewrites a zip with every UTF-8 text entry redacted.
-func (w *Writer) redactZip(data []byte) ([]byte, error) {
+// redactZip rewrites a zip with every UTF-8 text entry redacted. Each
+// entry is read under limit+1, so an entry over limit fails the redaction
+// instead of decompressing without bound.
+func (w *Writer) redactZip(data []byte, limit int64) ([]byte, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return nil, fmt.Errorf("read zip: %w", err)
@@ -431,10 +453,13 @@ func (w *Writer) redactZip(data []byte) ([]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("zip entry %s: %w", f.Name, err)
 		}
-		body, err := io.ReadAll(rc)
+		body, err := io.ReadAll(io.LimitReader(rc, limit+1))
 		_ = rc.Close()
 		if err != nil {
 			return nil, fmt.Errorf("zip entry %s: %w", f.Name, err)
+		}
+		if int64(len(body)) > limit {
+			return nil, fmt.Errorf("zip entry %s: over its %d byte cap", f.Name, limit)
 		}
 		if utf8.Valid(body) {
 			body = []byte(redact.Redact(string(body), w.secretList()))

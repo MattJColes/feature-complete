@@ -559,6 +559,12 @@ func (r *Runner) finishCriterion(ctx context.Context, c contract.Criterion, star
 		entries, stopped = out.FeatureEntries, out.Stopped
 		run.Proposed, run.Reasoning, run.Interrupted = out.Proposal.Status, out.Proposal.Reasoning, out.Interrupted
 		run.NoVideo = out.NoVideo
+		// The attempt's items, such as the outside calls flush wrote,
+		// are recorded with its output, so they are committed now the
+		// attempt has recorded them.
+		if err := r.d.Evidence.Commit(out.Items); err != nil {
+			return nil, "", fmt.Errorf("run: commit the attempt's evidence: %w", err)
+		}
 		for _, it := range out.Items {
 			ev := contract.EvidenceRecorded(it)
 			if err := r.emit(ctx, &ev); err != nil {

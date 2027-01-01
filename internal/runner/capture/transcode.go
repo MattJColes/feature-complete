@@ -92,7 +92,7 @@ func (f FFmpeg) Preview(ctx context.Context, webm, base string, maxBytes int64) 
 	if err != nil {
 		return Preview{}, err
 	}
-	if gifSize < maxBytes {
+	if gifSize <= maxBytes {
 		return Preview{Path: gif, MediaType: "image/gif"}, nil
 	}
 	if err := os.Remove(gif); err != nil {
@@ -107,7 +107,7 @@ func (f FFmpeg) Preview(ctx context.Context, webm, base string, maxBytes int64) 
 	if err != nil {
 		return Preview{}, err
 	}
-	if webpSize < maxBytes {
+	if webpSize <= maxBytes {
 		return Preview{Path: webp, MediaType: "image/webp", GIFSize: gifSize}, nil
 	}
 	if err := os.Remove(webp); err != nil {

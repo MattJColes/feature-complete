@@ -41,9 +41,12 @@ func (o *outside) begin(ctx context.Context, scope string) error {
 }
 
 // flush records the calls since the last flush as one item under dir, such
-// as ac-1/a1, and commits it. It returns nil when there were none, or when
-// the file was over its cap and left out: the writer lists that as
-// dropped and the run warns of it.
+// as ac-1/a1. It does not commit the item: the step that encloses the
+// flush records it with the rest of its evidence, and the run commits
+// them once that step is recorded, so a crash before the record leaves the
+// file unindexed for the rerun to reclaim. It returns nil when there were
+// none, or when the file was over its cap and left out: the writer lists
+// that as dropped and the run warns of it.
 func (o *outside) flush(ctx context.Context, dir string, stage contract.Stage, criterion string, attempt int) (*contract.EvidenceItem, error) {
 	if o == nil {
 		return nil, nil
@@ -74,9 +77,6 @@ func (o *outside) flush(ctx context.Context, dir string, stage contract.Stage, c
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("live: %w", err)
-	}
-	if err := o.w.Commit([]contract.EvidenceItem{item}); err != nil {
 		return nil, fmt.Errorf("live: %w", err)
 	}
 	return &item, nil

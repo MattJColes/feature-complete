@@ -68,14 +68,17 @@ const revertOut = `{"Action":"fail","Package":"m","Test":"TestA"}
 `
 
 type stage struct {
-	deps    testaudit.StageDeps
-	head    *fakeTester
-	revert  *fakeTester
-	booted  []string
-	closed  int
-	model   *mapModel
-	writer  *capture.Writer
-	bootErr error
+	deps   testaudit.StageDeps
+	head   *fakeTester
+	revert *fakeTester
+	booted []string
+	// treeX and treeTest are the revert tree's files, read as it boots:
+	// the check removes the tree when it ends.
+	treeX, treeTest string
+	closed          int
+	model           *mapModel
+	writer          *capture.Writer
+	bootErr         error
 }
 
 func newStage(t *testing.T) *stage {
@@ -110,6 +113,12 @@ func newStage(t *testing.T) *stage {
 			if s.bootErr != nil {
 				return nil, nil, s.bootErr
 			}
+			if b, err := os.ReadFile(filepath.Join(dir, "x.go")); err == nil {
+				s.treeX = string(b)
+			}
+			if b, err := os.ReadFile(filepath.Join(dir, "x_test.go")); err == nil {
+				s.treeTest = string(b)
+			}
 			return s.revert, func(context.Context) error { s.closed++; return nil }, nil
 		},
 		Evidence:  w,
@@ -137,12 +146,11 @@ func TestTheStageRunsTheSuiteTheRevertCheckAndTheMapping(t *testing.T) {
 	if len(s.booted) != 1 || s.closed != 1 {
 		t.Fatalf("revert sandbox booted %v and closed %d times, want once each", s.booted, s.closed)
 	}
-	tree := s.booted[0]
-	if b, _ := os.ReadFile(filepath.Join(tree, "x.go")); string(b) != "package x // base\n" {
-		t.Errorf("revert tree x.go = %q, want base source", b)
+	if s.treeX != "package x // base\n" {
+		t.Errorf("revert tree x.go = %q, want base source", s.treeX)
 	}
-	if b, _ := os.ReadFile(filepath.Join(tree, "x_test.go")); !strings.Contains(string(b), "TestC") {
-		t.Errorf("revert tree x_test.go = %q, want the head test file", b)
+	if !strings.Contains(s.treeTest, "TestC") {
+		t.Errorf("revert tree x_test.go = %q, want the head test file", s.treeTest)
 	}
 	if !slices.Equal(s.revert.calls[0], []string{"-run", "^(TestA|TestB|TestC)$"}) {
 		t.Errorf("revert ran with %v, want only the new tests", s.revert.calls[0])
@@ -345,6 +353,34 @@ func TestTheRevertCheckOffOrWithoutABaseIsSkipped(t *testing.T) {
 		if rc := out.Tests.RevertCheck; rc.Ran || rc.SkippedReason != name || len(s.booted) != 0 {
 			t.Errorf("%s: revert check = %+v, booted %v", name, rc, s.booted)
 		}
+	}
+}
+
+// A resumed run audits again with the same work folder. Each check builds
+// its tree in a fresh folder under it, so the second build does not fail on
+// the folder the first check left and skip the check.
+func TestTheRevertCheckBuildsItsTreeAgainOnTheSameWorkDir(t *testing.T) {
+	s := newStage(t)
+	for i := 1; i <= 2; i++ {
+		s.head.runs = []sandbox.TestRun{{Output: []byte(headOut)}}
+		s.revert.runs = []sandbox.TestRun{{Output: []byte(revertOut), Exit: 1}}
+		s.model.requests = nil
+		w, err := capture.NewWriter(t.TempDir(), "fc/1/local/repo/abc/def", nil, capture.DefaultCaps())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = w.Close() })
+		s.deps.Evidence, s.writer = w, w
+		out, err := testaudit.Audit(t.Context(), s.deps)
+		if err != nil {
+			t.Fatalf("run %d: %v", i, err)
+		}
+		if rc := out.Tests.RevertCheck; !rc.Ran || strings.Contains(rc.SkippedReason, "could not build") {
+			t.Fatalf("run %d: revert check = %+v, want it run, not skipped over its folder", i, rc)
+		}
+	}
+	if len(s.booted) != 2 || s.booted[0] == s.booted[1] {
+		t.Errorf("booted %v, want two different tree folders", s.booted)
 	}
 }
 
