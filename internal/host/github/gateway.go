@@ -89,6 +89,11 @@ func rateLimit(_ context.Context, resp *http.Response, err error) (bool, error) 
 
 const jsonType = "application/vnd.github+json"
 
+// pageBudget caps the bytes one pages walk accumulates across all its
+// pages. A single response is already capped; this bounds the total so
+// many pages cannot grow memory without limit.
+const pageBudget = 64 << 20
+
 func (g *Gateway) request(ctx context.Context, method, path, accept string, payload any) ([]byte, string, error) {
 	data, links, _, err := g.requestWithRetries(ctx, method, path, accept, payload, 1)
 	return data, links, err
@@ -163,6 +168,7 @@ func pages[T any](ctx context.Context, g *Gateway, path string) ([]T, error) {
 	var all []T
 	target := path + "?per_page=100"
 	seen := make(map[string]bool)
+	total := 0
 	for len(seen) < 100 {
 		if seen[target] {
 			return nil, fmt.Errorf("repeated GitHub page for %s", path)
@@ -180,6 +186,12 @@ func pages[T any](ctx context.Context, g *Gateway, path string) ([]T, error) {
 				return nil, fmt.Errorf("decode check runs: %w", err)
 			}
 			raw = checks.Runs
+		}
+		// Each response is capped, but many small pages could still grow
+		// memory without bound. Cap the accumulated bytes too.
+		total += len(raw)
+		if total > pageBudget {
+			return nil, fmt.Errorf("GitHub pages for %s exceed %d bytes", path, pageBudget)
 		}
 		var part []T
 		if err := json.Unmarshal(raw, &part); err != nil {
