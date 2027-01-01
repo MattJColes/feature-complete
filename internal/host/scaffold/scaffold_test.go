@@ -241,6 +241,23 @@ func TestAComposeLongPortTargetIsValidated(t *testing.T) {
 	}
 }
 
+// A valid long-syntax target is still used as the port.
+func TestAComposeLongPortTargetIsUsed(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{
+		"go.mod":      "module x\n",
+		"Dockerfile":  "FROM scratch\n",
+		"compose.yml": "services:\n  app:\n    build: .\n    ports:\n      - target: 8080\n        published: 8080\n",
+	})
+	d, err := Draft(os.DirFS(dir))
+	if err != nil {
+		t.Fatalf("Draft: %v", err)
+	}
+	if !strings.Contains(d, ":8080") {
+		t.Errorf("the valid long-syntax target 8080 is not in the draft:\n%s", d)
+	}
+}
+
 func TestWriteRefusesToOverwriteWithoutForce(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, map[string]string{"go.mod": "module x\n", "Dockerfile": "FROM scratch\n"})

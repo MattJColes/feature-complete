@@ -200,6 +200,7 @@ func TestGitHubCriteriaReplyWorksWhenUserIsForbidden(t *testing.T) {
 	const edit = "/fc criteria\n1. [api] Given private-input | When I export | Then CSV downloads"
 	f := setupComment(t, "created", edit, "write", false, false)
 	f.userForbidden = true
+	t.Setenv("GITHUB_ACTIONS", "true")
 	for range 2 {
 		if out := fcx(t, "github", "comment"); out.code != 0 {
 			t.Fatalf("exit %d: %s", out.code, out.stderr)
@@ -209,6 +210,18 @@ func TestGitHubCriteriaReplyWorksWhenUserIsForbidden(t *testing.T) {
 	defer f.mu.Unlock()
 	if len(f.replies) != 1 {
 		t.Errorf("want one reply under github-actions[bot], got %q", f.replies)
+	}
+}
+
+// Outside Actions a 403 from /user is an error, not proof of the Actions
+// bot identity.
+func TestGitHubCriteriaReplyFailsClosedOnForbiddenUserOutsideActions(t *testing.T) {
+	const edit = "/fc criteria\n1. [api] Given private-input | When I export | Then CSV downloads"
+	f := setupComment(t, "created", edit, "write", false, false)
+	f.userForbidden = true
+	t.Setenv("GITHUB_ACTIONS", "")
+	if out := fcx(t, "github", "comment"); out.code == 0 {
+		t.Fatal("a forbidden /user outside Actions was treated as the bot identity")
 	}
 }
 
