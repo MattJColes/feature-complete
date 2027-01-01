@@ -51,11 +51,6 @@ func (w *Writer) load() error {
 		// A torn line and nothing else: no complete record.
 		keep = nil
 	}
-	if len(keep) != len(raw) {
-		if err := w.root.WriteFile(JournalFile, keep, 0o600); err != nil {
-			return fmt.Errorf("cut the evidence journal back to its last complete line: %w", err)
-		}
-	}
 	s := bufio.NewScanner(bytes.NewReader(keep))
 	s.Buffer(make([]byte, 0, 64<<10), 1<<20)
 	for s.Scan() {
@@ -83,6 +78,21 @@ func (w *Writer) load() error {
 	}
 	if err := s.Err(); err != nil {
 		return fmt.Errorf("read the evidence journal: %w", err)
+	}
+	if len(keep) == len(raw) {
+		return nil
+	}
+	// Cut the torn tail only after every complete line was read and
+	// adopted, and cut in place: a crash during the cut leaves at worst the
+	// same torn tail, never a lost or half-written complete record.
+	f, err := w.root.OpenFile(JournalFile, os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("cut the evidence journal back to its last complete line: %w", err)
+	}
+	terr := f.Truncate(int64(len(keep)))
+	cerr := f.Close()
+	if err := errors.Join(terr, cerr); err != nil {
+		return fmt.Errorf("cut the evidence journal back to its last complete line: %w", err)
 	}
 	return nil
 }

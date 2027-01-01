@@ -607,11 +607,18 @@ func TestACorruptCompleteJournalLineStillFailsResume(t *testing.T) {
 	if err := w.Commit([]contract.EvidenceItem{item}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, JournalFile), []byte("{not json}\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, JournalFile), []byte("{not json}\n{partial"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := NewWriter(dir, testRunKey, []string{testPassword}, DefaultCaps()); err == nil {
 		t.Error("a corrupt complete journal line must fail resume")
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, JournalFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != "{not json}\n{partial" {
+		t.Errorf("a refused journal was rewritten: %q", raw)
 	}
 }
 
