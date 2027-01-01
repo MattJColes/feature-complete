@@ -113,12 +113,12 @@ func (HTTP) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		if b := (*browser.BlockedError)(nil); errors.As(err, &b) {
 			return blocked(env, b), nil
 		}
-		return failed("the request failed: %s", env.redact(err.Error())), nil
+		return failed("the request failed: %s", env.defang(err.Error())), nil
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, httpBodyCap+1))
 	if err != nil {
-		return failed("reading the response failed: %s", env.redact(err.Error())), nil
+		return failed("reading the response failed: %s", env.defang(err.Error())), nil
 	}
 	truncated := len(body) > httpBodyCap
 	if truncated {
@@ -203,5 +203,5 @@ func shown(h http.Header) map[string]string {
 }
 
 func blocked(env *Env, err error) Result {
-	return failed("blocked_origin: %s", env.redact(err.Error()))
+	return failed("blocked_origin: %s", env.defang(err.Error()))
 }

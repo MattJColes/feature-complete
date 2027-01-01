@@ -66,7 +66,7 @@ func (Shell) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	}
 	out, exit, err := env.Shell.Run(ctx, in.Service, in.Command...)
 	if err != nil && exit <= 0 {
-		return failed("the command could not run: %s", env.redact(err.Error())), nil
+		return failed("the command could not run: %s", env.defang(err.Error())), nil
 	}
 	// Keep the command on one line so arguments cannot become recorded output.
 	command := strings.NewReplacer("\r", "\\r", "\n", "\\n").Replace(strings.Join(in.Command, " "))
