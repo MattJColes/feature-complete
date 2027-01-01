@@ -227,3 +227,12 @@ func TestResultUsageRecordsSpendForTheOperator(t *testing.T) {
 		t.Errorf("ResultUsage = %+v", u)
 	}
 }
+
+func TestSpendLimitWarningPreservesFractionalCents(t *testing.T) {
+	for limit, want := range map[float64]string{0.001: "$0.001", 1.235: "$1.235", 0.1: "$0.10"} {
+		_, stop := (budget.Budget{MaxUSD: limit}).Check(0, runtime.Usage{CostUSD: limit})
+		if !strings.Contains(stop, want+" (budget.max_usd)") {
+			t.Errorf("limit %v: got %q, want %s", limit, stop, want)
+		}
+	}
+}
