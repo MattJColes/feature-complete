@@ -407,10 +407,42 @@ func TestReplayAfterIndexPublicationKeepsEvidence(t *testing.T) {
 func TestReplayRefusesMissingIndexBeforeCleanup(t *testing.T) {
 	dir := t.TempDir()
 	helperRun(t, dir, false)
-	for _, path := range []string{run.ResultFile, filepath.Join("evidence", capture.IndexFile)} {
-		if err := os.Remove(filepath.Join(dir, path)); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.Remove(filepath.Join(dir, "evidence", capture.IndexFile)); err != nil {
+		t.Fatal(err)
+	}
+	checkReplayRefused(t, dir)
+}
+
+func TestReplayRefusesEvidenceFromAnotherCriterion(t *testing.T) {
+	dir := t.TempDir()
+	helperRun(t, dir, false)
+	path := filepath.Join(dir, "evidence", capture.IndexFile)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var idx contract.EvidenceIndex
+	if err := json.Unmarshal(raw, &idx); err != nil {
+		t.Fatal(err)
+	}
+	if len(idx.Items) == 0 || idx.Items[0].CriterionID != "ac-1" {
+		t.Fatal("expected first evidence for ac-1")
+	}
+	idx.Items[0].CriterionID = "ac-2"
+	raw, err = json.Marshal(idx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	checkReplayRefused(t, dir)
+}
+
+func checkReplayRefused(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.Remove(filepath.Join(dir, run.ResultFile)); err != nil {
+		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
