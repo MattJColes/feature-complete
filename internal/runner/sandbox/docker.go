@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -554,8 +555,11 @@ func (s *Sandbox) build(ctx context.Context, c Command) error {
 	proxy := fmt.Sprintf("http://fc-proxy:%d", ProxyPort)
 	runProxy := fmt.Sprintf("http://%s:%d", ip, ProxyPort)
 	buildLimits := s.opts.Limits
-	if buildLimits == (Limits{}) {
-		buildLimits = DefaultLimits()
+	if buildLimits.Memory == "" {
+		buildLimits.Memory = DefaultLimits().Memory
+	}
+	if buildLimits.CPUs <= 0 {
+		buildLimits.CPUs = DefaultLimits().CPUs
 	}
 	s.builder = s.project
 	create := []string{
@@ -573,7 +577,7 @@ func (s *Sandbox) build(ctx context.Context, c Command) error {
 		// the app's limits, since the builder runs the app's build.
 		"--driver-opt", "memory=" + buildLimits.Memory,
 		"--driver-opt", "memory-swap=" + buildLimits.Memory,
-		"--driver-opt", "cpu-quota=" + strconv.FormatInt(int64(buildLimits.CPUs*100000), 10),
+		"--driver-opt", "cpu-quota=" + strconv.FormatInt(int64(math.Round(buildLimits.CPUs*100000)), 10),
 		"--driver-opt", "cpu-period=100000",
 	}
 	if toml := builderConfig(s.opts.RegistryMirrors, s.opts.RegistryCA); toml != "" {

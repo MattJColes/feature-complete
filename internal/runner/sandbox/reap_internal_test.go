@@ -159,9 +159,11 @@ func TestReapRemovesProjectsWhoseRunDied(t *testing.T) {
 	}
 }
 
-// TestReapLogsFailuresAndCarriesOn checks a reaper error never stops the
-// run: a failed listing or removal is logged and the rest goes on.
-func TestReapLogsFailuresAndCarriesOn(t *testing.T) {
+// TestReapLogsFailuresAndKeepsTheNetworkAnchor checks a reaper error never
+// stops the run, and that the project's network is kept when another
+// removal failed: the network is how a later boot finds the project, so the
+// leftovers can be reaped instead of leaking.
+func TestReapLogsFailuresAndKeepsTheNetworkAnchor(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 	f, d := newFakeDocker(t,
 		rule{pattern: "network ls --filter label=dev.feature-complete.sandbox --format*", code: 1},
@@ -172,10 +174,10 @@ func TestReapLogsFailuresAndCarriesOn(t *testing.T) {
 	)
 	var log bytes.Buffer
 	reaper(t, d, &log).reapOrphans(t.Context(), now)
-	if !containsCall(f.calls(), "network rm n1") {
-		t.Errorf("a failed container removal stopped the reaper; calls:\n%s", strings.Join(f.calls(), "\n"))
+	if containsCall(f.calls(), "network rm n1") {
+		t.Errorf("the network went while the containers failed, so a later boot cannot find the project; calls:\n%s", strings.Join(f.calls(), "\n"))
 	}
-	for _, want := range []string{"list the sandbox networks", "remove the containers"} {
+	for _, want := range []string{"list the sandbox networks", "remove the containers", "keeping the network of fc-old111"} {
 		if !strings.Contains(log.String(), want) {
 			t.Errorf("the log does not mention %q:\n%s", want, log.String())
 		}

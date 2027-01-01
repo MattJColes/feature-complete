@@ -462,13 +462,13 @@ func (f *freezer) volumes(name string, vols []any, declared map[string]map[strin
 }
 
 // isRoot reports whether a compose user value is empty or names uid 0.
-// Docker parses "00", "+0" and "000:0" as uid 0 as well.
+// Docker parses "00", "+0", "-0" and "000:0" as uid 0 as well.
 func isRoot(user string) bool {
 	uid, _, _ := strings.Cut(user, ":")
 	if uid == "" || uid == "root" {
 		return true
 	}
-	if n, err := strconv.ParseUint(strings.TrimPrefix(uid, "+"), 10, 32); err == nil {
+	if n, err := strconv.ParseInt(uid, 10, 64); err == nil {
 		return n == 0
 	}
 	return false

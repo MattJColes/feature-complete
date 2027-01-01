@@ -180,7 +180,7 @@ func TestFreezeWithoutRuntimeKeepsOtherBuildArgs(t *testing.T) {
 
 func TestFreezeTreatsRootUserAliasesAsRoot(t *testing.T) {
 	ws := workspace(t)
-	for _, user := range []string{"0", "00", "+0", "000:0", "root", "root:root", ""} {
+	for _, user := range []string{"0", "00", "+0", "-0", "-00", "000:0", "root", "root:root", ""} {
 		t.Run(strconv.Quote(user), func(t *testing.T) {
 			m := model(ws, `{"services": {"db": {"image": "busybox", "user": `+strconv.Quote(user)+`}}}`)
 			frozen, notes, err := Freeze(m, m, freezeOpts(ws))
@@ -448,6 +448,51 @@ func TestFreezeRefusesComposeInputsOutsideTheWorkspace(t *testing.T) {
 			},
 			envFile: "fc.env",
 			want:    "fc.env",
+		},
+		{
+			name: "symlinked default compose file",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.Symlink("/etc/hosts", filepath.Join(ws, "compose.yml")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: "compose.yml",
+		},
+		{
+			name: "default override include",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(ws, "compose.yml"), []byte("services:\n  app:\n    image: busybox\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(ws, "compose.override.yaml"), []byte("include:\n  - path: other.yml\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: "include",
+		},
+		{
+			name: "include in a second document",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(ws, "compose.yml"), []byte("services:\n  app:\n    image: busybox\n---\ninclude:\n  - path: ../outside/inc.yml\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			files: []string{"compose.yml"},
+			want:  "include",
+		},
+		{
+			name: "extends in a second document",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(ws, "compose.yml"), []byte("services:\n  app:\n    image: busybox\n---\nservices:\n  app:\n    extends:\n      file: ../base.yml\n      service: base\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			files: []string{"compose.yml"},
+			want:  "extends",
 		},
 		{
 			name: "top-level include",

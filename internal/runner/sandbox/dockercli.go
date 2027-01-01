@@ -39,21 +39,32 @@ func newDockerCLI(ctx context.Context, bin string, environ []string, stateDir, w
 		}
 		return ""
 	}
+	userConfig := get("DOCKER_CONFIG")
+	if userConfig == "" && get("HOME") != "" {
+		userConfig = filepath.Join(get("HOME"), ".docker")
+	}
 	host := get("DOCKER_HOST")
 	if host == "" {
 		// A non-default context lives in the user's DOCKER_CONFIG, which the
-		// sandbox does not use, so resolve it to a host first.
+		// sandbox does not use, so resolve it to a host first. The probe
+		// gets only what docker needs to find the context, never fc-runner's
+		// environment.
 		cmd := exec.CommandContext(ctx, bin, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
-		cmd.Env = environ
+		probe := []string{"PATH=" + get("PATH"), "HOME=" + get("HOME")}
+		if userConfig != "" {
+			probe = append(probe, "DOCKER_CONFIG="+userConfig)
+		}
+		for _, k := range []string{"DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"} {
+			if v := get(k); v != "" {
+				probe = append(probe, k+"="+v)
+			}
+		}
+		cmd.Env = probe
 		out, err := cmd.Output()
 		if err != nil {
 			return nil, &UnavailableError{Err: fmt.Errorf("find the Docker daemon: %w", err)}
 		}
 		host = strings.TrimSpace(string(out))
-	}
-	userConfig := get("DOCKER_CONFIG")
-	if userConfig == "" && get("HOME") != "" {
-		userConfig = filepath.Join(get("HOME"), ".docker")
 	}
 	config := filepath.Join(stateDir, "docker-config")
 	home := filepath.Join(stateDir, "home")
@@ -140,19 +151,24 @@ func (d *dockerCLI) capture(ctx context.Context, max int, args ...string) (out [
 	}
 }
 
+// outputCap bounds what output keeps of stdout and stderr, so a hostile
+// PR's container cannot grow fc-runner's memory through the docker CLI.
+const outputCap = 1 << 20
+
 // output runs docker quietly and returns its stdout, failing on a non-zero
-// exit.
+// exit. Both streams are capped.
 func (d *dockerCLI) output(ctx context.Context, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, d.bin, args...) //nolint:gosec // as in run
 	cmd.Env = d.env
 	cmd.Dir = d.dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
+	stdout := &capped{max: outputCap}
+	stderr := &capped{max: outputCap}
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("docker %s: %w: %s", firstWords(args), err, strings.TrimSpace(stderr.String()))
+		return "", fmt.Errorf("docker %s: %w: %s", firstWords(args), err, strings.TrimSpace(stderr.buf.String()))
 	}
-	return strings.TrimSpace(stdout.String()), nil
+	return strings.TrimSpace(stdout.buf.String()), nil
 }
 
 func firstWords(args []string) string {
@@ -161,6 +177,10 @@ func firstWords(args []string) string {
 	}
 	return strings.Join(args, " ")
 }
+
+// maxLineBytes bounds one line kept by lineTail, and so the partial line
+// being built: untrusted build output can emit a line without a newline.
+const maxLineBytes = 8 << 10
 
 // lineTail copies output to w and keeps the last max lines.
 type lineTail struct {
@@ -186,11 +206,20 @@ func (t *lineTail) Write(p []byte) (int, error) {
 		t.push(string(t.partial[:i]))
 		t.partial = t.partial[i+1:]
 	}
+	if len(t.partial) > maxLineBytes {
+		// Keep the end of an over-long line: the end of a failure says more
+		// than its start, and the buffer must not grow without limit.
+		t.partial = append(t.partial[:0], t.partial[len(t.partial)-maxLineBytes:]...)
+	}
 	return len(p), nil
 }
 
 func (t *lineTail) push(line string) {
-	t.lines = append(t.lines, strings.TrimRight(line, "\r"))
+	line = strings.TrimRight(line, "\r")
+	if len(line) > maxLineBytes {
+		line = line[:maxLineBytes]
+	}
+	t.lines = append(t.lines, line)
 	if len(t.lines) > t.max {
 		t.lines = t.lines[len(t.lines)-t.max:]
 	}
