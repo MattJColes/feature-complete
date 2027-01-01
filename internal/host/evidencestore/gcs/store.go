@@ -61,7 +61,7 @@ func (s *Store) Publish(ctx context.Context, _ string, files []evidencestore.Fil
 	return batch.Upload(ctx, files, func(ctx context.Context, key string, file evidencestore.File) error {
 		_, err := s.client.Objects.Insert(s.cfg.Bucket, &storage.Object{Name: key}).Media(bytes.NewReader(file.Data), googleapi.ContentType(file.Item.MediaType), googleapi.ChunkSize(0)).Context(ctx).Do()
 		if err != nil {
-			return fmt.Errorf("GCS upload failed for %s", file.Item.ID)
+			return fmt.Errorf("GCS upload failed for %s: %w", file.Item.ID, err)
 		}
 		return nil
 	})

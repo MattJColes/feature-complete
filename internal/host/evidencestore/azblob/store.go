@@ -65,7 +65,7 @@ func (s *Store) Publish(ctx context.Context, _ string, files []evidencestore.Fil
 		defer cancel()
 		_, err := s.client.UploadBuffer(ctx, s.cfg.Bucket, key, file.Data, &sdk.UploadBufferOptions{HTTPHeaders: &blob.HTTPHeaders{BlobContentType: &file.Item.MediaType}})
 		if err != nil {
-			return fmt.Errorf("upload to Azure failed for %s", file.Item.ID)
+			return fmt.Errorf("upload to Azure failed for %s: %w", file.Item.ID, err)
 		}
 		return nil
 	})
