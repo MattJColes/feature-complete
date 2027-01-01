@@ -29,12 +29,18 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "An existing release tag to publish again, e.g. v1.4.0."
+        description: "The latest stable release tag to retry from main, e.g. v1.4.0."
         required: true
         type: string
 
 permissions:
   contents: read
+
+# Manual retries and the release-please caller update the same image tags and tap.
+concurrency:
+  group: release-publish
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   goreleaser:
@@ -47,12 +53,30 @@ jobs:
       id-token: write # sign the provenance attestations
       attestations: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout-release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
           # GoReleaser reads the tags to find the version.
           fetch-depth: 0
           persist-credentials: false
+      - &check-release
+        name: Require the latest stable release from main
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          stable='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          [[ $TAG =~ $stable ]]
+          branch=$(git branch --remotes --list "origin/$TAG")
+          test -z "$branch"
+          sha=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+          test "$sha" = "$(git rev-parse HEAD)"
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          test "$TAG" = "v$(jq -r '.["."]' .release-please-manifest.json)"
+          latest=$(git tag --sort=-version:refname | grep -E "$stable" | sed -n '1p')
+          test "$TAG" = "$latest"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -121,6 +145,9 @@ jobs:
     needs: goreleaser
     runs-on: macos-latest
     steps:
+      # A retry of this job alone may carry a cask from an older release.
+      - *checkout-release
+      - *check-release
       - name: Check the tap token
         env:
           TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}

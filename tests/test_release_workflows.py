@@ -9,6 +9,7 @@ config fails before a release does.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -62,7 +63,7 @@ def test_release_publishes_and_attests() -> None:
     assert set(data["jobs"]) == {"goreleaser", "homebrew"}
     job = data["jobs"]["goreleaser"]
     (checkout,) = _steps(job, "actions/checkout")
-    assert checkout["with"]["ref"] == "${{ inputs.tag }}"
+    assert checkout["with"]["ref"] == "refs/tags/${{ inputs.tag }}"
     (release,) = _steps(job, "goreleaser/goreleaser-action")
     assert release["with"]["args"] == "release --clean"
     assert re.fullmatch(r"v2\.\d+\.\d+", release["with"]["version"]), "GoReleaser is not pinned"
@@ -71,6 +72,65 @@ def test_release_publishes_and_attests() -> None:
     assert subjects == {"dist/checksums.txt", "ghcr.io/mattjcoles/feature-complete"}
     (cask,) = _steps(job, "actions/upload-artifact")
     assert cask["with"]["path"] == "dist/homebrew/Casks/feature-complete.rb"
+
+
+def test_release_checks_the_latest_stable_tag_before_either_job_writes(tmp_path: Path) -> None:
+    data = _load("release.yml")
+    queue = data["concurrency"]
+    assert queue["group"] == "release-publish"
+    assert queue["cancel-in-progress"] is False
+    assert queue["queue"] == "max"
+    # A maintainer can retry just the failed cask job after a newer release.
+    checkout, guard = data["jobs"]["goreleaser"]["steps"][:2]
+    assert data["jobs"]["homebrew"]["steps"][:2] == [checkout, guard]
+    assert checkout["with"]["fetch-depth"] == 0
+    assert guard["env"]["TAG"] == "${{ inputs.tag }}"
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, timeout=5)
+
+    def allowed(tag: str = "v1.10.0", ref: str = "refs/heads/main") -> bool:
+        result = subprocess.run(
+            ["/bin/bash", "-c", guard["run"]],
+            cwd=tmp_path,
+            env={"PATH": os.environ["PATH"], "TAG": tag, "GITHUB_REF": ref},
+            timeout=5,
+            check=False,
+        )
+        return result.returncode == 0
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "t@example.org")
+    git("config", "commit.gpgSign", "false")
+    manifest = tmp_path / ".release-please-manifest.json"
+    manifest.write_text('{".":"1.10.0"}')
+    git("add", ".")
+    git("commit", "-m", "Release")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    git("update-ref", "refs/remotes/origin/v1.10.0", "HEAD")
+    assert not allowed()
+    git("tag", "v1.10.0")
+    assert not allowed()
+    git("update-ref", "-d", "refs/remotes/origin/v1.10.0")
+    git("tag", "v1.9.0")
+    git("tag", "v2.0.0-rc.1")
+    assert allowed()
+    assert not allowed(ref="refs/heads/other")
+    assert not allowed("v2.0.0-rc.1")
+    manifest.write_text('{".":"1.9.0"}')
+    assert not allowed()
+    manifest.write_text('{".":"1.10.0"}')
+    git("tag", "v2.0.0")
+    assert not allowed()
+    git("tag", "-d", "v2.0.0")
+    git("commit", "--allow-empty", "-m", "Later")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    assert not allowed()
+    git("checkout", "--detach", "v1.10.0")
+    assert allowed(), "main can advance after tagging"
+    git("update-ref", "-d", "refs/remotes/origin/main")
+    assert not allowed()
 
 
 def test_only_the_homebrew_job_holds_the_tap_token() -> None:
@@ -106,7 +166,7 @@ def test_the_cask_is_installed_before_it_is_pushed() -> None:
     push = next(i for i, r in enumerate(runs) if "git" in r and "push" in r)
     assert install < push, "the cask is pushed before it is installed"
     assert 'fcx version | grep -qx "fcx $VERSION"' in runs[install]
-    (tap,) = _steps(job, "actions/checkout")
+    _, tap = _steps(job, "actions/checkout")
     assert tap["with"]["repository"] == "MattJColes/homebrew-tap"
 
 
