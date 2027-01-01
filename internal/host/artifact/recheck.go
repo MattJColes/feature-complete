@@ -104,6 +104,9 @@ func Recheck(b *Bundle, gate Gate) (*Trusted, error) {
 	if run.Verdict == contract.VerdictNotApplicable && slices.ContainsFunc(in.Criteria, func(c verdict.Summary) bool { return c.Attempted }) {
 		return nil, fmt.Errorf("not_applicable conflicts with attempted criteria")
 	}
+	if run.Verdict == contract.VerdictNotRunnable && run.Rule == verdict.V1 && slices.ContainsFunc(in.Criteria, func(c verdict.Summary) bool { return c.Attempted }) {
+		return nil, fmt.Errorf("not_runnable conflicts with attempted criteria")
+	}
 	if run.Verdict != r.Verdict || string(run.Rule) != r.VerdictRule || run.Reason != r.Reason {
 		return nil, fmt.Errorf("verdict mismatch: expected %s by %s", run.Verdict, run.Rule)
 	}
@@ -137,6 +140,10 @@ func measure(root *os.Root, b *Bundle, gate Gate) (measured, error) {
 	m.runtime = make(map[string]bool)
 	m.probe = make(map[string]contract.FindingRoute)
 	for _, it := range b.Index.Items {
+		if it.Redaction == contract.RedactionFailed {
+			// The runner keeps no file for it; there is nothing to measure.
+			continue
+		}
 		data, err := read(root, files, "evidence/"+it.Path, caps.For(it.Kind))
 		if err != nil {
 			return m, err

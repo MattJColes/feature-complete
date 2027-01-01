@@ -34,8 +34,12 @@ func matches(raw []byte, media string) bool {
 	case "application/xml":
 		return detected != "text/html" && validXML(raw)
 	case "text/plain", "text/csv":
-		// A test transcript can begin with a JUnit XML declaration.
+		// A test transcript can begin with a JUnit XML declaration. An XML
+		// declaration does not make an HTML root plain text.
 		if media == "text/plain" && detected == "text/xml" {
+			if root, ok := firstXMLElement(raw); ok && strings.EqualFold(root, "html") {
+				return false
+			}
 			detected = "text/plain"
 		}
 		if detected != "text/plain" || !utf8.Valid(raw) || bytes.IndexByte(raw, 0) >= 0 {
@@ -53,6 +57,21 @@ func matches(raw []byte, media string) bool {
 		}
 	default:
 		return false
+	}
+}
+
+// firstXMLElement returns the local name of the document's root element,
+// skipping the XML declaration, comments and other prolog content.
+func firstXMLElement(raw []byte) (string, bool) {
+	d := xml.NewDecoder(bytes.NewReader(raw))
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return "", false
+		}
+		if start, ok := tok.(xml.StartElement); ok {
+			return start.Name.Local, true
+		}
 	}
 }
 

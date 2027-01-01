@@ -106,6 +106,25 @@ func TestBundleCapPrecedesParsing(t *testing.T) {
 	}
 }
 
+func TestFileCountCap(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range maxBundleFiles + 1 {
+		if err := root.WriteFile(fmt.Sprintf("f%05d", i), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := root.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err == nil || !strings.Contains(err.Error(), "cap") {
+		t.Fatalf("got %v, want file count cap refusal", err)
+	}
+}
+
 func TestOpenRefusesInvalidDocuments(t *testing.T) {
 	for _, tc := range []struct {
 		name, path, data, want string

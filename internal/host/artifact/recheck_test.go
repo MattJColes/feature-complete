@@ -265,6 +265,85 @@ func TestRecheckReplaysAPassAgainstTheSavedResponse(t *testing.T) {
 	}
 }
 
+// zeroBytesSHA is the SHA-256 of no bytes: the sum a redaction-failed item
+// carries when its file was removed.
+const zeroBytesSHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+func markItemFailed(t *testing.T, dir, path string, alter func(*contract.EvidenceItem)) {
+	t.Helper()
+	idx := openedSample(t, dir).Index
+	for n := range idx.Items {
+		i := &idx.Items[n]
+		if i.Path != path {
+			continue
+		}
+		i.Redaction = contract.RedactionFailed
+		i.SHA256 = zeroBytesSHA
+		if alter != nil {
+			alter(i)
+		}
+		data, err := json.Marshal(idx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "evidence", "evidence.json"), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	t.Fatalf("no such sample item %s", path)
+}
+
+func TestFailedRedactionWithoutFileIsTrusted(t *testing.T) {
+	dir := sampleBundle(t)
+	markItemFailed(t, dir, "sweep/outside-calls.json", nil)
+	if err := os.Remove(filepath.Join(dir, "evidence", "sweep/outside-calls.json")); err != nil {
+		t.Fatal(err)
+	}
+	b := openedSample(t, dir)
+	trusted, err := Recheck(b, sampleGate())
+	if err != nil || trusted == nil {
+		t.Fatalf("refused a failed-redaction item with no file: %v", err)
+	}
+}
+
+func TestFailedRedactionHostileVariants(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		remove bool
+		alter  func(*contract.EvidenceItem)
+	}{
+		{"file still present", false, nil},
+		{"hash of the removed bytes", true, func(i *contract.EvidenceItem) {
+			i.SHA256 = fmt.Sprintf("%x", sha256.Sum256([]byte("secret")))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := sampleBundle(t)
+			markItemFailed(t, dir, "sweep/outside-calls.json", tc.alter)
+			if tc.remove {
+				if err := os.Remove(filepath.Join(dir, "evidence", "sweep/outside-calls.json")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := Open(dir); err == nil || !strings.Contains(err.Error(), "redaction") {
+				t.Fatalf("got %v, want a redaction refusal", err)
+			}
+		})
+	}
+}
+
+func TestRecheckRefusesForgedNotRunnableAfterAttemptedCriteria(t *testing.T) {
+	b := openedSample(t, sampleBundle(t))
+	b.Result.Reason = "boot_failed"
+	b.Result.Verdict = contract.VerdictNotRunnable
+	b.Result.VerdictRule = "V1"
+	b.Result.Gate = contract.Gate{ExitCode: 2, CheckConclusion: "action_required", CommitStatus: "error"}
+	if trusted, err := Recheck(b, sampleGate()); err == nil || trusted != nil {
+		t.Fatal("trusted a forged not_runnable over attempted criteria")
+	}
+}
+
 func TestAttemptedFailureCannotBecomeDocsOnly(t *testing.T) {
 	b := openedSample(t, sampleBundle(t))
 	b.Result.Reason = "docs_only"
