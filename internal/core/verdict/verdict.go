@@ -9,7 +9,7 @@ import (
 )
 
 // RulesVersion is the version of the rules this package applies. A result
-// records it, and a change to any rule bumps it.
+// records it, and a change to any rule bumps contract.RulesVersion.
 const RulesVersion = contract.RulesVersion
 
 // CheckRunName is the name of the check run on the forge, fixed so branch

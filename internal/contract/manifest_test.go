@@ -62,6 +62,7 @@ func TestDurationValue(t *testing.T) {
 		{"-5s", 0},
 		{"923372036854775807s", 0}, // more seconds than fit in a duration's nanoseconds
 		{"18446744074s", 0},        // would wrap to about 290ms without an overflow guard
+		{"18446744074m", 0},        // the same bound for minutes
 	}
 	for _, tc := range cases {
 		if got := tc.in.Value(); got != tc.want {
