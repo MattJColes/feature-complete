@@ -149,6 +149,39 @@ func TestBrowserContextCopiesTheDriverAndChecksItsVersion(t *testing.T) {
 	}
 }
 
+// TestStartBrowserRefusesAnEmptyContainerIP: an empty inspect IP joined with
+// the port would dial the runner's own localhost:3000, so the address is
+// checked the way the gateway's is.
+func TestStartBrowserRefusesAnEmptyContainerIP(t *testing.T) {
+	driver := t.TempDir()
+	pkg := filepath.Join(driver, "package")
+	if err := os.MkdirAll(pkg, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pkg, "package.json"), []byte(`{"name":"playwright-core","version":"1.64.1"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	inspect := `[{"Config":{"User":"1001:1001"},"HostConfig":{"CapDrop":["ALL"],"ReadonlyRootfs":true,"SecurityOpt":["no-new-privileges:true"],"Memory":2147483648,"NanoCpus":2000000000,"PidsLimit":1024},"NetworkSettings":{"Networks":{"fc-abcdef12-run":{}}}}]`
+	f, d := newFakeDocker(t, rule{pattern: "inspect fc-abcdef12-browser", output: inspect})
+	state := t.TempDir()
+	sb := &Sandbox{
+		opts:     Options{Workspace: t.TempDir(), Log: io.Discard},
+		project:  "fc-abcdef12",
+		stateDir: state,
+		frozen:   state + "/compose.json",
+		docker:   d,
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	_, err := sb.StartBrowser(ctx, BrowserOptions{DriverDir: driver, Image: "mcr.example/playwright:v1.64.1-noble", Hosts: []string{"app"}})
+	if err == nil || !strings.Contains(err.Error(), "not on the run network") {
+		t.Fatalf("StartBrowser error %v, want the empty container IP refused", err)
+	}
+	if calls := f.calls(); len(calls) == 0 || !strings.HasPrefix(calls[len(calls)-1], "inspect --format") {
+		t.Errorf("the empty IP must be refused straight from the IP inspect, calls %q", calls)
+	}
+}
+
 func TestRelayUsesOnlyBrowserLoopbackAndCloses(t *testing.T) {
 	f, d := newFakeDocker(t)
 	sb := booted(t, d)

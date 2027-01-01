@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -406,6 +407,9 @@ func detectRuntime(runtimes string, require bool) (string, error) {
 // freeze reads the compose model the start command names, checks it and
 // writes the hardened model every later command runs from.
 func (s *Sandbox) freeze(ctx context.Context, p plan) error {
+	if err := checkComposeInputs(s.opts.Workspace, p.start.Files, p.start.EnvFile); err != nil {
+		return &BootError{Step: StepStart, ExitCode: -1, Err: err}
+	}
 	args := []string{"compose", "--project-directory", s.opts.Workspace, "-p", s.project}
 	for _, f := range p.start.Files {
 		args = append(args, "-f", f)
@@ -426,6 +430,11 @@ func (s *Sandbox) freeze(ctx context.Context, p plan) error {
 	unresolved, err := read("--no-env-resolution")
 	if err != nil {
 		return err
+	}
+	// The resolved config reads every env_file's contents, so their paths
+	// are checked before it runs.
+	if err := checkUnresolved(s.opts.Workspace, unresolved); err != nil {
+		return &BootError{Step: StepStart, ExitCode: -1, Err: err}
 	}
 	resolved, err := read()
 	if err != nil {
@@ -505,6 +514,11 @@ func (s *Sandbox) network(ctx context.Context, name string, internal bool) error
 // build runs the build phase: a BuildKit builder on an internal network
 // whose only way out is the allowlisting proxy.
 func (s *Sandbox) build(ctx context.Context, c Command) error {
+	// buildx creates buildkitd with no runtime option, so a run that
+	// requires gVisor must fail instead of building on the host kernel.
+	if s.opts.RequireGVisor {
+		return &BootError{Step: StepBuild, ExitCode: -1, Err: errors.New("this run requires gVisor (runsc) and buildx cannot run the build builder under it")}
+	}
 	buildNet, egressNet := s.project+"-build", s.project+"-egress"
 	if err := s.network(ctx, buildNet, true); err != nil {
 		return err
@@ -540,6 +554,13 @@ func (s *Sandbox) build(ctx context.Context, c Command) error {
 	}
 	proxy := fmt.Sprintf("http://fc-proxy:%d", ProxyPort)
 	runProxy := fmt.Sprintf("http://%s:%d", ip, ProxyPort)
+	buildLimits := s.opts.Limits
+	if buildLimits.Memory == "" {
+		buildLimits.Memory = DefaultLimits().Memory
+	}
+	if buildLimits.CPUs <= 0 {
+		buildLimits.CPUs = DefaultLimits().CPUs
+	}
 	s.builder = s.project
 	create := []string{
 		"buildx", "create", "--name", s.builder, "--driver", "docker-container",
@@ -549,6 +570,15 @@ func (s *Sandbox) build(ctx context.Context, c Command) error {
 		"--driver-opt", "env.https_proxy=" + proxy,
 		"--driver-opt", "env.HTTP_PROXY=" + proxy,
 		"--driver-opt", "env.HTTPS_PROXY=" + proxy,
+		// buildx's docker-container driver accepts only these keys and
+		// creates buildkitd privileged with no runtime option, so the
+		// memory and CPU limits are the hardening helperArgs asks for
+		// that can be passed; checkBuilder checks what arrived. They match
+		// the app's limits, since the builder runs the app's build.
+		"--driver-opt", "memory=" + buildLimits.Memory,
+		"--driver-opt", "memory-swap=" + buildLimits.Memory,
+		"--driver-opt", "cpu-quota=" + strconv.FormatInt(int64(math.Round(buildLimits.CPUs*100000)), 10),
+		"--driver-opt", "cpu-period=100000",
 	}
 	if toml := builderConfig(s.opts.RegistryMirrors, s.opts.RegistryCA); toml != "" {
 		cfg := filepath.Join(s.stateDir, "buildkitd.toml")
@@ -559,6 +589,13 @@ func (s *Sandbox) build(ctx context.Context, c Command) error {
 	}
 	if err := s.step(ctx, StepBuild, append(create, "--bootstrap")...); err != nil {
 		return err
+	}
+	raw, err := s.docker.output(ctx, "inspect", "buildx_buildkit_"+s.builder+"0")
+	if err != nil {
+		return &BootError{Step: StepBuild, ExitCode: -1, Err: fmt.Errorf("inspect the builder: %w", err)}
+	}
+	if problems := checkBuilder([]byte(raw), buildNet); len(problems) > 0 {
+		return &BootError{Step: StepBuild, ExitCode: -1, Err: fmt.Errorf("the builder container failed its checks: %s", strings.Join(problems, "; "))}
 	}
 	buildArgs := []string{"build", "--builder", s.builder}
 	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
@@ -907,6 +944,40 @@ func (s *Sandbox) removeApp(ctx context.Context) error {
 		return fmt.Errorf("compose down: exit %d", res.exit)
 	}
 	return nil
+}
+
+// checkBuilder reads the buildkitd container buildx created. buildx creates
+// it privileged with no runtime option, so only the network and the resource
+// limits can be checked here, unlike checkContainer for the app's own.
+func checkBuilder(raw []byte, network string) []string {
+	var got []struct {
+		HostConfig struct {
+			Memory    int64
+			CPUQuota  int64
+			CPUPeriod int64
+		}
+		NetworkSettings struct {
+			Networks map[string]any
+		}
+	}
+	if err := json.Unmarshal(raw, &got); err != nil || len(got) != 1 {
+		return []string{"docker inspect did not return one container"}
+	}
+	c := got[0]
+	var p []string
+	check := func(ok bool, what string) {
+		if !ok {
+			p = append(p, what)
+		}
+	}
+	check(c.HostConfig.Memory > 0, "has no memory limit")
+	check(c.HostConfig.CPUQuota > 0 && c.HostConfig.CPUPeriod > 0, "has no cpu limit")
+	nets := make([]string, 0, len(c.NetworkSettings.Networks))
+	for n := range c.NetworkSettings.Networks {
+		nets = append(nets, n)
+	}
+	check(slices.Equal(nets, []string{network}), "joins a network other than the build network")
+	return p
 }
 
 // checkContainer reads one `docker inspect` result and lists every way the

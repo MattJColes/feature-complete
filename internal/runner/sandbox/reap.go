@@ -237,9 +237,15 @@ func (s *Sandbox) reap(ctx context.Context, p, what string) {
 		fail(err)
 		n["images"] += count
 	}
-	nets, err := ids(ctx, s.docker, "network", "ls", "-q", "--filter", "label="+labelKey+"="+p)
-	fail(err)
-	fail(s.remove(ctx, n, "networks", []string{"network", "rm"}, nets))
+	if len(errs) > 0 {
+		// The network is how a later boot finds the project, so keep it
+		// while anything else failed and a retry can still finish the job.
+		fmt.Fprintf(s.opts.Log, "fc-sandbox: keeping the network of %s so a later boot can finish reaping it\n", p)
+	} else {
+		nets, err := ids(ctx, s.docker, "network", "ls", "-q", "--filter", "label="+labelKey+"="+p)
+		fail(err)
+		fail(s.remove(ctx, n, "networks", []string{"network", "rm"}, nets))
+	}
 	fmt.Fprintf(s.opts.Log, "fc-sandbox: removed %s: %d containers, %d builder, %d volumes, %d images, %d networks\n",
 		what, n["containers"], n["builder"], n["volumes"], n["images"], n["networks"])
 	if err := errors.Join(errs...); err != nil {

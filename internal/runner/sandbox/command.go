@@ -1,11 +1,18 @@
 package sandbox
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // ErrUnsupportedCommand marks a manifest command the sandbox will not run.
@@ -161,6 +168,163 @@ func flagValue(words []string, wantValue bool) (name, value string, used int, er
 func checkLocalPath(flag, path string) error {
 	if !filepath.IsLocal(path) {
 		return fmt.Errorf("%w: %s %q must be a path inside the repository", ErrUnsupportedCommand, flag, path)
+	}
+	return nil
+}
+
+// inside reports whether path, with symlinks resolved, is the workspace or
+// under it. A path that does not exist yet is judged by its nearest
+// existing parent.
+func (f *freezer) inside(path string) bool {
+	if path == "" || !filepath.IsAbs(path) {
+		return false
+	}
+	resolved, err := resolveExisting(filepath.Clean(path))
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(f.ws, resolved)
+	return err == nil && filepath.IsLocal(rel)
+}
+
+func resolveExisting(path string) (string, error) {
+	var rest []string
+	for {
+		resolved, err := filepath.EvalSymlinks(path)
+		if err == nil {
+			return filepath.Join(append([]string{resolved}, rest...)...), nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("resolve %s: %w", path, err)
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return "", fmt.Errorf("resolve %s: %w", path, err)
+		}
+		rest = append([]string{filepath.Base(path)}, rest...)
+		path = parent
+	}
+}
+
+// checkComposeInputs checks the paths compose reads before compose reads
+// them: every -f file, the --env-file and the auto-loaded .env must resolve,
+// through symlinks, inside the workspace. It then reads the raw compose
+// files and refuses include and extends, which make compose read host files
+// the resolved model never shows.
+func checkComposeInputs(ws string, files []string, envFile string) error {
+	ws, err := filepath.EvalSymlinks(ws)
+	if err != nil {
+		return fmt.Errorf("resolve the workspace: %w", err)
+	}
+	check := func(flag, path string) error {
+		full, err := resolveExisting(filepath.Join(ws, path))
+		if err != nil {
+			return fmt.Errorf("%s %q: %w", flag, path, err)
+		}
+		rel, err := filepath.Rel(ws, full)
+		if err != nil || !filepath.IsLocal(rel) {
+			return fmt.Errorf("%s %q resolves outside the workspace", flag, path)
+		}
+		return nil
+	}
+	for _, f := range files {
+		if err := check("-f", f); err != nil {
+			return err
+		}
+	}
+	if envFile != "" {
+		if err := check("env file", envFile); err != nil {
+			return err
+		}
+	}
+	if _, err := os.Stat(filepath.Join(ws, ".env")); err == nil {
+		if err := check(".env", ".env"); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("read .env: %w", err)
+	}
+	checked := slices.Clone(files)
+	if len(files) == 0 {
+		// Compose loads the first default file it finds and that file's
+		// override companion; check exactly those, through symlinks.
+		for _, base := range []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"} {
+			if _, err := os.Lstat(filepath.Join(ws, base)); err == nil {
+				if err := check("-f", base); err != nil {
+					return err
+				}
+				checked = append(checked, base)
+				override := strings.TrimSuffix(base, filepath.Ext(base)) + ".override" + filepath.Ext(base)
+				if _, err := os.Lstat(filepath.Join(ws, override)); err == nil {
+					if err := check("-f", override); err != nil {
+						return err
+					}
+					checked = append(checked, override)
+				} else if !errors.Is(err, os.ErrNotExist) {
+					return fmt.Errorf("read %s: %w", override, err)
+				}
+				break
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("read %s: %w", base, err)
+			}
+		}
+	}
+	return checkComposeYAML(ws, checked)
+}
+
+// checkComposeYAML reads each raw compose file and refuses include and
+// extends: compose reads the files they name, and those keys vanish from the
+// resolved model, so freezing cannot see them.
+func checkComposeYAML(ws string, files []string) error {
+	for _, f := range files {
+		raw, err := os.ReadFile(filepath.Join(ws, f)) //nolint:gosec // the path was checked inside the workspace
+		if err != nil {
+			return fmt.Errorf("read %s: %w", f, err)
+		}
+		// Every document counts: compose merges them, so include or extends
+		// in a later document is read just as much as in the first.
+		dec := yaml.NewDecoder(bytes.NewReader(raw))
+		for {
+			var doc map[string]any
+			if err := dec.Decode(&doc); err != nil {
+				if errors.Is(err, io.EOF) {
+					break
+				}
+				return fmt.Errorf("read %s: %w", f, err)
+			}
+			if _, ok := doc["include"]; ok {
+				return fmt.Errorf("%s: include is not allowed; it makes compose read files the frozen model never shows", f)
+			}
+			services, _ := doc["services"].(map[string]any)
+			for name, svc := range services {
+				if keys, ok := svc.(map[string]any); ok {
+					if _, ok := keys["extends"]; ok {
+						return fmt.Errorf("%s: service %s: extends is not allowed; it makes compose read files the frozen model never shows", f, name)
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// checkUnresolved refuses env_file paths outside the workspace in the
+// unresolved model. It runs before compose's resolved config, which reads
+// every env_file's contents.
+func checkUnresolved(ws string, unresolved []byte) error {
+	ws, err := filepath.EvalSymlinks(ws)
+	if err != nil {
+		return fmt.Errorf("resolve the workspace: %w", err)
+	}
+	var raw composeModel
+	if err := json.Unmarshal(unresolved, &raw); err != nil {
+		return fmt.Errorf("read the unresolved compose model: %w", err)
+	}
+	f := freezer{ws: ws}
+	f.checkEnvFiles(raw)
+	if len(f.problems) > 0 {
+		sort.Strings(f.problems)
+		return &PolicyError{Problems: f.problems}
 	}
 	return nil
 }

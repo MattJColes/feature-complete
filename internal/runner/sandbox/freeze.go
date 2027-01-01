@@ -2,12 +2,11 @@ package sandbox
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/MattJColes/feature-complete/internal/core/redact"
@@ -462,42 +461,15 @@ func (f *freezer) volumes(name string, vols []any, declared map[string]map[strin
 	return out
 }
 
-// inside reports whether path, with symlinks resolved, is the workspace or
-// under it. A path that does not exist yet is judged by its nearest
-// existing parent.
-func (f *freezer) inside(path string) bool {
-	if path == "" || !filepath.IsAbs(path) {
-		return false
-	}
-	resolved, err := resolveExisting(filepath.Clean(path))
-	if err != nil {
-		return false
-	}
-	rel, err := filepath.Rel(f.ws, resolved)
-	return err == nil && filepath.IsLocal(rel)
-}
-
-func resolveExisting(path string) (string, error) {
-	var rest []string
-	for {
-		resolved, err := filepath.EvalSymlinks(path)
-		if err == nil {
-			return filepath.Join(append([]string{resolved}, rest...)...), nil
-		}
-		if !errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("resolve %s: %w", path, err)
-		}
-		parent := filepath.Dir(path)
-		if parent == path {
-			return "", fmt.Errorf("resolve %s: %w", path, err)
-		}
-		rest = append([]string{filepath.Base(path)}, rest...)
-		path = parent
-	}
-}
-
 // isRoot reports whether a compose user value is empty or names uid 0.
+// Docker parses "00", "+0", "-0" and "000:0" as uid 0 as well.
 func isRoot(user string) bool {
 	uid, _, _ := strings.Cut(user, ":")
-	return uid == "" || uid == "0" || uid == "root"
+	if uid == "" || uid == "root" {
+		return true
+	}
+	if n, err := strconv.ParseInt(uid, 10, 64); err == nil {
+		return n == 0
+	}
+	return false
 }

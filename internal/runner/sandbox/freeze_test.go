@@ -3,10 +3,12 @@ package sandbox
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -173,6 +175,25 @@ func TestFreezeWithoutRuntimeKeepsOtherBuildArgs(t *testing.T) {
 	args := app["build"].(map[string]any)["args"].(map[string]any)
 	if !reflect.DeepEqual(args, map[string]any{"GO_VERSION": "1.26"}) {
 		t.Errorf("build args %v, want only GO_VERSION", args)
+	}
+}
+
+func TestFreezeTreatsRootUserAliasesAsRoot(t *testing.T) {
+	ws := workspace(t)
+	for _, user := range []string{"0", "00", "+0", "-0", "-00", "000:0", "root", "root:root", ""} {
+		t.Run(strconv.Quote(user), func(t *testing.T) {
+			m := model(ws, `{"services": {"db": {"image": "busybox", "user": `+strconv.Quote(user)+`}}}`)
+			frozen, notes, err := Freeze(m, m, freezeOpts(ws))
+			if err != nil {
+				t.Fatalf("Freeze: %v", err)
+			}
+			if u := frozenService(t, frozen, "db")["user"]; u != "65532:65532" {
+				t.Errorf("user %q was kept as %v, want the non-root default", user, u)
+			}
+			if user != "" && !slices.Contains(notes, "db: ran as root; runs as 65532:65532") {
+				t.Errorf("notes %q lack the root note for %q", notes, user)
+			}
+		})
 	}
 }
 
@@ -368,6 +389,172 @@ func TestFreezeRefusesNamesTheGatewayUses(t *testing.T) {
 				t.Fatalf("Freeze error %v, want a policy error naming the gateway", err)
 			}
 		})
+	}
+}
+
+// freezeSandbox is a sandbox with the state freeze needs: a workspace, a
+// frozen-model path and the docker CLI it reads the compose model with.
+func freezeSandbox(t *testing.T, d *dockerCLI, ws string) *Sandbox {
+	t.Helper()
+	state := t.TempDir()
+	return &Sandbox{
+		opts:     Options{Workspace: ws, Log: io.Discard},
+		project:  "fc-abcdef12",
+		stateDir: state,
+		docker:   d,
+	}
+}
+
+// TestFreezeRefusesComposeInputsOutsideTheWorkspace: compose follows a
+// symlinked -f file, --env-file or .env out of the workspace and reads a
+// top-level include or service extends from host files, so every input is
+// checked, through symlinks, before any compose call.
+func TestFreezeRefusesComposeInputsOutsideTheWorkspace(t *testing.T) {
+	tests := []struct {
+		name    string
+		setup   func(t *testing.T, ws string)
+		files   []string
+		envFile string
+		want    string
+	}{
+		{
+			name: "symlinked .env",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.Symlink("/etc/hosts", filepath.Join(ws, ".env")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: ".env",
+		},
+		{
+			name: "symlinked compose file",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.Symlink("/etc/hosts", filepath.Join(ws, "compose.yml")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			files: []string{"compose.yml"},
+			want:  "compose.yml",
+		},
+		{
+			name: "symlinked env file",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.Symlink("/etc/hosts", filepath.Join(ws, "fc.env")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			envFile: "fc.env",
+			want:    "fc.env",
+		},
+		{
+			name: "symlinked default compose file",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.Symlink("/etc/hosts", filepath.Join(ws, "compose.yml")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: "compose.yml",
+		},
+		{
+			name: "default override include",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(ws, "compose.yml"), []byte("services:\n  app:\n    image: busybox\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(ws, "compose.override.yml"), []byte("include:\n  - path: other.yml\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: "include",
+		},
+		{
+			name: "include in a second document",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(ws, "compose.yml"), []byte("services:\n  app:\n    image: busybox\n---\ninclude:\n  - path: ../outside/inc.yml\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			files: []string{"compose.yml"},
+			want:  "include",
+		},
+		{
+			name: "extends in a second document",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(ws, "compose.yml"), []byte("services:\n  app:\n    image: busybox\n---\nservices:\n  app:\n    extends:\n      file: ../base.yml\n      service: base\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			files: []string{"compose.yml"},
+			want:  "extends",
+		},
+		{
+			name: "top-level include",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(ws, "compose.yml"), []byte("include:\n  - path: other.yml\nservices:\n  app:\n    image: busybox\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			files: []string{"compose.yml"},
+			want:  "include",
+		},
+		{
+			name: "service extends",
+			setup: func(t *testing.T, ws string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(ws, "compose.yml"), []byte("services:\n  app:\n    image: busybox\n    extends:\n      file: base.yml\n      service: base\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
+			files: []string{"compose.yml"},
+			want:  "extends",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ws := t.TempDir()
+			tt.setup(t, ws)
+			f, d := newFakeDocker(t)
+			sb := freezeSandbox(t, d, ws)
+			p := plan{start: Command{Files: tt.files, EnvFile: tt.envFile, Sub: "up"}}
+			err := sb.freeze(t.Context(), p)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("freeze error %v, want it to name %q", err, tt.want)
+			}
+			if calls := f.calls(); len(calls) != 0 {
+				t.Errorf("compose ran before the inputs were checked: %q", calls)
+			}
+		})
+	}
+}
+
+// TestFreezeChecksEnvFileBeforeTheResolvedConfigReadsIt: the resolved
+// `config` reads every env_file's contents, so the unresolved model's
+// env_file paths are checked before that call runs.
+func TestFreezeChecksEnvFileBeforeTheResolvedConfigReadsIt(t *testing.T) {
+	ws := t.TempDir()
+	if err := os.WriteFile(filepath.Join(ws, "compose.yml"), []byte("services:\n  app:\n    image: busybox\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	unresolved := `{"services": {"app": {"image": "busybox", "env_file": [{"path": "/home/runner/.aws/credentials"}]}}}`
+	f, d := newFakeDocker(t, rule{pattern: "compose *no-env-resolution", output: unresolved})
+	sb := freezeSandbox(t, d, ws)
+	p := plan{start: Command{Files: []string{"compose.yml"}, Sub: "up"}}
+	err := sb.freeze(t.Context(), p)
+	var pe *PolicyError
+	if !errors.As(err, &pe) || !strings.Contains(err.Error(), "env_file") {
+		t.Fatalf("freeze error %v, want an env_file policy error", err)
+	}
+	calls := f.calls()
+	if count(calls, "compose ") != 1 || !strings.Contains(calls[0], "--no-env-resolution") {
+		t.Fatalf("the resolved config ran before the env file was checked: %q", calls)
 	}
 }
 
