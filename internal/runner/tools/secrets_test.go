@@ -87,6 +87,51 @@ func TestToolsRedactTheRunsKnownSecrets(t *testing.T) {
 	}
 }
 
+// The alt text of a recorded item names the call from the app's text, such
+// as an HTTP request path or a shell program name, and is published with the
+// index, so it is redacted like everything else.
+func TestToolsRedactTheEvidenceAlt(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, "ok")
+	}))
+	t.Cleanup(srv.Close)
+
+	page := func(env *tools.Env) {
+		env.Page = &fakePage{url: "http://app:3000/" + seeded}
+	}
+	for name, tc := range map[string]struct {
+		tool  tools.Tool
+		input string
+		setup func(*tools.Env)
+	}{
+		"http path":          {tools.HTTP{}, `{"url": "/api/` + seeded + `"}`, nil},
+		"shell name":         {tools.Shell{}, `{"service": "app", "command": ["` + seeded + `"]}`, nil},
+		"browser screenshot": {tools.Browser{}, `{"action": "screenshot"}`, page},
+		"browser snapshot":   {tools.Browser{}, `{"action": "snapshot"}`, page},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := newEnvIn(t, srv.URL, t.TempDir())
+			env.Evidence.AddSecrets(seeded)
+			env.Shell = leakyShell{}
+			env.Services = []string{"app"}
+			if tc.setup != nil {
+				tc.setup(env)
+			}
+
+			r := call(t, tc.tool, env, "t01-c1", tc.input)
+			if len(r.Items) != 1 {
+				t.Fatalf("result = %+v", r)
+			}
+			if strings.Contains(r.Items[0].Alt, seeded) {
+				t.Errorf("the seeded password reached the alt text: %q", r.Items[0].Alt)
+			}
+			if n := strings.Count(r.Items[0].Alt, "[REDACTED]"); n != 1 {
+				t.Errorf("the alt should show the password redacted once, got %d: %q", n, r.Items[0].Alt)
+			}
+		})
+	}
+}
+
 // noFileHolds fails if any file under dir contains s.
 func noFileHolds(t *testing.T, dir, s string) {
 	t.Helper()
