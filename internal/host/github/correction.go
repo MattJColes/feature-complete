@@ -97,9 +97,8 @@ func (g *Gateway) checkPostArtifact(ctx context.Context, o correctionSource, now
 	if err := g.get(ctx, fmt.Sprintf("/actions/runs/%d", o.PostRun), &run); err != nil {
 		return err
 	}
-	trustedPost := run.Event == "workflow_run" && run.Path == ".github/workflows/fc-post.yml"
 	trustedCorrection := run.Path == correctionWorkflowPath && (run.Event == "workflow_dispatch" || run.Event == "issue_comment") && run.Attempt == 1
-	if run.ID != o.PostRun || run.Workflow != o.WorkflowID || run.Attempt != o.Attempt || (!trustedPost && !trustedCorrection) ||
+	if run.ID != o.PostRun || run.Workflow != o.WorkflowID || run.Attempt != o.Attempt || !trustedCorrection ||
 		run.Status != "completed" || run.Conclusion != "success" ||
 		run.Repository.ID != o.RepositoryID || run.HeadRepo.ID != o.RepositoryID || !strings.EqualFold(run.Repository.Name, g.loc.Repo) ||
 		run.Branch != o.Branch || run.SHA != o.PostSHA || run.Started.IsZero() {
@@ -188,8 +187,11 @@ func (g *Gateway) ReconcileCorrection(ctx context.Context, check forge.CheckRun,
 		return err
 	}
 	found := false
+	// The check belongs to the posting app: its slug is the bot login without
+	// the "[bot]" suffix.
+	slug := strings.TrimSuffix(g.opts.Login, "[bot]")
 	for _, r := range runs {
-		if r.Name != g.opts.CheckName || r.App.Slug != "github-actions" {
+		if r.Name != g.opts.CheckName || r.App.Slug != slug {
 			continue
 		}
 		if found || r.ID <= 0 || r.Head != check.HeadSHA || r.Status != "completed" || r.Conclusion != check.Conclusion || r.URL != check.DetailsURL || r.Output.Title != check.Title || r.Output.Summary != check.Summary {

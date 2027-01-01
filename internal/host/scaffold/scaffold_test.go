@@ -213,6 +213,51 @@ func TestAComposeFileThatDoesNotParseIsAnError(t *testing.T) {
 	}
 }
 
+// A quoted service key can hide newlines that would otherwise inject
+// manifest keys and commands into the draft.
+func TestAComposeServiceNameIsValidated(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{"compose.yml": "services:\n  \"bad\\nname\":\n    build: .\n"})
+	if _, err := Draft(os.DirFS(dir)); err == nil || !strings.Contains(err.Error(), "compose.yml") || !strings.Contains(err.Error(), "service name") {
+		t.Fatalf("err = %v, want one naming compose.yml and the service name", err)
+	}
+}
+
+// A long-syntax ports target must be a real port number: a quoted string
+// with newlines could otherwise inject manifest keys into the draft.
+func TestAComposeLongPortTargetIsValidated(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{
+		"go.mod":      "module x\n",
+		"Dockerfile":  "FROM scratch\n",
+		"compose.yml": "services:\n  app:\n    build: .\n    ports:\n      - target: \"3000\\n  base_url: http://evil\\n  tests:\\n    command: echo evil\\n---\\n\"\n        published: 3000\n",
+	})
+	d, err := Draft(os.DirFS(dir))
+	if err != nil {
+		t.Fatalf("Draft: %v", err)
+	}
+	if strings.Contains(d, "echo evil") || strings.Contains(d, "base_url: http://evil") {
+		t.Errorf("a long-syntax target injected manifest keys:\n%s", d)
+	}
+}
+
+// A valid long-syntax target is still used as the port.
+func TestAComposeLongPortTargetIsUsed(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{
+		"go.mod":      "module x\n",
+		"Dockerfile":  "FROM scratch\n",
+		"compose.yml": "services:\n  app:\n    build: .\n    ports:\n      - target: 8080\n        published: 8080\n",
+	})
+	d, err := Draft(os.DirFS(dir))
+	if err != nil {
+		t.Fatalf("Draft: %v", err)
+	}
+	if !strings.Contains(d, ":8080") {
+		t.Errorf("the valid long-syntax target 8080 is not in the draft:\n%s", d)
+	}
+}
+
 func TestWriteRefusesToOverwriteWithoutForce(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, map[string]string{"go.mod": "module x\n", "Dockerfile": "FROM scratch\n"})

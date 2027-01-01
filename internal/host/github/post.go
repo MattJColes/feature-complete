@@ -2,8 +2,10 @@ package github
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -24,9 +26,20 @@ func (g *Gateway) viewer(ctx context.Context) (string, error) {
 	if g.opts.Login != "" {
 		return g.opts.Login, nil
 	}
-	var user struct{ Login string }
-	if err := g.get(ctx, "/user", &user); err != nil {
+	data, _, status, err := g.requestWithRetries(ctx, http.MethodGet, "/user", jsonType, nil, 0)
+	if err != nil {
+		// Inside GitHub Actions GITHUB_TOKEN is the job's installation token,
+		// and /user answers 403 for it; the account it posts as is the
+		// Actions app. Outside Actions a 403 (a token missing read:user) is
+		// an error, not proof of that identity.
+		if status == http.StatusForbidden && os.Getenv("GITHUB_ACTIONS") == "true" {
+			return "github-actions[bot]", nil
+		}
 		return "", err
+	}
+	var user struct{ Login string }
+	if err := json.Unmarshal(data, &user); err != nil {
+		return "", fmt.Errorf("decode /user: %w", err)
 	}
 	if user.Login == "" {
 		return "", fmt.Errorf("posting login required")

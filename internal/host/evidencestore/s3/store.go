@@ -88,7 +88,7 @@ func (s *Store) Publish(ctx context.Context, _ string, files []evidencestore.Fil
 	return batch.Upload(ctx, files, func(ctx context.Context, key string, file evidencestore.File) error {
 		_, err := s.client.PutObject(ctx, &sdk.PutObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key), Body: bytes.NewReader(file.Data), ContentType: aws.String(file.Item.MediaType)})
 		if err != nil {
-			return fmt.Errorf("S3 upload failed for %s", file.Item.ID)
+			return fmt.Errorf("S3 upload failed for %s: %w", file.Item.ID, err)
 		}
 		return nil
 	})

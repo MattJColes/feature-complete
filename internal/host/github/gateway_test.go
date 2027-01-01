@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -540,6 +541,29 @@ func TestContextRejectsIncompleteComparison(t *testing.T) {
 	})
 	if _, err := g.PRContext(t.Context()); err == nil {
 		t.Fatal("accepted an empty diff for a changed file")
+	}
+}
+
+func TestPagesStopAtACumulativeBudget(t *testing.T) {
+	// Each page stays under the per-response cap, but the accumulated bytes
+	// must still stop the walk.
+	const size = 23 << 20
+	body := `[{"id":1,"body":"` + strings.Repeat("x", size) + `"}]`
+	if len(body) > 32<<20 {
+		t.Fatal("fixture page exceeds the per-response cap")
+	}
+	g := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/issues/7/comments" {
+			t.Errorf("unexpected request %v", r.URL.Path)
+		}
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		if page < 3 {
+			w.Header().Set("Link", fmt.Sprintf(`<http://%s%s/issues/7/comments?per_page=100&page=%d>; rel="next"`, r.Host, testRepo, page+1))
+		}
+		fmt.Fprint(w, body)
+	})
+	if _, err := pages[posted](t.Context(), g, "/issues/7/comments"); err == nil || !strings.Contains(err.Error(), "exceed") {
+		t.Fatalf("cumulative budget: %v", err)
 	}
 }
 
