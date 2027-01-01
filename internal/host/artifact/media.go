@@ -37,7 +37,8 @@ func matches(raw []byte, media string) bool {
 		// A test transcript can begin with a JUnit XML declaration. An XML
 		// declaration does not make an HTML root plain text.
 		if media == "text/plain" && detected == "text/xml" {
-			if root, ok := firstXMLElement(raw); ok && strings.EqualFold(root, "html") {
+			root, ok := firstXMLElement(raw)
+			if !ok || strings.EqualFold(root, "html") {
 				return false
 			}
 			detected = "text/plain"

@@ -34,6 +34,8 @@ func TestMatches(t *testing.T) {
 		{"HTML as text/plain", []byte("<html><body>x</body></html>"), "text/plain", false},
 		{"XML-declared HTML as text/plain", []byte("<?xml version=\"1.0\"?>\n<html><script>alert(1)</script></html>"), "text/plain", false},
 		{"XML-declared uppercase HTML as text/plain", []byte("<?xml version=\"1.0\"?>\n<HTML><body>x</body></HTML>"), "text/plain", false},
+		{"XML-declared malformed text as text/plain", []byte("<?xml version=\"1.0\"?>\n&\n<html><script>alert(1)</script></html>"), "text/plain", false},
+		{"XML declaration with no root as text/plain", []byte("<?xml version=\"1.0\"?>\n"), "text/plain", false},
 		{"JUnit transcript as text/plain", []byte("<?xml version=\"1.0\"?>\n<testsuite/>\nTests finished"), "text/plain", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
