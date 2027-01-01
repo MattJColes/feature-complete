@@ -101,14 +101,24 @@ func Record(h http.Header, body []byte) Message {
 		}
 		m.Headers[k] = redact.Redact(strings.Join(v, ", "), nil)
 	}
-	if len(body) > BodyCap {
-		body, m.Truncated = body[:BodyCap], true
-	}
 	if !utf8.Valid(body) {
+		if len(body) > BodyCap {
+			body, m.Truncated = body[:BodyCap], true
+		}
 		m.Body = fmt.Sprintf("[%d bytes that are not UTF-8 text]", len(body))
 		return m
 	}
-	m.Body = redact.Redact(string(body), nil)
+	// Redact before cutting, so a secret that crosses the cap is replaced
+	// whole instead of leaking as a prefix no pattern matches.
+	text := redact.Redact(string(body), nil)
+	if len(text) > BodyCap {
+		n := BodyCap
+		for n > 0 && !utf8.RuneStart(text[n]) {
+			n--
+		}
+		text, m.Truncated = text[:n], true
+	}
+	m.Body = text
 	return m
 }
 
