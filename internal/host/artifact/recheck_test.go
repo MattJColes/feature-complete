@@ -265,10 +265,6 @@ func TestRecheckReplaysAPassAgainstTheSavedResponse(t *testing.T) {
 	}
 }
 
-// zeroBytesSHA is the SHA-256 of no bytes: the sum a redaction-failed item
-// carries when its file was removed.
-const zeroBytesSHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-
 func markItemFailed(t *testing.T, dir, path string, alter func(*contract.EvidenceItem)) {
 	t.Helper()
 	idx := openedSample(t, dir).Index
@@ -278,7 +274,7 @@ func markItemFailed(t *testing.T, dir, path string, alter func(*contract.Evidenc
 			continue
 		}
 		i.Redaction = contract.RedactionFailed
-		i.SHA256 = zeroBytesSHA
+		i.SHA256 = zeroBytesSHA256
 		if alter != nil {
 			alter(i)
 		}
@@ -312,10 +308,16 @@ func TestFailedRedactionHostileVariants(t *testing.T) {
 		name   string
 		remove bool
 		alter  func(*contract.EvidenceItem)
+		extra  func(t *testing.T, dir, path string)
 	}{
-		{"file still present", false, nil},
+		{"file still present", false, nil, nil},
 		{"hash of the removed bytes", true, func(i *contract.EvidenceItem) {
 			i.SHA256 = fmt.Sprintf("%x", sha256.Sum256([]byte("secret")))
+		}, nil},
+		{"directory at the path", true, nil, func(t *testing.T, dir, path string) {
+			if err := os.MkdirAll(filepath.Join(dir, "evidence", path), 0o750); err != nil {
+				t.Fatal(err)
+			}
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -326,10 +328,50 @@ func TestFailedRedactionHostileVariants(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if tc.extra != nil {
+				tc.extra(t, dir, "sweep/outside-calls.json")
+			}
 			if _, err := Open(dir); err == nil || !strings.Contains(err.Error(), "redaction") {
 				t.Fatalf("got %v, want a redaction refusal", err)
 			}
 		})
+	}
+}
+
+func TestFailedRedactionDuplicatePathIsRefused(t *testing.T) {
+	dir := sampleBundle(t)
+	markItemFailed(t, dir, "sweep/outside-calls.json", nil)
+	if err := os.Remove(filepath.Join(dir, "evidence", "sweep/outside-calls.json")); err != nil {
+		t.Fatal(err)
+	}
+	idx := openedSample(t, dir).Index
+	for _, i := range idx.Items {
+		if i.Path == "sweep/outside-calls.json" {
+			dup := i
+			dup.ID = "ev-9999"
+			idx.Items = append(idx.Items, dup)
+		}
+	}
+	data, err := json.Marshal(idx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "evidence", "evidence.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err == nil || !strings.Contains(err.Error(), "duplicate") {
+		t.Fatalf("got %v, want a duplicate path refusal", err)
+	}
+}
+
+func TestFailedRedactionOnBinaryItemIsRefused(t *testing.T) {
+	dir := sampleBundle(t)
+	markItemFailed(t, dir, "sweep/invoices/mobile-base.png", nil)
+	if err := os.Remove(filepath.Join(dir, "evidence", "sweep/invoices/mobile-base.png")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err == nil || !strings.Contains(err.Error(), "redaction") {
+		t.Fatalf("got %v, want a redaction refusal for a binary item", err)
 	}
 }
 
@@ -339,8 +381,24 @@ func TestRecheckRefusesForgedNotRunnableAfterAttemptedCriteria(t *testing.T) {
 	b.Result.Verdict = contract.VerdictNotRunnable
 	b.Result.VerdictRule = "V1"
 	b.Result.Gate = contract.Gate{ExitCode: 2, CheckConclusion: "action_required", CommitStatus: "error"}
-	if trusted, err := Recheck(b, sampleGate()); err == nil || trusted != nil {
-		t.Fatal("trusted a forged not_runnable over attempted criteria")
+	if trusted, err := Recheck(b, sampleGate()); err == nil || trusted != nil || !strings.Contains(err.Error(), "not_runnable conflicts with attempted criteria") {
+		t.Fatalf("got %v, want a not_runnable conflict refusal", err)
+	}
+}
+
+func TestRecheckAcceptsBootFailedWithoutAttempts(t *testing.T) {
+	b := openedSample(t, sampleBundle(t))
+	b.Result.Reason = "boot_failed"
+	b.Result.Verdict = contract.VerdictNotRunnable
+	b.Result.VerdictRule = "V1"
+	b.Result.Gate = contract.Gate{ExitCode: 2, CheckConclusion: "action_required", CommitStatus: "error"}
+	for i := range b.Result.Criteria {
+		c := &b.Result.Criteria[i]
+		c.Attempts, c.AttemptWindows, c.EvidenceIDs = 0, nil, nil
+		c.Status, c.Rule, c.ReasonCode = contract.StatusUnverified, "C1", "not_attempted"
+	}
+	if _, err := Recheck(b, sampleGate()); err != nil {
+		t.Fatalf("refused a genuine boot_failed run: %v", err)
 	}
 }
 

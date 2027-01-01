@@ -3,6 +3,7 @@ package artifact
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -241,11 +242,16 @@ func decode(v *contract.Validator, kind contract.Kind, raw []byte, dst any) erro
 
 func checkItems(root *os.Root, files map[string]int64, items []contract.EvidenceItem) error {
 	ids := make(map[string]bool)
+	paths := make(map[string]bool)
 	for _, item := range items {
 		if ids[item.ID] {
 			return fmt.Errorf("%s: duplicate evidence id", item.ID)
 		}
 		ids[item.ID] = true
+		if paths[item.Path] {
+			return fmt.Errorf("%s: duplicate evidence path", item.ID)
+		}
+		paths[item.Path] = true
 		if err := checkItem(root, files, item); err != nil {
 			return fmt.Errorf("%s (%s): %w", item.ID, item.Path, err)
 		}
@@ -261,9 +267,13 @@ func checkItem(root *os.Root, files map[string]int64, item contract.EvidenceItem
 		return fmt.Errorf("invalid evidence path")
 	}
 	if item.Redaction == contract.RedactionFailed {
+		switch item.Kind {
+		case contract.EvidenceVideo, contract.EvidencePreview, contract.EvidencePhoto:
+			return fmt.Errorf("redaction failed on binary evidence")
+		}
 		// The runner removes the file and records the zero-bytes sum, so a
-		// file here or another sum is a forgery.
-		if _, present := files["evidence/"+item.Path]; present {
+		// file, directory or other sum here is a forgery.
+		if _, err := root.Lstat(filepath.FromSlash("evidence/" + item.Path)); !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("redaction failed with the file present")
 		}
 		if item.SHA256 != zeroBytesSHA256 {

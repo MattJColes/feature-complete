@@ -6,8 +6,8 @@ func TestMatches(t *testing.T) {
 	const (
 		png  = "\x89PNG\r\n\x1a\n" + "fake png payload"
 		gif  = "GIF89a" + "fake gif payload"
-		mp4  = "\x00\x00\x00\x08ftypisom" + "fake mp4 payload"
-		webp = "RIFF\x00\x00\x00\x00WEBP" + "fake webp payload"
+		mp4  = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom"
+		webp = "RIFF\x24\x00\x00\x00WEBPVP8 more payload"
 		zip  = "PK\x03\x04" + "fake zip payload"
 	)
 	for _, tc := range []struct {
@@ -30,12 +30,22 @@ func TestMatches(t *testing.T) {
 		{"webp mismatch", []byte(zip), "image/webp", false},
 		{"zip mismatch", []byte(png), "application/zip", false},
 		{"png match", []byte(png), "image/png", true},
+		{"gif match", []byte(gif), "image/gif", true},
+		{"mp4 match", []byte(mp4), "video/mp4", true},
+		{"webp match", []byte(webp), "image/webp", true},
+		{"zip match", []byte(zip), "application/zip", true},
 		{"unknown media type", []byte("plain text"), "application/octet-stream", false},
 		{"HTML as text/plain", []byte("<html><body>x</body></html>"), "text/plain", false},
 		{"XML-declared HTML as text/plain", []byte("<?xml version=\"1.0\"?>\n<html><script>alert(1)</script></html>"), "text/plain", false},
 		{"XML-declared uppercase HTML as text/plain", []byte("<?xml version=\"1.0\"?>\n<HTML><body>x</body></HTML>"), "text/plain", false},
 		{"XML-declared malformed text as text/plain", []byte("<?xml version=\"1.0\"?>\n&\n<html><script>alert(1)</script></html>"), "text/plain", false},
 		{"XML declaration with no root as text/plain", []byte("<?xml version=\"1.0\"?>\n"), "text/plain", false},
+		{"XML-declared HTML with malformed root tag as text/plain", []byte("<?xml version=\"1.0\"?><html x=1><script>alert(1)</script></html>"), "text/plain", false},
+		{"BOM XML-declared HTML as text/plain", []byte("\xef\xbb\xbf<?xml version=\"1.0\"?>\n<html><body>x</body></html>"), "text/plain", false},
+		{"BOM plain HTML as text/plain", []byte("\xef\xbb\xbf<html><body>x</body></html>"), "text/plain", false},
+		{"comment then XML-declared HTML as text/plain", []byte("<!-- c --><?xml version=\"1.0\"?>\n<html><body>x</body></html>"), "text/plain", false},
+		{"upper-case XML declaration HTML as text/plain", []byte("<?XML version=\"1.0\"?><html><body>x</body></html>"), "text/plain", false},
+		{"XML-declared SVG as text/plain", []byte("<?xml version=\"1.0\"?>\n<svg onload=\"alert(1)\"></svg>"), "text/plain", false},
 		{"JUnit transcript as text/plain", []byte("<?xml version=\"1.0\"?>\n<testsuite/>\nTests finished"), "text/plain", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
