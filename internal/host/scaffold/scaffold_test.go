@@ -223,6 +223,24 @@ func TestAComposeServiceNameIsValidated(t *testing.T) {
 	}
 }
 
+// A long-syntax ports target must be a real port number: a quoted string
+// with newlines could otherwise inject manifest keys into the draft.
+func TestAComposeLongPortTargetIsValidated(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{
+		"go.mod":      "module x\n",
+		"Dockerfile":  "FROM scratch\n",
+		"compose.yml": "services:\n  app:\n    build: .\n    ports:\n      - target: \"3000\\n  base_url: http://evil\\n  tests:\\n    command: echo evil\\n---\\n\"\n        published: 3000\n",
+	})
+	d, err := Draft(os.DirFS(dir))
+	if err != nil {
+		t.Fatalf("Draft: %v", err)
+	}
+	if strings.Contains(d, "echo evil") || strings.Contains(d, "base_url: http://evil") {
+		t.Errorf("a long-syntax target injected manifest keys:\n%s", d)
+	}
+}
+
 func TestWriteRefusesToOverwriteWithoutForce(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, map[string]string{"go.mod": "module x\n", "Dockerfile": "FROM scratch\n"})

@@ -168,11 +168,10 @@ func runCorrectionJob(ctx context.Context, phase string, out io.Writer) error {
 		return err
 	}
 	loc := forge.PRLocator{Kind: "github", Host: "github.com", Repo: e.Repository.FullName, Number: e.Issue.Number}
-	identity, err := github.PostIdentity(ctx, e.Repository.FullName)
-	if err != nil {
-		return err
+	if id := os.Getenv("FC_POST_IDENTITY"); id != "" && id != "github-token" {
+		return fmt.Errorf("corrections support only the github-token post identity, not %q: the GitHub App broker does not accept correction runs yet", id)
 	}
-	g, err := github.New(loc, identity)
+	g, err := github.New(loc, github.Options{Token: os.Getenv("GITHUB_TOKEN"), Login: "github-actions[bot]"})
 	if err != nil {
 		return err
 	}

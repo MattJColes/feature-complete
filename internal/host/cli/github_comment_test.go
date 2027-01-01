@@ -21,6 +21,7 @@ type commentFixture struct {
 	t                   *testing.T
 	permission          string
 	login               string
+	userForbidden       bool
 	fork, closed        bool
 	mu                  sync.Mutex
 	checked, dispatched int
@@ -44,6 +45,11 @@ func (f *commentFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method + " " + strings.TrimPrefix(r.URL.Path, prefix) {
 	case "GET /user":
+		if f.userForbidden {
+			w.WriteHeader(http.StatusForbidden)
+			fmt.Fprint(w, `{"message":"Resource not accessible by integration"}`)
+			return
+		}
 		fmt.Fprintf(w, `{"login":%q}`, f.login)
 	case "GET /collaborators/reviewer/permission":
 		f.checked++
@@ -184,6 +190,25 @@ func TestGitHubCriteriaReplyFollowsThePostingIdentity(t *testing.T) {
 	defer f.mu.Unlock()
 	if len(f.replies) != 1 {
 		t.Errorf("want one reply under the app identity, got %q", f.replies)
+	}
+}
+
+// GITHUB_TOKEN is an installation token: GET /user answers 403, and the
+// comment owner is the Actions app, so criteria replies still post and
+// deduplicate.
+func TestGitHubCriteriaReplyWorksWhenUserIsForbidden(t *testing.T) {
+	const edit = "/fc criteria\n1. [api] Given private-input | When I export | Then CSV downloads"
+	f := setupComment(t, "created", edit, "write", false, false)
+	f.userForbidden = true
+	for range 2 {
+		if out := fcx(t, "github", "comment"); out.code != 0 {
+			t.Fatalf("exit %d: %s", out.code, out.stderr)
+		}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.replies) != 1 {
+		t.Errorf("want one reply under github-actions[bot], got %q", f.replies)
 	}
 }
 

@@ -269,6 +269,13 @@ func firstPort(list *yaml.Node) string {
 	first := list.Content[0]
 	if first.Kind == yaml.MappingNode {
 		if t := value(first, "target"); t != nil {
+			// The long syntax's target is container text like the short
+			// syntax's port: a numeric 1..65535 or nothing, never a string
+			// carrying newlines into the draft manifest.
+			n, err := strconv.Atoi(t.Value)
+			if err != nil || n < 1 || n > 65535 {
+				return ""
+			}
 			return t.Value
 		}
 		return ""

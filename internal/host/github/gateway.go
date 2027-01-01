@@ -135,7 +135,7 @@ func (g *Gateway) requestWithRetries(ctx context.Context, method, path, accept s
 		return nil, "", 0, os.ErrNotExist
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, "", 0, fmt.Errorf("GitHub %s %s: HTTP %d", method, path, resp.StatusCode)
+		return nil, "", resp.StatusCode, fmt.Errorf("GitHub %s %s: HTTP %d", method, path, resp.StatusCode)
 	}
 	const limit = 32 << 20
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))

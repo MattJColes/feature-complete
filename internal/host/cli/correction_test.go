@@ -188,12 +188,11 @@ func TestCorrectionJobUsesTheConfiguredPostIdentity(t *testing.T) {
 	t.Setenv("GITHUB_SHA", checkout.tip)
 	writeFile(t, "approval.json", fmt.Sprintf(`{"inputs":{"pr":"1","head_sha":%q},"repository":{"id":5,"full_name":"acme/app","default_branch":"main"},"sender":{"login":"amy","id":12}}`, checkout.head))
 	t.Setenv("GITHUB_EVENT_PATH", "approval.json")
-	// The app identity needs the Actions OIDC broker; without it the job must
-	// fail instead of silently posting as the default token.
+	// The GitHub App broker only accepts post runs, so a correction job must
+	// refuse the app identity instead of silently posting as the default.
 	t.Setenv("FC_POST_IDENTITY", "github-app")
-	t.Setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "")
-	if got := fcx(t, "github", "correction", "source"); got.code == 0 || !strings.Contains(got.stderr, "OIDC") {
-		t.Fatalf("identity not applied: %+v", got)
+	if got := fcx(t, "github", "correction", "source"); got.code == 0 || !strings.Contains(got.stderr, "github-token") {
+		t.Fatalf("app identity not refused: %+v", got)
 	}
 }
 

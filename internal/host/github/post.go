@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -24,9 +25,18 @@ func (g *Gateway) viewer(ctx context.Context) (string, error) {
 	if g.opts.Login != "" {
 		return g.opts.Login, nil
 	}
-	var user struct{ Login string }
-	if err := g.get(ctx, "/user", &user); err != nil {
+	data, _, status, err := g.requestWithRetries(ctx, http.MethodGet, "/user", jsonType, nil, 0)
+	if err != nil {
+		// GITHUB_TOKEN is an installation token, and /user answers 403 for
+		// it; the only account it posts as is the Actions app.
+		if status == http.StatusForbidden {
+			return "github-actions[bot]", nil
+		}
 		return "", err
+	}
+	var user struct{ Login string }
+	if err := json.Unmarshal(data, &user); err != nil {
+		return "", fmt.Errorf("decode /user: %w", err)
 	}
 	if user.Login == "" {
 		return "", fmt.Errorf("posting login required")
