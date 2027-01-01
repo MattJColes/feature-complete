@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MattJColes/feature-complete/internal/contract"
+	"github.com/MattJColes/feature-complete/internal/core/injection"
 	"github.com/MattJColes/feature-complete/internal/runner/browser"
 	"github.com/MattJColes/feature-complete/internal/runner/capture"
 	"github.com/MattJColes/feature-complete/internal/runner/model"
@@ -95,7 +96,7 @@ func (e *Env) meta(kind contract.EvidenceKind, subkind, mediaType, tool, alt str
 	return capture.Meta{
 		Kind: kind, Subkind: subkind, MediaType: mediaType,
 		CriterionID: e.Criterion.ID, Attempt: e.Attempt, Stage: contract.StageExercise,
-		Source: "tool", Tool: tool, Alt: alt,
+		Source: "tool", Tool: tool, Alt: e.redact(alt),
 	}
 }
 
@@ -104,6 +105,13 @@ func (e *Env) meta(kind contract.EvidenceKind, subkind, mediaType, tool, alt str
 // replaced. An env with no evidence writer still gets the pattern rules.
 func (e *Env) redact(text string) string {
 	return e.Evidence.Redact(text)
+}
+
+// defang is app text for a Result that sits outside a marker block, such as
+// an error or a page URL: the run's secrets redacted and every forged marker
+// token defanged, as the text inside a Wrap block would be.
+func (e *Env) defang(text string) string {
+	return injection.Neutralise(e.redact(text))
 }
 
 // droppedShown caps the output the model reads when its evidence was left

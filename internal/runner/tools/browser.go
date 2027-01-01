@@ -165,7 +165,7 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 	case "targets":
 		tree, err := p.Targets(ctx)
 		if err != nil {
-			return failed("targets failed: %s", env.redact(err.Error())), nil
+			return failed("targets failed: %s", env.defang(err.Error())), nil
 		}
 		shown, cut := shownOf(contract.EvidenceItem{}, env.redact(tree))
 		return Result{Content: "For targeting only.\n" + injection.Wrap(injection.Page, shown) + cut}, nil
@@ -177,15 +177,15 @@ func (Browser) Call(ctx context.Context, env *Env, call Call) (Result, error) {
 		return failed("unknown action %q", in.Action), nil
 	}
 	if b := (*browser.BlockedError)(nil); errors.As(err, &b) {
-		return Result{Content: "blocked_origin: " + env.redact(b.Error()), IsError: true, Action: true}, nil
+		return Result{Content: "blocked_origin: " + env.defang(b.Error()), IsError: true, Action: true}, nil
 	}
 	if errors.Is(err, errNoTarget) {
 		return failed("%s needs a role and a name", in.Action), nil
 	}
 	if err != nil {
-		return Result{Content: fmt.Sprintf("%s failed: %s", in.Action, env.redact(err.Error())), IsError: true, Action: true}, nil
+		return Result{Content: fmt.Sprintf("%s failed: %s", in.Action, env.defang(err.Error())), IsError: true, Action: true}, nil
 	}
-	return Result{Content: fmt.Sprintf("%s done. The page is now %s.", in.Action, env.redact(p.URL())), Action: true}, nil
+	return Result{Content: fmt.Sprintf("%s done. The page is now %s.", in.Action, env.defang(p.URL())), Action: true}, nil
 }
 
 func validRef(name string) bool {
@@ -214,7 +214,7 @@ func inspect(ctx context.Context, env *Env, call Call, t Target, property string
 	}
 	value, err := env.Page.Inspect(ctx, t, property)
 	if err != nil {
-		return failed("inspect failed: %s", env.redact(err.Error())), nil
+		return failed("inspect failed: %s", env.defang(err.Error())), nil
 	}
 	if value != nil && env.redact(*value) != *value {
 		return failed("cannot check a redacted property"), nil
@@ -235,10 +235,10 @@ func inspect(ctx context.Context, env *Env, call Call, t Target, property string
 func snapshot(ctx context.Context, env *Env, call Call) (Result, error) {
 	text, err := env.Page.Snapshot(ctx)
 	if err != nil {
-		return failed("snapshot failed: %s", env.redact(err.Error())), nil
+		return failed("snapshot failed: %s", env.defang(err.Error())), nil
 	}
-	pageURL := env.redact(env.Page.URL())
-	text = evidencefacts.PageURLPrefix + pageURL + "\n" + text
+	pageURL := env.Page.URL()
+	text = evidencefacts.PageURLPrefix + env.redact(pageURL) + "\n" + text
 	meta := env.meta(contract.EvidenceLog, "aria_snapshot", "text/plain", "browser",
 		"Accessibility snapshot of "+pageURL)
 	item, note, err := env.record(ctx, env.rel(call, "snapshot.txt"), []byte(text), meta, "the snapshot")
@@ -253,9 +253,9 @@ func snapshot(ctx context.Context, env *Env, call Call) (Result, error) {
 func screenshot(ctx context.Context, env *Env, call Call) (Result, error) {
 	png, err := env.Page.Screenshot(ctx)
 	if err != nil {
-		return failed("screenshot failed: %s", env.redact(err.Error())), nil
+		return failed("screenshot failed: %s", env.defang(err.Error())), nil
 	}
-	meta := env.meta(contract.EvidencePhoto, "", "image/png", "browser", "Photo of "+env.redact(env.Page.URL()))
+	meta := env.meta(contract.EvidencePhoto, "", "image/png", "browser", "Photo of "+env.Page.URL())
 	after := false
 	meta.AfterLastAction = &after
 	item, note, err := env.record(ctx, env.rel(call, "photo.png"), png, meta, "the photo")
