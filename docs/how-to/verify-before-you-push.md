@@ -240,6 +240,9 @@ The report stays local.
 For a custom model endpoint, set the same `model.api_base` and
 `model.provider` in your user config. A remote manifest cannot redirect
 your API key to a different endpoint.
+A remote manifest's `model.provider` picks which provider credential from
+your environment is used when your user config names no provider. Set
+`model.provider` in your user config to pin it.
 
 Add `--post` to share the criteria as soon as the runner proposes them.
 The host checks the evidence before it posts the summary and check run.

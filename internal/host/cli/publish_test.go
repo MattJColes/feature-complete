@@ -99,6 +99,10 @@ func TestAShortCriteriaTableHasNoNote(t *testing.T) {
 // when secrets are redacted is still cut, and the posted body fits.
 func TestCriteriaAreRedactedBeforeTheCap(t *testing.T) {
 	cell := strings.Repeat("password: abcd ", 27)
+	raw := "| # | Given | When | Then | Surface | Risk | Source | Expected check |\n|---|---|---|---|---|---|---|---|\n| 1 | " + cell + " | " + cell + " | " + cell + " | ui | low | stated | |\n"
+	if strings.Contains(raw, "[REDACTED]") || !strings.Contains(raw, "password: abcd") {
+		t.Fatal("the fixture must hold secrets that only redaction turns into [REDACTED]")
+	}
 	var criteria []contract.Criterion
 	for i := range 50 {
 		criteria = append(criteria, contract.Criterion{
@@ -112,8 +116,8 @@ func TestCriteriaAreRedactedBeforeTheCap(t *testing.T) {
 	if err := r.postCriteria(t.Context(), criteria); err != nil {
 		t.Fatalf("postCriteria: %v", err)
 	}
-	if len(f.bodies) != 1 || len(f.bodies[0]) > 65536 {
-		t.Fatalf("posted %d bodies, sizes %v; want one within GitHub's limit", len(f.bodies), sizes(f.bodies))
+	if len(f.bodies) != 1 || len(f.bodies[0]) > maxCommentBytes {
+		t.Fatalf("posted %d bodies, sizes %v; want one within %d bytes", len(f.bodies), sizes(f.bodies), maxCommentBytes)
 	}
 	if !strings.Contains(f.bodies[0], "[REDACTED]") {
 		t.Error("the redacted secrets are missing from the posted body")

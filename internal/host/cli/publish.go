@@ -21,6 +21,9 @@ import (
 // report. It is a default to tune, not a measured forge maximum.
 const maxCommentBytes = 65000
 
+// criteriaCutNote says the criteria table was cut; it is added after the cut.
+const criteriaCutNote = "\n*Criteria cut to fit the comment limit; the run report holds them all.*\n"
+
 type postingGateway interface {
 	forge.Gateway
 	forge.SupportsStickyComment
@@ -47,8 +50,9 @@ func (r *run) postCriteria(ctx context.Context, criteria []contract.Criterion) e
 	// cut before redaction could end over the limit or split a secret.
 	body := redact.Redact(out.String(), nil)
 	if len(body) > maxCommentBytes {
-		body = cutForComment(body, maxCommentBytes) +
-			"\n*Criteria cut to fit the comment limit; the run report holds them all.*\n"
+		// The cut leaves room for the note, so the whole body stays under
+		// maxCommentBytes.
+		body = cutForComment(body, maxCommentBytes-len(criteriaCutNote)) + criteriaCutNote
 	}
 	return r.poster.UpsertStickyComment(ctx, "<!-- fc-criteria -->", body)
 }
