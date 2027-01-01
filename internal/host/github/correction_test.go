@@ -16,7 +16,7 @@ import (
 const edit = "/fc criteria\n1. [api] Given a cart | When I pay | Then paid"
 
 func correctionOrigin() correctionSource {
-	return correctionSource{PostSource: PostSource{RepositoryID: 5, WorkflowID: 11, PostRun: 12, Attempt: 2, ArtifactID: 13,
+	return correctionSource{PostSource: PostSource{RepositoryID: 5, WorkflowID: 11, PostRun: 12, Attempt: 1, ArtifactID: 13,
 		Branch: "main", PostSHA: testBase, BaseTip: testBase, Head: testHead}, CommentID: 14, WriterID: 15,
 		Writer: "amy", Body: edit}
 }
@@ -30,7 +30,9 @@ func correctionGateway(t *testing.T, replace func(string) string) *Gateway {
 		var raw string
 		switch r.URL.Path {
 		case "/actions/runs/12":
-			raw = fmt.Sprintf(`{"id":12,"workflow_id":11,"run_attempt":2,"event":"workflow_run","status":"completed","conclusion":"success","path":".github/workflows/fc-post.yml","head_branch":"main","head_sha":%q,"updated_at":"2026-01-01T00:02:00Z","run_started_at":"2026-01-01T00:00:00Z","repository":{"id":5,"full_name":"acme/app"},"head_repository":{"id":5}}`, testBase)
+			// The parent run always belongs to the correction workflow: its ID
+			// is looked up there, so a post-job run can never match it.
+			raw = fmt.Sprintf(`{"id":12,"workflow_id":11,"event":"issue_comment","path":".github/workflows/fc-correction.yml","run_attempt":1,"status":"completed","conclusion":"success","head_branch":"main","head_sha":%q,"updated_at":"2026-01-01T00:02:00Z","run_started_at":"2026-01-01T00:00:00Z","repository":{"id":5,"full_name":"acme/app"},"head_repository":{"id":5}}`, testBase)
 		case "/actions/artifacts/13": //nolint:misspell // GitHub API path.
 			raw = fmt.Sprintf(`{"id":13,"expired":false,"created_at":"2026-01-01T00:01:00Z","expires_at":"2026-01-10T00:00:00Z","workflow_run":{"id":12,"repository_id":5,"head_repository_id":5,"head_branch":"main","head_sha":%q}}`, testBase)
 		case "/issues/comments/14":
@@ -51,9 +53,10 @@ func TestCorrectionOriginIsCheckedAgainstGitHub(t *testing.T) {
 	now := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
 	for _, tc := range []struct{ name, from, to string }{
 		{"unchanged", "", ""},
-		{"wrong workflow", "fc-post.yml", "fc-verify.yml"},
+		{"wrong workflow", "fc-correction.yml", "fc-verify.yml"},
+		{"post job path", `"event":"issue_comment","path":".github/workflows/fc-correction.yml"`, `"event":"workflow_run","path":".github/workflows/fc-post.yml"`},
 		{"failed post", "success", "failure"},
-		{"wrong attempt", `"run_attempt":2`, `"run_attempt":3`},
+		{"wrong attempt", `"run_attempt":1`, `"run_attempt":2`},
 		{"comment predates latest publication", "2026-01-01T00:02:00Z", "2026-01-01T00:04:00Z"},
 		{"prior attempt artifact", "2026-01-01T00:01:00Z", "2025-12-31T23:59:59Z"},
 		{"other job", `"workflow_run":{"id":12`, `"workflow_run":{"id":10`},
